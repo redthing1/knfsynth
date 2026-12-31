@@ -5,6 +5,12 @@ import { shapes } from '../knf/patch/catalog.js'
 const drawings = new Set(Object.values(shapes).map(({ key }) => key))
 const numericEdit = ({ value }) => Number.isFinite(value)
 
+function listenTo(id = '', band = '', index = 0, cycle) {
+  const message = { type: 'listen', id, band, index }
+  if (cycle) message.cycle = cycle
+  return message
+}
+
 function previewEdit(edit) {
   if (numericEdit(edit)) return true
   return edit.key !== 'asset' && drawings.has(edit.key) && edit.value != null
@@ -21,7 +27,7 @@ function playback(port, { update, error }) {
     rev = 0,
     epoch = 0
   let focus = '',
-    listen = { type: 'listen', id: '', band: '' }
+    listen = listenTo()
   const expression = { pressure: 0, bend: 0, wheel: 0 }
   const control =
     (type) =>
@@ -100,13 +106,13 @@ function playback(port, { update, error }) {
       return true
     }
     if (next.whole || trial?.whole || next.patch === trial?.patch) return false
-    if (trial) {
-      if (trial.solo !== next.solo || trial.monitor !== next.monitor) return false
-    } else if (
-      next.solo !== active.solo ||
-      next.monitor !== listen.id ||
-      listen.band ||
-      listen.cycle
+    const before = trial?.listen ?? listen
+    if (
+      next.solo !== (trial ?? active).solo ||
+      next.listen.id !== before.id ||
+      next.listen.band !== before.band ||
+      next.listen.index !== before.index ||
+      before.cycle
     )
       return false
 
@@ -123,10 +129,10 @@ function playback(port, { update, error }) {
     return true
   }
 
-  function audition(p, { whole = false, monitor = '', solo = '' } = {}) {
+  function audition(p, { whole = false, monitor, band, index, solo = '' } = {}) {
     if (!active || (!trial && !p)) return
     flush()
-    const next = p && { patch: p, whole, monitor, solo }
+    const next = p && { patch: p, whole, listen: listenTo(monitor, band, index), solo }
     const adjusted = deliver && compare(next)
     trial = next
     if (deliver && !adjusted) publishTrial()
@@ -144,7 +150,7 @@ function playback(port, { update, error }) {
       solo: p ? trial.solo : active.solo,
       revision: ++rev
     })
-    post(p ? { type: 'listen', id: trial.monitor, band: '' } : listen)
+    post(trial?.listen ?? listen)
   }
   function program(
     p,
@@ -164,7 +170,7 @@ function playback(port, { update, error }) {
     active.p = p
     active.solo = solo
     if (restart || replace) {
-      listen = { type: 'listen', id: '', band: '' }
+      listen = listenTo()
     }
     if (!deliver) return
     if (delta) {
@@ -232,9 +238,8 @@ function playback(port, { update, error }) {
     freeze(id, down) {
       post({ type: 'freeze', id, down })
     },
-    listen(id, band = '', index = 0, cycle) {
-      listen = { type: 'listen', id, band, index }
-      if (cycle) listen.cycle = cycle
+    listen(id, band, index, cycle) {
+      listen = listenTo(id, band, index, cycle)
       post(listen)
     },
     stop() {

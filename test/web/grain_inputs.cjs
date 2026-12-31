@@ -1,7 +1,8 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { math, renderNote } = require('./setup.cjs')
+const { engine, math, renderNote } = require('./setup.cjs')
+const { playback } = require('../../src/host/playback.js')
 const { host } = require('./support/host.cjs')
 const { hitLaunch, grainRead, isImpactSource } = require('../../src/knf/patch/catalog.js')
 const { available } = require('../../src/editor/model/assignment.js')
@@ -228,11 +229,13 @@ test('A bounced selection keeps the receiving sample in the headphones', () => {
   const drawing = [contact.make(), contact.make([], 47)]
   const trial = contactEdit(s, s.byId.get(input.id), 'Add hit', drawing, [1]).hear()
   assert.equal(trial.monitor, take.id)
-  assert.deepEqual(trial.parts[0].sources[1].contacts, [drawing[1]])
+  assert.equal(trial.band, 'contact')
+  assert.deepEqual(trial.index, [1])
+  assert.deepEqual(trial.parts[0].sources[1].contacts, drawing)
   assert.deepEqual(s.p, p)
 })
 
-test('A selected contact keeps its original place in the rhythm during preview', () => {
+test('A selected contact keeps its original place in the rhythm during preview', async () => {
   const p = build('Skip')
   const part = addPart(p, 'contact', 'Hand')
   const hand = part.sources[0]
@@ -250,13 +253,21 @@ test('A selected contact keeps its original place in the rhythm during preview',
   const pattern = contact.played(taps, player, 48)
   assert.deepEqual([...pattern], [2, 3])
   const hear = (i) => contactEdit(s, s.byId.get(hand.id), 'Try bounce', taps, [i]).hear()
+  const synth = engine(48000)
+  const audio = playback({ started: true }, {})
+  audio.attach(synth.message)
+  audio.program(s.p, '', { restart: true })
+  audio.listen(player.id, 'contact', [3])
   for (const i of [0, 2]) {
-    const [input, reader] = hear(i).parts[0].sources
-    assert.equal(input.contacts[0].level, pattern.has(i) ? taps[i].level : 0)
-    assert.equal(reader.first, 1)
-    assert.equal(reader.every, 1)
-    assert.equal(contact.atStrike(taps, [i], player, 48)[0].level, input.contacts[0].level)
+    const trial = hear(i)
+    audio.audition(trial.patch, trial)
+    await audio.hit({ key: 60, v: 110, id: 'hit' + i })
+    const samples = new Float32Array(6144)
+    synth.render(samples, new Float32Array(samples.length))
+    assert.equal(samples.some(Boolean), pattern.has(i))
+    assert.equal(!!contact.atStrike(taps, [i], player, 48)[0].level, pattern.has(i))
   }
+  audio.audition(null)
   assert.deepEqual(s.p, p)
 })
 

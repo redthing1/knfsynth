@@ -119,7 +119,6 @@ function spacingAt(hits, start, x) {
 
 export const contact = {
   atStrike,
-  excerpt,
   played,
   make,
   add,

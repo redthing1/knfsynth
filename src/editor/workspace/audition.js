@@ -51,8 +51,8 @@ export function auditionVoice(audio) {
     if (note) audio.off('audition', true)
     note = false
   }
-  function update({ patch, monitor, solo, duration }) {
-    audio.audition(patch, { monitor, solo, whole: !!duration })
+  function update({ patch, monitor, band, index, solo, duration }) {
+    audio.audition(patch, { monitor, band, index, solo, whole: !!duration })
   }
   function play(candidate, shiftKey) {
     const { patch, pad, parts, scope, duration } = candidate
