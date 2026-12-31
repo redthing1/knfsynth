@@ -133,7 +133,7 @@ double sample_source::grain_player::render(
   const double density = cloud ? m.density() : 0;
   const double home = m.seek() * .01 * (region.span - 1);
   const auto head = [&] { return region.wrap(home + play.position); };
-  const auto start = [&](double phase, float strength = 1, unsigned contact = 0) {
+  const auto start = [&](double phase, const trigger_event* hit = nullptr) {
     if (count >= capacity) {
       return;
     }
@@ -141,9 +141,14 @@ double sample_source::grain_player::render(
     g.phase = phase;
     g.increment = 1 / frames;
     g.gain = 2 / std::max(2., density);
-    g.strength = strength;
-    g.contact = contact;
-    struck |= contact;
+    g.strength = hit ? hit->strength : 1;
+    g.contact = hit ? 1u << hit->row : 0;
+    struck |= g.contact;
+    // Latch the interval for this grain only. Later hits can overlap
+    // without moving its pitch, while a live bend still moves the chord.
+    g.ratio = hit && m.pitch_source() && hit->hz > 0 && slice.hz > 0
+                  ? std::pow(hit->hz / slice.hz, m.track() * .01)
+                  : 1;
     g.pan = random.next();
     // Symmetric windows at integer overlap can reconstruct the dry cut.
     const double peak = cloud ? .5 : grain::peak(m.size(), m.skew());
@@ -151,7 +156,7 @@ double sample_source::grain_player::render(
     g.fall = .5 / (1 - peak);
     // A pulse picks the sound under the pointer now. A cloud aims at
     // where the moving scan head will be when the window peaks.
-    const double lead = (peak - phase) * frames * ((cloud ? scan : 0) - region.step);
+    const double lead = (peak - phase) * frames * ((cloud ? scan : 0) - region.step * g.ratio);
     g.position = head() + lead + random.next() * spray;
   };
   const bool fresh = std::abs(slice.age_ms - play.expected) > .1;
@@ -194,7 +199,7 @@ double sample_source::grain_player::render(
       const auto& event = events.front();
       if (plays_hit(event.number, first, every)) {
         peaks.observe(event.strength, count < capacity);
-        start(0, event.strength, 1u << event.row);
+        start(0, &event);
       }
       events = events.subspan(1);
     }
@@ -218,7 +223,7 @@ double sample_source::grain_player::render(
         selected += value;
         selected_side += g.pan * value;
       }
-      g.position += region.step;
+      g.position += region.step * g.ratio;
       g.phase += g.increment;
       if (g.phase >= 1) {
         g = grains[--count];

@@ -95,7 +95,7 @@ struct field_source {
 struct sample_source {
   struct grain {
     double phase{}, increment{}, position{}, gain{}, pan{}, cursor{};
-    double rise{}, fall{};
+    double rise{}, fall{}, ratio{1};
     float strength{};
     unsigned contact{};
 

@@ -228,7 +228,7 @@ void contact_source::render_tap(
   if (state.pending) {
     state.pending = false;
     if (out.events) {
-      out.events->add(first, row, std::abs(shape.level));
+      out.events->add(first, row, std::abs(shape.level), shape.pitch);
     }
   }
   const unsigned stop = sample_at(shape.rise + shape.decay - start);

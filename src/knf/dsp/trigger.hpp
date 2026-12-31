@@ -13,6 +13,7 @@ struct trigger_event {
   std::uint16_t frame, row;
   float strength;
   unsigned number{1};
+  float hz{};
 };
 
 inline bool plays_hit(unsigned number, unsigned first, unsigned every) noexcept {
@@ -46,7 +47,7 @@ public:
     }
   }
 
-  void add(unsigned frame, unsigned row, double strength) noexcept {
+  void add(unsigned frame, unsigned row, double strength, double hz = 0) noexcept {
     if (strength <= 0 || row >= limits::contacts || count == events.size()) {
       return;
     }
@@ -55,7 +56,7 @@ public:
       events[slot] = events[slot - 1];
       --slot;
     }
-    events[slot] = {std::uint16_t(frame), std::uint16_t(row), float(strength)};
+    events[slot] = {std::uint16_t(frame), std::uint16_t(row), float(strength), 1, float(hz)};
   }
 
   std::span<const trigger_event> read() const noexcept {

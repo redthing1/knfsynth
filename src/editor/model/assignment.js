@@ -86,7 +86,8 @@ export function requires(s, m, key) {
     if (key === 'density' && gate) return 'Cloud'
     if (key === 'skew' && !gate) return 'At strike, Trigger or Hits'
     if (key === 'speed' && gate === 2) return 'Cloud, Trigger or Hits'
-    if ((key === 'first' || key === 'every') && gate !== hitLaunch) return 'Hits'
+    if (['first', 'every', 'pitchSource'].includes(key) && gate !== hitLaunch) return 'Hits'
+    if (key === 'pitchSource' && s.byId.get(m.triggerFrom)?.kind !== 'contact') return 'Contact'
     if (['trigger', 'gap', 'threshold'].includes(key) && gate !== 1) return 'Trigger'
     if (key === 'fade' && clock === orbitRead) return 'Playback'
   }

@@ -82,6 +82,35 @@ test('Grains count the hits in time order, including those before the player ent
   assert.ok(late.subarray(2400, 2880).some(Boolean))
 })
 
+test('Overlapping grains keep the pitch of each hit and meet the same point in the recording', () => {
+  const p = build('Rungs')
+  const contacts = [880, 440].map((hz, i) => ({ ...contact.make([], i * 18), hz }))
+  const part = addPart(p, 'contact', 'Keys', '', { level: 0, contacts })
+  const settings = {
+    triggerFrom: part.sources[0].id,
+    clock: grainRead,
+    gate: hitLaunch,
+    root: 69,
+    spray: 0,
+    skew: 50,
+    size: 32,
+    seek: 11
+  }
+  const take = addSource(p, part, 'take', settings)
+  const hear = () => renderNote(p, { keys: [69], frames: 3072 })
+  const unison = hear()
+  take.pitchSource = 1
+  const chord = hear()
+  assert.notDeepEqual(chord, unison)
+  take.track = 0
+  assert.deepEqual(hear(), unison)
+
+  // Two separate players, tuned an octave apart, should sound identical.
+  Object.assign(take, { pitchSource: 0, track: 100, pitch: 12, every: 2 })
+  addSource(p, part, 'take', { ...settings, first: 2, every: 2 })
+  assert.ok(hear().every((x, i) => Math.abs(x - chord[i]) < 1e-7))
+})
+
 test('Two interleaved players preserve a scattered Dust performance exactly', () => {
   const p = build('Handoff')
   const part = addPart(p, 'dust', 'Stream', '', { level: 0, rate: 18, scatter: 88 })
@@ -97,6 +126,9 @@ test('Two interleaved players preserve a scattered Dust performance exactly', ()
   const player = addSource(p, part, 'take', settings)
   const hear = () => renderNote(p, { keys: [60], frames: 24000 })
   const all = hear()
+  player.pitchSource = 1
+  assert.ok(!available(new Session(p), player, 'pitchSource'))
+  assert.deepEqual(hear(), all)
   player.every = 2
   assert.notDeepEqual(hear(), all)
   addSource(p, part, 'take', { ...settings, first: 2, every: 2 })
@@ -194,12 +226,14 @@ test('A stroke chooses its own launch mode while sharing the Contact link', () =
   assert.equal(s.val(take, 'clock'), grainRead)
   assert.equal(s.val(take, 'gate'), hitLaunch)
   assert.ok(available(s, take, 'speed') && available(s, take, 'skew'))
+  assert.ok(available(s, take, 'pitchSource'))
   assert.ok(!available(s, take, 'trigger') && !available(s, take, 'density'))
   assert.equal(read(s.p, take, 'clock', pad.id + 'A'), 0)
   assert.ok(s.reflect(take.id, 'gate', 1))
   assert.equal(s.val(take, 'gate'), hitLaunch)
   const connected = copy(s.p)
   s.update(take, 'gate', 2)
+  assert.ok(!available(s, take, 'pitchSource'))
   assert.deepEqual(changes(connected, s.p), [
     { id: take.id, key: 'gate', value: 2, scope: pad.id + 'B' }
   ])
