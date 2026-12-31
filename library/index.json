@@ -30,6 +30,7 @@
     "undertow": { "category": "Bass", "style": "Reed bass", "first": 24 },
     "updraft": { "category": "Bass", "style": "Vowel bass", "first": 36 },
     "rosin": { "category": "Leads", "style": "Bowed string", "first": 36, "dock": "Motion", "hold": 1270 },
+    "kite": { "category": "Leads", "style": "Reed lead", "first": 48, "dock": "Strip", "hold": 1280 },
     "slalom": { "category": "Leads", "style": "Gliding lead", "first": 48, "dock": "Strip", "hold": 1280 },
     "curl": { "category": "Leads", "style": "Acid line", "first": 36, "dock": "Strip", "zoom": 750, "hold": 894 },
     "arcLamp": {
