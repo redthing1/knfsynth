@@ -1,5 +1,7 @@
 #pragma once
 
+#include "knf/patch/catalog.hpp"
+
 namespace knf::dsp {
 
 // the map is attached to the modes, even if the player retunes individual rings.
@@ -9,7 +11,7 @@ double contact_weight(surface, unsigned mode, double position, double width) noe
 
 struct modal_strike {
   double position{}, width{};
-  bool mapped{};
+  strike_map map{};
 
   double drive(surface, unsigned mode) const noexcept;
   bool operator==(const modal_strike&) const = default;

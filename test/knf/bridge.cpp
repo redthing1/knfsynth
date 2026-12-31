@@ -151,6 +151,34 @@ void move_mallet(double rate) {
   CHECK(second.b[2] < second.b[0] * .2);
 }
 
+void strike_bars(double rate) {
+  pair rig;
+  rig.m[param::strike_map] = unsigned(strike_map::bars);
+  rig.m[param::coupling] = 0;
+  mode_shape shape;
+  shape.levels.fill(1);
+  rig.drawing = make_drawing(shape);
+
+  resonator_state played;
+  rig.m[param::position] = 5;
+  std::array<float, 1> pulse{.05f};
+  played.run({rig.m, rig.drawing}, 60, rate, pulse);
+  auto fixed = played;
+  std::array<float, 128> moved{}, still{};
+  fixed.run({rig.m, rig.drawing}, 60, rate, still);
+  rig.m[param::position] = 55;
+  played.run({rig.m, rig.drawing}, 60, rate, moved);
+  CHECK(moved == still);
+
+  pulse[0] = .05f;
+  played.run({rig.m, rig.drawing}, 60, rate, pulse);
+  modal_energy ringing;
+  played.measure(ringing);
+  for (unsigned i = 0; i < limits::modes; ++i) {
+    CHECK((ringing.a[i] > 0) == (i == 0 || i == 4));
+  }
+}
+
 void touch_after_attack(double rate) {
   pair rig;
   rig.m[param::coupling] = 0;
@@ -324,6 +352,7 @@ void check_bridge() {
   for (double rate : {8000., 44100., 48000., 96000., 192000., 384000.}) {
     matched_modes(rate);
     move_mallet(rate);
+    strike_bars(rate);
     touch_after_attack(rate);
     air_pickup(rate);
   }

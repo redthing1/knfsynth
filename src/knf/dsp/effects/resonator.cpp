@@ -61,7 +61,7 @@ struct pickups {
 } // namespace
 
 modal_strike strike_for(const control_values& m) noexcept {
-  return {m.position(), m.mallet() * .01, m.strike_map() != 0};
+  return {m.position(), m.mallet() * .01, strike_map(unsigned(m.strike_map()))};
 }
 
 double resonance::duration() const noexcept {

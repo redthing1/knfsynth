@@ -8,6 +8,7 @@ import {
   colors,
   optionalPorts,
   contourModes,
+  strikeMaps,
   splitInputs,
   referenceBpm,
   echoLimit,
@@ -150,6 +151,7 @@ enum class module_kind : std::uint8_t { ${kinds.join(', ')}, count };
 
 enum class operation : unsigned { ${Object.keys(operations).join(', ')} };
 enum class contour_mode : unsigned { ${Object.keys(contourModes).join(', ')} };
+enum class strike_map : unsigned { ${Object.keys(strikeMaps).join(', ')} };
 enum class repeat_start : unsigned { ${Object.keys(repeatStarts).join(', ')} };
 enum class table_mode : unsigned { ${Object.keys(tableModes).join(', ')} };
 enum class split_mode : unsigned { ${splitInputs.map((mode) => mode.id).join(', ')} };

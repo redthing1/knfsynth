@@ -2,7 +2,7 @@
 
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { limits } = require('../../src/knf/patch/catalog.js')
+const { limits, strikeMaps } = require('../../src/knf/patch/catalog.js')
 const { math, engine } = require('./setup.cjs')
 const { build, create } = require('../../src/editor/model/create.js')
 const { addPart, insert } = require('../../src/editor/model/compose.js')
@@ -85,6 +85,31 @@ test('a point strike and a fingertip find the same nodes on every surface', () =
   assert.ok(string[2].strike < 0 && string[2].strike > -0.2)
   assert.equal(string[2].strike, math.strikeProfile(m, 2, 241, true)[120])
   assert.ok(math.resonances(m)[1].strike > 0.7)
+})
+
+test('Bars divides one strike across the modes under the mallet, including the edges', () => {
+  const shell = create('body', 'n1', 'Bars', {
+    strikeMap: Object.keys(strikeMaps).indexOf('bars'),
+    partner: 4
+  })
+  const energy = (position, mallet) =>
+    math.resonances({ ...shell, position, mallet }).map((r) => r.strike ** 2)
+  for (let i = 0; i < limits.modes; i++) {
+    const position = (100 * (i + 0.5)) / limits.modes
+    const row = energy(position, 0)
+    assert.equal(row[i], 1)
+    assert.equal(row.filter(Boolean).length, 1)
+  }
+  for (const width of [0, 0.5, 30, 70, 100]) {
+    for (const pos of [0, 8, 11.85, 12.5, 50, 72, 100]) {
+      assert.ok(Math.abs(energy(pos, width).reduce((a, b) => a + b) - 1) < 1e-12)
+    }
+  }
+  const profile = math.strikeProfile(shell, 3, 241, true)
+  assert.equal(profile[60], 0)
+  assert.equal(profile[105], 1)
+  assert.equal(profile[120] ** 2, energy(50, 0)[4])
+  assert.ok(energy(50, 100).every((v) => Math.abs(v - 1 / limits.modes) < 1e-12))
 })
 
 test('the strike, the hand on A and the felt on B have independent effects', () => {

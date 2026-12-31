@@ -353,8 +353,9 @@ const wireControls = {
 const wireStretch = { ...range('Stiffness'), hint: 'Stretch upper modes' }
 
 const geometries = ['String', 'Plate', 'Drum', 'Bell']
+export const strikeMaps = { harmonic: 'Harmonic', surface: 'Surface', bars: 'Bars' }
 const strikeControls = {
-  strikeMap: choice('Strike map', ['Harmonic', 'Surface']),
+  strikeMap: choice('Strike map', Object.values(strikeMaps)),
   mallet: { ...range('Mallet'), hint: 'Width of the strike' }
 }
 const touchControls = {

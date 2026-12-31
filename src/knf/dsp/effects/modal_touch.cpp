@@ -133,7 +133,19 @@ double contact_weight(surface shape, unsigned i, double position, double width) 
 }
 
 double modal_strike::drive(surface shape, unsigned i) const noexcept {
-  const auto [wave, k] = mapped ? at_point(shape, i, position * .01) : harmonic(i, position);
+  if (map == strike_map::bars) {
+    // Divide the strike energy by the area of the tip over each bar.
+    // Even a sharp tip crosses a narrow seam instead of switching abruptly.
+    const double center = position * .01 * limits::modes;
+    const double half = std::max(1. / 16, width * .5 * limits::modes);
+    const double first = std::max(0., center - half);
+    const double last = std::min(double(limits::modes), center + half);
+    const double overlap = std::min(last, i + 1.) - std::max(first, double(i));
+    return overlap > 0 ? std::sqrt(overlap / (last - first)) : 0;
+  }
+
+  const auto [wave, k] =
+      map == strike_map::surface ? at_point(shape, i, position * .01) : harmonic(i, position);
   if (!width) {
     return wave;
   }
