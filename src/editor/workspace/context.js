@@ -3,7 +3,14 @@ import { field, grainPlayers, hitReaders, incoming, motionSource, paths } from '
 import { playsGrains } from '../model/hit_pattern.js'
 import { harmonicRange } from '../model/harmonics.js'
 import { frameAt } from '../model/wavetable.js'
-import { readsHits, fields, hasPeakBand, peakControls, shapes } from '../../knf/patch/catalog.js'
+import {
+  clockedSteps,
+  readsHits,
+  fields,
+  hasPeakBand,
+  peakControls,
+  shapes
+} from '../../knf/patch/catalog.js'
 import { Parameter } from '../fabric/parameter.js'
 import { basePitch } from '../model/notes.js'
 import { axes } from '../model/resonator.js'
@@ -202,7 +209,7 @@ export function stepLinks(m, path) {
   const links = paths(session.p, m.id).filter((l) => l.from === m.id)
   const selected = view.stepUnits.get(m.id) ?? links.find((l) => path?.has(l.id))?.id
   const link =
-    selected === undefined && (links.length === 1 || readsHits(m))
+    selected === undefined && (links.length === 1 || clockedSteps(m))
       ? links[0]
       : links.find((l) => l.id === selected)
   return { links, link }

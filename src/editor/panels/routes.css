@@ -535,7 +535,7 @@
   height: 122px;
   padding-top: 2px;
 }
-.route-item .step-editor:has(.hit-clock:not([hidden])) {
+.route-item .step-editor:has(.trigger-fields:not([hidden])) {
   height: 152px;
 }
 .knf .mod-mark[aria-expanded='true'] {

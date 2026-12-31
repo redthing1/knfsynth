@@ -1,4 +1,4 @@
-import { stepCells, variationModes } from '../../knf/patch/catalog.js'
+import { stepCells, triggerPort, variationModes } from '../../knf/patch/catalog.js'
 import { compareChoice } from '../fabric/choice_hold.js'
 import { number as readout } from '../fabric/controls.js'
 import { cmd, div, span } from '../fabric/elements.js'
@@ -11,6 +11,7 @@ import { stepParameter, stepScale } from '../model/step_scale.js'
 import { columnAt } from '../model/stroke.js'
 import { editMarks, markName } from '../modules/contact/steps.js'
 import { hitInput } from '../modules/hit_input.js'
+import { triggerFields } from '../modules/trigger.js'
 import { audition } from '../workspace/audition.js'
 import { contactSelection, editor, param } from '../workspace/context.js'
 import { activePlot, live, trackScan } from '../workspace/live.js'
@@ -198,5 +199,7 @@ export function stepRow(m, link, options = {}) {
       for (const [i, v] of changes) fields[i].parameter.set(scale && !fine ? scale.snap(v) : v)
     }
   )
-  return div('step-editor', lane, idle, m.kind === 'steps' && hitInput(m), tools)
+  const clocked = m.kind === 'steps'
+  const edge = clocked && live(triggerFields(m), (n) => (n.hidden = !triggerPort(m)))
+  return div('step-editor', lane, idle, clocked && hitInput(m), edge, tools)
 }
