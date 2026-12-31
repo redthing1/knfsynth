@@ -1,10 +1,12 @@
 import { math } from '../../../host/wasm/module.js'
 import { menu } from '../../fabric/controls.js'
 import { cmd, mark, span } from '../../fabric/elements.js'
-import { ms } from '../../fabric/parameter.js'
+import { fmt, ms } from '../../fabric/parameter.js'
 import { symbol } from '../../fabric/symbols.js'
 import { contact } from '../../model/contact.js'
-import { contactOwner, get, val } from '../../workspace/context.js'
+import { directStrike, projectStrike } from '../../model/contact_edit.js'
+import { positions } from '../../model/contact_surface.js'
+import { contactOwner, get } from '../../workspace/context.js'
 import {
   index,
   listenContacts,
@@ -12,6 +14,7 @@ import {
   contactShapes,
   performance,
   points,
+  raking,
   select,
   selected
 } from './state.js'
@@ -21,19 +24,22 @@ import {
 export function strikeScope(plot, wire) {
   const source = get(wire.from)
   const hand = contactOwner(source)
-  // A moving hand determines Rake timing.
-  if (!hand || val(hand, 'clock')) return
+  if (!hand) return
 
   const label = span('tap-name')
   let latest, player
-  function choices() {
+  function hints() {
+    if (raking(hand)) return positions(points(hand)).map((x) => fmt(x) + '%')
     const settings = performance(hand, latest)
     const hits = contactShapes(hand, settings)
     const played = player && contact.played(hits, player, settings.rate / 1000)
+    return hits.map(({ at }, i) => (played && !played.has(i) ? 'Skipped · ' + ms(at) : ms(at)))
+  }
+  function choices() {
     const group = selected(hand)
-    const list = hits.map(({ at }, i) => ({
+    const list = hints().map((hint, i) => ({
       ...cmd(name(hand, i), () => select(hand, i)),
-      hint: played && !played.has(i) ? 'Skipped · ' + ms(at) : ms(at),
+      hint,
       current: group.length === 1 && group[0] === i
     }))
     if (list.length > 1)
@@ -57,18 +63,27 @@ export function strikeScope(plot, wire) {
     latest = info
     player = source === hand ? null : frame.inputs.find((m) => m.id === source.id)
     const indices = selected(hand)
-    const clock = [input.spacing, input.stretch, frame.duration, frame.rate]
+    const clock = [input.clock, input.spacing, input.stretch, frame.duration, frame.rate]
     if (edited || group !== indices || clock.some((x, i) => x !== timing?.[i])) {
       group = indices
       timing = clock
-      const { time } = math.contact(input, input.contacts[0], frame.key, frame.duration, frame.rate)
-      drawing = contact.atStrike(input.contacts, indices, (time * frame.rate) / 1000)
+      if (input.clock) drawing = directStrike(input.contacts, indices, true)
+      else {
+        const { time } = math.contact(
+          input,
+          input.contacts[0],
+          frame.key,
+          frame.duration,
+          frame.rate
+        )
+        drawing = { hand: contact.atStrike(input.contacts, indices, (time * frame.rate) / 1000) }
+      }
       const text = group.length === 1 ? name(hand) : group.length + ' hits'
       if (label.textContent !== text) label.textContent = text
       button.setAttribute('aria-label', 'Show attack · ' + text)
       button.hidden = input.contacts.length < 2
     }
-    Object.assign(input, drawing)
+    projectStrike(frame.inputs, input, player, drawing)
   }
   return { button, project }
 }

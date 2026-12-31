@@ -13,37 +13,47 @@ function contactTrial(s, m, before, indices, apply) {
   return trial
 }
 
-export function strikeContacts(s, m, receiver, indices, playing = false) {
-  if (playing) return contactTrial(s, m, receiver, indices, () => {})
-
-  // Strike the selection directly, even when the hand is at rest. Ridges
-  // sound together. Timed taps keep the gaps from the first attack.
-  const rows = s.val(m, 'contacts')
+// A direct tap sounds even at rest. Ridges start together, timed taps
+// keep their gaps. Row identities survive for the grain lights and noise.
+export function directStrike(rows, indices, rake) {
   const { contacts } = contact.atStrike(rows, indices)
-  const rake = s.val(m, 'clock')
-  // Keep row identities for the grain lights and seeded noise.
   const drawing = rows.map((row) => ({ ...row, level: 0 }))
   indices.forEach((row, i) => {
     if (rake) contacts[i].at = 0
     drawing[row] = contacts[i]
   })
+  return { hand: { contacts: drawing, clock: 0 }, player: { first: 1, every: 1 } }
+}
+
+// A stationary hand produces no crossing. Sound only the inspected player,
+// so a second material on the return stroke stays out of the comparison.
+export function projectStrike(inputs, hand, player, drawing) {
+  Object.assign(hand, drawing.hand)
+  if (!drawing.player) return
+  hand.seek = 0
+  if (player) Object.assign(player, drawing.player)
+  for (const node of inputs)
+    if (node !== player && node.triggerFrom === hand.id) node.triggerFrom = undefined
+}
+
+export function strikeContacts(s, m, receiver, indices, playing = false) {
+  if (playing) return contactTrial(s, m, receiver, indices, () => {})
+
+  const hit = directStrike(s.val(m, 'contacts'), indices, s.val(m, 'clock'))
   function strike(p, part) {
     const hand = lookup(p, m.id)
     const player = lookup(p, receiver.id)
     const scopes = part.pad && !s.local ? [part.pad + 'A', part.pad + 'B'] : [s.local]
     for (const scope of scopes) {
-      write(p, hand, 'contacts', drawing, scope)
-      write(p, hand, 'clock', 0, scope)
-      if (player !== hand) {
-        write(p, player, 'first', 1, scope)
-        write(p, player, 'every', 1, scope)
-      }
+      for (const [key, value] of Object.entries(hit.hand)) write(p, hand, key, value, scope)
+      if (player !== hand)
+        for (const [key, value] of Object.entries(hit.player)) write(p, player, key, value, scope)
     }
   }
-  const hit = contactTrial(s, m, receiver, null, strike)
+  const trial = contactTrial(s, m, receiver, null, strike)
   // Contact pitch is defined at middle C. A Drum pad owns its own key.
-  if (!hit.pad) hit.key = 60
-  return hit
+  if (!trial.pad) trial.key = 60
+  return trial
 }
 
 export function contactEdit(s, m, title, drawing, selection) {

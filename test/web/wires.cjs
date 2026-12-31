@@ -6,6 +6,7 @@ const { engine, math, renderNote } = require('./setup.cjs')
 const { audioLinks, fields, grainRead, hitLaunch } = require('../../src/knf/patch/catalog.js')
 const { build } = require('../../src/editor/model/create.js')
 const { contact } = require('../../src/editor/model/contact.js')
+const { directStrike, projectStrike } = require('../../src/editor/model/contact_edit.js')
 const {
   addMod,
   addPad,
@@ -197,6 +198,50 @@ test('Two alternating PM inputs keep their turns in a single strike or a group',
   assert.notDeepEqual(scope([3]), scope([3], b))
   assert.deepEqual(scope([0, 1]), scope([0, 1], b))
   assert.notDeepEqual(scope([0, 1]), scope([0, 1], a))
+})
+
+test('a Rake tap shows the selected PM driver without firing its return player', () => {
+  const p = build('Ridges')
+  const part = addPart(p, 'osc', 'Bell')
+  const [tone] = part.sources
+  const contacts = [0, 63].map((at, i) => ({ ...contact.make([], at), level: i ? 35 : 94 }))
+  const hand = addSource(p, part, 'contact', { clock: 1, contacts, seek: 43 })
+  const clip = Float32Array.from({ length: 2400 }, (_, i) => 0.82 * Math.sin(0.27 * i))
+  const id = media.fromSamples(clip, 48000, 'Rub')
+  for (const direction of [1, 2]) {
+    const driver = addSource(p, part, 'take', {
+      triggerFrom: hand.id,
+      clock: grainRead,
+      gate: hitLaunch,
+      asset: { id },
+      direction,
+      first: 3,
+      every: 4,
+      size: 15,
+      skew: 2,
+      spray: 0,
+      spread: 0
+    })
+    addWire(p, part, driver, tone, { depth: 16 * direction })
+  }
+  const original = copy(p)
+  const [a, b] = part.wires
+  function wave(source, row, skip) {
+    const inputs = oscillatorInputs(part, tone).inputs.map((m) => ({
+      ...m,
+      ...(m.kind === 'take' ? { recording: media.frames.get(id) } : {}),
+      on: m === skip ? 0 : m.on
+    }))
+    const find = (id) => inputs.find((m) => m.id === id)
+    projectStrike(inputs, find(hand.id), find(source.from), directStrike(contacts, [row], true))
+    return math.waveform({ tone, inputs, key: 60, rate: 48000, periods: 4 }).samples.slice()
+  }
+  assert.deepEqual(wave(a, 0), wave(a, 0, b))
+  assert.notDeepEqual(wave(a, 0), wave(a, 0, a))
+  assert.deepEqual(wave(b, 0), wave(b, 0, a))
+  assert.notDeepEqual(wave(b, 0), wave(b, 0, b))
+  assert.notDeepEqual(wave(a, 0), wave(a, 1))
+  assert.deepEqual(p, original)
 })
 
 test('exchanging an oscillator parks its outlet until an explicit connection', () => {
