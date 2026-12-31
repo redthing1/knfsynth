@@ -190,6 +190,8 @@ function cap(m, big, pages, homePath, compareType) {
     n.append(choice(m, 'type', { arrows: false, inspect: inspectSettings(m, 'type', compareType) }))
   if (hasWetTrim(m)) n.append(matchButton(m))
   if (isFilter(m)) n.append(spectrumButton(m))
+  if (synths.includes(m.kind))
+    n.append(toggle(m, 'invert', { style: 'icon polarity', icon: 'polarity' }))
   if (!chain.isMixer(m)) n.append(tap(m))
   if (!editor.view.together && (editor.layout === 'Rack' || editor.layout === 'Ranges')) {
     const more = short(

@@ -2,6 +2,9 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { play, difference } = require('./support/stereo.cjs')
+const { host } = require('./support/host.cjs')
+const { oscillators } = require('../../src/knf/patch/catalog.js')
+const { addWire } = require('../../src/editor/model/oscillators.js')
 const { groups } = require('../../src/editor/model/groups.js')
 const { chain } = require('../../src/editor/model/chain.js')
 const { build } = require('../../src/editor/model/create.js')
@@ -36,6 +39,49 @@ function bass() {
 }
 
 const render = (p, node, outlet) => play(p, node, outlet)(3600)
+test('polarity flips the stereo output and leaves a modulation input alone', () => {
+  for (const kind of oscillators) {
+    const p = build('Phase')
+    const part = addPart(p, kind, 'Stack', '', { level: 33, pan: 17, unison: 3 })
+    const [source] = part.sources
+    const a = render(p)
+    source.invert = 1
+    const b = render(p)
+    for (const key of ['samples', 'right']) {
+      assert.ok(Math.max(...a[key]) > 0.001, kind)
+      assert.equal(difference(a[key], b[key].map((x) => -x)), 0, kind)
+    }
+  }
+
+  const { p, b, low, upper } = bass()
+  upper.level = 0
+  addWire(p, b, upper, low, { link: 1, depth: 45 })
+  const before = render(p)
+  upper.invert = 1
+  assert.deepEqual(render(p).samples, before.samples)
+  b.wires[0].on = 0
+  assert.ok(difference(render(p).samples, before.samples) > 0.001)
+})
+
+test('switching back from negative gain crosses zero on a held note', () => {
+  const { p, low, upper } = bass()
+  low.invert = 1
+  upper.on = 0
+  const stable = host(p)
+  const flip = host(p)
+  for (const player of [stable, flip]) {
+    player.on()
+    player.render(6144)
+  }
+  flip.change(low, 'invert', 0)
+  const [a] = stable.render(256)
+  const [b] = flip.render(256)
+  assert.equal(a[0], b[0])
+  assert.ok(Math.abs(a[32]) > 1e-5)
+  assert.equal(b[32], 0)
+  assert.equal(difference(a.slice(64), b.slice(64).map((x) => -x)), 0)
+})
+
 test('a filtered stack and its dry sibling line up through a delayed amp', () => {
   const { p, b, low, upper } = bass()
   const dry = render(p)

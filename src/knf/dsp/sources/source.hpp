@@ -216,9 +216,10 @@ class source_voices {
   };
 
   struct output_state {
-    double level{-1}, cursor{-1}, heard_band{-1};
+    double level{}, cursor{-1}, heard_band{-1};
     double left{1}, right{1}, width{1};
     hit_counts strikes{};
+    bool mixed{};
   };
 
   struct table_edit {

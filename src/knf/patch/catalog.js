@@ -1654,6 +1654,7 @@ for (const { name, level, lean } of stackVoices) {
 const ladderKinds = Object.keys(defs).filter((kind) => defs[kind].poles === ladderPorts.poles)
 const bassFocus = { ...range('Boost range'), hint: 'Full range to lows only' }
 for (const kind of ladderKinds) defs[kind].bassFocus = bassFocus
+for (const kind of synths) defs[kind].invert = defs.lane.invert
 
 const kinds = Object.keys(defs)
 const fields = Object.fromEntries(kinds.map((kind) => [kind, Object.keys(defs[kind])]))
@@ -1855,7 +1856,7 @@ const shapes = {
 }
 
 for (const kind of oscillators) optionalPorts[kind].push('offsetHz', ...stackFields)
-for (const kind of synths) optionalPorts[kind] = [...(optionalPorts[kind] ?? []), 'pan']
+for (const kind of synths) optionalPorts[kind] = [...(optionalPorts[kind] ?? []), 'pan', 'invert']
 const voiceEffects = [
   ...filterEngines, 'comb', 'mesh', 'body', 'string', 'snare', 'drive', 'eq', 'phaser', 'shifter'
 ]

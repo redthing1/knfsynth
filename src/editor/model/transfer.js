@@ -115,6 +115,7 @@ function restoreSources(p, bundle, part, share = false) {
 
 const independent = new Set([
   ...Object.keys(oscillator),
+  'invert',
   ...Object.keys(stackControls),
   ...stackFields,
   ...Object.keys(waveSpread),

@@ -263,8 +263,10 @@ void source_voices::mix(
   }
 
   auto& state = outputs[slot];
-  const double gain = m.level() * .01;
-  const bool fresh = state.level < 0;
+  // polarity belongs to the mix. a modulation driver keeps its own sign.
+  const double gain = m.level() * (m.invert() ? -.01 : .01);
+  const bool fresh = !state.mixed;
+  state.mixed = true;
   const auto follow = [&](double& current, double target) {
     if (fresh) {
       current = target;

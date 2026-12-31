@@ -1310,6 +1310,10 @@
   box-shadow: var(--knf-module-shadow);
 }
 
+.knf .kf-btn.icon.polarity[aria-pressed='true'] {
+  color: var(--knf-case);
+  background: var(--knf-ink);
+}
 .knf .kf-btn.icon.monitor {
   color: var(--knf-muted);
   width: 17px;
