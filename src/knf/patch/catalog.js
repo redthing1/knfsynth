@@ -375,16 +375,19 @@ export const driveHarmonics = driveWeights.map((_, i) => 'h' + (i + 1))
 
 const sampleReaders = ['Once', 'Loop', 'Bounce', 'Grains', 'Orbit']
 const strokeDirection = choice('Strokes', ['Both', 'Right', 'Left'])
+const hitCount = 16
 const hitPattern = {
-  first: number('First', 1, 1, 8, '', 7, { step: 1, hint: 'First hit to play' }),
-  every: number('Every', 1, 1, 8, '', 7, { step: 1, hint: 'Count incoming hits' }),
-  direction: strokeDirection
+  first: number('First', 1, 1, hitCount, '', hitCount - 1, { step: 1, hint: 'Start counting here' }),
+  every: number('Every', 1, 1, hitCount, '', hitCount - 1, { step: 1, hint: 'Count incoming hits' }),
+  direction: strokeDirection,
+  hitMask: number('Picked hits', 1, 0, 2 ** hitCount - 1, '', 0, { step: 1 })
 }
 const grainLaunches = ['Cloud', 'Trigger', 'At strike', 'Hits']
 export const hitLaunch = grainLaunches.indexOf('Hits')
 export const grainRead = sampleReaders.indexOf('Grains')
 export const orbitRead = sampleReaders.indexOf('Orbit')
 export const hitFields = Object.keys(hitPattern)
+export const hitSteps = hitFields.filter((key) => key !== 'direction')
 export const grainFields = [
   'size', 'speed', 'density', 'spray', 'spread', 'gate', 'skew', 'trigger', 'threshold', 'gap',
   ...hitFields, 'pitchSource'
@@ -743,7 +746,8 @@ const defs = {
     first: hitPattern.first,
     every: hitPattern.every,
     pitchSource: choice('Track pitch', ['Key', 'Hit']),
-    direction: hitPattern.direction
+    direction: hitPattern.direction,
+    hitMask: hitPattern.hitMask
   },
   soundboard: {
     on: toggle,
@@ -1642,6 +1646,7 @@ fields.route.push('amount')
 function automatable(kind, key) {
   const field = defs[kind]?.[key]
   if (!field || !(field.max > field.min)) return false
+  if (field === hitPattern.hitMask) return false
   if (['main', 'transport', 'event'].includes(kind)) return false
   if (kind === 'part') return key === 'on'
   if (kind === 'repeat') return !['channel', 'length', 'accentLength'].includes(key)
@@ -1766,7 +1771,7 @@ const limits = {
   tableMinSamples: 64,
   tableSamples: 2048,
   tableFrames: 256,
-  contacts: 16,
+  contacts: hitCount,
   unison: defs.osc.unison.max,
   modes: 8,
   modeCents: 1200,

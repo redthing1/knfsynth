@@ -1,4 +1,5 @@
 import { math } from '../../host/wasm/module.js'
+import { hitSteps } from '../../knf/patch/catalog.js'
 import { span } from '../fabric/elements.js'
 import { canvas } from '../fabric/plot.js'
 import { dustFields, dustRate, dustPeriods } from '../model/dust.js'
@@ -18,7 +19,7 @@ export function dustStrip(m, { time, take } = {}) {
   // Position is the impact number plus progress to the next hit. Keep
   // enough of the past to see the one that just sounded.
   const fields = [...dustFields]
-  if (take) fields.push([take, 'first'], [take, 'every'])
+  if (take) fields.push(...hitSteps.map((key) => [take, key]))
   const trace = plotChanges(m, fields, (model, _, position, bpm) => {
     const rate = dustRate(model, bpm)
     const periods = dustPeriods(rate)

@@ -12,6 +12,12 @@ const { changes } = require('../../src/editor/model/changes.js')
 const { exchangeChoice } = require('../../src/editor/model/choices.js')
 const { hitPairs, hitChoice } = require('../../src/editor/model/hit_choices.js')
 const {
+  alternateHits,
+  chooseHits,
+  hitGrid,
+  simplifyHits
+} = require('../../src/editor/model/hit_pattern.js')
+const {
   addPad,
   addPart,
   addSource,
@@ -80,21 +86,24 @@ test('Grains count the hits in time order, including those before the player ent
   player.direction = 2
   assert.ok(!available(new Session(p), player, 'direction'))
   assert.deepEqual(hear(), all)
-  for (const [first, every] of [
+  for (const [first, every, hitMask = 1] of [
     [1, 2],
     [2, 2],
     [3, 1],
     [2, 3],
-    [7, 8]
+    [7, 8],
+    [1, 6, 0b110010],
+    [2, 3, 0b101],
+    [1, 4, 0]
   ]) {
-    Object.assign(player, { first, every })
+    Object.assign(player, { first, every, hitMask })
     const audio = hear()
     for (let i = 0; i < 6; ++i) {
       const played = audio.subarray(i * 960, (i + 1) * 960).some(Boolean)
       assert.equal(played, math.playsHit(i + 1, player))
     }
   }
-  Object.assign(player, { first: 2, every: 2 })
+  Object.assign(player, { first: 2, every: 2, hitMask: 1 })
   const other = addSource(p, part, 'take', { ...settings, every: 2 })
   assert.deepEqual(hear(), all)
 
@@ -270,7 +279,100 @@ test('Alternating an existing subdivision only divides its own turns', () => {
     const count = Number(math.playsHit(i, one)) + Number(math.playsHit(i, two))
     assert.equal(count, Number(math.playsHit(i, take)))
   }
+  const three = hitPairs(s, one).alternate(take.asset.id).commit()
+  assert.equal(three.every, 12)
   assert.equal(hitPairs(s, one).alternate, undefined)
+})
+
+test('Picked hits count in playing order and retain a simple division where possible', () => {
+  const p = build('Echoes', 'Drum')
+  const pad = addPad(p, 'Clap', 46)
+  const contacts = [60, 0, 20, 80, 40, 100].map((at) => contact.make([], at))
+  const part = addPart(p, 'contact', '', pad.id, { contacts, level: 0 })
+  const take = addSource(p, part, 'take', {
+    clock: grainRead,
+    gate: hitLaunch,
+    triggerFrom: part.sources[0].id,
+    first: 2,
+    every: 2
+  })
+  const s = new Session(p)
+  s.select(pad.id, 'B')
+  const grid = hitGrid(take, 6)
+  assert.deepEqual(grid, { first: 1, every: 6, hitMask: 0b101010 })
+  assert.deepEqual(simplifyHits(grid), { first: 2, every: 2, hitMask: 1 })
+  grid.hitMask = 0b110010
+  const trial = chooseHits(s, s.byId.get(take.id), grid)
+  const heard = trial.hear()
+  const player = trial.commit()
+  assert.deepEqual(s.p, heard.patch)
+  assert.deepEqual([...contact.played(contacts, grid)], [2, 3, 5])
+  assert.equal(s.val(player, 'hitMask'), grid.hitMask)
+  assert.equal(s.val(player, 'every'), 6)
+  s.select(pad.id, 'A')
+  assert.equal(s.val(player, 'hitMask'), 1)
+  assert.equal(s.val(player, 'every'), 2)
+  s.undo()
+  assert.deepEqual(s.p, p)
+})
+
+test('Giving the other hits to a second sound is optional and undoes as one stroke', () => {
+  const p = build('Answers', 'Drum')
+  const pad = addPad(p, 'Clap', 46)
+  const part = addPart(p, 'dust', '', pad.id)
+  const pair = [1, 2].map((first) =>
+    addSource(p, part, 'take', {
+      clock: grainRead,
+      gate: hitLaunch,
+      triggerFrom: part.sources[0].id,
+      first,
+      every: 2
+    })
+  )
+  const s = new Session(p)
+  s.select(pad.id, 'B')
+  const [a, b] = pair.map((m) => s.byId.get(m.id))
+  const picked = { first: 1, every: 7, hitMask: 0b0110010 }
+  assert.deepEqual(chooseHits(s, a).hear().patch, p)
+  const alone = chooseHits(s, a, picked).hear().patch.local[s.local]
+  assert.equal(alone[a.id + '.hitMask'], picked.hitMask)
+  assert.equal(alone[b.id + '.hitMask'], undefined)
+  const trial = chooseHits(s, a, picked, b)
+  const heard = trial.hear()
+  trial.commit()
+  assert.deepEqual(s.p, heard.patch)
+  assert.equal(s.val(a, 'hitMask'), picked.hitMask)
+  assert.equal(s.val(b, 'hitMask'), 0b1001101)
+  assert.equal(s.val(b, 'first'), 1)
+  s.select(pad.id, 'A')
+  assert.equal(s.val(b, 'first'), 2)
+  assert.equal(s.val(b, 'hitMask'), 1)
+  s.undo()
+  assert.deepEqual(s.p, p)
+})
+
+test('Alternate an uneven selection across the loop without doubling or dropping a hit', () => {
+  for (const every of [3, 5, 8, 11, 16]) {
+    for (const hitMask of [1, 3, 7, 0b110010, 0x8001, 0x8179]) {
+      const rule = { first: 2, every, hitMask }
+      for (const count of [16, Infinity]) {
+        const turns = alternateHits(rule, count)
+        const total = Math.min(count, 80)
+        const active = Array.from({ length: total }, (_, i) => i + 1).filter((n) =>
+          math.playsHit(n, rule)
+        )
+        const perCycle = active.filter((n) => n < rule.first + every).length
+        if (active.length < 2 || (count === Infinity && every > 8 && perCycle % 2)) {
+          assert.equal(turns, undefined)
+          continue
+        }
+        for (let n = 1; n <= total; ++n) {
+          const which = active.indexOf(n) % 2
+          for (const i of [0, 1]) assert.equal(math.playsHit(n, turns[i]), i === which)
+        }
+      }
+    }
+  }
 })
 
 test('A stroke chooses its own launch mode while sharing the Contact link', () => {

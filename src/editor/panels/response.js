@@ -1,5 +1,5 @@
 import { math } from '../../host/wasm/module.js'
-import { fields, defs, holdsStrength, readsHits } from '../../knf/patch/catalog.js'
+import { fields, defs, holdsStrength, limits, readsHits } from '../../knf/patch/catalog.js'
 import { div, mark, row, span } from '../fabric/elements.js'
 import { resetGesture } from '../fabric/input.js'
 import { canvas, plotPoint, fill } from '../fabric/plot.js'
@@ -36,7 +36,7 @@ function strikes(m) {
   }
   if (hand?.kind !== 'dust') return []
   const dust = { scatter: val(hand, 'scatter'), sync: val(hand, 'sync'), seed: val(hand, 'seed') }
-  const { impacts } = math.dustImpacts(dust, 0, 16)
+  const { impacts } = math.dustImpacts(dust, 0, limits.contacts)
   let at = 0
   const rows = []
   for (let i = 0; i < impacts.length; i += 2) {

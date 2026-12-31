@@ -798,8 +798,8 @@ export function plots(api) {
     ridgePosition({ at, place = 0 }, last) {
       return api.ridge_position(at, last, place)
     },
-    playsHit(number, { first, every }) {
-      return !!api.plays_hit(number, Math.round(first), Math.round(every))
+    playsHit(number, { first, every, hitMask = 1 }) {
+      return !!api.plays_hit(number, Math.round(first), Math.round(every), hitMask)
     },
     dustImpacts(m, first, count) {
       bind()

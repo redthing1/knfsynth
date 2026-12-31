@@ -1098,8 +1098,10 @@ double ridge_position(double at, double last, double place) KNF_EXPORT(ridge_pos
   return dsp::ridge_position(at, last, place);
 }
 
-bool plays_hit(unsigned number, unsigned first, unsigned every) KNF_EXPORT(plays_hit) {
-  return dsp::plays_hit(number, first, every);
+bool plays_hit(unsigned number, unsigned first, unsigned every, unsigned mask) KNF_EXPORT(
+    plays_hit
+) {
+  return dsp::plays_hit(number, first, every, mask);
 }
 
 const double* dust_impacts(unsigned first, unsigned count) KNF_EXPORT(dust_impacts) {

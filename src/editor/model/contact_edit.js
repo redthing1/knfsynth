@@ -22,7 +22,7 @@ export function directStrike(rows, indices, rake) {
     if (rake) contacts[i].at = 0
     drawing[row] = contacts[i]
   })
-  return { hand: { contacts: drawing, clock: 0 }, player: { first: 1, every: 1 } }
+  return { hand: { contacts: drawing, clock: 0 }, player: { first: 1, every: 1, hitMask: 1 } }
 }
 
 // A stationary hand produces no crossing. Sound only the inspected player,

@@ -31,21 +31,29 @@ struct trigger_event {
   }
 };
 
-inline bool plays_hit(unsigned number, unsigned first, unsigned every) noexcept {
-  return number >= first && every && (number - first) % every == 0;
+// First locates the start of the cycle. Ordinary division uses just bit zero.
+inline bool plays_hit(
+    unsigned number, unsigned first, unsigned every, unsigned mask = 1
+) noexcept {
+  if (!number || number < first || !every || every > limits::contacts) {
+    return false;
+  }
+  return (mask >> ((number - first) % every)) & 1u;
 }
 
 struct hit_pattern {
   std::uint8_t first{}, every{}, direction{};
+  static_assert(limits::contacts <= 16);
+  std::uint16_t mask{1};
 
   hit_pattern() = default;
 
   explicit hit_pattern(const control_values& m) noexcept
       : first(std::uint8_t(m.first() + .5)), every(std::uint8_t(m.every() + .5)),
-        direction(std::uint8_t(m.direction())) {}
+        direction(std::uint8_t(m.direction())), mask(std::uint16_t(m.hit_mask())) {}
 
   bool operator()(const trigger_event& hit) const noexcept {
-    return plays_hit(hit.index(direction), first, every);
+    return plays_hit(hit.index(direction), first, every, mask);
   }
 };
 

@@ -1,10 +1,11 @@
 import { math } from '../../../host/wasm/module.js'
+import { hitSteps } from '../../../knf/patch/catalog.js'
 import { plotPoint } from '../../fabric/plot.js'
 import { contact } from '../../model/contact.js'
 import { grainOutline } from '../grain.js'
 import { grainLights } from './state.js'
 
-export const windowControls = ['size', 'skew', 'first', 'every']
+export const windowControls = ['size', 'skew', ...hitSteps]
 
 // Count hits in the engine's clock. The expanded ruler works in the
 // drawing's own milliseconds so dragging a hit always edits its Start.

@@ -12,6 +12,7 @@ import {
   readsHits
 } from '../../knf/patch/catalog.js'
 import { choice, destination } from './choices.js'
+import { hitRule, hitCount, alternateHits, writeHits } from './hit_pattern.js'
 import { addMod, addSource } from './compose.js'
 import { media } from './material.js'
 import { addWire, connected, hitSource, wiresFrom } from './oscillators.js'
@@ -100,34 +101,32 @@ export function hitPairs(s, take) {
 
   const values = (m) =>
     Object.fromEntries(Object.keys(defs[m.kind]).map((key) => [key, s.val(m, key)]))
-  const split = (name, key, value, settings) => (id) =>
-    choice(s, part, name, (p, owner) => {
-      const reader = addSource(p, owner, 'take', {
-        ...values(take),
-        name: unique(owner.sources, media.rows.get(id).name),
-        triggerFrom: hand.id,
-        asset: { id },
-        ...settings
+  const split =
+    (name, [left, right]) =>
+    (id) =>
+      choice(s, part, name, (p, owner) => {
+        const reader = addSource(p, owner, 'take', {
+          ...values(take),
+          name: unique(owner.sources, media.rows.get(id).name),
+          triggerFrom: hand.id,
+          asset: { id },
+          ...right
+        })
+        if (!reader.level && !outputs.length) reader.level = defs.take.level.initial
+        for (const w of outputs) {
+          const wire = addWire(p, owner, reader, lookup(p, w.to), values(w))
+          s.localize(wire, owner.pad, p)
+        }
+        writeHits(s, p, take, left)
+        return s.localize(reader, owner.pad, p)
       })
-      if (!reader.level && !outputs.length) reader.level = defs.take.level.initial
-      for (const w of outputs) {
-        const wire = addWire(p, owner, reader, lookup(p, w.to), values(w))
-        s.localize(wire, owner.pad, p)
-      }
-      write(p, lookup(p, take.id), key, value, s.scopeFor(take))
-      return s.localize(reader, owner.pad, p)
-    })
 
   // Subdivide only this player's turn, including an existing subdivision.
-  const first = s.val(take, 'first') + s.val(take, 'every')
-  const every = s.val(take, 'every') * 2
+  const alternating = alternateHits(hitRule(s, take), hitCount(s, hand))
   const rake = hand.kind === 'contact' && s.val(hand, 'clock')
-  const timed = hand.kind === 'contact' && !rake
-  const enough = !timed || s.val(hand, 'contacts').filter((p) => p.level).length >= first
-  if (enough && first <= defs.take.first.max && every <= defs.take.every.max)
-    pairs.alternate = split('Alternate hits', 'every', every, { first, every })
+  if (alternating) pairs.alternate = split('Alternate hits', alternating)
   if (rake && !s.val(hand, 'direction') && !s.val(take, 'direction'))
-    pairs.returning = split('Separate strokes', 'direction', 1, { direction: 2 })
+    pairs.returning = split('Separate strokes', [{ direction: 1 }, { direction: 2 }])
   return pairs
 }
 

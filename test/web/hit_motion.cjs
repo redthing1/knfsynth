@@ -319,6 +319,23 @@ test('Use just the strikes that launch the contour for depth and reuse a matchin
   assert.deepEqual(s.p, p)
 })
 
+test('A hand-picked rhythm gates both the contour and its strength, including tap sixteen', () => {
+  const { p, hand, snap } = instrument(Array.from({ length: 16 }, (_, i) => 5 * i))
+  Object.assign(snap, { first: 1, every: 16, hitMask: 0x8032 })
+  hand.contacts.forEach((tap, i) => (tap.level = 5 * (i + 1)))
+  const s = new Session(p)
+  const link = s.p.links.find((l) => l.from === snap.id)
+  const { via } = scalingChoice(s, link, hitStrength(s, link).create).commit()
+  const run = play(s.p)
+  let value = 0
+  for (let n = 1; n <= 16; ++n) {
+    const info = run(240).info()
+    if ([2, 5, 6, 16].includes(n)) value = n * 0.05
+    assert.ok(Math.abs(info.x[via] - value) < 1e-5)
+    if (n === 1) assert.equal(info.x[snap.id], 0)
+  }
+})
+
 test('Choosing either end of a hit connection previews one reversible edit', () => {
   const s = new Session(instrument([0, 100]).p)
   const { p } = s
