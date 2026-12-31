@@ -484,7 +484,11 @@ void oscillator_bank::play(
         return {rates.side_rate, double(std::max(1u, wave->last))};
       }
       if (m.kind() == module_kind::table) {
-        return {rates.side_rate, table_bands(model, rates.side_rate).highest()};
+        return {
+            .step = rates.side_rate,
+            .partials = table_bands(model, rates.side_rate).highest(),
+            .sampled = true
+        };
       }
       const formant_packet packet(m, rates.step * slice.rate, rates.side_rate);
       return {rates.side_rate, packet.top()};

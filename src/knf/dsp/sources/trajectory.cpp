@@ -13,19 +13,19 @@ namespace {
 
 constexpr auto radius = phase_projection::radius;
 constexpr auto taps = phase_projection::taps;
+constexpr double memory = .75;
+constexpr double cosine_limit = .98;
 
 struct prediction {
   double factor, lag, curvature;
   double confidence;
   bool needed;
-  double velocity, acceleration;
 };
 
 // first smooth the increments for the frequency estimate. differentiating
 // a slow pm signal twice would amplify single-precision noise right where
 // the oscillator almost stops. the audible clock still uses the raw step.
 prediction fit(phase_projection& state, double step, projection_band band) noexcept {
-  constexpr double memory = .75;
   const double previous = state.last - memory * state.prior;
   const double displacement = step + memory * state.last;
 
@@ -41,10 +41,9 @@ prediction fit(phase_projection& state, double step, projection_band band) noexc
 
   // average the two adjacent products to get the product with middle.
   // keeping them separate also lets us measure a change in depth.
-  constexpr double limit = .98;
   const double product = .5 * (cross + state.adjacent);
   const double power = state.power + 1.e-20;
-  const double cosine = std::clamp(product / power, -limit, 1.);
+  const double cosine = std::clamp(product / power, -cosine_limit, 1.);
   double error = state.total - cosine * (2 * product - cosine * state.power);
 
   // a depth sweep or a detuned pair can change level within the window.
@@ -68,7 +67,7 @@ prediction fit(phase_projection& state, double step, projection_band band) noexc
     const double square = 1 - 2 * d;
 
     // keep the same margin from nyquist as the steady fit.
-    if (fitted * fitted < limit * limit * square) {
+    if (fitted * fitted < cosine_limit * cosine_limit * square) {
       lag = square;
       factor = fitted;
       error -= d * (2 * residual - d * variance);
@@ -96,15 +95,14 @@ prediction fit(phase_projection& state, double step, projection_band band) noexc
 
   // a smooth cycle can run directly until its highest partial and
   // sidebands reach nyquist. allow a little room for a moving band.
-  double velocity = 0;
   if (needed && band.step > 0) {
     const double chord = std::sqrt(2 - 2 * cosine);
-    velocity = acceleration / std::max(chord, 1.e-12);
+    const double velocity = acceleration / std::max(chord, 1.e-12);
     const double speed = band.partials > 1 ? 1.1 * velocity : 2 * velocity;
     const double high = (band.step + speed) * band.partials + 4 * chord / signal::tau;
     needed = high > (state.fill && band.partials > 1 ? .4 : .45);
   }
-  return {factor, lag, curvature, confidence, needed, velocity, acceleration};
+  return {factor, lag, curvature, confidence, needed};
 }
 
 } // namespace
@@ -112,7 +110,9 @@ prediction fit(phase_projection& state, double step, projection_band band) noexc
 void projected_cycle::frame::trace(
     phase_projection& state, double step, projection_band band
 ) noexcept {
-  auto [factor, lag, curvature, confidence, needed, speed, change] = fit(state, step, band);
+  const double prior = state.prior;
+  auto [factor, lag, curvature, confidence, needed] = fit(state, step, band);
+  const bool starting = !state.fill;
   integrated = false;
 
   // prime a full window, then crossfade within one more radius.
@@ -128,7 +128,6 @@ void projected_cycle::frame::trace(
     return;
   }
 
-  acceleration = change;
   low = std::numeric_limits<double>::infinity();
   high = -low;
 
@@ -182,9 +181,41 @@ void projected_cycle::frame::trace(
       return;
     }
   }
-  velocity = speed ? std::max({speed, -low, high}) : 0;
+  if (band.sampled) {
+    measure(state, prior, starting);
+  }
   audio = {};
   side = {};
+}
+
+void projected_cycle::frame::measure(
+    phase_projection& state, double oldest, bool starting
+) noexcept {
+  // changing sample density is audible if the short fit chatters near
+  // a reversal. average the same recurrence over a longer window.
+  const auto last = state.last;
+  const auto prior = state.prior;
+  auto& sweep = state.sweep;
+  if (starting) {
+    sweep = {};
+  } else {
+    constexpr double keep = 63. / 64;
+    const double middle = .5 * (oldest + last);
+    sweep.power = keep * sweep.power + prior * prior;
+    sweep.curvature = keep * sweep.curvature + prior * (prior - middle);
+  }
+
+  // d = 1 - cos(w). undo the one-pole's power gain after differencing,
+  // so a quiet, slow turn doesn't amplify rounding in the phase offsets.
+  const double d =
+      std::clamp(sweep.curvature / (sweep.power + 1.e-20), 1.e-12, 1. + cosine_limit);
+  const double sum = last + prior;
+  const double change = last - prior;
+  const double power = change * change + d / (2 - d) * sum * sum;
+  const double inverse = (1 - memory) * (1 - memory) + 2 * memory * d;
+  const double square = power * inverse;
+  acceleration = std::sqrt(square);
+  velocity = std::max({std::sqrt(square / (2 * d)), -low, high});
 }
 
 projected_cycle::frame::weights projected_cycle::frame::sampling(
@@ -199,19 +230,21 @@ projected_cycle::frame::weights projected_cycle::frame::sampling(
   const double carrier = std::max(std::abs(rate), std::abs(rate + slip));
   const double peak = (carrier + velocity) * upper;
   const double drift = .5 * radius * radius * acceleration * upper;
-  const double sweep = peak * peak + drift * drift;
+
+  // leave extra room for the sidebands of a fast driver.
+  const double sweep = peak * peak + 1.25 * drift * drift;
 
   // keep a small overlap at each change of order. a slow reversal
   // can otherwise make the frequency estimate chatter across the boundary.
   const auto transition = [sweep](double turns) {
-    return signal::unit(.5 + 32 * (sweep - turns * turns));
+    return signal::unit(.5 + 8 * (sweep - turns * turns));
   };
-  const double middle = transition(.875);
+  const double middle = transition(1.15);
   if (middle < 1) {
     return {.narrow = 1 - middle, .wide = middle};
   }
 
-  const double outer = transition(1.375);
+  const double outer = transition(1.5);
   if (outer < 1) {
     return {.wide = 1 - outer, .broad = outer};
   }
@@ -448,8 +481,9 @@ double low_pass(double position) noexcept {
 
 } // namespace
 
-// n points integrate dc and cos(pi * k * (t - .5)) for k = 1..n-1.
-// the zero at one turn suppresses the first fold even on the shortest rule.
+// the quarter points form a uniform double-rate grid. their first
+// sampling image is at two turns. the denser rules also integrate
+// cos(pi * k * (t - .5)) for k = 1..n-1.
 // weight the points with the same windowed sinc as the arc moments.
 template <unsigned n>
 projected_cycle::quadrature<n>::quadrature(half times, half weights) noexcept {
@@ -482,9 +516,7 @@ projected_cycle::quadrature<n>::quadrature(half times, half weights) noexcept {
   }
 }
 
-const projected_cycle::quadrature<3> projected_cycle::narrow{
-    {.12269015441336001}, {.2911556816199956}
-};
+const projected_cycle::quadrature<2> projected_cycle::narrow{{.25}, {.5}};
 
 const projected_cycle::quadrature<4> projected_cycle::wide{
     {.07812912206788708, .3406188424118115}, {.18969040311541155, .31030959688458853}

@@ -40,7 +40,7 @@ struct cycle_corner {
 
 struct projection_band {
   double step{}, partials{1};
-  bool follow_depth{};
+  bool follow_depth{}, sampled{};
 
   // the highest carrier and the partial most sensitive to modulation
   // may belong to different members. bound the two terms independently.
@@ -66,6 +66,10 @@ struct phase_projection {
   bool split{};
   double last{}, prior{}, power{}, adjacent{}, total{};
   unsigned fill{};
+
+  struct {
+    double power{}, curvature{};
+  } sweep;
 };
 
 // a curved phase may cross the same edge more than once inside a single
@@ -106,7 +110,7 @@ class projected_cycle {
     }
   };
 
-  static const quadrature<3> narrow;
+  static const quadrature<2> narrow;
   static const quadrature<4> wide;
   static const quadrature<7> broad;
 
@@ -118,6 +122,7 @@ class projected_cycle {
     interval audio, side, detail, detail_side;
 
     void trace(phase_projection&, double increment, projection_band) noexcept;
+    void measure(phase_projection&, double oldest, bool starting) noexcept;
 
     struct weights {
       double narrow{}, wide{}, broad{}, arcs{};

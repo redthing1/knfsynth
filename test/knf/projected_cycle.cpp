@@ -18,13 +18,17 @@ constexpr unsigned size = 2048;
 constexpr double rate = 48000, start_phase = .17;
 using spectrum = std::array<fft::bin, size>;
 
-double modulation(double phase) {
-  return 2. / signal::tau * std::sin(3 * signal::tau * phase);
-}
+struct phase_drive {
+  double depth{2}, ratio{3};
+
+  double operator()(double phase) const {
+    return depth / signal::tau * std::sin(ratio * signal::tau * phase);
+  }
+};
 
 // sweep a single period slowly enough to separate the intended sidebands
 // from the ones that would fold at playing speed.
-spectrum reference(const auto& wave, unsigned divisions = 1) {
+spectrum reference(const auto& wave, unsigned divisions = 1, phase_drive modulation = {}) {
   spectrum bins{};
   for (unsigned i = 0; i < size; ++i) {
     // a hard step can fall between samples of the reference itself.
@@ -96,7 +100,11 @@ void moving_depth() {
 }
 
 void check_cycle(
-    module_view model, unsigned turns, const spectrum& target, const spectrum* upper = nullptr
+    module_view model,
+    unsigned turns,
+    const spectrum& target,
+    const spectrum* upper = nullptr,
+    phase_drive modulation = {}
 ) {
   const double step = double(turns) / size;
   auto m = model.values;
@@ -173,7 +181,9 @@ void warped_table() {
   check_cycle({m, drawing}, turns, full, &upper);
 }
 
-void reversing_table(unsigned partial, std::initializer_list<unsigned> speeds) {
+void reversing_table(
+    unsigned partial, std::initializer_list<unsigned> speeds, phase_drive drive = {}
+) {
   const auto bright = [partial](double phase) {
     return .63 * std::cos(partial * signal::tau * phase);
   };
@@ -188,10 +198,10 @@ void reversing_table(unsigned partial, std::initializer_list<unsigned> speeds) {
   const table_group top{partial - 4, partial + 12};
   const auto drawing = make_drawing(wavetable(rows, table_mode::linear, nullptr, top));
   const auto m = defaults(module_kind::table);
-  const auto full = reference(wave);
-  const auto upper = reference(bright);
+  const auto full = reference(wave, 1, drive);
+  const auto upper = reference(bright, 1, drive);
   for (unsigned turns : speeds) {
-    check_cycle({m, drawing}, turns, full, &upper);
+    check_cycle({m, drawing}, turns, full, &upper, drive);
   }
 }
 
@@ -291,8 +301,12 @@ void check_projected_cycle() {
 
   // sweep through nyquist at each order, then sit inside each transition.
   reversing_table(76, {2, 3, 4, 6});
-  reversing_table(68, {3});
-  reversing_table(71, {4});
+  reversing_table(58, {4});
+  reversing_table(75, {4});
+
+  // float phase offsets lose precision at a slow reversal. the sample
+  // density must stay steady as the drive passes through zero speed.
+  reversing_table(68, {3}, {.depth = 10, .ratio = 1});
 
   swept_pulse();
   wrapped_triangle();
