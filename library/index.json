@@ -14,6 +14,7 @@
     },
     "luma": { "category": "Keys & chords", "style": "FM keys" },
     "burr": { "category": "Keys & chords", "style": "Hollow keys", "first": 48, "dock": "Strip", "hold": 1150 },
+    "taper": { "category": "Plucks & bells", "style": "Hammered keys", "first": 48, "dock": "Motion", "hold": 1430 },
     "finch": { "category": "Plucks & bells", "style": "Plucked string" },
     "bass": { "category": "Bass", "style": "Sliding bass", "first": 24, "dock": "Strip", "zoom": 650, "hold": 881 },
     "tailpiece": { "category": "Bass", "style": "Upright bass", "first": 24, "dock": "Strip", "hold": 905 },
