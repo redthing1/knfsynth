@@ -481,6 +481,9 @@
   .knf .module.large .source-tools ~ .module-content {
     padding-block: 3px 1px;
   }
+  .board > .module.large .source-tools ~ .module-content {
+    min-height: 72px;
+  }
   .knf .module.large > .kf-row.rotaries {
     min-height: 68px;
     padding-block: 3px 10px;
