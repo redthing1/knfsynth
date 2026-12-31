@@ -13,8 +13,8 @@ import { notes } from './notes.js'
 import { repeat } from './repeat.js'
 import { beatSettings, tapGrid } from './timing.js'
 import { changes, same, samePhrase } from './changes.js'
-import { modulationChoice } from './choices.js'
-import { addMod, replace, route, responseValues, pasteResponse } from './compose.js'
+import { exchangeChoice, modulationChoice } from './choices.js'
+import { addMod, route, responseValues, pasteResponse } from './compose.js'
 import { hostField, hostPath } from './automation.js'
 import { media, sampleExtent, validate } from './material.js'
 import { chain } from './chain.js'
@@ -265,7 +265,7 @@ class Session {
     this.notify('structure', options)
   }
   swapModule(m, kind) {
-    if (kind !== m.kind) this.edit('Swap ' + m.name, (p) => replace(p, m, kind), { swapped: m.id })
+    return exchangeChoice(this, m, kind).commit()
   }
   edit(name, fn, { phases, swapped, select } = {}) {
     this.begin(name)

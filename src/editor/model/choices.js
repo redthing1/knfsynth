@@ -785,14 +785,20 @@ export function moveChoice(s, node, path) {
   }
 }
 
-export function exchangeChoice(s, m, kind) {
+export function exchangeChoice(s, m, kind, shape) {
   const path = destination(s, m)
   const owner = s.owners.get(m.id)
+  function apply(p) {
+    const node = lookup(p, m.id)
+    replace(p, node, kind)
+    shape?.(p, node)
+    return node
+  }
   return {
     ...exchangePlan(s.p, owner, m, kind),
     before: path.before,
     hear() {
-      const trial = preview(s, owner, (p) => replace(p, lookup(p, m.id), kind), path)
+      const trial = preview(s, owner, apply, path)
       // retain a solo or tap on this path. a monitor elsewhere could
       // otherwise mask the exchange, especially in a kit.
       const contains = (id) => id && (id === owner?.id || id === owner?.pad)
@@ -800,6 +806,8 @@ export function exchangeChoice(s, m, kind) {
       if (s.monitor === m.id || (!path.before && contains(s.monitor))) trial.monitor = s.monitor
       return trial
     },
-    commit: () => s.swapModule(m, kind)
+    commit() {
+      if (kind !== m.kind) return s.edit('Swap ' + m.name, apply, { swapped: m.id })
+    }
   }
 }
