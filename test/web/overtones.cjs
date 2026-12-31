@@ -221,6 +221,17 @@ test('Each mode becomes one bar with the played pitch, signed strike and damped 
   }
 })
 
+test('a resonator carries the same Air and a fresh copy of its ring selection to Partials', () => {
+  const shell = create('body', 'n1', 'Shell', { air: 53, airWidth: 97 })
+  assert.ok(resonatorBank(shell).partials.group.every(Boolean))
+  shell.modes.group = [0, 1, 1, 0, 1, 0, 0, 1]
+  const bank = resonatorBank(shell)
+  assert.deepEqual(bank.partials.group, shell.modes.group)
+  assert.notEqual(bank.partials.group, shell.modes.group)
+  assert.equal(bank.air, 53)
+  assert.equal(bank.airWidth, 97)
+})
+
 test('Opposite octave stops share a single anchor and out-of-range patterns fail', () => {
   const m = create('body', 'n1', 'Shell', { tune: 103.1, key: 42 })
   m.modes.cents[0] = 1200

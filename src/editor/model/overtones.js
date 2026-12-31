@@ -1,5 +1,6 @@
 import { math } from '../../host/wasm/module.js'
 import { defs, limits } from '../../knf/patch/catalog.js'
+import { groupOf } from './tone_group.js'
 import { gridOf } from '../../knf/patch/cycles.js'
 import { simplify } from './analysis.js'
 import { pitchedCycles } from './extract.js'
@@ -244,6 +245,7 @@ export function resonatorBank(m, { key = 60, partner = false, root = key } = {})
   // matching zero crossing and leave each height unsigned.
   const phases = rows.map(({ strike }) => (strike < 0 ? 0.25 : -0.25))
   const points = [{ at: 0, levels, phases }]
-  const partials = { offsets, rings, points, group: upperTones(points) }
-  return { partials, ...bankTuning(anchor) }
+  const group = m.air || m.modes.group ? groupOf(m.modes).slice() : upperTones(points)
+  const partials = { offsets, rings, points, group }
+  return { partials, ...bankTuning(anchor), air: m.air, airWidth: m.airWidth }
 }
