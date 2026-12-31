@@ -9,7 +9,7 @@ const { copy, lookup, read } = require('../../src/editor/model/patch.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { play, difference } = require('./support/stereo.cjs')
 const { groups } = require('../../src/editor/model/groups.js')
-const { addWetReturn, sendOptions } = require('../../src/editor/model/effect_recipes.js')
+const { addWetReturn, roomStart, sendOptions } = require('../../src/editor/model/effect_recipes.js')
 const { chain } = require('../../src/editor/model/chain.js')
 const {
   sourceChoice,
@@ -205,8 +205,10 @@ test('Room starts with audible early reflections on an insert and a send', () =>
   const room = insertChoice(s, null, 'room').commit()
   const wet = addWetReturn(s.p, 'room').fx[0]
   assert.equal(wet.mix, 100)
-  for (const key of ['time', 'distance', 'bloom', 'motion', 'bassTime'])
-    assert.equal(wet[key], room[key])
+  for (const [key, value] of Object.entries(roomStart)) {
+    assert.equal(room[key], value)
+    assert.equal(wet[key], value)
+  }
   for (const name of ['early', 'late']) {
     const audio = play(s.p, room, name)(9000)
     assert.ok(audio.samples.some((x) => Math.abs(x) > 0.001))

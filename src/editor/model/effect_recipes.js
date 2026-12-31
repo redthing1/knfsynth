@@ -110,9 +110,22 @@ export function sendOptions(p) {
 
 export const effectName = (option) => option.processor?.name || labels[option]
 
-// new rooms start with a close reflection and a slower, moving tail.
-// existing rooms and recipes keep their placement, including a purely diffuse field.
-export const roomStart = { time: 4, distance: 34, bloom: 55, motion: 12, bassTime: 0.63 }
+// Keep the first reflection close. Let the mids spread out after the
+// attack and clear the bass sooner. Saved rooms retain their own voicing.
+export const roomStart = {
+  time: 5,
+  size: 53,
+  distance: 34,
+  balance: 18,
+  bloom: 63,
+  decay: 1860,
+  bassTime: 0.42,
+  bassFreq: 300,
+  damp: 30,
+  dampFreq: 4800,
+  motion: 18,
+  width: 100
+}
 
 export function addEffect(p, target, option, index, settings) {
   if (option === 'room') settings = { ...roomStart, ...settings }
