@@ -14,10 +14,10 @@ import { effectName } from '../model/effect_recipes.js'
 import { inputTree, sourceReferences } from '../model/oscillators.js'
 import { forStroke } from '../model/selection.js'
 import { copyInsert, copySource } from '../model/transfer.js'
-import { title } from '../model/patch.js'
+import { spec, title } from '../model/patch.js'
 import { inspectModels } from './model_comparison.js'
 import { acceptChoice, audibleItem } from './audition.js'
-import { clipboard, editor, strokeLabel, val } from './context.js'
+import { clipboard, editor, getSource, strokeLabel, val } from './context.js'
 import { linkMode } from './driver.js'
 import { say } from './messages.js'
 import { open, openField } from './navigation.js'
@@ -142,62 +142,83 @@ export function pasteSources(part, target, mode) {
   )
 }
 
-function changes(m, { parked, wires, followers, disconnect, band, driver }) {
-  const held = parked.map((route) => title(editor.session.p, route))
+function connections(m, routes, { wires, hits, followers, band, driver }, follows) {
+  const { p, byId } = editor.session
+  const lines = routes.map((r) => getSource(r.from).name + ' → ' + spec(p, m, r.key).name)
   for (const { from, to, wire } of wires)
-    held.push(from.name + ' · ' + linkMode(wire).short + ' → ' + to.name)
-  if (disconnect && m.follows)
-    held.push(m.name + ' follows ' + editor.session.byId.get(m.follows).name)
-  for (const node of followers) held.push(node.name + ' follows ' + m.name)
-  if (driver) held.push(driver.name + ' · FM → ' + m.name)
-  if (band)
-    held.push(portName(m, true) + ' → ' + (editor.session.byId.get(m.bandOutput)?.name || 'Direct'))
-  const count = held.length
-  const hint = count ? linkCount(count) : ''
-  const help = count ? ['Saved with ' + labels[m.kind], ...held].join('\n') : ''
-  return { hint, help }
+    lines.push(from.name + ' · ' + linkMode(wire).short + ' → ' + to.name)
+  for (const { from, to } of hits) lines.push(from.name + ' · Hits → ' + to.name)
+  if (follows) lines.push(m.name + ' follows ' + byId.get(follows).name)
+  for (const node of followers) lines.push(node.name + ' follows ' + m.name)
+  if (driver) lines.push(driver.name + ' · FM → ' + m.name)
+  if (band) lines.push(portName(m, true) + ' → ' + (byId.get(m.bandOutput)?.name || 'Direct'))
+  return lines
 }
 
 const linkCount = (count) => count + (count === 1 ? ' link' : ' links')
+
+function changes(m, choice) {
+  const { parked, restored, released } = choice
+  const held = connections(m, parked, choice, choice.disconnect && m.follows)
+  const back = connections(restored.node, restored.routes, restored, restored.node.follows)
+  const details = []
+  if (held.length) details.push('Saved with ' + labels[m.kind], ...held)
+  if (back.length) details.push('Restores', ...back)
+  for (const { slot, node, key } of released)
+    details.push('Clears host slot ' + slot + ' · ' + title(editor.session.p, node, key))
+
+  const destination = restored.band && editor.session.byId.get(restored.node.bandOutput)?.name
+  const slots = released.map((r) => r.slot)
+  const clears =
+    slots.length > 3
+      ? 'Clears ' + slots.length + ' host slots'
+      : slots.length
+        ? 'Clears host ' + slots.join(', ')
+        : ''
+  return { held, back, clears, destination, help: details.join('\n') }
+}
+
+function hint({ held, back, clears, destination }, common) {
+  if (clears) return clears
+  if (!common && held.length) {
+    if (back.length) return 'Parks ' + held.length + ' · restores ' + back.length
+    return 'Parks ' + linkCount(held.length)
+  }
+  if (back.length === 1 && destination) return '→ ' + destination
+  return back.length ? 'Restores ' + linkCount(back.length) : ''
+}
 
 export function exchangeItems(m, types) {
   const inspect = inspectModels(m, types)
   const options = types.map((kind) => {
     const choice = exchangeChoice(editor.session, m, kind)
     const item = moduleItem(labels[kind], choice)
-    const detail = changes(m, choice)
-    return { ...item, inspect, current: kind === m.kind, ...detail }
+    const change = changes(m, choice)
+    const icon = m.variants?.[kind] ? 'clock' : item.icon
+    return { ...item, inspect, icon, current: kind === m.kind, change, help: change.help }
   })
 
-  // a model-specific assignment often stays behind on every exchange.
-  // label it once beside its owner. keep exceptions beside each alternative.
+  // when every alternative parks the same links, label their owner once.
   const others = options.filter((o) => !o.current)
+  const held = others[0]?.change.held
+  const owner = held?.join('\n')
+  const common = owner && others.every((o) => o.change.held.join('\n') === owner)
+  for (const o of options) {
+    if (!o.current) o.hint = hint(o.change, common)
+    else if (common) {
+      o.hint = linkCount(held.length) + ' saved here'
+      o.help = owner
+    }
+  }
   if (feedbackPaths[m.kind] && m.fx.length)
     options[0].heading = row('module-listen', span('', 'Outside a loop, FX move into series'))
-  if (others[0]?.hint && others.every((o) => o.help === others[0].help)) {
-    const current = options.find((o) => o.current)
-    current.hint = others[0].hint + ' saved here'
-    current.help = others[0].help
-    for (const o of others) o.hint = ''
-  }
-  for (const [i, item] of options.entries()) {
-    const saved = m.variants?.[types[i]]
-    if (item.hint && !item.current) item.hint = 'Parks ' + item.hint
-    if (!saved) continue
-    item.icon = 'clock'
-    const band = editor.session.byId.get(saved.bandOutput)
-    if (band) item.hint = '→ ' + band.name
-    else if (saved.parked.length && !item.hint)
-      item.hint = 'Restores ' + linkCount(saved.parked.length)
-  }
   return options
 }
 
 export function switchType(m, kind) {
   if (m.kind === kind) return
-  const previous = labels[m.kind]
   const choice = exchangeChoice(editor.session, m, kind)
-  const { hint } = changes(m, choice)
+  const notice = hint(changes(m, choice))
   choice.commit()
-  if (hint) say(previous + ' keeps ' + hint)
+  if (notice) say(notice)
 }

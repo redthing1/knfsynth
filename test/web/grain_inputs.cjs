@@ -9,7 +9,7 @@ const { available } = require('../../src/editor/model/assignment.js')
 const { publish } = require('../../src/editor/model/automation.js')
 const { branch } = require('../../src/editor/model/branch.js')
 const { changes } = require('../../src/editor/model/changes.js')
-const { alternateHits, grainChoice } = require('../../src/editor/model/choices.js')
+const { alternateHits, exchangeChoice, grainChoice } = require('../../src/editor/model/choices.js')
 const {
   addPad,
   addPart,
@@ -512,6 +512,9 @@ test('A parked Contact goes quiet, reconnects on restore and clears on removal',
   const hit = () => renderNote(s.p, { keys: [48], frames: 4800 })
   const sound = hit()
   assert.ok(sound.some((x) => Math.abs(x) > 0.001))
+  const choice = (node, kind) => exchangeChoice(s, node, kind)
+  assert.deepEqual(choice(input, 'osc').hits, [{ from: input, to: take }])
+  assert.deepEqual(choice(input, 'dust').hits, [])
   s.swapModule(input, 'osc')
   assert.equal(take.triggerFrom, input.id)
   assert.ok(hit().every((x) => !x))
@@ -526,7 +529,9 @@ test('A parked Contact goes quiet, reconnects on restore and clears on removal',
   replace(s.p, copyTake, 'take')
   remove(s.p, copyInput)
   assert.equal(copyTake.triggerFrom, undefined)
+  assert.deepEqual(choice(take, 'take').restored.hits, [])
   s.swapModule(take, 'take')
+  assert.equal(choice(input, 'dust').restored.hits[0].to, take)
   s.swapModule(input, 'contact')
   assert.deepEqual(hit(), sound)
   s.swapModule(take, 'noise')

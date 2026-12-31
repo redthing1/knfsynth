@@ -3,8 +3,8 @@ const assert = require('node:assert/strict')
 const test = require('node:test')
 const { engine, library, renderNote } = require('./setup.cjs')
 const { audioLinks, oscillators } = require('../../src/knf/patch/catalog.js')
-const { route } = require('../../src/editor/model/compose.js')
-const { outputsOf, wireBetween } = require('../../src/editor/model/oscillators.js')
+const { addSource, publish, route } = require('../../src/editor/model/compose.js')
+const { addWire, outputsOf, wireBetween } = require('../../src/editor/model/oscillators.js')
 const { copy, lookup, read } = require('../../src/editor/model/patch.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { play, difference } = require('./support/stereo.cjs')
@@ -472,6 +472,59 @@ test('one exchange reports only the connections that it would park', () => {
   assert.equal(exchangeChoice(s, carrier, 'table').parked.length, 1)
   s.undo()
   assert.deepEqual(s.p, candidate)
+})
+
+test('the exchange shows what returns on a related model and which host slots clear', () => {
+  const { p } = sound('init')
+  const part = p.parts[0]
+  const main = part.sources[0]
+  const mid = addSource(p, part, 'table', { follows: main.id })
+  const low = addSource(p, part, 'osc', { follows: mid.id })
+  const inWire = addWire(p, part, main, mid)
+  const outWire = addWire(p, part, mid, low)
+  const drift = route(p, 'velocity', mid, 'detune', 7)
+  const seek = route(p, 'pressure', mid, 'seek', 10)
+  publish(p, mid, 1, 'ratio')
+  publish(p, mid, 2, 'seek')
+  publish(p, drift, 3, 'on')
+  const session = new Session(p)
+  const node = session.byId.get(mid.id)
+  const change = (kind) => exchangeChoice(session, node, kind)
+
+  assert.deepEqual(
+    change('pulse').released.map((r) => r.slot),
+    [2]
+  )
+  const away = change('noise')
+  assert.deepEqual(
+    away.released.map((r) => r.slot),
+    [1, 2, 3]
+  )
+  away.commit()
+  assert.equal(session.p.automation, undefined)
+
+  const before = copy(session.p)
+  const pulse = change('pulse')
+  const back = pulse.restored
+  assert.deepEqual(back.routes, [drift])
+  assert.deepEqual(
+    back.wires.map((edge) => edge.wire),
+    [inWire, outWire]
+  )
+  assert.equal(back.node.follows, main.id)
+  assert.deepEqual(
+    back.followers.map((o) => o.id),
+    [low.id]
+  )
+  assert.deepEqual(session.p, before)
+  const heard = pulse.hear().patch
+  pulse.commit()
+  assert.deepEqual(session.p, heard)
+  assert.equal(node.follows, main.id)
+  assert.equal(session.byId.get(low.id).follows, node.id)
+  assert.ok(session.byId.has(drift.id))
+  assert.deepEqual(change('table').restored.routes, [seek])
+  assert.equal(session.p.automation, undefined)
 })
 
 test('previews and commits keep shared effects on the bus and cutoff motion on a filter', () => {

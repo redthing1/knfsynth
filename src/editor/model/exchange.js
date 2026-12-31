@@ -1,5 +1,5 @@
 import {
-  isAudioDriver,
+  isImpactSource,
   isOscillator,
   carries,
   defs,
@@ -9,29 +9,98 @@ import {
   modEffects,
   synths
 } from '../../knf/patch/catalog.js'
-import { audioGraph, canFollow } from './oscillators.js'
+import { releasedLanes } from './automation.js'
+import { audioGraph, canFollow, connected, hitSource } from './oscillators.js'
 import { separated } from './outlets.js'
 import { clean } from './cleanup.js'
 import { chain } from './chain.js'
 import { create } from './create.js'
 import { setDriver, setTap } from './mod_path.js'
-import { incoming, insertNodes, partOf, unique } from './patch.js'
+import { grainPlayers, incoming, insertNodes, partOf, unique } from './patch.js'
 
-// the chooser and the actual edit ask the same question. a compatible
-// control keeps its assignments. everything else stays with that model.
+// only active ends count. a wire stays in the patch while either source
+// is incompatible, so changing a model can both close and open wires.
+function wireChanges(part, m, next) {
+  const leaving = [],
+    returning = []
+  if (!part?.wires?.length || isOscillator(m) === isOscillator(next)) return { leaving, returning }
+  for (const { wire, from, to } of audioGraph(part, true).edges) {
+    if (from !== m && to !== m) continue
+    const source = from === m ? next : from
+    const target = to === m ? next : to
+    if (connected(wire, from, to)) leaving.push({ wire, from, to })
+    if (connected(wire, source, target)) returning.push({ wire, from: source, to: target })
+  }
+  return { leaving, returning }
+}
+
+// collect compatible settings even when the player picks a different
+// oscillator on the way back. only follow links that are audible again.
+function returning(part, m, next, wires) {
+  const routes = [],
+    followers = []
+  let driver
+  for (const saved of Object.values(m.variants || {})) {
+    const shared = (key) => carries(saved.kind, next.kind, key)
+    for (const link of saved.parked) if (shared(link.key)) routes.push(link)
+    if (saved.driver && shared('fm')) driver = part?.sources.find((o) => o.id === saved.driver)
+    if (isOscillator(m) || !isOscillator(next) || !isOscillator(saved)) continue
+
+    if (saved.follows) {
+      const reference = part.sources.find((o) => o.id === saved.follows)
+      if (isOscillator(reference) && canFollow(part, next, reference)) next.follows = reference.id
+    }
+    for (const id of saved.followers || []) {
+      const follower = part.sources.find((o) => o.id === id)
+      if (isOscillator(follower) && pitchSource(part, follower, next)) followers.push(follower)
+    }
+  }
+  return {
+    node: next,
+    routes,
+    followers,
+    driver,
+    wires,
+    band: separated(next),
+    hits: triggers(part, next, m)
+  }
+}
+
+function triggers(part, source, other) {
+  if (source.kind === 'take' && other.kind !== 'take') {
+    const from = hitSource(part, source)
+    if (from) return [{ from, to: source }]
+  }
+  if (isImpactSource(source) && !isImpactSource(other)) {
+    return grainPlayers(part, source).map((to) => ({ from: source, to }))
+  }
+  return []
+}
+
 export function exchangePlan(p, part, m, kind) {
   const carriesKey = (key) => carries(m.kind, kind, key)
   const parked = incoming(p, m.id).filter((link) => !carriesKey(link.key))
-  const disconnect = isOscillator(m) && !isOscillator({ kind })
-  const parkAudio = isAudioDriver(m) && !isAudioDriver({ kind })
-  const wires =
-    disconnect || parkAudio
-      ? audioGraph(part).edges.filter(({ from, to }) => from === m || to === m)
-      : []
+  const next = { kind, id: m.id, name: labels[kind], ...m.variants?.[kind], follows: undefined }
+  const disconnect = isOscillator(m) && !isOscillator(next)
   const followers = disconnect ? part.sources.filter((o) => o.follows === m.id) : []
   const band = kind !== m.kind && separated(m)
   const driver = m.driver && !carriesKey('fm') ? part?.sources.find((o) => o.id === m.driver) : null
-  return { carriesKey, disconnect, parked, wires, followers, band, driver }
+  const wires = wireChanges(part, m, next)
+  const hits = triggers(part, m, next)
+  const restored = returning(part, m, next, wires.returning)
+  const released = releasedLanes(p, m, carriesKey, parked)
+  return {
+    carriesKey,
+    disconnect,
+    parked,
+    wires: wires.leaving,
+    followers,
+    band,
+    driver,
+    hits,
+    restored,
+    released
+  }
 }
 
 function moveLocals(from, to, slot, controls, routes) {
@@ -97,15 +166,20 @@ function restorePitch(part, follower, reference) {
   if (!follower || !reference || follower.follows) return
   if (!isOscillator(reference)) {
     const saved = Object.values(reference.variants || {}).find(isOscillator)
-    if (saved && !saved.followers?.includes(follower.id))
-      (saved.followers ||= []).push(follower.id)
+    if (saved && !saved.followers?.includes(follower.id)) (saved.followers ||= []).push(follower.id)
     return
   }
 
+  const source = pitchSource(part, follower, reference)
+  if (source) source.follows = reference.id
+}
+
+function pitchSource(part, follower, reference) {
+  if (follower.follows) return
   const variants = Object.values(follower.variants || {})
   if (variants.some((v) => v.follows)) return
   const source = isOscillator(follower) ? follower : variants.find(isOscillator)
-  if (source && canFollow(part, source, reference)) source.follows = reference.id
+  if (source && canFollow(part, source, reference)) return source
 }
 
 function restore(p, part, stored) {

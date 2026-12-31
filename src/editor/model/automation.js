@@ -50,6 +50,18 @@ export function publish(p, m, slot, key = 'value') {
   )
 }
 
+export function releasedLanes(p, m, carriesKey, parked) {
+  const released = []
+  p.automation?.forEach((path, i) => {
+    if (!path) return
+    const { id, key } = hostField(path)
+    if (id === m.id && carriesKey(key)) return
+    const node = id === m.id ? m : parked.find((r) => r.id === id)
+    if (node) released.push({ slot: i + 1, node, key })
+  })
+  return released
+}
+
 export function pruneLanes(p, known, previous) {
   if (!p.automation) return
   const lanes = p.automation.map((path) => {
