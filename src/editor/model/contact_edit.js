@@ -15,8 +15,24 @@ export function contactEdit(s, m, title, drawing, selection) {
       const tap = s.byId.get(s.monitor)
       const before = tap === m || tap?.triggerFrom === m.id ? tap : undefined
       const isolate = before && s.band === 'contact'
-      const active = isolate ? selection.map((i) => drawing[i]) : drawing
-      return preview(s, s.owners.get(m.id), (p) => apply(p, active), { before })
+      const player = isolate &&
+        before.kind === 'take' && {
+          first: s.val(before, 'first'),
+          every: s.val(before, 'every')
+        }
+      const active = isolate ? contact.excerpt(drawing, selection, player) : drawing
+      return preview(
+        s,
+        s.owners.get(m.id),
+        (p) => {
+          apply(p, active)
+          if (player) {
+            const take = lookup(p, before.id)
+            for (const key of ['first', 'every']) write(p, take, key, 1, s.scopeFor(before))
+          }
+        },
+        { before }
+      )
     },
     commit: (select) => s.edit(title, apply, { select })
   }

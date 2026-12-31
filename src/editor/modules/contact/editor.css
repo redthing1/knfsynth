@@ -8,11 +8,17 @@
   gap: 3px;
 }
 .knf .grain-input .contact-events {
+  container-type: inline-size;
   flex: 1;
   min-width: 40px;
   max-width: none;
   gap: 5px;
   padding-inline: 4px;
+}
+@container (max-width: 158px) {
+  .contact-events .pair-name {
+    display: none;
+  }
 }
 .contact-rhythm.plot {
   min-height: 0;

@@ -1,3 +1,4 @@
+import { math } from '../../host/wasm/module.js'
 import { contactPoint, limits } from '../../knf/patch/catalog.js'
 import { clamp, unique } from './patch.js'
 
@@ -28,9 +29,25 @@ function select(view, count, i, mode) {
 // each selected lane contributes one bit to both the monitor and the waveform.
 const mask = (indices) => indices.reduce((bits, i) => bits | (1 << i), 0)
 
+// Simultaneous contacts keep their drawing order. Silent rows send no hit.
+function played(points, player, framesPerMs) {
+  const frame = (at) => (framesPerMs ? Math.ceil(at * framesPerMs - 1e-8) : at)
+  const rows = points
+    .map(({ at, level }, i) => ({ frame: frame(at), level, i }))
+    .filter((p) => p.level)
+    .sort((a, b) => a.frame - b.frame)
+  return new Set(rows.filter((_, j) => math.playsHit(j + 1, player)).map((p) => p.i))
+}
+
+// Filter before extracting a group. Otherwise the third hit becomes the first.
+function excerpt(points, indices, player, framesPerMs) {
+  const heard = player && played(points, player, framesPerMs)
+  return indices.map((i) => (heard && !heard.has(i) ? { ...points[i], level: 0 } : points[i]))
+}
+
 // Compare attacks at the same oscillator phase. A group keeps its timing.
-function atStrike(points, indices) {
-  const selected = indices.map((i) => points[i])
+function atStrike(points, indices, player, framesPerMs) {
+  const selected = excerpt(points, indices, player, framesPerMs)
   const start = Math.min(...selected.map((p) => p.at))
   return selected.map((p) => ({ ...p, at: p.at - start }))
 }
@@ -102,6 +119,8 @@ function spacingAt(hits, start, x) {
 
 export const contact = {
   atStrike,
+  excerpt,
+  played,
   make,
   add,
   insert,

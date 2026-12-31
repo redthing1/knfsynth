@@ -26,12 +26,13 @@ function live(n, paint) {
 // on one selection, such as the active EQ band or a played pitch.
 export function plotChanges(m, keys, draw) {
   const model = { kind: m.kind }
+  const fields = keys.map((key) => (Array.isArray(key) ? key : [m, key]))
   let rate, last, bpm
   return (info, selection) => {
     const hz = editor.audio?.sampleRate || 48000
     let changed = hz !== rate || last !== selection
-    for (const key of keys) {
-      const value = signal(m, key, info?.controls)
+    for (const [node, key] of fields) {
+      const value = signal(node, key, info?.controls)
       if (model[key] !== value) changed = true
       model[key] = value
     }

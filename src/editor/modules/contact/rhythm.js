@@ -42,6 +42,7 @@ export function contactRhythm(source, take) {
   )
   const windows = plot.trace('contact-windows')
   const marks = plot.trace('contact-times')
+  const skipped = plot.trace('skipped-hits')
   const current = plot.trace('heard-grain')
   const label = span('pair-name')
   const button = short('Edit ' + source.name, plot, visit, 'flat contact-events')
@@ -118,12 +119,21 @@ export function contactRhythm(source, take) {
   const strikes = performedContacts(source, (rows) => {
     shapes = rows
   })
-  const redraw = plotChanges(take, ['size', 'skew'], ({ size, skew }) => {
+  const redraw = plotChanges(take, ['size', 'skew', 'first', 'every'], (player, rate) => {
+    const { size, skew } = player
     const burst = hits(shapes, size, math.grainPeak(size, skew), fixed)
+    const played = contact.played(shapes, player, rate / 1000)
     length = burst.length
     grains = burst.grains
-    windows(grains.map((g) => g.outline).join(''))
-    marks(grains.map((g) => g.mark).join(''))
+    const heard = grains.filter((g) => played.has(g.i))
+    windows(heard.map((g) => g.outline).join(''))
+    marks(heard.map((g) => g.mark).join(''))
+    skipped(
+      grains
+        .filter((g) => !played.has(g.i))
+        .map((g) => g.mark)
+        .join('')
+    )
     label.textContent = !val(source, 'on') ? 'Off' : grains.length === 1 ? '' : ms(burst.length)
   })
   function update(info) {

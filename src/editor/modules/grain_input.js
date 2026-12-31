@@ -12,7 +12,7 @@ import { grainChoice, exchangeChoice } from '../model/choices.js'
 import { grainPlayers } from '../model/patch.js'
 import { audibleItem } from '../workspace/audition.js'
 import { grainTargets, editor, get, param, part, playsHits } from '../workspace/context.js'
-import { choice } from '../workspace/controls.js'
+import { choice, pair } from '../workspace/controls.js'
 import { listenLabel } from '../workspace/listen_path.js'
 import { moduleMenu } from '../workspace/module_items.js'
 import { editInput } from '../workspace/navigation.js'
@@ -104,8 +104,9 @@ export function grainInput(take) {
     () => editInput(take.id),
     'flat'
   )
-  const strip = source.kind === 'contact' ? contactRhythm(source, take) : dustStrip(source)
-  link.append(strip, edit)
+  const strip =
+    source.kind === 'contact' ? contactRhythm(source, take) : dustStrip(source, { take })
+  link.append(strip, pair(take, 'first'), pair(take, 'every'), edit)
   return link
 }
 

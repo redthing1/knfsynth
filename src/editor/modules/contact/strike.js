@@ -1,3 +1,4 @@
+import { math } from '../../../host/wasm/module.js'
 import { menu } from '../../fabric/controls.js'
 import { cmd, mark, span } from '../../fabric/elements.js'
 import { ms } from '../../fabric/parameter.js'
@@ -46,21 +47,27 @@ export function strikeScope(plot, wire) {
     Math.min(points(hand).length - 1, Math.floor(x * points(hand).length))
   )
 
-  let group, drawing
+  let group, drawing, first, every
   function project(frame, info, edited) {
     const input = frame.inputs.find((m) => m.id === hand.id)
     if (!input) return
     latest = info
+    const player = source === hand ? null : frame.inputs.find((m) => m.id === source.id)
     const indices = selected(hand)
-    if (edited || group !== indices) {
+    if (edited || group !== indices || first !== player?.first || every !== player?.every) {
       group = indices
-      drawing = contact.atStrike(input.contacts, indices)
+      first = player?.first
+      every = player?.every
+      const scale =
+        player && math.contact(input, input.contacts[0], frame.key, frame.duration, frame.rate).time
+      drawing = contact.atStrike(input.contacts, indices, player, (scale * frame.rate) / 1000)
       const text = group.length === 1 ? name(hand) : group.length + ' hits'
       if (label.textContent !== text) label.textContent = text
       button.setAttribute('aria-label', 'Show attack · ' + text)
       button.hidden = input.contacts.length < 2
     }
     input.contacts = drawing
+    if (player) player.first = player.every = 1
   }
   return { button, project }
 }

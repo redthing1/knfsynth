@@ -161,6 +161,34 @@ test('A bounced selection keeps the receiving sample in the headphones', () => {
   assert.deepEqual(s.p, p)
 })
 
+test('A selected contact keeps its original place in the rhythm during preview', () => {
+  const p = build('Skip')
+  const part = addPart(p, 'contact', 'Hand')
+  const hand = part.sources[0]
+  const player = addSource(p, part, 'take', {
+    triggerFrom: hand.id,
+    clock: grainRead,
+    gate: hitLaunch,
+    every: 2,
+    first: 2
+  })
+  const s = new Session(p)
+  s.monitor = player.id
+  s.band = 'contact'
+  const taps = [50, 0, 25, 75].map((at) => contact.make([], at))
+  const pattern = contact.played(taps, player, 48)
+  assert.deepEqual([...pattern], [2, 3])
+  const hear = (i) => contactEdit(s, s.byId.get(hand.id), 'Try bounce', taps, [i]).hear()
+  for (const i of [0, 2]) {
+    const [input, reader] = hear(i).parts[0].sources
+    assert.equal(input.contacts[0].level, pattern.has(i) ? taps[i].level : 0)
+    assert.equal(reader.first, 1)
+    assert.equal(reader.every, 1)
+    assert.equal(contact.atStrike(taps, [i], player, 48)[0].level, input.contacts[0].level)
+  }
+  assert.deepEqual(s.p, p)
+})
+
 test('Borrowing brings the Contact timing and its motion without doubling the direct hit', () => {
   const p = build('Hits', 'Drum')
   const pad = addPad(p, 'Rim', 48)
