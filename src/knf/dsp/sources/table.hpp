@@ -27,6 +27,7 @@ class table_scan {
   unsigned origin{}, group_origin{};
   ramp position, height, odd;
   comb_motion comb;
+  const wavetable::band* first_comb_band{};
   warp_motion warp;
   pull_motion pull;
   double from{}, to{};
@@ -366,7 +367,8 @@ public:
     return play<1>(heads, frame, main, 0, 0);
   }
 
-  // a new held frame can replace either period during lookahead.
+  // stream eligibility depends on the pitch sweep and routing. the rows
+  // themselves can change at every frame of lookahead.
   bool can_stream(const companions& heads) const noexcept {
     if (heads.home || heads.group_home || pull.active()) {
       return false;
@@ -388,7 +390,7 @@ public:
       return true;
     }
     const auto& base = pitch.nominal;
-    const auto limit = pitch.for_comb(base, -comb.fastest);
+    const auto& limit = pitch.for_comb(base, -comb.fastest);
     if (limit.band != base.band) {
       return false;
     }
@@ -725,7 +727,11 @@ private:
       lowest = std::min(lowest, narrowest.first());
     }
     if (comb.fastest) {
-      lowest = std::min(lowest, pitch.for_comb(pass, -comb.fastest).first());
+      // every held point in the slice has the same worst-case delay speed.
+      if (!first_comb_band) {
+        first_comb_band = pitch.for_comb(pass, -comb.fastest).first();
+      }
+      lowest = std::min(lowest, first_comb_band);
     }
     const bool varies = lowest != pass.first();
     const bool group_only = !varies && isolated(pass);
@@ -875,12 +881,11 @@ private:
       return a;
     }
 
-    table_bands::pass safe;
     if (comb.fastest) {
       const auto& base = limited ? *limited
                          : sweep ? pitch.active(frame, std::max(p.gain, p.side_gain))
                                  : pitch.nominal;
-      safe = pitch.for_comb(base, comb.speed(frame));
+      const auto& safe = pitch.for_comb(base, comb.speed(frame));
       if (safe.band != base.band || safe.blend != base.blend) {
         limited = &safe;
       }

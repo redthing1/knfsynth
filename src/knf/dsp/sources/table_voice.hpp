@@ -153,7 +153,6 @@ class table_voice {
     if (table.older && table.fade(i) > 0) {
       older.hold(i, spread > 0);
     }
-    continuous = !table.older && current.primary->can_stream(current.heads);
   }
 
 public:
@@ -205,6 +204,7 @@ public:
       double phase_step
   ) noexcept {
     current.nominal();
+    continuous = !table.older && current.primary->can_stream(current.heads);
     double upper = current.bands->highest();
     if (table.older) {
       older.nominal();

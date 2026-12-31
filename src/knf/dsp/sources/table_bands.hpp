@@ -30,6 +30,8 @@ private:
   double room;
   double last_speed{};
   pass current;
+  double last_budget{};
+  pass comb_limit{};
 
   static selection group(
       table_group selected, const wavetable::band* band, double blend
@@ -150,7 +152,7 @@ public:
 
   // the second read subtracts delay from phase. a growing delay slows a
   // forward clock, but FM can reverse it and make the two speeds add.
-  pass for_comb(const pass& live, double lag_speed) const noexcept {
+  const pass& for_comb(const pass& live, double lag_speed) noexcept {
     const double rate = .475 / room;
     const double fastest =
         motion ? rate + std::abs(lag_speed) : std::max({rate, rate - lag_speed, lag_speed});
@@ -158,7 +160,14 @@ public:
     if (budget >= 1.2 * std::min(waves.bandwidth(), live.band->harmonics)) {
       return live;
     }
-    return narrower(live, available(budget));
+
+    // projected clocks revisit one delay at several phases. the pitch pass
+    // can change between reads, so reuse only the limit imposed by the delay.
+    if (budget != last_budget) {
+      last_budget = budget;
+      comb_limit = available(budget);
+    }
+    return narrower(live, comb_limit);
   }
 
   // null when the steady pitch bands cover every read in this scan.
