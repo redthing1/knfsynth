@@ -76,6 +76,13 @@ const wires = {
   dials: tuning,
   also: tuning
 }
+const pulse = {
+  id: 'pulse',
+  label: 'Pulse',
+  dials: ['shape', 'skew', 'charge', 'pulseMix'],
+  owns: (key) => key === 'pulsePhase',
+  also: ['shape', 'skew', 'charge', 'pulseMix', 'duty']
+}
 const divide = {
   id: 'divide',
   label: 'Divide',
@@ -85,7 +92,7 @@ const divide = {
 }
 const tones = [tone, unison]
 const stack = { pages: [...tones, wires], shared: ['level', 'pan', 'depth'] }
-const classic = { ...stack, pages: [tone, divide, unison, wires] }
+const classic = { ...stack, pages: [tone, pulse, divide, unison, wires] }
 const driver = { pages: [tone, { ...wires, dials: [], also: [] }], shared: stack.shared }
 const table = { ...stack, pages: [...tones, scan, groupScan, wires] }
 const body = {

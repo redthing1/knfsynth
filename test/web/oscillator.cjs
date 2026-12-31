@@ -60,18 +60,21 @@ test('Older oscillators open dry and accept pulse and charge modulation', () => 
   const dry = play(p)(2048).samples
   delete src.pulseMix
   delete src.duty
+  delete src.pulsePhase
   delete src.charge
   const opened = media.open(p).patch
   const wave = opened.parts[0].sources[0]
   assert.equal(wave.pulseMix, 0)
   assert.equal(wave.duty, 50)
+  assert.equal(wave.pulsePhase, 0)
   assert.equal(wave.charge, 0)
   assert.deepEqual(play(opened)(2048).samples, dry)
 
   const move = addMod(opened, 'macro', 'Edge', { value: 100 })
   route(opened, move, wave, 'pulseMix', -73)
   route(opened, move, wave, 'duty', 28)
-  Object.assign(src, { pulseMix: -73, duty: 78 })
+  route(opened, move, wave, 'pulsePhase', -91)
+  Object.assign(src, { pulseMix: -73, duty: 78, pulsePhase: -91 })
   const mixed = play(p)(2048).samples
   assert.ok(difference(mixed, dry) > 0.01)
   assert.deepEqual(play(opened)(2048).samples, mixed)

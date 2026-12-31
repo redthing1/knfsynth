@@ -12,6 +12,7 @@ import { selectPort } from '../workspace/ports.js'
 import { live, refresh } from '../workspace/live.js'
 import { partStack } from './part_stack.js'
 import { unison } from './unison/editor.js'
+import { pulse } from './pulse.js'
 import { divide } from './divide.js'
 import { travel } from './table/travel.js'
 import { bodyPair } from './resonator/pair.js'
@@ -26,6 +27,7 @@ import { walls } from './room_walls.js'
 const views = {
   partStack,
   unison,
+  pulse,
   divide,
   wires,
   strike,

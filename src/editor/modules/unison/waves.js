@@ -12,7 +12,16 @@ import { tap, followSelection } from '../../workspace/listening.js'
 import { live, activePlot, plotChanges } from '../../workspace/live.js'
 import { read } from '../../workspace/readout.js'
 
-const fields = ['unison', 'shape', 'skew', 'charge', 'pulseMix', 'duty', ...Object.keys(waveSpread)]
+const fields = [
+  'unison',
+  'shape',
+  'skew',
+  'charge',
+  'pulseMix',
+  'duty',
+  'pulsePhase',
+  ...Object.keys(waveSpread)
+]
 
 export function waveMenu(node, m) {
   function span(name, scale) {

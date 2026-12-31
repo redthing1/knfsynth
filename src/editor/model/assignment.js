@@ -351,6 +351,7 @@ export function tracksUsage(m, key) {
     (m.kind === 'wire' && (key === 'depth' || Object.hasOwn(syncControls, key))) ||
     (isOscillator(m) &&
       (key === 'duty' ||
+        key === 'pulsePhase' ||
         key === 'subWave' ||
         key === 'charge' ||
         !!stackField(key) ||
@@ -423,7 +424,7 @@ export function controlUse(s, m, key) {
   }
   if (key === 'charge' && !usesCharge(s, m))
     return { idle: true, label: 'Use Saw, Pulse or the added pulse' }
-  if (key === 'duty' && !hasLevel(s, m, 'pulseMix'))
+  if ((key === 'duty' || key === 'pulsePhase') && !hasLevel(s, m, 'pulseMix'))
     return { idle: true, label: 'Pulse is at zero' }
   if (scanControl(m, key)) {
     const group = isGroupControl(key)

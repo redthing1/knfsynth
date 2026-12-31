@@ -2346,6 +2346,36 @@
 .module > .module-content:has(.plot.divide) {
   min-height: 92px;
 }
+.plot .pulse-window {
+  fill: color-mix(in srgb, var(--ink) 10%, transparent);
+  stroke: none;
+}
+.plot .node.pulse-width {
+  border-radius: 1px;
+}
+.plot .pulse-edges {
+  stroke: var(--ink);
+  opacity: 0.62;
+  stroke-width: 1;
+}
+.knf .pulse-settings {
+  --knf-number-width: 54px;
+  gap: 8px;
+  width: 100%;
+}
+.knf .pulse-settings .shapes {
+  flex: 1;
+  min-width: 0;
+}
+.knf .pulse-settings .segment {
+  padding-inline: 1px;
+}
+@container (width < 385px) {
+  .knf .pulse-settings {
+    --knf-number-width: 48px;
+    gap: 4px;
+  }
+}
 .knf .divide-shape {
   width: 100%;
   gap: 6px;
