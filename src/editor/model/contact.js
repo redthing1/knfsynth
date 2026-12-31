@@ -32,26 +32,29 @@ function select(view, count, i, mode) {
 }
 
 // Simultaneous contacts keep their drawing order. Silent rows send no hit.
-function played(points, player, framesPerMs) {
+function order(points, framesPerMs) {
   const frame = (at) => (framesPerMs ? Math.ceil(at * framesPerMs - 1e-8) : at)
-  const rows = points
+  return points
     .map(({ at, level }, i) => ({ frame: frame(at), level, i }))
     .filter((p) => p.level)
     .sort((a, b) => a.frame - b.frame)
-  return new Set(rows.filter((_, j) => math.playsHit(j + 1, player)).map((p) => p.i))
+    .map((p) => p.i)
 }
 
-// Filter before extracting a group. Otherwise the third hit becomes the first.
-function excerpt(points, indices, player, framesPerMs) {
-  const heard = player && played(points, player, framesPerMs)
-  return indices.map((i) => (heard && !heard.has(i) ? { ...points[i], level: 0 } : points[i]))
+function played(points, player, framesPerMs) {
+  const rows = order(points, framesPerMs)
+  return new Set(rows.filter((_, j) => math.playsHit(j + 1, player)))
 }
 
-// Compare attacks at the same oscillator phase. A group keeps its timing.
-function atStrike(points, indices, player, framesPerMs) {
-  const selected = excerpt(points, indices, player, framesPerMs)
-  const start = Math.min(...selected.map((p) => p.at))
-  return selected.map((p) => ({ ...p, at: p.at - start }))
+// Align attacks to the same oscillator phase. Number the whole drawing
+// before extracting a group so every Sample still takes its own turn.
+function atStrike(points, indices, framesPerMs) {
+  const start = Math.min(...indices.map((i) => points[i].at))
+  const rows = order(points, framesPerMs)
+  return {
+    contacts: indices.map((i) => ({ ...points[i], at: points[i].at - start })),
+    hitNumbers: indices.map((i) => rows.indexOf(i) + 1)
+  }
 }
 
 function make(points = [], at = 0, band = false) {

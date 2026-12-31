@@ -1322,6 +1322,10 @@ bool wave_input(
   return wave.input(index, follows, trigger, wave_source(module_kind(kind), id, shape));
 }
 
+unsigned* wave_hit_numbers() KNF_EXPORT(wave_hit_numbers) {
+  return wave.hit_numbers();
+}
+
 bool wave_effect(unsigned kind) KNF_EXPORT(wave_effect) {
   if (kind >= unsigned(module_kind::count)) {
     return false;

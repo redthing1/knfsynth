@@ -39,6 +39,13 @@ public:
     }
   }
 
+  // An excerpt keeps each row's turn in the full stroke.
+  void number_by_row(std::span<const unsigned, limits::contacts> numbers) noexcept {
+    for (auto& event : std::span(events).first(count)) {
+      event.number = numbers[event.row];
+    }
+  }
+
   void add(unsigned frame, unsigned row, double strength) noexcept {
     if (strength <= 0 || row >= limits::contacts || count == events.size()) {
       return;

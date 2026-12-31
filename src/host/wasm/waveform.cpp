@@ -21,6 +21,7 @@ struct channel {
 bool waveform::input(unsigned index, node_id follows, node_id trigger, module_spec source) {
   if (!index) {
     effect_count = 0;
+    excerpt = 0;
     sources.clear();
     wires.clear();
   }
@@ -34,6 +35,15 @@ bool waveform::input(unsigned index, node_id follows, node_id trigger, module_sp
   source.id = index + 2;
   sources.emplace_back(std::move(source), 0, follows).trigger_from = trigger;
   return true;
+}
+
+unsigned* waveform::hit_numbers() {
+  if (sources.empty() || sources.back().module.kind() != module_kind::contact) {
+    return nullptr;
+  }
+  excerpt = sources.back().module.id;
+  numbers.fill(0);
+  return numbers.data();
 }
 
 bool waveform::effect(module_spec processor) {
@@ -220,6 +230,9 @@ const float* waveform::render(
       block.audition = view == wave_view::divided && node == &output ? &divided : nullptr;
       const auto* input = ports.bind(i, state.modulation, block, triggers);
       state.voices.render(0, *settings[i].model, slice, input, block);
+      if (block.events && node->module.id == excerpt) {
+        block.events->number_by_row(numbers);
+      }
       if (stops.empty() || !m.on()) {
         continue;
       }

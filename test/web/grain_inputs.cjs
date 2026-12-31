@@ -265,7 +265,8 @@ test('A selected contact keeps its original place in the rhythm during preview',
     const samples = new Float32Array(6144)
     synth.render(samples, new Float32Array(samples.length))
     assert.equal(samples.some(Boolean), pattern.has(i))
-    assert.equal(!!contact.atStrike(taps, [i], player, 48)[0].level, pattern.has(i))
+    const [number] = contact.atStrike(taps, [i], 48).hitNumbers
+    assert.equal(math.playsHit(number, player), pattern.has(i))
   }
   audio.audition(null)
   assert.deepEqual(s.p, p)

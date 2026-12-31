@@ -13,6 +13,8 @@ class waveform {
   std::vector<generator> sources;
   std::vector<audio_wire> wires;
   std::array<dsp::trigger_events, limits::chain> triggers;
+  std::array<unsigned, limits::contacts> numbers;
+  node_id excerpt{};
   source_peaks peaks;
   unsigned effect_count{};
 
@@ -25,6 +27,7 @@ public:
   double frequency{};
 
   bool input(unsigned index, node_id follows, node_id trigger, module_spec);
+  unsigned* hit_numbers();
   bool effect(module_spec);
   bool connect(node_id from, node_id to, int stop, control_values);
   const float* render(

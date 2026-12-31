@@ -21,17 +21,19 @@ import {
 export function strikeScope(plot, wire) {
   const source = get(wire.from)
   const hand = contactOwner(source)
-  // Rake uses each contact’s time as its place on the surface.
+  // A moving hand determines Rake timing.
   if (!hand || val(hand, 'clock')) return
 
   const label = span('tap-name')
-  let latest
+  let latest, player
   function choices() {
-    const hits = contactShapes(hand, performance(hand, latest))
+    const settings = performance(hand, latest)
+    const hits = contactShapes(hand, settings)
+    const played = player && contact.played(hits, player, settings.rate / 1000)
     const group = selected(hand)
     const list = hits.map(({ at }, i) => ({
       ...cmd(name(hand, i), () => select(hand, i)),
-      hint: ms(at),
+      hint: played && !played.has(i) ? 'Skipped · ' + ms(at) : ms(at),
       current: group.length === 1 && group[0] === i
     }))
     if (list.length > 1)
@@ -48,27 +50,25 @@ export function strikeScope(plot, wire) {
     Math.min(points(hand).length - 1, Math.floor(x * points(hand).length))
   )
 
-  let group, drawing, first, every
+  let group, drawing, timing
   function project(frame, info, edited) {
     const input = frame.inputs.find((m) => m.id === hand.id)
     if (!input) return
     latest = info
-    const player = source === hand ? null : frame.inputs.find((m) => m.id === source.id)
+    player = source === hand ? null : frame.inputs.find((m) => m.id === source.id)
     const indices = selected(hand)
-    if (edited || group !== indices || first !== player?.first || every !== player?.every) {
+    const clock = [input.spacing, input.stretch, frame.duration, frame.rate]
+    if (edited || group !== indices || clock.some((x, i) => x !== timing?.[i])) {
       group = indices
-      first = player?.first
-      every = player?.every
-      const scale =
-        player && math.contact(input, input.contacts[0], frame.key, frame.duration, frame.rate).time
-      drawing = contact.atStrike(input.contacts, indices, player, (scale * frame.rate) / 1000)
+      timing = clock
+      const { time } = math.contact(input, input.contacts[0], frame.key, frame.duration, frame.rate)
+      drawing = contact.atStrike(input.contacts, indices, (time * frame.rate) / 1000)
       const text = group.length === 1 ? name(hand) : group.length + ' hits'
       if (label.textContent !== text) label.textContent = text
       button.setAttribute('aria-label', 'Show attack · ' + text)
       button.hidden = input.contacts.length < 2
     }
-    input.contacts = drawing
-    if (player) player.first = player.every = 1
+    Object.assign(input, drawing)
   }
   return { button, project }
 }

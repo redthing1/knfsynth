@@ -23,10 +23,11 @@ test('Comparing a group at its first strike preserves the gaps and the played dr
   const points = [64, 4, 45, 72].map((at) => contact.make([], at))
   const group = contact.atStrike(points, [0, 2, 3])
   assert.deepEqual(
-    group.map((p) => p.at),
+    group.contacts.map((p) => p.at),
     [19, 0, 27]
   )
-  assert.deepEqual(contact.atStrike(points, [3]), [{ ...points[3], at: 0 }])
+  assert.deepEqual(group.hitNumbers, [3, 2, 4])
+  assert.deepEqual(contact.atStrike(points, [3]).contacts, [{ ...points[3], at: 0 }])
   assert.deepEqual(
     points.map((p) => p.at),
     [64, 4, 45, 72]

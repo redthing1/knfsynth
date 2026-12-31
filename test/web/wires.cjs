@@ -5,6 +5,7 @@ const { replace } = require('../../src/editor/model/exchange.js')
 const { engine, math, renderNote } = require('./setup.cjs')
 const { audioLinks, fields, grainRead, hitLaunch } = require('../../src/knf/patch/catalog.js')
 const { build } = require('../../src/editor/model/create.js')
+const { contact } = require('../../src/editor/model/contact.js')
 const {
   addMod,
   addPad,
@@ -158,6 +159,44 @@ test('a silent hit launches a Sample into PM on the same frame in the scope and 
   assert.deepEqual(media.open(media.pack(p)).patch, p)
   replace(p, take, 'take')
   assert.deepEqual(note(), held)
+})
+
+test('Two alternating PM inputs keep their turns in a single strike or a group', () => {
+  const p = build('Two hands')
+  const part = addPart(p, 'osc', 'Tine')
+  const [tone] = part.sources
+  const taps = [7, 0, 3, 5].map((at) => contact.make([], at))
+  taps[2].level = 0
+  const hand = addSource(p, part, 'contact', { contacts: taps })
+  const clip = Float32Array.from({ length: 3600 }, (_, i) => Math.cos(i * 0.135) * 0.75)
+  const id = media.fromSamples(clip, 48000, 'Reed')
+  for (const first of [1, 2]) {
+    const take = addSource(p, part, 'take', {
+      asset: { id },
+      triggerFrom: hand.id,
+      clock: grainRead,
+      gate: hitLaunch,
+      size: 9,
+      spray: 0,
+      spread: 0,
+      first,
+      every: 2
+    })
+    addWire(p, part, take, tone, { depth: first * 31 })
+  }
+  const [a, b] = part.wires
+  const scope = (selection, skip) => {
+    const inputs = oscillatorInputs(part, tone).inputs.map((m) => {
+      if (m === hand) return { ...hand, ...contact.atStrike(taps, selection, 48) }
+      if (m.kind === 'take') return { ...m, recording: media.frames.get(id) }
+      return m === skip ? { ...m, on: 0 } : m
+    })
+    return math.waveform({ tone, inputs, key: 60, rate: 48000, periods: 10 }).samples.slice()
+  }
+  assert.deepEqual(scope([3]), scope([3], a))
+  assert.notDeepEqual(scope([3]), scope([3], b))
+  assert.deepEqual(scope([0, 1]), scope([0, 1], b))
+  assert.notDeepEqual(scope([0, 1]), scope([0, 1], a))
 })
 
 test('exchanging an oscillator parks its outlet until an explicit connection', () => {

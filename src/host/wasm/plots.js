@@ -243,6 +243,12 @@ export function plots(api) {
       )
       bind()
       if (!ok) throw Error('Invalid oscillator input')
+      if (source.hitNumbers) {
+        const ptr = api.wave_hit_numbers()
+        if (!ptr || source.hitNumbers.length !== source.contacts.length)
+          throw Error('Invalid strike selection')
+        new Uint32Array(buffer, ptr, limits.contacts).set(source.hitNumbers)
+      }
       for (const fx of source.modFx || []) {
         if (fx.kind === 'body') writeModes(fx.modes)
         const added = api.wave_effect(set(fx.kind, fx))
