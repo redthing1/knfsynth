@@ -16,7 +16,12 @@ export function modePicker(m, plot) {
     refresh()
   }
   const at = (x) => Math.min(limits.modes - 1, Math.floor(limits.modes * x))
-  listenAcross(plot, m, 'mode', { at, current: () => view.i, select: choose })
+  listenAcross(plot, m, 'mode', {
+    at,
+    current: () => view.i,
+    select: choose,
+    order: () => Array(limits.modes).keys()
+  })
 
   const selected = new Parameter({
     name: 'Resonance number',

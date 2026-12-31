@@ -87,7 +87,7 @@ export function stackTuning(m) {
       const columns = order.map((k) => {
         if (!cells.has(k)) {
           const cell = member(m, k, select)
-          listenAcross(cell, m, 'member', { at: () => k, current: () => selected, select })
+          listenAcross(cell, m, 'member', { value: k, current: () => selected, select })
           cells.set(k, cell)
         }
         return cells.get(k)

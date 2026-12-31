@@ -32,7 +32,10 @@ export function waveMenu(node, m) {
 }
 
 export function stackWaves(m) {
-  const plot = canvas('Wave span ↔ · Warp span ↕ · Drag root for centre · M to listen', 'stack-waves')
+  const plot = canvas(
+    'Wave span ↔ · Warp span ↕ · Drag root for centre · M to listen',
+    'stack-waves'
+  )
   const phones = tap(m, 'member')
   const caption = span('wave-member')
   const add = short('Add a pair to ' + m.name, '+ Pair', () => param(m, 'unison').set(3))
@@ -108,7 +111,7 @@ export function stackWaves(m) {
   activePlot(plot, m, (info) => {
     if (!scale.hidden) draw(info)
   })
-  listenAcross(plot, m, 'member', { at, current, select })
+  listenAcross(plot, m, 'member', { at, current, select, order: () => voices.map((v) => v.slot) })
   waveMenu(plot, m)
   phones.addEventListener('click', () => phones.focus({ preventScroll: true }))
   phones.addEventListener('keydown', (e) => {

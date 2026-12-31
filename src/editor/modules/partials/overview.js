@@ -4,7 +4,6 @@ import { canvas, curve } from '../../fabric/plot.js'
 import { clamp } from '../../model/patch.js'
 import { val } from '../../workspace/context.js'
 import { bandRoute } from '../../workspace/groups.js'
-import { listenAcross } from '../../workspace/listen_path.js'
 import { tap } from '../../workspace/listening.js'
 import { live } from '../../workspace/live.js'
 import { openDrawing } from '../../workspace/navigation.js'
@@ -12,7 +11,7 @@ import { airBand } from './air.js'
 import { partialCurve } from './curve.js'
 import { listening, spectrumMeter } from './spectrum.js'
 import { measure } from './playback.js'
-import { data, height, frame, index, choose, number, values } from './state.js'
+import { data, height, frame, index, choose, number, values, listenPartials } from './state.js'
 
 // rotate one component in place without a JS to wasm call per sample.
 function add(wave, level, phase, cycles) {
@@ -124,7 +123,7 @@ function spectrumPlot(m, detail = false) {
     chosen(wet)
   }
   const at = (x) => clamp(Math.floor(size * x), 0, size - 1)
-  listenAcross(spectrum, m, 'partial', { at, current: () => index(m), select: (i) => choose(m, i) })
+  listenPartials(spectrum, m, at)
   const rest = spectrumMeter(m, spectrum, () => val(m, 'seek') * 0.01, render)
   live(spectrum, () => {
     rest()

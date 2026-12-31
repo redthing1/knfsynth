@@ -1,7 +1,10 @@
 import { limits } from '../../../knf/patch/catalog.js'
+import { $ } from '../../fabric/elements.js'
 import { ms } from '../../fabric/parameter.js'
 import { clamp } from '../../model/patch.js'
-import { val, partialSelection } from '../../workspace/context.js'
+import { editor, val, partialSelection } from '../../workspace/context.js'
+import { listenAcross } from '../../workspace/listen_path.js'
+import { into } from '../../workspace/scroll.js'
 import { followSelection } from '../../workspace/listening.js'
 import { refresh } from '../../workspace/live.js'
 import { tuningScale } from '../drawing.js'
@@ -18,6 +21,22 @@ const choose = (m, i) => {
   v.i = i
   followSelection(m, 'partial')
   refresh()
+}
+
+export function reveal(m, i) {
+  if (editor.view.drawingId !== m.id) return
+  const target = $('.bank-axis')?.children[i]
+  if (target) into(target, $('.bank-scroll'), $('.bank-scale').offsetWidth)
+}
+
+export function listenPartials(node, m, at = () => index(m), order = () => data(m).group.keys()) {
+  listenAcross(node, m, 'partial', {
+    at,
+    order,
+    current: () => index(m),
+    select: (i) => choose(m, i),
+    reveal: (i) => reveal(m, i)
+  })
 }
 
 const level = (x) => (x ? Math.max(-96, 20 * Math.log10(x)) : -96)

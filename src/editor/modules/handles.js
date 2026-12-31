@@ -85,6 +85,11 @@ export function plotHandles(plot, controls, positionOf = filterPosition) {
   function listen(m, bands, current, select) {
     listenAcross(plot, m, bands, {
       current: () => current().index,
+      order: () =>
+        controls
+          .slice()
+          .sort((a, b) => a.grip.x - b.grip.x)
+          .map((c) => c.index),
       at: (x, y) => closest(current(), { x, y, w: plot.clientWidth, h: plot.clientHeight }).index,
       select
     })

@@ -34,6 +34,7 @@ const name = (m, i = index(m)) => contact.name(points(m)[i], i)
 export function listenContacts(node, m, receiver, at) {
   listenAcross(node, receiver, 'contact', {
     at,
+    order: () => points(m).keys(),
     current: () => index(m),
     select: (k) => select(m, k),
     keepGroup() {

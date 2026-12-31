@@ -96,7 +96,7 @@ export function partStack(m) {
 
   live(map, () => draw())
   activePlot(map, m, draw)
-  listenAcross(map, b, 'stack', { at, current, select })
+  listenAcross(map, b, 'stack', { at, current, select, order: () => voices.keys() })
   map.onkeydown = (e) => {
     const step = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key]
     if (!step) return

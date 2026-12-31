@@ -9,7 +9,7 @@ import { editor } from '../../workspace/context.js'
 import { drag } from '../../workspace/controls.js'
 import { live } from '../../workspace/live.js'
 import { measure } from './playback.js'
-import { data, frame, height, index, values } from './state.js'
+import { data, frame, height, index, listenPartials, values } from './state.js'
 
 const range = values.Tune.max
 const travel = 2 * (range + 100)
@@ -48,8 +48,7 @@ function keyStrip(plot) {
 // play equal-tempered pitches while the upper plot tunes continuously.
 export function pitchPlot(m) {
   const plot = canvas('Drag to tune · Tap a note · M to listen', 'partial-pitch')
-  plot.dataset.listen = m.id
-  plot.dataset.band = 'partial'
+  listenPartials(plot, m)
   const nearby = plot.trace('pitch-neighbours')
   const played = plot.trace()
   const dot = plot.handle('Tune')

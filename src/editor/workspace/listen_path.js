@@ -40,6 +40,7 @@ export function listenAcross(el, m, band, pick) {
     hover = { clientX, clientY }
   })
   el.listenAt = (point = hover) => {
+    if (Object.hasOwn(pick, 'value')) return pick
     if (!point) return { ...pick, value: pick.current() }
     const box = el.getBoundingClientRect()
     const x = clamp((point.clientX - box.left) / box.width)
@@ -83,8 +84,7 @@ export function followPath(press, hear, cancel) {
   let current
   let moved = false
 
-  function visit(target, position) {
-    const point = pointAt(target, position)
+  function visit(point) {
     if (!point) return false
     if (current?.label === point.label && current.detail?.value === point.detail?.value) return true
     if (current) {
@@ -98,15 +98,32 @@ export function followPath(press, hear, cancel) {
   }
   function move(e) {
     if (press && press.pointerId !== e.pointerId) return
-    visit(press ? document.elementFromPoint(e.clientX, e.clientY) : e.target, e)
+    visit(pointAt(press ? document.elementFromPoint(e.clientX, e.clientY) : e.target, e))
   }
 
   function step(e) {
     if (e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return
     const direction = { ArrowLeft: -1, ArrowRight: 1 }[e.key]
     if (!direction) return
+    // a graph can expose several signals at one pointer location. step
+    // through the ones it shows, in display order, before leaving the graph.
+    const detail = current?.detail
+    const order = detail?.order?.() ?? detail?.outlets?.keys()
+    if (order) {
+      e.preventDefault()
+      e.stopPropagation()
+      const items = Array.from(order)
+      const i = items.indexOf(detail.value)
+      const value = items[i + direction]
+      if (i < 0 || value === undefined) return
+      const band = detail.outlets?.[value] ?? current.band
+      visit({ ...current, band, detail: { ...detail, value } })
+      detail.reveal?.(value)
+      return
+    }
+
     const strip =
-      current?.label.closest('.desk-chain, .quick-flow, .path-chain') ||
+      current?.label.closest('.desk-chain, .quick-flow, .path-chain, .stack-lines') ||
       current?.label.closest('.inline-send')
     if (!strip) return
 
@@ -123,16 +140,16 @@ export function followPath(press, hear, cancel) {
     e.stopPropagation()
     const next = steps[start + direction]
     if (!next) return
-    visit(next)
+    visit(pointAt(next))
     into(next, strip, 36)
     next.focus({ preventScroll: true })
   }
 
-  if (press) visit(press.currentTarget)
+  if (press) visit(pointAt(press.currentTarget))
   else {
     const hover = $$('#instrument :hover').at(-1)
-    if (!visit(hover)) visit(document.activeElement)
-    window.addEventListener('focusin', (e) => visit(e.target), options)
+    if (!visit(pointAt(hover))) visit(pointAt(document.activeElement))
+    window.addEventListener('focusin', (e) => visit(pointAt(e.target)), options)
     window.addEventListener('keydown', step, options)
     window.addEventListener('blur', cancel, { signal: controller.signal })
     window.addEventListener(

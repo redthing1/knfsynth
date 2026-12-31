@@ -5,11 +5,10 @@ import { symbol } from '../../fabric/symbols.js'
 import { clamp } from '../../model/patch.js'
 import { editor, param, val } from '../../workspace/context.js'
 import { drag, pair, plotField } from '../../workspace/controls.js'
-import { listenAcross } from '../../workspace/listen_path.js'
 import { live } from '../../workspace/live.js'
 import { showParam } from '../../workspace/readout.js'
 import { spectrumMeter } from './spectrum.js'
-import { choose, data, frame, height as level, index } from './state.js'
+import { listenPartials, data, frame, height as level, index } from './state.js'
 
 const scale = 0.00435
 const across = (pan) => 0.5 + scale * pan
@@ -59,17 +58,18 @@ function place(plot, m, members) {
       editor.session.update(m, 'lastPan', last + delta)
     }
   )
-  listenAcross(plot, m, 'partial', {
-    at: (_, y) => {
+  listenPartials(
+    plot,
+    m,
+    (_, y) => {
       const distance = (i) => Math.abs(y - height(i, members[0], members.at(-1)))
       return members.reduce(
         (best, i) => (distance(i) < distance(best) ? i : best),
         members[0] ?? index(m)
       )
     },
-    current: () => index(m),
-    select: (i) => choose(m, i)
-  })
+    () => members
+  )
 }
 
 export function stereo(m) {

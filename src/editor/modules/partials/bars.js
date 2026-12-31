@@ -7,7 +7,6 @@ import { clamp } from '../../model/patch.js'
 import { val, editor } from '../../workspace/context.js'
 import { drag } from '../../workspace/controls.js'
 import { live, activePlot } from '../../workspace/live.js'
-import { listenAcross } from '../../workspace/listen_path.js'
 import { read } from '../../workspace/readout.js'
 import { barTop, drawBars } from '../drawing.js'
 import { fieldIndex } from '../field.js'
@@ -15,7 +14,17 @@ import { harmonicAxis } from '../harmonic_axis.js'
 import { regionPlot } from './region.js'
 import { barScale } from './scale.js'
 import { measure } from './playback.js'
-import { data, state, frame, index, choose, height, number, values } from './state.js'
+import {
+  data,
+  state,
+  frame,
+  index,
+  choose,
+  height,
+  number,
+  values,
+  listenPartials
+} from './state.js'
 
 function actions(m, plot, iAt) {
   onContext(plot, (_, point) => {
@@ -69,9 +78,8 @@ export function barGraph(m) {
     return bar
   })
   const iAt = (x) => Math.min(n - 1, Math.floor(n * x))
-  const pick = { at: iAt, current: () => index(m), select: (i) => choose(m, i) }
-  listenAcross(plot, m, 'partial', pick)
-  listenAcross(axis, m, 'partial', pick)
+  listenPartials(plot, m, iAt)
+  listenPartials(axis, m, iAt)
   actions(m, plot, iAt)
   drag(
     axis,

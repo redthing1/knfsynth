@@ -21,7 +21,6 @@ import { pair, choice, knob, segments } from '../../workspace/controls.js'
 import { live, refresh } from '../../workspace/live.js'
 import { tap } from '../../workspace/listening.js'
 import { say, ask } from '../../workspace/messages.js'
-import { into } from '../../workspace/scroll.js'
 import { beatMenu } from '../beats.js'
 import { drawingNumber } from '../drawing.js'
 import { fieldIndex, selectFrame, fieldControls, fieldTime, scanDials } from '../field.js'
@@ -34,7 +33,7 @@ import { stereo } from './stereo.js'
 import { measure, staggerHandles } from './playback.js'
 import { spectrumPlot, preview, levelCurve } from './overview.js'
 import { regionControls } from './region.js'
-import { data, state, index, choose, values } from './state.js'
+import { data, state, index, choose, reveal, values } from './state.js'
 
 // Detailed editing borrows the central area. The current pad, playing notes,
 // modulation source palette, dock, pins and ordinary workspace stay intact.
@@ -66,8 +65,7 @@ function navigator(m) {
     change: (t) => {
       if (index(m) === t.value - 1) return
       choose(m, t.value - 1)
-      const target = $('.bank-axis')?.children[t.value - 1]
-      if (target) into(target, $('.bank-scroll'), $('.bank-scale').offsetWidth)
+      reveal(m, t.value - 1)
     }
   })
   return live(controlNumber(p, { arrows: true }), () => {

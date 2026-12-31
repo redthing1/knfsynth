@@ -296,6 +296,7 @@ export function harmonics(m, { v, count, total }) {
   const pick = {
     at: (x) => v.left + Math.min(count - 1, Math.floor(x * count)),
     current: () => v.i,
+    order: () => Array.from({ length: count }, (_, i) => v.left + i),
     select: (i) => selectBand(v, i),
     keepGroup() {
       const { i, last } = v
