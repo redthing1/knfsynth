@@ -99,6 +99,28 @@ struct table_workspace {
   unsigned members{slots}, full_width{};
   unsigned keys_left{1};
 
+  // detuned clocks can follow the same warp and delay. match the
+  // actual ramps after pitch limiting, independent of scan position.
+  template <class Motion, class Value> struct curve {
+    Motion last{};
+    unsigned count{};
+    std::array<Value, quantum> points;
+
+    const Value* read(const Motion& motion, unsigned frames, auto evaluate) noexcept {
+      if (last != motion || count < frames) {
+        last = motion;
+        count = frames;
+        for (unsigned i = 0; i < frames; ++i) {
+          points[i] = evaluate(i);
+        }
+      }
+      return points.data();
+    }
+  };
+
+  curve<warp_motion, table_warp::coefficients> bends;
+  curve<comb_motion, double> delays;
+
   void clear() noexcept {
     owner = nullptr;
   }

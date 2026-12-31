@@ -173,7 +173,8 @@ void oscillator_state::render(
       // only midpoint sync and projected cycles need extra reads between ticks.
       const bool batch = !modulated || (!doubled && !projector);
       if (batch && !clock_only && voice.can_stream()) {
-        const auto path = voice.plan();
+        auto path = voice.plan();
+        path.prepare(source.table.workspace, slice.frames);
         const auto stream = [&]<std::size_t n>() {
           // finish both clocks before the row reads. this keeps the warp
           // arithmetic out of the interpolation loop.

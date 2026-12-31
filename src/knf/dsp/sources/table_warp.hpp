@@ -17,12 +17,29 @@ struct table_warp {
     double main, side, gain, side_gain;
   };
 
+  struct coefficients {
+    double lower, mix, lower_scale, upper_scale;
+  };
+
+  coefficients weights() const noexcept {
+    // a fractional frequency would leave a jump at the seam.
+    const double lower = std::floor(bends);
+    const double mix = signal::smoothstep(bends - lower);
+
+    const double lower_scale = amount * (1 - mix) / lower * (1. / signal::tau);
+    const double upper_scale = amount * mix / (lower + 1) * (1. / signal::tau);
+
+    return {lower, mix, lower_scale, upper_scale};
+  }
+
   template <std::size_t n>
 #if defined(NDEBUG) && __has_cpp_attribute(gnu::always_inline)
   // keep the projected clocks and their gains in the caller.
   [[gnu::always_inline]]
 #endif
-  projection project(double main, double side) const noexcept {
+  projection project(
+      double main, double side, const coefficients* prepared = nullptr
+  ) const noexcept {
     projection result{main, side, 1, n == 2 ? 1. : 0.};
     if (!amount) {
       return result;
@@ -39,15 +56,9 @@ struct table_warp {
       return result;
     }
 
+    const auto [lower, mix, lower_scale, upper_scale] = prepared ? *prepared : weights();
+
     // keep both clocks together through each pair of sine and cosine reads.
-    // a fractional frequency would leave a jump at the seam.
-    const double lower = std::floor(bends);
-    const double mix = signal::smoothstep(bends - lower);
-
-    // share the phase displacement weights between both clocks.
-    const double lower_scale = amount * (1 - mix) / lower * (1. / signal::tau);
-    const double upper_scale = amount * mix / (lower + 1) * (1. / signal::tau);
-
     const std::array phase{main, side};
     std::array<double, n> base;
     for (unsigned i = 0; i < n; ++i) {
@@ -124,6 +135,11 @@ struct warp_motion {
     amount = slice.ramp_to(current.amount, target.amount);
     bends = slice.ramp_to(current.bends, target.bends);
     focus = slice.ramp_to(current.focus, target.focus);
+  }
+
+  bool needs_weights() const noexcept {
+    return (amount.start || amount.step) &&
+           (bends.start != 1 || bends.step || focus.start || focus.step);
   }
 
   table_warp operator()(unsigned frame) const noexcept {

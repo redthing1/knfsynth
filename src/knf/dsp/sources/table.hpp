@@ -426,13 +426,34 @@ public:
     table_workspace::period full, original, moved;
     wavetable::band band, selected;
     warp_motion motion;
+    const table_warp::coefficients* bends{};
+    const double* delays{};
+
+    void prepare(table_workspace* workspace, unsigned frames) noexcept {
+      if (!workspace || workspace->members < 2) {
+        return;
+      }
+
+      if (motion.needs_weights()) {
+        bends = workspace->bends.read(motion, frames, [&](unsigned i) {
+          return motion(i).weights();
+        });
+      }
+      if (scan.comb.shifted()) {
+        delays = workspace->delays.read(scan.comb, frames, [&](unsigned i) {
+          return scan.comb.lag(i);
+        });
+      }
+    }
 
     template <std::size_t n>
 #if defined(NDEBUG) && defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
     [[gnu::always_inline]]
 #endif
     projection project(unsigned i, double main, double side) const noexcept {
-      return motion(i).project<n>(main, n == 2 ? signal::fraction(side) : 0.);
+      return motion(i).project<n>(
+          main, n == 2 ? signal::fraction(side) : 0., bends ? bends + i : nullptr
+      );
     }
 
     template <std::size_t n, bool shifted>
@@ -443,7 +464,8 @@ public:
       std::array<double, count> phase;
       std::copy_n(phases<n>(p).begin(), n, phase.begin());
       if constexpr (shifted) {
-        const auto delay = scan.delayed_phase<n>(frame, p);
+        const double lag = delays ? delays[frame] : scan.comb.lag(frame);
+        const auto delay = delayed_phase<n>(lag, p);
         std::copy_n(phases<n>(delay).begin(), n, phase.begin() + n);
       }
       return phase;
@@ -941,11 +963,10 @@ private:
   }
 
   template <std::size_t n>
-  projection delayed_phase(unsigned frame, const projection& p) const noexcept {
+  static projection delayed_phase(double lag, const projection& p) noexcept {
     // displace the read after projecting the clock. both copies hear the
     // same drawing, group, warp and pull, even across a loop boundary.
     auto moved = p;
-    const double lag = comb.lag(frame);
     moved.main = signal::fraction(p.main - lag);
     if constexpr (n == 2) {
       moved.side = signal::fraction(p.side - lag);
@@ -982,7 +1003,7 @@ private:
         limited = &safe;
       }
     }
-    const auto b = read_phase<n>(frame, delayed_phase<n>(frame, p), spread, limited);
+    const auto b = read_phase<n>(frame, delayed_phase<n>(comb.lag(frame), p), spread, limited);
     return comb_mix(frame, a, b);
   }
 

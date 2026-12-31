@@ -533,11 +533,16 @@ void held_outlet(const drawing_data& drawing, control_values m, bool driven) {
   m[param::unison] = 5;
   m[param::group_clock] = 3;
   m[param::group_seek] = 21;
+  if (!driven) {
+    // only the high member runs out of room for the wide bend.
+    m[stack_tunes[1]] = 24;
+  }
 
   // switch the listener mid-note. the first sample must match a band
   // that was routed separately all along, even in a short host call.
+  table_workspace workspace(table_workspace::width_for(drawing_as<wavetable>(drawing)));
   source_voices live, routed;
-  live.prepare(module_kind::table, 1);
+  live.prepare(module_kind::table, 1, &workspace);
   routed.prepare(module_kind::table, 1);
   unsigned at = 0;
   const auto play = [&](unsigned frames, unsigned outlet = 0) {
@@ -563,6 +568,11 @@ void held_outlet(const drawing_data& drawing, control_values m, bool driven) {
   };
 
   for (unsigned block = 0; block < 12; ++block) {
+    if (!driven) {
+      // the same stack changes shape and delay while the outlet is closed.
+      m[param::warp_bends] = block % 3 ? 7.25 : 1;
+      m[param::comb_step] = 2. + .03 * block;
+    }
     play(quantum);
   }
   play(7, source_taps::band);
