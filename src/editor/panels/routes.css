@@ -187,6 +187,14 @@
   min-width: 70px;
   min-height: 28px;
 }
+.knf .preview-depth:has(.preview-hits) {
+  flex-wrap: wrap;
+}
+.knf .preview-hits {
+  --knf-select-width: 114px;
+  margin-left: auto;
+  gap: 5px;
+}
 .route-focus {
   height: 100%;
   display: flex;

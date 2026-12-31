@@ -1,13 +1,15 @@
-import { labels, modulators, motionProcessors } from '../../knf/patch/catalog.js'
-import { fader, number } from '../fabric/controls.js'
+import { hitClocks, labels, modulators, motionProcessors } from '../../knf/patch/catalog.js'
+import { fader, number, select as picker } from '../fabric/controls.js'
 import { cmd, div, row, span } from '../fabric/elements.js'
 import { Parameter } from '../fabric/parameter.js'
 import { modulationChoice } from '../model/choices.js'
+import { hitResponse, hitSources } from '../model/hit_choices.js'
 import { routeStart } from '../model/compose.js'
 import { acceptChoice, audibleItem, listening } from './audition.js'
 import { editor } from './context.js'
 import { compareItems } from './model_comparison.js'
 import { entries, showPicker } from './module_picker.js'
+import { editInput } from './navigation.js'
 
 export function previewControl(p) {
   return row(
@@ -23,6 +25,24 @@ export function previewDepth(s, to, key, bend) {
   const spec = s.parameterSettings({ kind: 'route', to, key }, 'amount')
   const initial = bend && spec.unit === 'st' ? Math.min(spec.max, bend) : amount
   return new Parameter({ ...spec, initial })
+}
+
+// Start with this hand, then its neighbours in the same part.
+function hitSelector(s, hands, to, change) {
+  const owner = s.owners.get(to)
+  const near = hands.findIndex((m) => s.owners.get(m.id) === owner)
+  const at = hands.findIndex((m) => m.id === to)
+  const options = hands.map((m) =>
+    hands.some((other) => m.name === other.name && m !== other)
+      ? { name: s.owners.get(m.id).name, hint: m.name }
+      : m.name
+  )
+  return new Parameter({
+    name: 'Hits from',
+    options,
+    initial: at < 0 ? Math.max(0, near) : at,
+    change
+  })
 }
 
 export function chooseMovement(anchor, { to, key }, select) {
@@ -44,6 +64,26 @@ export function chooseMovement(anchor, { to, key }, select) {
   }
   depth.onValue(() => loop.playing?.refresh({ sustain: true }))
   const header = previewControl(depth)
+  const hands = hitSources(s, to)
+  if (hands.length) {
+    const hits = []
+    const source = hitSelector(s, hands, to, () => {
+      if (hits.includes(loop.playing)) loop.playing.refresh({ sustain: true })
+    })
+    if (hands.length > 1)
+      header.append(row('preview-hits', 'Hits', picker(source, { arrows: false, icon: 'down' })))
+    for (const kind of Object.keys(hitClocks)) {
+      const name = kind === 'hold' ? 'Hit strength' : 'Hit contour'
+      const make = () => hitResponse(s, hands[source.value], kind, to, key, depth.value)
+      const item = audibleItem(name, make, (link) => {
+        select(link)
+        editInput(link.id)
+      })
+      if (hands.length === 1) item.hint = hands[0].name
+      hits.push(item.trial)
+      items.push(item)
+    }
+  }
   const list = div('')
   entries(list, 'New source', compareItems(items, loop), { columns: innerWidth >= 480 ? 2 : 1 })
   showPicker(anchor, 'New source', header, list)
