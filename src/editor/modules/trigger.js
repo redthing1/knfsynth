@@ -2,14 +2,11 @@ import { row, span } from '../fabric/elements.js'
 import { level, pair } from '../workspace/controls.js'
 import { motion } from '../workspace/live.js'
 
-// Compare the peak between frames with the threshold on the same rail.
-export function triggerFields(m) {
-  const edge = level(m, 'threshold', 'trigger-threshold')
-  const fields = row('trigger-fields', span('pair-name', 'Threshold'), edge, pair(m, 'gap'))
+export function triggerMeter(m, edge) {
   let peak = 0,
     last = -1,
     flash = -1
-  return motion(fields, (info) => {
+  return motion(edge, (info) => {
     const now = info.seconds
     if (now < last || !m.on) {
       peak = 0
@@ -22,4 +19,10 @@ export function triggerFields(m) {
     edge.classList.toggle('fired', now < flash)
     last = now
   })
+}
+
+// Compare the peak between frames with the threshold on the same rail.
+export function triggerFields(m) {
+  const edge = triggerMeter(m, level(m, 'threshold', 'trigger-threshold'))
+  return row('trigger-fields', span('pair-name', 'Threshold'), edge, pair(m, 'gap'))
 }

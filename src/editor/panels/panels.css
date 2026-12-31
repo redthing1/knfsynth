@@ -167,6 +167,15 @@
 .combine-input .setting {
   flex: none;
 }
+.knf .combine-input .kf-select {
+  flex: none;
+  --knf-select-width: 78px;
+}
+.held-value {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+}
 .combine-equals {
   justify-self: center;
   color: var(--knf-label);

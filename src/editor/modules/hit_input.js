@@ -16,13 +16,14 @@ import { audibleItem } from '../workspace/audition.js'
 import { editor, get, hitTargets, param, part, playsHits, val } from '../workspace/context.js'
 import { choice, pair } from '../workspace/controls.js'
 import { listenLabel } from '../workspace/listen_path.js'
-import { live, motion } from '../workspace/live.js'
+import { live } from '../workspace/live.js'
 import { compareItems, inspectSettings } from '../workspace/model_comparison.js'
 import { moduleMenu } from '../workspace/module_items.js'
 import { editInput } from '../workspace/navigation.js'
 import { contactRhythm } from './contact/rhythm.js'
 import { dustStrip } from './dust.js'
 import { recordingItems } from './recording.js'
+import { triggerMeter } from './trigger.js'
 
 function connect(name, source, target, home) {
   if (source.id && target.triggerFrom === source.id && (playsHits(target) || readsHits(target)))
@@ -149,11 +150,7 @@ export function hitInput(m) {
     live(link, () => {
       link.hidden = !readsHits(m)
     })
-    let until = -1
-    motion(pick, (info) => {
-      if (info.levels?.[m.id]?.output) until = info.seconds + 0.12
-      pick.classList.toggle('fired', m.on && info.seconds < until && info.seconds >= until - 0.12)
-    })
+    triggerMeter(m, pick)
   }
   if (!active) return link
   listenLabel(pick, source)
@@ -169,7 +166,7 @@ export function hitInput(m) {
     )
   const strokes =
     source.kind === 'contact' &&
-    val(source, 'clock') &&
+    !!val(source, 'clock') &&
     choice(m, 'direction', {
       arrows: false,
       icon: sample ? 'down' : null,
