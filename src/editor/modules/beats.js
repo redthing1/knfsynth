@@ -4,9 +4,19 @@ import { span, button } from '../fabric/elements.js'
 import { freq, ms } from '../fabric/parameter.js'
 import { noteName, periodMs, timeChoices, timingPath } from '../model/timing.js'
 import { editor, val, tempo } from '../workspace/context.js'
-import { field } from '../workspace/controls.js'
+import { choice, field, pair } from '../workspace/controls.js'
 import { live } from '../workspace/live.js'
+import { inspectSettings } from '../workspace/model_comparison.js'
 import { settingsMenu } from '../workspace/settings_menu.js'
+
+export function beatFields(m) {
+  const division = choice(m, 'division', {
+    arrows: false,
+    icon: 'down',
+    inspect: inspectSettings(m, 'division')
+  })
+  return { division, swing: pair(m, 'swing') }
+}
 
 export function beatMenu(m, caption, keys = timingPath(m)) {
   const s = editor.session

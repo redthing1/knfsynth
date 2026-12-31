@@ -14,6 +14,7 @@ import { hearBarStep } from '../model/bar_strike.js'
 import { drawingChoice, listenPosition } from '../model/choices.js'
 import { incoming, spec, title } from '../model/patch.js'
 import { melodies } from '../model/pitch_rows.js'
+import { beatFields } from '../modules/beats.js'
 import { launchControl } from '../modules/hit_input.js'
 import { inputButton } from '../workspace/assignments.js'
 import { audibleItem } from '../workspace/audition.js'
@@ -156,7 +157,7 @@ function order(m) {
   return by
 }
 
-function advance(m, input) {
+function advance(m, input, count) {
   const level = stepInput(m, input)
   const pick = choice(m, 'order', {
     arrows: false,
@@ -164,18 +165,14 @@ function advance(m, input) {
     inspect: inspectSettings(m, 'order')
   })
   const hits = row('step-order', pick, span('pair-name', 'Steps'))
-  const division = choice(m, 'division', {
-    arrows: false,
-    icon: 'down',
-    inspect: inspectSettings(m, 'division')
-  })
-  const period = row('step-order', division, span('pair-name', '×'))
+  const { division, swing } = beatFields(m)
+  const period = row('step-order step-period', division, span('pair-name', '×'))
   live(hits, () => {
     level.hidden = readsHits(m) || readsBeat(m)
     hits.hidden = !readsHits(m)
-    period.hidden = !readsBeat(m)
+    period.hidden = swing.hidden = !readsBeat(m)
   })
-  return [level, hits, period]
+  return [level, hits, period, count, swing]
 }
 
 function shiftField(m, played) {
@@ -190,14 +187,14 @@ function shiftField(m, played) {
 
 export function stepControls(m, { separate, input }, scale) {
   const steps = m.kind === 'steps'
+  const count = number(m, 'slots', { arrows: true })
   const reading = span('offset-value')
   const played = steps && span('step-rotation')
   const shape = menu('Shape offsets', () => shapes(m, scale()), 'Shape')
   const tools = row(
     'offset-tools',
     steps && input && launchControl(m),
-    ...(steps ? advance(m, input) : [order(m)]),
-    number(m, 'slots', { arrows: true }),
+    ...(steps ? advance(m, input, count) : [order(m), count]),
     steps && shiftField(m, played),
     row('offset-status', played, reading),
     separate && short(separate.name, 'Separate', separate.action),

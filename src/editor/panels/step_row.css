@@ -306,6 +306,13 @@
   gap: 8px;
   --knf-select-width: 79px;
 }
+.knf .step-period {
+  gap: 3px;
+  --knf-select-width: 55px;
+}
+.knf .offset-tools > .pair {
+  --knf-number-width: 40px;
+}
 .step-editor:has(.trigger-fields:not([hidden])) {
   gap: 4px;
 }

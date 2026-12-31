@@ -1,9 +1,17 @@
 import { math } from '../../host/wasm/module.js'
-import { fields, defs, holdsStrength, readsHits } from '../../knf/patch/catalog.js'
+import {
+  fields,
+  defs,
+  holdsStrength,
+  readsBeat,
+  readsHits,
+  triggerPort
+} from '../../knf/patch/catalog.js'
 import { div, mark, row, span } from '../fabric/elements.js'
 import { resetGesture } from '../fabric/input.js'
 import { canvas, plotPoint, fill } from '../fabric/plot.js'
 import { clamp } from '../model/patch.js'
+import { beatFields } from '../modules/beats.js'
 import { hitInput } from '../modules/hit_input.js'
 import { strikes } from '../modules/hit_rows.js'
 import { triggerFields } from '../modules/trigger.js'
@@ -152,15 +160,15 @@ function input(m, key) {
 }
 
 function capture(m, display) {
-  const period = row('tempo', choice(m, 'division', { arrows: false }))
+  const { division, swing } = beatFields(m)
+  const period = row('tempo', division)
   const trigger = input(m, 'trigger')
-  const group = div('mini-fields capture', period, trigger)
+  const group = div('mini-fields capture', period, swing, trigger)
   const edge = triggerFields(m)
   return live(row('mod-mid', display, group, edge, hitInput(m)), () => {
-    const clock = val(m, 'clock')
-    group.hidden = clock !== 0 && clock !== 1
-    period.hidden = clock !== 0
-    trigger.hidden = edge.hidden = clock !== 1
+    period.hidden = swing.hidden = !readsBeat(m)
+    trigger.hidden = edge.hidden = !triggerPort(m)
+    group.hidden = period.hidden && trigger.hidden
   })
 }
 
