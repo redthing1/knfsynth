@@ -11,6 +11,7 @@ import {
   textButton
 } from '../fabric/elements.js'
 import { addFiles } from '../model/library.js'
+import { drawings } from '../model/drawings.js'
 import { meterName } from '../model/meter.js'
 import { editor } from '../workspace/context.js'
 import { segments } from '../workspace/controls.js'
@@ -21,6 +22,16 @@ import { suggestedSide } from './collection.js'
 import { picker } from './picker.js'
 import { openSound } from './open.js'
 import { trySound } from './try_sound.js'
+
+export function drawingCommand(m) {
+  const shape = drawings[m.kind]
+  if (shape) return cmd('Borrow ' + shape.name + '…', () => browse('drawing', m), 'folder')
+}
+
+export function drawingButton(m) {
+  const command = drawingCommand(m)
+  return icon(command.name, command.icon, command.action, 'icon borrow-drawing')
+}
 
 export function browse(initial, receiver) {
   const { session, documents, preferences } = editor

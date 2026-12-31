@@ -202,6 +202,79 @@
 .library-empty {
   padding: 7px;
 }
+.library-content:has(.drawing-preview) > .library-list {
+  flex: 0 1 auto;
+  min-height: 30px;
+  max-height: 44%;
+}
+@container (width < 403px) {
+  .mode-controls .borrow-drawing,
+  .contact-link .borrow-drawing {
+    display: none;
+  }
+}
+.drawing-preview {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  background: var(--knf-well);
+  gap: var(--knf-gap);
+}
+.drawing-options {
+  flex: none;
+  padding: 4px;
+  background: var(--knf-bar);
+}
+.drawing-pairs {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: var(--knf-gap);
+  background: var(--knf-case);
+}
+.drawing-pairs:has(:nth-child(3)) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.knf .kf-btn.drawing-listen {
+  display: flex;
+  container-type: inline-size;
+  flex-direction: column;
+  height: auto;
+  padding: 4px 7px 6px;
+  gap: 4px;
+  --ink: var(--knf-curve);
+}
+.knf .drawing-listen .plot {
+  pointer-events: none;
+}
+.drawing-listen .drawing-label {
+  width: 100%;
+  gap: 4px;
+  height: 18px;
+}
+@container (width < 208px) {
+  .drawing-listen .drawing-label {
+    display: grid;
+    grid-template-columns: 11px minmax(0, 1fr);
+    height: 27px;
+    gap: 1px 4px;
+    line-height: 13px;
+    text-align: left;
+  }
+  .drawing-label .library-detail {
+    grid-column: 2;
+    text-align: left;
+    margin: 0;
+  }
+}
+.drawing-label .kf-icon {
+  width: 11px;
+  height: 11px;
+}
+.drawing-listen .node {
+  pointer-events: none;
+}
 .borrow-info {
   display: grid;
   grid-template-columns: fit-content(30%) minmax(0, 1fr);
@@ -456,8 +529,15 @@
     grid-template-columns: 36% minmax(0, 1fr);
     grid-template-rows: 55% minmax(0, 1fr);
   }
-  .library-body:has(.borrow-info) {
+  .library-body:has(.borrow-info, .drawing-preview) {
     grid-template-rows: 1fr 1fr;
+  }
+  .library-content:has(.drawing-preview) > .library-list {
+    max-height: max(30px, 24%);
+  }
+  .drawing-preview .drawing-options {
+    padding: 2px;
+    --knf-button: 24px;
   }
   .borrow-info {
     max-height: 40%;

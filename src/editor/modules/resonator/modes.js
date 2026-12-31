@@ -4,6 +4,7 @@ import { cmd, row, span } from '../../fabric/elements.js'
 import { onContext, openCommands } from '../../fabric/menu.js'
 import { freq, ms } from '../../fabric/parameter.js'
 import { canvas, svg } from '../../fabric/plot.js'
+import { drawingButton, drawingCommand } from '../../library/browser.js'
 import { clamp } from '../../model/patch.js'
 import { notes } from '../../model/notes.js'
 import { axes, copyRing, modeUnits, pasteRing } from '../../model/resonator.js'
@@ -105,6 +106,7 @@ function toolbar(m, v, index, description, ring) {
   })
   return row(
     'mode-controls',
+    drawingButton(m),
     choice(m, 'mode', { arrows: false }),
     sections,
     description,
@@ -135,6 +137,7 @@ function context(m, plot, v, choose) {
         reset('Reset all · ' + v.mode, (x) => {
           for (let i = 0; i < count; ++i) field.set(x, i, field.home)
         }),
+        drawingCommand(m),
         ...fromResonator(m)
       ],
       point

@@ -2,6 +2,7 @@ import { audioLinks } from '../../knf/patch/catalog.js'
 import { div, row, span, pressed, textButton } from '../fabric/elements.js'
 import { pasteChoice, pasteSourceChoice } from '../model/choices.js'
 import { chain } from '../model/chain.js'
+import { borrowDrawing, captureDrawing, drawings } from '../model/drawings.js'
 import { lookup, partOf } from '../model/patch.js'
 import { forStroke } from '../model/selection.js'
 import { copyInsert, copySource } from '../model/transfer.js'
@@ -13,13 +14,29 @@ import {
   suggestedStroke,
   suggestedModule,
   sourceCandidates,
+  drawingCandidates,
   effectCandidates
 } from './collection.js'
 import { item, list } from './controls.js'
 import { details } from './ingredients.js'
+import { drawingPreview } from './drawing_preview.js'
 
 export function moduleTarget(intent, receiver) {
   const s = editor.session
+  if (intent === 'drawing') {
+    const { name } = drawings[receiver.kind]
+    return {
+      part: s.owners.get(receiver.id),
+      drawing: receiver,
+      title: 'Borrow ' + name,
+      list: name,
+      button: 'Use ' + name,
+      destination: receiver.name,
+      entries: (entries) => drawingCandidates(entries, receiver.kind),
+      capture: captureDrawing,
+      choose: (data, mode) => borrowDrawing(s, receiver, data, mode)
+    }
+  }
   if (intent === 'source') {
     const { part, target, mode } = receiver
     return {
@@ -66,13 +83,19 @@ export function borrowModule(target, close) {
     .join(' · ')
   const items = list(target.list, true)
   const tools = row('library-tools')
-  const picked = div('borrow-info')
   const mapping = span('library-map')
   const add = textButton(target.button, accept)
-  const hear = audition(() => choice?.hear(), report)
+  const prepare = () => choice?.hear()
+  const comparison =
+    target.drawing &&
+    drawingPreview(target.drawing, prepare, report, (mode) => stage(selection, mode))
+  const hear = comparison?.hear ?? audition(prepare, report)
+  const picked = comparison?.node ?? div('borrow-info')
+  const stop = comparison?.stop ?? hear.stop
   let query,
     patch,
     previous,
+    selection,
     choice,
     selected,
     rows = []
@@ -85,7 +108,7 @@ export function borrowModule(target, close) {
   function accept() {
     if (!choice || add.disabled) return
     try {
-      hear.stop()
+      stop()
       const next = choice.commit()
       close()
       open(next.id, !!target.source)
@@ -94,19 +117,26 @@ export function borrowModule(target, close) {
     }
   }
 
-  function stage(data) {
-    choice = data && target.choose(data)
-    hear.button.disabled = add.disabled = !choice
+  function stage(data, mode = comparison?.option()) {
+    selection = data
+    choice = data && target.choose(data, mode)
+    hear.button.disabled = !choice
+    add.disabled = !choice || !!choice.current
     const info = []
+    if (comparison && choice?.current) info.push('Same drawing')
     if (choice?.before) info.push(choice.before.name + ' before level')
     if (data?.sources) info.push(target.connection(data.sources[data.root]))
     if (data?.sources?.length > 1) info.push(data.sources.length + ' sources')
     if (data?.drivers) info.push('FM · ' + data.drivers.map((m) => m.name).join(', '))
-    if (data?.mods.length) info.push(data.mods.length + (data.mods.length === 1 ? ' mod' : ' mods'))
+    if (data?.mods?.length)
+      info.push(data.mods.length + (data.mods.length === 1 ? ' mod' : ' mods'))
     mapping.classList.remove('error')
     mapping.textContent = mapping.title = info.join(' · ')
-    picked.replaceChildren(...(data ? details(data) : []))
-    hear.refresh()
+    if (comparison) comparison.show(choice)
+    else {
+      picked.replaceChildren(...(data ? details(data) : []))
+      hear.refresh()
+    }
   }
 
   function pick(index) {
@@ -146,7 +176,15 @@ export function borrowModule(target, close) {
     selected = undefined
     items.replaceChildren(
       ...rows.map(({ name, detail, depth }, i) => {
-        const b = item(name, detail, () => pick(i), true)
+        const b = item(
+          name,
+          detail,
+          (e) => {
+            pick(i)
+            comparison?.play(e.shiftKey)
+          },
+          true
+        )
         if (depth) b.style.setProperty('--nest', Math.min(depth, 4) * 9 + 'px')
         b.setAttribute('aria-label', b.title)
         return b
@@ -162,12 +200,13 @@ export function borrowModule(target, close) {
     tools,
     body: [items, picked],
     status: mapping,
-    secondary: [hear.button],
+    secondary: comparison ? [] : [hear.button],
     accept: add,
     select,
     suggest,
     hear,
-    dispose: hear.stop,
+    audition: comparison?.play,
+    dispose: stop,
     enter: () => items.children[selected]?.focus()
   }
 }

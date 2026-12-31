@@ -25,7 +25,7 @@ import { hostPath } from '../model/automation.js'
 import { copy, modules, partEnabled } from '../model/patch.js'
 import { forStroke } from '../model/selection.js'
 import { copyParts, localParts } from '../model/transfer.js'
-import { browse } from '../library/browser.js'
+import { browse, drawingCommand } from '../library/browser.js'
 import { scoped, changeOrder, rename } from './commands.js'
 import { chain } from '../model/chain.js'
 import { sendAction } from './sends.js'
@@ -185,6 +185,8 @@ function moduleActions(m) {
   if (shapes[m.kind]?.key === 'asset') list.push(fromCut(m))
   const drawing = shapes[m.kind]?.editor
   if (drawing && m.id !== editor.view.drawingId) list.push(cmd(drawing, () => openDrawing(m)))
+  const borrow = drawingCommand(m)
+  if (borrow) list.push(borrow)
   if (isOscillator(m)) list.push(keepWave(m))
   if (m.kind === 'table') list.push(fromTable(m))
   if (m.kind === 'body') list.push(...fromResonator(m))

@@ -1,6 +1,7 @@
 import { limits, contactPoint } from '../../../knf/patch/catalog.js'
 import { cmd } from '../../fabric/elements.js'
 import { openCommands } from '../../fabric/menu.js'
+import { drawingCommand } from '../../library/browser.js'
 import { bounceRoom } from '../../model/contact_bounce.js'
 import { listen } from '../../workspace/listening.js'
 import { bounceContacts } from './bounce.js'
@@ -31,7 +32,7 @@ export function contactMenu(m, receiver, i, lane, pos, at) {
       listen(receiver.id, 'contact')
     )
   ]
-  commands.push(...clipboardItems(m, spot))
+  commands.push(...clipboardItems(m, spot), drawingCommand(m))
   if (count < limits.contacts) {
     if (spot != null) {
       const where = spot + (rake ? '%' : ' ms')

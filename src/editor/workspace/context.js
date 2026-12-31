@@ -90,13 +90,13 @@ const param = (m, k) => editor.session.param(m, k)
 
 export const referenceKey = 60
 
-export function soundingPitch(b, info) {
+export function soundingPitch(b, info, scope) {
   if (!b) return referenceKey
   // The playing voice already includes transposition, part tuning and motion.
   const played = info?.timing?.[b.id]?.pitch
   if (played !== undefined) return played
   const root = b.pad ? get(b.pad).note : referenceKey
-  return root + editor.session.p.main.tune + val(b.amp, 'pitch')
+  return root + editor.session.p.main.tune + editor.session.val(b.amp, 'pitch', scope)
 }
 
 export function routeNames(stage) {
