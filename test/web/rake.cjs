@@ -86,6 +86,23 @@ test('Moving, spacing or copying ridges keeps the timed stroke intact', () => {
   assert.deepEqual(s.p, p)
 })
 
+test('Tuning the lowest selected note transposes the whole voicing from the original frequencies', () => {
+  const rows = [661.5, 300, 440].map((hz) => ({ ...point(0), hz, width: 18 }))
+  const base = capture(rows, [0, 2], true)
+  const original = structuredClone(rows)
+  shape(rows, base, { low: 880 })
+  assert.deepEqual(
+    rows.map((p) => [p.hz, p.width]),
+    [
+      [1323, 36],
+      [300, 18],
+      [880, 36]
+    ]
+  )
+  shape(rows, base, { low: 440 })
+  assert.deepEqual(rows, original)
+})
+
 test('a key arms Rake, movement strikes and stopping lets the last contact finish', () => {
   for (const direction of [0, 1, 2]) {
     const { p } = surface(direction)

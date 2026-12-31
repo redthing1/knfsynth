@@ -46,7 +46,7 @@ export function shape(points, base, change) {
     )
   const shift = clamp((change.at ?? base.at) - base.at, -base.at, contactPoint.at.max - base.latest)
   const pitch = clamp(
-    (change.hz ?? base.hz) / base.hz,
+    'low' in change ? change.low / base.low : (change.hz ?? base.hz) / base.hz,
     contactPoint.hz.min / base.low,
     Math.min(contactPoint.hz.max / base.high, contactPoint.width.max / base.width)
   )
@@ -58,7 +58,7 @@ export function shape(points, base, change) {
     if ('at' in change || 'span' in change)
       target.at = fit('at', p.at + shift + (p.at - base.at) * (time - 1))
     if ('level' in change) target.level = fit('level', base.level ? p.level * gain : level)
-    if ('hz' in change) {
+    if ('hz' in change || 'low' in change) {
       target.hz = fit('hz', p.hz * pitch)
       target.width = fit('width', p.width * pitch)
     }
