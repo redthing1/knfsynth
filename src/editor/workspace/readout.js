@@ -1,9 +1,8 @@
 import { controlUse } from '../model/assignment.js'
 import { id, div, span, $ } from '../fabric/elements.js'
-import { ms } from '../fabric/parameter.js'
-import { pathFor } from '../model/scans.js'
+import { freq, ms } from '../fabric/parameter.js'
 import { choke } from '../model/choke.js'
-import { scaledTime, beatSettings } from '../model/timing.js'
+import { scaledTime, beatSettings, timingPath } from '../model/timing.js'
 import { title } from '../model/patch.js'
 import { get, getSource, editor, signal, strokeLabel, tempo, val } from './context.js'
 import { motion } from './live.js'
@@ -78,7 +77,7 @@ function showParam(p) {
   const s = editor.session,
     m = p.node
   if (!m) return
-  const keys = pathFor(p.key)
+  const keys = timingPath(m, p.key)
   if (p.key === keys.sync) p = s.param(m, keys.time)
   const raw = title(s.p, m, p.key)
   if (p.key === 'on') return read(raw, val(m, 'on') ? 'On' : 'Off', editScope(m))
@@ -86,8 +85,9 @@ function showParam(p) {
   const key = m.kind === 'route' ? m.key : p.key
   const role = m.kind !== 'route' || p.key === 'amount' ? controlUse(s, target, key) : null
   const factor = scaledTime(s, m, p.key, tempo())
-  const timed = (factor !== 1 || beatSettings(s, m, p.key)) && p.value
-  const detail = timed ? ms(p.value * factor) : p.secondary()
+  const units = beatSettings(s, m, p.key)
+  const timed = (factor !== 1 || units) && p.value
+  const detail = timed ? (units?.rate ? freq : ms)(p.value * factor) : p.secondary()
   const base = p.format()
   const extra = span('control-detail', detail ? (timed ? ' → ' : ' · ') + detail : '')
   const played = span('played-value')

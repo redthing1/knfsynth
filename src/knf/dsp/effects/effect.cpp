@@ -316,6 +316,7 @@ void effect::process(
       [&](room& space) {
         space.run(m, rate, block.stereo(), block.feedback, block.probe.outlet);
       },
+      [&](chorus& line) { line.run(m, rate, block.stereo(), block.bpm); },
       [&](auto& stereo) { stereo.run(m, rate, block.stereo()); }
   );
 }

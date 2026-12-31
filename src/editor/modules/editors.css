@@ -2041,6 +2041,11 @@
     justify-content: space-between;
   }
 }
+.dust .dust-beats {
+  stroke: var(--ink);
+  stroke-dasharray: 2 4;
+  opacity: .32;
+}
 .dust .dust-stems {
   stroke: var(--ink);
   opacity: .48;

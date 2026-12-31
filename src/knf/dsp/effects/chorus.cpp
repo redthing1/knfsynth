@@ -40,8 +40,10 @@ chorus_sweep::positions chorus_sweep::pairs(double cycles, bool right) const noe
   return times;
 }
 
-chorus_settings::chorus_settings(const control_values& m, double sample_rate) noexcept
-    : sweep(m), rate(m.rate() / sample_rate),
+chorus_settings::chorus_settings(
+    const control_values& m, double sample_rate, double bpm
+) noexcept
+    : sweep(m), rate(std::min(.5, signal::rate_hz(m, bpm) / sample_rate)),
       high_pass(1 - std::exp(-signal::tau * m.cut() / sample_rate)),
       feedback(m.feedback() * .01), trio(sweep.voices(m) == sweep.trio),
       ensemble(sweep.voices(m) == sweep.ensemble),
@@ -87,8 +89,10 @@ double chorus::tap(const line& channel, double samples) const noexcept {
   return b + .5 * t * (u + t * (v + t * w));
 }
 
-void chorus::run(const control_values& model, double sample_rate, stereo_block audio) noexcept {
-  const chorus_settings target(model, sample_rate);
+void chorus::run(
+    const control_values& model, double sample_rate, stereo_block audio, double bpm
+) noexcept {
+  const chorus_settings target(model, sample_rate, bpm);
   if (!filled) {
     current = target;
   }

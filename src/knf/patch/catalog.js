@@ -254,6 +254,7 @@ const env = {
   releaseBend: percent('Release bend', -35)
 }
 const sync = { ...flag('Beat sync', 0), format: (v) => (v ? 'Beats' : 'ms') }
+const rateSync = { ...sync, timing: 'rate', format: (v) => (v ? 'Beats' : 'Hz') }
 const scan = {
   sync,
   time: time('Travel', 1700, 10000),
@@ -1071,6 +1072,7 @@ const defs = {
     on: toggle,
     type: choice('Voices', ['Single', 'Trio', 'Ensemble'], 1),
     time: number('Delay', 9, 0.5, 20, 'ms', 20, { digits: 2, log: true }),
+    sync: rateSync,
     rate: number('Rate', 0.36, 0.02, 6, 'Hz', 6, { digits: 2, log: true }),
     depth: number('Depth', 1.8, 0, 8, 'ms', 8, { digits: 2 }),
     spread: range('Spread', 82),
@@ -1269,6 +1271,7 @@ const defs = {
   },
   dust: {
     on: toggle,
+    sync: rateSync,
     rate: number('Rate', 32, 0.5, 640, 'Hz', 640, {
       digits: 2,
       log: true,
@@ -1430,6 +1433,8 @@ const bandEdges = [
 const envelopeBends = ['attackBend', 'ease', 'releaseBend']
 const optionalPorts = {
   event: ['pitch'],
+  dust: ['sync'],
+  chorus: ['sync'],
   wire: Object.keys(syncControls),
   part: ['velLow', 'velHigh', 'keyLow', 'keyHigh', 'fade', 'keyFade', 'keyRole', 'stack'],
   pad: ['altMax', 'cutAt', 'restrike', 'cutTime'],

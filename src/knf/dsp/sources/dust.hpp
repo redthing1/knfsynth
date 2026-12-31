@@ -10,12 +10,19 @@ namespace knf::dsp {
 struct dust_impact {
   double strength;
   double gap; // in mean periods
+};
 
-  static dust_impact at(const control_values&, unsigned index) noexcept;
+struct dust_sequence {
+  unsigned next{};
+  double offset{};
+
+  dust_sequence() = default;
+  dust_sequence(const control_values&, unsigned first) noexcept;
+  dust_impact advance(const control_values&) noexcept;
 };
 
 class dust_source {
-  unsigned next{};
+  dust_sequence hits;
   double remaining{}, gap{1};
   double a{}, b{}, c{}, d{};
 

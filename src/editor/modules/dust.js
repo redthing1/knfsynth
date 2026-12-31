@@ -1,12 +1,15 @@
+import { referenceBpm } from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
 import { span } from '../fabric/elements.js'
 import { canvas } from '../fabric/plot.js'
 import { clamp } from '../model/patch.js'
+import { tempo } from '../workspace/context.js'
 import { dragAxis, pair, plotAxes } from '../workspace/controls.js'
 import { live, activePlot, plotChanges } from '../workspace/live.js'
 
 export function dustStrip(m, time) {
   const g = canvas('Rate ↔ · Scatter ↕', 'dust')
+  const grid = g.trace('dust-beats')
   const stems = g.trace('dust-stems')
   const tips = g.trace('main-line')
   const heard = g.trace('dust-hit')
@@ -14,41 +17,54 @@ export function dustStrip(m, time) {
 
   // Position is the impact number plus progress to the next hit. Keep
   // enough of the past to see the one that just sounded.
-  const trace = plotChanges(m, ['rate', 'scatter', 'seed', 'size'], (model, _, position) => {
-    const periods = clamp(model.rate * 0.75, 4, 36)
-    if (time) {
-      const ms = (1000 * periods) / model.rate
-      const label = ms >= 1000 ? +(ms / 1000).toFixed(2) + ' s' : Math.round(ms) + ' ms'
-      if (time.textContent !== label) time.textContent = label
-    }
-    const now = Math.max(0, position)
-    const hit = Math.floor(now)
-    const first = Math.max(0, hit - 64)
-    const impacts = math.dustImpacts(model, first, 256)
-    const step = 2 * (hit - first)
-    let elapsed = (now - hit) * impacts[step + 1]
-    for (let i = 1; i < step; i += 2) elapsed += impacts[i]
-    const scale = 344 / periods
-    const x = 8 + Math.min(78, elapsed * scale)
-    let left = x - elapsed * scale
-    let lines = '',
-      dots = '',
-      active = ''
-    for (let i = 0; i < impacts.length && left < 356; i += 2) {
-      if (left >= 4) {
-        const point = 'M' + left.toFixed(1) + ' ' + (91 - 78 * impacts[i]).toFixed(1)
-        lines += point + 'V91'
-        if (position >= 0 && i === step) active = point + 'V91'
-        else dots += point + 'v.01'
+  const trace = plotChanges(
+    m,
+    ['rate', 'scatter', 'seed', 'size', 'sync'],
+    (model, _, position) => {
+      const rate = model.sync ? (model.rate * tempo()) / referenceBpm : model.rate
+      const periods = clamp(rate * 0.75, 4, 36)
+      if (time) {
+        const ms = (1000 * periods) / rate
+        const label = ms >= 1000 ? +(ms / 1000).toFixed(2) + ' s' : Math.round(ms) + ' ms'
+        if (time.textContent !== label) time.textContent = label
       }
-      left += impacts[i + 1] * scale
+      const now = Math.max(0, position)
+      const hit = Math.floor(now)
+      const first = Math.max(0, hit - 64)
+      const count = model.sync ? hit - first + Math.ceil(periods) + 3 : 256
+      const { offset, impacts } = math.dustImpacts(model, first, count)
+      const step = 2 * (hit - first)
+      let elapsed = (now - hit) * impacts[step + 1]
+      for (let i = 1; i < step; i += 2) elapsed += impacts[i]
+      const scale = 344 / periods
+      const x = 8 + Math.min(78, elapsed * scale)
+      let left = x - elapsed * scale
+      let beats = ''
+      if (model.sync) {
+        for (let at = left - offset * scale; at < 356; at += scale) {
+          if (at >= 4) beats += 'M' + at.toFixed(1) + ' 8V94'
+        }
+      }
+      grid(beats)
+      let lines = '',
+        dots = '',
+        active = ''
+      for (let i = 0; i < impacts.length && left < 356; i += 2) {
+        if (left >= 4) {
+          const point = 'M' + left.toFixed(1) + ' ' + (91 - 78 * impacts[i]).toFixed(1)
+          lines += point + 'V91'
+          if (position >= 0 && i === step) active = point + 'V91'
+          else dots += point + 'v.01'
+        }
+        left += impacts[i + 1] * scale
+      }
+      tips.element.style.strokeWidth = 2 + 2.5 * Math.sqrt(model.size)
+      stems(lines)
+      tips(dots)
+      heard(active)
+      cursor(position >= 0 ? 'M' + x + ' 3V97' : '')
     }
-    tips.element.style.strokeWidth = 2 + 2.5 * Math.sqrt(model.size)
-    stems(lines)
-    tips(dots)
-    heard(active)
-    cursor(position >= 0 ? 'M' + x + ' 3V97' : '')
-  })
+  )
   live(g, () => trace(null, -1))
   activePlot(g, m, (info) => trace(info, info?.cursor?.[m.id] ?? -1))
   dragAxis(g, m, 'Dust', 'rate', 'scatter')

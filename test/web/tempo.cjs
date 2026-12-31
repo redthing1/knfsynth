@@ -413,6 +413,58 @@ test('changing time units, undo and signed travel modulation all use the chosen 
   assert.deepEqual(s.p, patch)
 })
 
+test('A synced stream and sweep sound like their free rates at the playing tempo', () => {
+  const make = (sync, bpm) => {
+    const p = build('Clock')
+    const scale = sync ? 1 : bpm / 120
+    addPart(p, 'dust', 'Rain', '', { sync, rate: 16 * scale, scatter: 0 })
+    insert(p, null, 'chorus', { sync, rate: 2 * scale, depth: 2.2, mix: 72 })
+    const player = playback(p)
+    player.sync(bpm)
+    player.play()
+    return player.run(24000)
+  }
+  for (const bpm of [60, 90, 168]) assert.deepEqual(make(1, bpm), make(0, bpm))
+})
+
+test('Changing Rate units preserves speed, musical stops and signed modulation', () => {
+  const p = build('Snow')
+  const [dust] = addPart(p, 'dust', 'Rain', '', { rate: 6 }).sources
+  insert(p, null, 'chorus', { rate: 1, time: 8 })
+  route(p, 'wheel', dust, 'rate', -3)
+  const s = new Session(p)
+  const source = () => s.p.parts[0].sources[0]
+  const set = (node, name) => {
+    const { choices, apply } = timeChoices(s, node, 90)
+    const i = choices.findIndex((o) => o.name === name)
+    assert.ok(i >= 0, name)
+    apply(i)
+  }
+  set(source(), 'Beats')
+  const rate = s.param(source(), 'rate')
+  assert.equal(rate.format(), '1/16')
+  close(rate.value * scaledTime(s, source(), 'rate', 90), 6)
+  assert.equal(rate.format(rate.neighbour(1)), '1/32.')
+  assert.equal(rate.format(rate.neighbour(-1)), '1/8T')
+  assert.equal(rate.parse('1/16T'), 12)
+  assert.ok(Number.isNaN(rate.parse('0')))
+  const depth = s.param(s.p.links[0], 'amount')
+  assert.equal(depth.format(), '−1.5 /beat')
+  assert.equal(depth.parse('−1.5 /beat'), -3)
+  set(source(), '1/64')
+  assert.equal(s.param(source(), 'rate').format(), '1/64')
+  set(source(), 'Hertz')
+  assert.equal(s.param(source(), 'rate').format(), '24 Hz')
+  s.undo()
+  assert.equal(s.param(source(), 'rate').format(), '1/64')
+
+  const chorus = s.p.bus[0]
+  set(chorus, '1/2')
+  assert.equal(s.param(chorus, 'rate').format(), '1/2')
+  assert.equal(s.param(chorus, 'time').format(), '8 ms')
+  assert.equal(scaledTime(s, chorus, 'time', 90), 1)
+})
+
 test('bar lengths guide a synced control through meter changes without retiming it', () => {
   const patch = build('Five')
   addPart(patch)

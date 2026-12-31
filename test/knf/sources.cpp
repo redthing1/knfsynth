@@ -1126,6 +1126,32 @@ void check_dust() {
   CHECK(std::abs(read() - .75) < 1.e-12);
   CHECK(std::abs(read() - 1) < 1.e-12);
   CHECK(std::abs(read() - 1.25) < 1.e-12);
+
+  // With a clock, jitter belongs to one beat. Even moving the scatter
+  // between every pair of impacts leaves the next straight hit on time.
+  dust_sequence rhythm;
+  m[param::sync] = 1;
+  double at = 0;
+  for (unsigned i = 0; i < 2000; ++i) {
+    m[param::scatter] = (i * 47) % 101;
+    m[param::seed] = 1 + (i / 11) % 23;
+    const auto hit = rhythm.advance(m);
+    CHECK(hit.gap >= .16);
+    at += hit.gap;
+    CHECK(std::abs(at - (i + 1)) < .421);
+  }
+  m[param::scatter] = 0;
+  CHECK(std::abs(at + rhythm.advance(m).gap - 2001) < 1.e-8);
+
+  // A tempo change in the middle of a period preserves the remaining phase.
+  dust_source clocked;
+  m[param::rate] = 100;
+  const auto part = [&](double bpm) {
+    return clocked.render(m, {8000, 220, 0, 40, 0, 0, 1., bpm}, expected);
+  };
+  CHECK(std::abs(part(120) - .5) < 1.e-12);
+  CHECK(std::abs(part(60) - .75) < 1.e-12);
+  CHECK(std::abs(part(180) - 1.5) < 1.e-12);
 }
 
 void check_noise_grains() {

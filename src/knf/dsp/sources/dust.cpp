@@ -9,13 +9,37 @@ namespace {
 constexpr double shortest = .16;
 static_assert(port(module_kind::dust, "rate")->maximum < shortest * minimum_rate);
 
+unsigned draw(const control_values& m, unsigned index) noexcept {
+  return unsigned(m.seed()) * 0x9e3779b1u + index * 2;
+}
+
+double shift(double scatter, unsigned seed) noexcept {
+  return scatter * (1 - shortest) * (signal::dice(seed + 1) - .5);
+}
+
 } // namespace
 
-dust_impact dust_impact::at(const control_values& m, unsigned index) noexcept {
-  const auto seed = unsigned(m.seed()) * 0x9e3779b1u + index * 2;
+dust_sequence::dust_sequence(const control_values& m, unsigned first) noexcept : next(first) {
+  if (first && m.sync()) {
+    offset = shift(m.scatter() * .01, draw(m, first - 1));
+  }
+}
+
+dust_impact dust_sequence::advance(const control_values& m) noexcept {
+  const unsigned index = next++;
+  const auto seed = draw(m, index);
   const double scatter = m.scatter() * .01;
   const double strength = index ? 1 - .74 * scatter * signal::dice(seed) : 1;
 
+  if (m.sync()) {
+    // Place each hit around its own beat. Subtract the displacement of the
+    // last hit so changing Scatter or Seed cannot move the whole pulse.
+    const double previous = offset;
+    offset = shift(scatter, seed);
+    return {strength, 1 + offset - previous};
+  }
+
+  offset = 0;
   // Cap long silences and keep the mean period unchanged as scatter rises.
   const double wait = std::min(4., -std::log1p(-signal::dice(seed + 1)));
   const double mean = 1 - std::exp(-4.);
@@ -28,7 +52,7 @@ double dust_source::render(
     sample_block& out,
     trigger_events* events
 ) noexcept {
-  const double step = m.rate() / slice.rate;
+  const double step = std::min(shortest, signal::rate_hz(m, slice.bpm) / slice.rate);
   const double width = std::max(3., m.size() * .001 * slice.rate);
   const double dx = 3 / width;
   const double decay = std::exp(-dx);
@@ -46,7 +70,7 @@ double dust_source::render(
     // A hit on a sample boundary belongs to the next frame, including
     // when repeated subtraction leaves it a fraction of an ulp early.
     if (remaining < step * (1 - 1.e-8)) {
-      const auto hit = dust_impact::at(m, next++);
+      const auto hit = hits.advance(m);
       if (events) {
         events->add(i, 0, hit.strength);
       }
@@ -65,7 +89,7 @@ double dust_source::render(
       a = b = c = d = 0;
     }
   }
-  return next - remaining / gap;
+  return hits.next - remaining / gap;
 }
 
 } // namespace knf::dsp

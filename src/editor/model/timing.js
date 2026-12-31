@@ -9,7 +9,7 @@ import {
 import { fraction, ratioEntry } from './intervals.js'
 import { cycleSteps } from './meter.js'
 import { envelopeBends } from './envelope_shape.js'
-import { mainPath, pathFor } from './scans.js'
+import { pathFor } from './scans.js'
 import { math } from '../../host/wasm/module.js'
 
 // hold and the envelope run in part time. onset and an external key-up stay on the ruler.
@@ -42,6 +42,8 @@ export function partClock(age, gate, onset, duration) {
 export const quarter = 60000 / referenceBpm
 const steps = Object.entries(noteLengths).map(([name, beats]) => ({ name, time: beats * quarter }))
 const whole = 4 * quarter
+const fastSteps = [128, 64].map((n) => ({ name: '1/' + n, time: whole / n }))
+const namedSteps = [...fastSteps, ...steps]
 
 // A cut made with Beat or Bar should keep following the tempo. Leave
 // hand-cut lengths in milliseconds, even close to a division.
@@ -83,7 +85,7 @@ export function tapGrid(s, m) {
 }
 
 export function noteName(time) {
-  const named = steps.find((step) => Math.abs(step.time - time) < 1e-7)
+  const named = namedSteps.find((step) => Math.abs(step.time - time) < 1e-7)
   return named?.name ?? (time > 0 ? fraction(time / whole, 2 * limits.stepsPerWhole) : undefined)
 }
 
@@ -124,28 +126,78 @@ export const beatUnits = {
   parse: parseBeats
 }
 
-export function beatSettings(s, m, key) {
-  if (m.kind === 'route' && key === 'amount')
-    return beatSettings(s, s.byId.get(m.to), m.key) && beatUnits
-  const keys = pathFor(key)
-  if (key === keys.time && defs[m.kind][keys.sync] && s.val(m, keys.sync))
-    return { ...beatUnits, stops: () => divisions(s.p.seq).map((step) => step.time) }
+const ratePath = { time: 'rate', sync: 'sync' }
+export function timingPath(m, key) {
+  return defs[m.kind]?.sync?.timing === 'rate' ? ratePath : pathFor(key)
 }
 
-// switching units keeps the base duration. picking a note sets
-// the same continuous control to an exact beat length, in one edit.
-export function timeChoices(s, m, bpm, keys = mainPath) {
+// At the reference tempo, Hz and ms per cycle convert by the same reciprocal.
+const reciprocal = (value) => (value > 0 ? 1000 / value : NaN)
+export const periodMs = (keys, value) => (keys === ratePath ? reciprocal(value) : value)
+
+const rateUnits = {
+  ...beatUnits,
+  rate: true,
+  format: (hz) => beatUnits.format(reciprocal(hz)),
+  parse: (text) => reciprocal(parseBeats(text))
+}
+
+// Modulation adds to Rate, so a fixed amount must keep the same meaning
+// even as the base period changes.
+const rateDepth = {
+  rate: true,
+  unit: '/beat',
+  format: (hz) =>
+    String(Number(((60 * hz) / referenceBpm).toPrecision(4))).replace('-', '−') + ' /beat',
+  parse: (text) => {
+    const raw = text
+      .replace(/\s*\/beat$/i, '')
+      .trim()
+      .replace('−', '-')
+      .replace(',', '.')
+    return raw ? (Number(raw) * referenceBpm) / 60 : NaN
+  }
+}
+
+function clockSteps(seq, keys) {
+  const base = divisions(seq)
+  if (keys !== ratePath) return base
+  return [...fastSteps, ...base]
+}
+
+export function beatSettings(s, m, key) {
+  if (m.kind === 'route' && key === 'amount') {
+    const target = beatSettings(s, s.byId.get(m.to), m.key)
+    if (target) return target.rate ? rateDepth : beatUnits
+  }
+  const keys = timingPath(m, key)
+  if (key !== keys.time || !defs[m.kind][keys.sync] || !s.val(m, keys.sync)) return
+  return {
+    ...(keys === ratePath ? rateUnits : beatUnits),
+    stops: () =>
+      clockSteps(s.p.seq, keys)
+        .map((step) => (keys === ratePath ? reciprocal(step.time) : step.time))
+        .sort((a, b) => a - b)
+  }
+}
+
+// Switching units keeps the base duration. Picking a note sets the
+// same continuous control to an exact beat length, in one edit.
+export function timeChoices(s, m, bpm, keys = timingPath(m)) {
   const synced = !!s.val(m, keys.sync)
-  const time = s.val(m, keys.time)
+  const time = periodMs(keys, s.val(m, keys.time))
   const scale = referenceBpm / bpm
-  const { min, max } = defs[m.kind][keys.time]
+  const d = defs[m.kind][keys.time]
+  const rate = keys === ratePath
+  const min = rate ? reciprocal(d.max) : d.min
+  const max = rate ? reciprocal(d.min) : d.max
   const clip = (v) => Math.max(min, Math.min(max, v))
   const free = synced ? time * scale : time
   const beats = synced ? time : time / scale
   const choices = [
-    { name: 'Milliseconds', time: clip(free), sync: 0 },
+    { name: rate ? 'Hertz' : 'Milliseconds', time: clip(free), sync: 0 },
     { name: 'Beats', time: clip(beats), sync: 1 },
-    ...divisions(s.p.seq)
+    ...clockSteps(s.p.seq, keys)
       .filter((step) => step.time >= min && step.time <= max)
       .map((step) => ({ ...step, sync: 1 }))
   ]
@@ -157,14 +209,16 @@ export function timeChoices(s, m, bpm, keys = mainPath) {
     const next = choices[i]
     s.edit(m.name + ' · ' + next.name, () => {
       s.update(m, keys.sync, next.sync)
-      s.update(m, keys.time, next.time)
+      s.update(m, keys.time, rate ? reciprocal(next.time) : next.time)
     })
   }
   return { choices, selected, apply }
 }
 
 export function scaledTime(session, m, key, bpm = session.p.seq.bpm) {
-  const scale = beatSettings(session, m, key) ? referenceBpm / bpm : 1
+  const units = beatSettings(session, m, key)
+  if (units?.rate) return bpm / referenceBpm
+  const scale = units ? referenceBpm / bpm : 1
   if (m.kind === 'amp' && ['a', 'd', 'r', 'length'].includes(key)) {
     return session.val(m, 'duration') / 100
   }

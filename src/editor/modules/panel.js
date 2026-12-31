@@ -1,5 +1,6 @@
 import {
   shapes as patchShapes,
+  defs,
   synths,
   effectsFor,
   modEffects,
@@ -190,7 +191,8 @@ function cap(m, big, pages, homePath, compareType) {
     if (combine) n.append(combine)
   }
   if (m.kind === 'amp') n.append(choice(m, 'gate', { arrows: false }))
-  if (feedbackPaths[m.kind] && 'sync' in m) n.append(beatMenu(m))
+  if ((feedbackPaths[m.kind] && 'sync' in m) || defs[m.kind].sync?.timing === 'rate')
+    n.append(beatMenu(m))
   if (pages && !synths.includes(m.kind)) n.append(pages.tab)
   if (m.kind === 'parallel') n.append(divider(m))
   if (['drive', 'compressor', 'chorus', 'transpose'].includes(m.kind))

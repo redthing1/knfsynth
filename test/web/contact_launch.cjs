@@ -92,7 +92,7 @@ test('Dust launches a grain on each impact, with its accent and no direct sound'
   const { p, b, take } = pair([point(1, 20)])
   const dust = addSource(p, b, 'dust', { rate: 20, scatter: 93, level: 0, seed: 71 })
   take.triggerFrom = dust.id
-  const impacts = math.dustImpacts(dust, 0, 8).slice()
+  const impacts = math.dustImpacts(dust, 0, 8).impacts.slice()
   const run = play(p, take)
   const frames = 16000
   const samples = run(frames).samples
@@ -103,7 +103,7 @@ test('Dust launches a grain on each impact, with its accent and no direct sound'
     assert.ok(samples[frame + 1] > 0)
     assert.equal(samples[frame + 241], 0)
     assert.ok(Math.abs(samples[frame + 24] / samples[24] - impacts[i]) < 1e-5)
-    at += impacts[i + 1] * 48000 / dust.rate
+    at += (impacts[i + 1] * 48000) / dust.rate
   }
 
   Object.assign(dust, { size: 8, level: 91, pan: 60 })

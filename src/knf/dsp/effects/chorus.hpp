@@ -51,7 +51,7 @@ struct chorus_settings {
   stereo_levels gain;
 
   chorus_settings() = default;
-  chorus_settings(const control_values&, double sample_rate) noexcept;
+  chorus_settings(const control_values&, double sample_rate, double bpm) noexcept;
   bool operator==(const chorus_settings&) const = default;
 };
 
@@ -72,7 +72,7 @@ class chorus {
 
 public:
   void reset() noexcept;
-  void run(const control_values&, double sample_rate, stereo_block) noexcept;
+  void run(const control_values&, double sample_rate, stereo_block, double bpm = 0) noexcept;
 
   double position() const noexcept {
     return current.ensemble ? turn + phase : phase;

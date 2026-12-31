@@ -730,7 +730,8 @@ export function plots(api) {
       set('dust', m)
       const ptr = api.dust_impacts(first, count)
       if (!ptr) throw Error('Invalid impact count')
-      return new Float64Array(buffer, ptr, count * 2)
+      const data = new Float64Array(buffer, ptr, 1 + count * 2)
+      return { offset: data[0], impacts: data.subarray(1) }
     },
     fieldRelief(seed, ridges, time, rate) {
       bind()

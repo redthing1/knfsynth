@@ -11,7 +11,7 @@ const { media } = require('../../src/editor/model/material.js')
 test('the live cursor crosses each drawn impact, even with irregular gaps', () => {
   const p = build('Beads')
   const [m] = addPart(p, 'dust', '', '', { rate: 31, scatter: 98 }).sources
-  const impacts = math.dustImpacts(m, 0, 64).slice()
+  const impacts = math.dustImpacts(m, 0, 64).impacts.slice()
   const a = host(p)
   a.on()
   let index = 0
@@ -26,11 +26,26 @@ test('the live cursor crosses each drawn impact, even with irregular gaps', () =
     const position = index / 2 + elapsed / impacts[index + 1]
     assert.ok(Math.abs(a.info().cursor[m.id] - position) < 1e-5)
   }
-  assert.deepEqual(math.dustImpacts(m, 12, 10), impacts.slice(24, 44))
+  assert.deepEqual(math.dustImpacts(m, 12, 10).impacts, impacts.slice(24, 44))
   m.size = 4
-  assert.deepEqual(math.dustImpacts(m, 0, 64), impacts)
+  assert.deepEqual(math.dustImpacts(m, 0, 64).impacts, impacts)
   m.seed++
-  assert.notDeepEqual(math.dustImpacts(m, 0, 64), impacts)
+  assert.notDeepEqual(math.dustImpacts(m, 0, 64).impacts, impacts)
+})
+
+test('the beat grid follows the same scattered hits when the display scrolls', () => {
+  const p = build('Clock')
+  const [m] = addPart(p, 'dust', '', '', { sync: 1, rate: 12, scatter: 93, seed: 41 }).sources
+  const all = math.dustImpacts(m, 0, 180).impacts.slice()
+  let at = 0
+  for (let hit = 0; hit < 160; ++hit) {
+    if (hit % 11 === 0) {
+      const { impacts, offset } = math.dustImpacts(m, hit, 16)
+      assert.deepEqual(impacts, all.slice(2 * hit, 2 * (hit + 16)))
+      assert.ok(Math.abs(at - hit - offset) < 1e-10)
+    }
+    at += all[2 * hit + 1]
+  }
 })
 
 test('a stream of impacts drives an oscillator before its direct level', () => {

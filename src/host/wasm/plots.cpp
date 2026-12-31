@@ -1003,15 +1003,17 @@ const float* contact_wave(
 }
 
 const double* dust_impacts(unsigned first, unsigned count) KNF_EXPORT(dust_impacts) {
-  static std::array<double, 512> data;
-  if (count > data.size() / 2) {
+  static std::array<double, 1 + 2 * 256> data;
+  if (count > (data.size() - 1) / 2) {
     return nullptr;
   }
   const auto m = read(module_kind::dust);
+  dsp::dust_sequence stream(m, first);
+  data[0] = stream.offset;
   for (unsigned i = 0; i < count; ++i) {
-    const auto hit = dsp::dust_impact::at(m, first + i);
-    data[2 * i] = hit.strength;
-    data[2 * i + 1] = hit.gap;
+    const auto hit = stream.advance(m);
+    data[2 * i + 1] = hit.strength;
+    data[2 * i + 2] = hit.gap;
   }
   return data.data();
 }

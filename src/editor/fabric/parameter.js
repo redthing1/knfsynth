@@ -277,7 +277,10 @@ const midi = (k) =>
   (Math.floor(k / 12) - 1)
 const ms = (x) =>
   Math.abs(x) >= 1000 ? fmt(x / 1000, 2) + ' s' : fmt(x, Math.abs(x) < 10 ? 1 : 0) + ' ms'
-const freq = (x) =>
-  Math.abs(x) >= 1000 ? fmt(x / 1000, 2) + ' kHz' : fmt(x, Math.abs(x) < 100 ? 1 : 0) + ' Hz'
+function freq(x) {
+  const hz = Math.abs(x)
+  if (hz >= 1000) return fmt(x / 1000, 2) + ' kHz'
+  return fmt(x, hz < 1 ? 3 : hz < 10 ? 2 : hz < 100 ? 1 : 0) + ' Hz'
+}
 
 export { Parameter, fmt, ms, freq, midi }

@@ -211,6 +211,10 @@ inline panorama panorama::source(double percent) noexcept {
   return {position.left / centre, position.right / centre, position.width};
 }
 
+inline double rate_hz(const control_values& m, double bpm) noexcept {
+  return m.sync() && bpm > 0 ? m.rate() * bpm / catalog::reference_bpm : m.rate();
+}
+
 inline double time_ms(const control_values& m, double bpm) noexcept {
   return m.sync() && bpm > 0 ? m.time() * catalog::reference_bpm / bpm : m.time();
 }
