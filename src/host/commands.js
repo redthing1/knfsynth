@@ -112,6 +112,7 @@ function commands() {
         return { ...m, handle: down.get(m.id), pad: id(m.pad), preview: id(m.preview) }
       }
       case 'keyPressure':
+      case 'keySustain':
       case 'keyTuning': {
         const handle = down.get(m.id)
         return handle ? { type: m.type, handle, value: m.value } : null

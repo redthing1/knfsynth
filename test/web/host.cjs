@@ -518,6 +518,7 @@ test('A sustained retrigger and the live key release independently, including on
   const send = midiPort('keys', {
     press: (...values) => log.push(['on', ...values]),
     release: (id, cut) => log.push([cut ? 'cut' : 'off', id]),
+    keySustain: (id) => log.push(['pedal', id]),
     bend: (value) => log.push(['bend', value]),
     wheel: (value) => log.push(['wheel', value]),
     pressure: (value) => log.push(['pressure', value]),
@@ -540,6 +541,7 @@ test('A sustained retrigger and the live key release independently, including on
   send(-1)
   assert.deepEqual(log, [
     ['on', 'midikeys/1', 60, 94, 1],
+    ['pedal', 'midikeys/1'],
     ['on', 'midikeys/2', 60, 115, 1],
     ['finger', 'midikeys/2', 57 / 127],
     ['finger', 'midikeys/2', 0],
@@ -548,6 +550,7 @@ test('A sustained retrigger and the live key release independently, including on
     ['off', 'midikeys/1'],
     ['cut', 'midikeys/2'],
     ['on', 'midikeys/4', 63, 84, 1],
+    ['pedal', 'midikeys/4'],
     ['off', 'midikeys/4']
   ])
 })

@@ -683,6 +683,7 @@ test('returned notes replace only one rule while accents follow the held chord',
   const { message, run, notes } = performance(p)
   const midi = midiPort('track', {
     press: (id, key, v, channel) => message({ type: 'on', id, key, v, channel }),
+    keySustain: (id) => message({ type: 'keySustain', id }),
     release: (id) => message({ type: 'off', id })
   })
   midi(0x90, 36, 98)

@@ -36,6 +36,7 @@ function perform(file, rate, key, phrase = []) {
     release: (id, cut) => send({ type: 'off', id, cut }),
     pressure: (value) => send({ type: 'pressure', value: value / 127 }),
     keyPressure: (id, value) => send({ type: 'keyPressure', id, value }),
+    keySustain: (id) => send({ type: 'keySustain', id }),
     bend: (value) => send({ type: 'bend', value })
   })
 

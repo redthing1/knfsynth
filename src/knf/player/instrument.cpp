@@ -221,6 +221,12 @@ void instrument::key_pressure(node_id id, std::optional<double> value) noexcept 
   }
 }
 
+void instrument::key_sustain(node_id id) noexcept {
+  if (id) {
+    notes.key_sustain(id, now);
+  }
+}
+
 void instrument::key_tuning(node_id id, double semitones) noexcept {
   if (id && semitones >= -120 && semitones <= 120) {
     notes.key_tuning(id, semitones, now);

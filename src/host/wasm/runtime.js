@@ -249,6 +249,9 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
       case 'keyPressure':
         api.key_pressure(m.handle, m.value ?? 0, m.value === null)
         break
+      case 'keySustain':
+        api.key_sustain(m.handle)
+        break
       case 'keyTuning':
         api.key_tuning(m.handle, m.value ?? 0)
         break

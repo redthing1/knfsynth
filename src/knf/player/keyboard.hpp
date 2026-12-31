@@ -25,6 +25,7 @@ struct key_action {
     wheel,
     key_pressure,
     clear_pressure,
+    key_sustain,
     key_tuning
   };
   kind type;

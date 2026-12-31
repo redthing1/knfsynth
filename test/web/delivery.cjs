@@ -160,6 +160,30 @@ test('a queued restart plays the latest expression on both sides of a transfer',
   assert.deepEqual(errors, [])
 })
 
+test('a queued chord keeps the finger on the bass ahead of a pedalled key', async () => {
+  const { send, inbox, render, errors } = player()
+  const audio = playback({ started: true }, { update() {}, error: assert.fail })
+  const patch = build('Pedal')
+  patch.main.voices = 2
+  addPart(patch, 'osc', 'Bass', '', {}, { pan: -100, s: 100, r: 1 }).keyHigh = 48
+  addPart(patch, 'osc', 'Top', '', {}, { pan: 100 }).keyLow = 49
+  inbox.receive({ type: 'materials', items: [recording('long', 160000)] })
+  audio.program(patch)
+  audio.attach(send)
+  await audio.hit({ id: 'bass', key: 40, v: 90 })
+  await audio.hit({ id: 'top', key: 60, v: 94 })
+  await audio.keySustain('top')
+  for (let i = 0; i < 4; i++) render()
+  await audio.hit({ id: 'third', key: 64, v: 84 })
+  audio.off('top')
+  render()
+  assert.ok(render().some((x) => Math.abs(x) > 0.01))
+  audio.off('bass')
+  render()
+  assert.ok(render().every((x) => Math.abs(x) < 1e-5))
+  assert.deepEqual(errors, [])
+})
+
 test('panic, releases and a stopped preview do not leave queued attacks behind', () => {
   for (const stop of [{ type: 'panic' }, { type: 'release' }, { type: 'off', id: 'queued' }]) {
     const { inbox, render, send, run, errors } = player()

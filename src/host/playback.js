@@ -84,7 +84,7 @@ function playback(port, { update, error }) {
       const opening = port.wake?.(m)
       if (opening) await opening
       if (token !== epoch) return
-      const keyed = m.type === 'on' || m.type === 'keyPressure' || m.type === 'keyTuning'
+      const keyed = m.id != null && m.type !== 'off'
       if (keyed && owner !== active && owner !== trial) return
       post(m)
     } catch (e) {
@@ -229,6 +229,9 @@ function playback(port, { update, error }) {
     },
     keyPressure(id, value) {
       return send({ type: 'keyPressure', id, value })
+    },
+    keySustain(id) {
+      return send({ type: 'keySustain', id })
     },
     keyTuning(id, value) {
       return send({ type: 'keyTuning', id, value })

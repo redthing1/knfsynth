@@ -76,6 +76,7 @@ function delivery(player, report, recycle) {
         break
       case 'off':
       case 'keyPressure':
+      case 'keySustain':
       case 'keyTuning':
         // Preserve a complete tap through startup. During an edit a lifted
         // key must still release the old sound and cancel its queued attack.
@@ -154,6 +155,7 @@ function delivery(player, report, recycle) {
         }
         if (command.keyPressure) apply(command.keyPressure)
         if (command.keyTuning) apply(command.keyTuning)
+        if (command.keySustain) apply(command.keySustain)
       }
       pending[next++] = null
     }

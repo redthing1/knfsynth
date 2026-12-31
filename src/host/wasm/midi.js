@@ -10,7 +10,8 @@ export function midiPort(port, receiver) {
     (_, key, value) => receiver.bend(value),
     (_, key, value) => receiver.wheel(value),
     (id, _, value) => receiver.keyPressure(id, value),
-    (id) => receiver.keyPressure(id, null)
+    (id) => receiver.keyPressure(id, null),
+    (id) => receiver.keySustain(id)
   ]
   const output = new Float64Array(api.memory.buffer)
   return (status, first = 0, second = 0) => {

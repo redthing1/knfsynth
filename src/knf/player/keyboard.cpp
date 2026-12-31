@@ -26,7 +26,10 @@ void keyboard::lift(key_address filter, bool cut, bool only_lifted) noexcept {
       continue;
     }
     if (!cut && pedal[unsigned(key.address.channel)]) {
-      key.lifted = true;
+      if (!key.lifted) {
+        key.lifted = true;
+        events[size++] = {action::key_sustain, key.handle, key.address.pitch, 0};
+      }
     } else {
       end(i - 1, cut);
     }

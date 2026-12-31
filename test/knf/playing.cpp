@@ -223,7 +223,12 @@ void keyboard_lifetime() {
 
   input.midi(0xb2, 64, 127);
   for (unsigned i = 0; i < limits::held_keys; ++i) {
-    CHECK(input.midi(0x92, 43, 88).size() == 1);
+    const auto down = input.midi(0x92, 43, 88);
+    CHECK(down.size() == 1);
+    const auto id = down.front().handle;
+    const auto lift = input.midi(0x82, 43, 0);
+    CHECK(lift.size() == 1 && lift.front().type == key_action::kind::key_sustain);
+    CHECK(lift.front().handle == id);
     CHECK(input.midi(0x82, 43, 0).empty());
   }
   const auto wheel = input.midi(0xb2, 1, 95);
@@ -412,6 +417,7 @@ void held_parents() {
 
   settings[param::voices] = 1;
   auto* single = bank.press(key(1, 48), settings, 100, rate);
+  bank.key_sustain(1, 110);
   const auto denied = bank.start(attack, settings, 120, rate);
   CHECK(!denied.accepted && !denied.fresh);
   CHECK(single->playing.trigger.key == 48);
@@ -429,6 +435,15 @@ void stealing() {
   CHECK(&bank[0] == a && a->playing.trigger.id == 1);
   CHECK(bank.press(key(4, 36), settings, 190, rate) == a);
   CHECK(&bank[0] == b && b->playing.trigger.id == 3);
+
+  // A pedal keeps the gate open, but the finger on key 3 has priority.
+  bank.key_sustain(4, 200);
+  CHECK(a->held(210));
+  CHECK(bank.press(key(5, 64), settings, 220, rate) == a);
+  bank.key_sustain(3, 230);
+  bank.release(5, 240);
+  CHECK(bank.press(key(6, 69), settings, 250, rate) == a);
+  CHECK(bank[0].playing.trigger.id == 3);
 }
 
 } // namespace

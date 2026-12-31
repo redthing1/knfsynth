@@ -30,6 +30,7 @@ struct key_state {
   int shift{};
   std::optional<double> pressure{};
   double tuning{};
+  bool pedalled{};
 
   bool from_pattern() const noexcept {
     return owner == key_owner::pattern;
@@ -190,6 +191,7 @@ class voices {
   void remember(const key_state&, frame) noexcept;
   key_match update_keys(node_id, frame, bool automatic, auto update) noexcept;
   double resolve_choke_tie(const strike&, frame now, bool can_layer) noexcept;
+  unsigned victim(frame now, bool generated) const noexcept;
   voice* acquire(unsigned capacity, frame now, bool generated) noexcept;
 
 public:
@@ -234,6 +236,7 @@ public:
   bool end_auditions(frame now, double rate) noexcept;
   key_match release(node_id, frame now, bool automatic = false) noexcept;
   void key_pressure(node_id, std::optional<double>, frame now) noexcept;
+  void key_sustain(node_id, frame now) noexcept;
   void key_tuning(node_id, double semitones, frame now) noexcept;
   void expire(const control_values&, frame now, double rate) noexcept;
   void change_mode(const control_values&, frame now, double rate) noexcept;

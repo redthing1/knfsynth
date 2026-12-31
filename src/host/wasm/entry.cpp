@@ -228,6 +228,10 @@ void key_pressure(node_id id, double value, bool clear) KNF_EXPORT(key_pressure)
   audio->synth.key_pressure(id, clear ? std::nullopt : std::optional{value});
 }
 
+void key_sustain(node_id id) KNF_EXPORT(key_sustain) {
+  audio->synth.key_sustain(id);
+}
+
 void key_tuning(node_id id, double semitones) KNF_EXPORT(key_tuning) {
   audio->synth.key_tuning(id, semitones);
 }

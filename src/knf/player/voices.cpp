@@ -218,33 +218,37 @@ void voices::decay_energy(frame elapsed, double rate) noexcept {
   }
 }
 
+unsigned voices::victim(frame now, bool generated) const noexcept {
+  unsigned released = count, pedal = count, finger = count;
+  for (unsigned i = 0; i < count; ++i) {
+    const auto& v = (*this)[i];
+    if (!v.held(now)) {
+      // Keep a ringing release when a later one is at least 6 dB quieter.
+      if (released == count || (v.start < now && v.energy < .25 * (*this)[released].energy)) {
+        released = i;
+      }
+    } else if (!generated || v.playing.rule) {
+      // Repeats may take an older repeat, never their sustained parent.
+      auto& oldest = v.playing.pedalled ? pedal : finger;
+      if (oldest == count) {
+        oldest = i;
+      }
+    }
+  }
+  if (released < count) {
+    return released;
+  }
+  return pedal < count ? pedal : finger;
+}
+
 voice* voices::acquire(unsigned capacity, frame now, bool generated) noexcept {
   while (count >= capacity) {
-    // Keep a ringing release when a later one is at least 6 dB quieter.
-    // Comparable tails and keys that have not sounded yet keep their order.
-    unsigned first = count;
-    for (unsigned i = 0; i < count; ++i) {
-      const auto& v = (*this)[i];
-      if (v.held(now)) {
-        continue;
-      }
-      if (first == count || (v.start < now && v.energy < .25 * (*this)[first].energy)) {
-        first = i;
-      }
+    const unsigned position = victim(now, generated);
+    if (position == count) {
+      return nullptr;
     }
-    if (first == count && generated) {
-      // a repeating attack may take an older repeat, never its sustained parent.
-      first = 0;
-      while (first < count && !(*this)[first].playing.rule) {
-        ++first;
-      }
-      if (first == count) {
-        return nullptr;
-      }
-    }
-    const unsigned victim = first < count ? first : 0;
-    stolen |= 1u << order[victim];
-    retire(victim);
+    stolen |= 1u << order[position];
+    retire(position);
   }
 
   auto& next = pool[order[count++]];
@@ -371,6 +375,10 @@ key_match voices::release(node_id id, frame now, bool automatic) noexcept {
 
 void voices::key_pressure(node_id id, std::optional<double> value, frame now) noexcept {
   update_keys(id, now, false, [value](key_state& key) { key.pressure = value; });
+}
+
+void voices::key_sustain(node_id id, frame now) noexcept {
+  update_keys(id, now, false, [](key_state& key) { key.pedalled = true; });
 }
 
 void voices::key_tuning(node_id id, double semitones, frame now) noexcept {

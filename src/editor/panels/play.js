@@ -358,6 +358,7 @@ export const input = {
   press: (id, key, v, channel) => down(id, key, v, { channel }),
   release: up,
   keyPressure: (id, value) => editor.audio.keyPressure(id, value),
+  keySustain: (id) => editor.audio.keySustain(id),
   wheel(value) {
     wheel.value = value
   },

@@ -164,6 +164,9 @@ void performance::play(std::span<const player::key_action> actions) noexcept {
     case action::clear_pressure:
       synth->key_pressure(e.handle, std::nullopt);
       break;
+    case action::key_sustain:
+      synth->key_sustain(e.handle);
+      break;
     case action::key_tuning:
       synth->key_tuning(e.handle, e.value);
       break;
