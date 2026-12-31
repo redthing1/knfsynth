@@ -166,6 +166,7 @@ double unison_layout::spacing_for(double distance, double tuning) noexcept {
 void oscillator_bank::reset(phase_mode mode, unsigned seed) noexcept {
   // a delayed or disabled source can reach the next gate without playing.
   // keep its paused clocks until an attack actually consumes them.
+  fixed_start = mode == phase_mode::reset;
   const auto previous = std::max(active, resumed);
   if (mode == phase_mode::free) {
     resumed = free_running() ? previous : 0;
@@ -567,7 +568,8 @@ void oscillator_bank::play(
       .launch = fresh ? launch_ticks.data() : nullptr,
       .projector = projected.active() ? &projected : nullptr,
       .packets = &packets,
-      .rotation = slice.ramp_to(rotation, turn)
+      .rotation = slice.ramp_to(rotation, turn),
+      .reset_clocks = fresh && fixed_start
   };
   const auto finish = [&] {
     if (projected.active()) {

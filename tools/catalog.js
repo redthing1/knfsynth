@@ -192,6 +192,10 @@ struct member_mix { param level, lean; };
 inline constexpr member_mix stack_mix[] = {
 ${stackVoices.map(({level, lean}) => '  {param::' + snake(level) + ', param::' + snake(lean) + '}').join(',\n')}
 };
+struct start_controls { param main, side, sub; };
+inline constexpr start_controls clock_starts[] = {
+${stackVoices.map(({ starts }) => '  {' + ['main', 'side', 'sub'].map((key) => 'param::' + snake(starts[key])).join(', ') + '}').join(',\n')}
+};
 inline constexpr int chebyshev_drive = ${chebyshevDrive};
 inline constexpr param drive_harmonics[] = {${driveHarmonics.map((key) => 'param::' + snake(key)).join(', ')}};
 enum class eq_shape { ${Object.keys(eqShapes).join(', ')} };

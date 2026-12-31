@@ -147,6 +147,7 @@ export function offered(s, m) {
   const count = s.val(m, 'unison')
   return fields.filter((key) => {
     const member = stackField(key)
+    if (member?.clock) return false
     return !member || inStack(count, member.voice.slot)
   })
 }
@@ -437,6 +438,10 @@ export function controlUse(s, m, key) {
   }
   const member = stackField(key)
   if (!member && !Object.hasOwn(stackControls, key) && !Object.hasOwn(waveSpread, key)) return
+  if (member?.clock) {
+    if (s.val(m, 'restart')) return { idle: true, label: 'Use Reset' }
+    if (!member.voice.slot && s.val(m, 'unison') === 1) return
+  }
   if (member && !inStack(s.val(m, 'unison'), member.voice.slot))
     return { idle: true, label: 'Outside current stack' }
   if (member?.row === 'lean' && !hasLevel(s, m, 'stereo'))

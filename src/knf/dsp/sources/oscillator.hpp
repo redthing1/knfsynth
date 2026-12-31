@@ -146,6 +146,7 @@ struct oscillator_source {
   projected_cycle* projector{};
   formant_cache* packets{};
   ramp rotation{model.values.phase() * .01};
+  bool reset_clocks{};
 };
 
 enum class member_mode { centre, clock, pair };
@@ -220,6 +221,7 @@ class oscillator_bank {
   std::array<std::uint8_t, slots> launch_ticks{};
   std::uint8_t launch_first{}, launch_count{};
   std::int64_t next_frame{-1};
+  bool fixed_start{true};
 
   wander_clock walk;
   double rotation{};

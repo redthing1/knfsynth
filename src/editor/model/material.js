@@ -6,7 +6,7 @@ import {
   defs,
   shapes,
   feedbackPaths,
-  stackFields,
+  memberFields,
   tapFields,
   isOscillator
 } from '../../knf/patch/catalog.js'
@@ -179,7 +179,7 @@ function portable(data) {
         if (m.pitch === defs.event.pitch.initial) delete m.pitch
         if (!m.tie) delete m.tie
       }
-      const keys = m.kind === 'echo' ? tapFields : isOscillator(m) ? stackFields : []
+      const keys = m.kind === 'echo' ? tapFields : isOscillator(m) ? memberFields[m.kind] : []
       for (const key of keys) if (m[key] === defs[m.kind][key].initial) delete m[key]
     }
   }

@@ -82,7 +82,16 @@ void oscillator_state::render(
   const oscillator_rates rates(m, slice);
   const auto& [step, spread, side_rate] = rates;
   const double sub_rate = classic ? step / m.sub_turns() : 0.;
-  if (classic && !last_step) {
+  // set the three clocks once. live phase and scatter rotate the read
+  // independently, so editing a start cannot turn an already held note.
+  if (source.reset_clocks) {
+    const auto& start = clock_starts[shift.slot];
+    phase = fraction(m[start.main] * .01);
+    side = fraction(m[start.side] * .01);
+    if (classic) {
+      sub = fraction(m[start.sub] * .01);
+    }
+  } else if (classic && !last_step) {
     sub = phase / m.sub_turns();
   }
 

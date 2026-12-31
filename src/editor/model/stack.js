@@ -4,6 +4,8 @@ import { defs, stackVoices } from '../../knf/patch/catalog.js'
 export const stackRows = { tune: 'Tune', level: 'Level', lean: 'Lean' }
 const fields = new Map()
 for (const voice of stackVoices) {
+  for (const [clock, key] of Object.entries(voice.starts))
+    fields.set(key, { voice, row: 'start', clock })
   for (const row of Object.keys(stackRows)) {
     if (voice[row]) fields.set(voice[row], { voice, row })
   }

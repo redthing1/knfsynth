@@ -1701,11 +1701,16 @@ const stackVoices = Array.from({ length: stackControls.unison.max + 1 }, (_, slo
   name: slot ? 'Voice ' + slot : 'Root',
   tune: slot ? 'stackTune' + slot : null,
   level: 'stackLevel' + slot,
-  lean: 'stackLean' + slot
+  lean: 'stackLean' + slot,
+  starts: {
+    main: 'waveStart' + slot,
+    side: 'doubleStart' + slot,
+    sub: 'divideStart' + slot
+  }
 }))
 const stackTunes = stackVoices.slice(1).map((voice) => voice.tune)
-const stackFields = stackVoices.flatMap(({ tune, level, lean }) =>
-  tune ? [tune, level, lean] : [level, lean]
+const stackFields = stackVoices.flatMap(({ tune, level, lean, starts }) =>
+  [tune, level, lean, ...Object.values(starts)].filter(Boolean)
 )
 for (const { name, tune } of stackVoices) {
   if (!tune) continue
@@ -1722,7 +1727,16 @@ Object.assign(defs.table, pullControls, {
   })
 })
 
-for (const { name, level, lean } of stackVoices) {
+function clockStart(name, initial = 0) {
+  return number(name, initial, 0, 100, '%', 0, {
+    digits: 2,
+    detents: [0, 25, 50, 75, 100],
+    hint: 'Starting phase on the next reset',
+    atStart: true
+  })
+}
+
+for (const { name, level, lean, starts } of stackVoices) {
   const mix = {
     [level]: { ...range(name + ' level', 100), hint: 'Level within the stack' },
     [lean]: {
@@ -1731,6 +1745,12 @@ for (const { name, level, lean } of stackVoices) {
     }
   }
   for (const kind of oscillators) Object.assign(defs[kind], mix)
+  const clocks = {
+    [starts.main]: clockStart(name + ' start'),
+    [starts.side]: clockStart(name + ' double start', 13)
+  }
+  for (const kind of oscillators) Object.assign(defs[kind], clocks)
+  defs.osc[starts.sub] = clockStart(name + ' divide start')
 }
 
 const ladderKinds = Object.keys(defs).filter((kind) => defs[kind].poles === ladderPorts.poles)
@@ -1748,7 +1768,7 @@ fields.route.push('amount')
 function automatable(kind, key) {
   const field = defs[kind]?.[key]
   if (!field || !(field.max > field.min)) return false
-  if (field === hitPattern.hitMask || field === defs.parallel.teeth) return false
+  if (field.atStart || field === hitPattern.hitMask || field === defs.parallel.teeth) return false
   if (['main', 'transport', 'event'].includes(kind)) return false
   if (kind === 'part') return key === 'on'
   if (kind === 'repeat') return !['channel', 'length', 'accentLength'].includes(key)
@@ -1939,7 +1959,11 @@ const shapes = {
   body: { key: 'modes', name: 'Modes' }
 }
 
-for (const kind of oscillators) optionalPorts[kind].push('offsetHz', ...stackFields)
+export const memberFields = {}
+for (const kind of oscillators) {
+  memberFields[kind] = stackFields.filter((key) => defs[kind][key])
+  optionalPorts[kind].push('offsetHz', ...memberFields[kind])
+}
 for (const kind of synths) optionalPorts[kind] = [...(optionalPorts[kind] ?? []), 'pan', 'invert']
 const voiceEffects = [
   ...filterEngines, 'comb', 'mesh', 'body', 'string', 'snare', 'drive', 'eq', 'phaser', 'shifter'
