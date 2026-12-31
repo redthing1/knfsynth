@@ -1,0 +1,459 @@
+{
+  "version": 1,
+  "name": "Rime",
+  "device": "Voice",
+  "serial": 24,
+  "parts": [
+    {
+      "id": "n1",
+      "kind": "part",
+      "name": "Glass",
+      "on": 1,
+      "velLow": 1,
+      "velHigh": 127,
+      "keyLow": 0,
+      "keyHigh": 127,
+      "fade": 0,
+      "keyFade": 0,
+      "keyRole": 0,
+      "stack": 1,
+      "sources": [
+        {
+          "id": "n3",
+          "kind": "noise",
+          "name": "Air",
+          "on": 1,
+          "level": 45,
+          "pan": 0,
+          "tone": 3290,
+          "grain": 12,
+          "color": 3,
+          "seed": 7,
+          "invert": 0
+        }
+      ],
+      "fx": [
+        {
+          "id": "n4",
+          "kind": "body",
+          "name": "Bars",
+          "on": 1,
+          "mode": 2,
+          "tune": 523.251131,
+          "key": 100,
+          "decay": 1880,
+          "damp": 7,
+          "stretch": 0,
+          "position": 0,
+          "mix": 99,
+          "coupling": 0,
+          "partner": 0,
+          "interval": -12,
+          "ringB": 1280,
+          "felt": 0,
+          "aim": 39,
+          "pickup": 46,
+          "spot": 50,
+          "press": 0,
+          "breadth": 0,
+          "strikeMap": 2,
+          "mallet": 21,
+          "air": 12,
+          "airWidth": 20,
+          "modes": {
+            "levels": [
+              0.96,
+              0.86,
+              0.92,
+              0.91,
+              0.92,
+              0.94,
+              0.98,
+              1
+            ],
+            "cents": [
+              0,
+              -507.181955,
+              -613.893976,
+              -438.94717,
+              -489.149611,
+              -453.382463,
+              -89.716646,
+              30.679526
+            ],
+            "lengths": [
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      ],
+      "pad": "",
+      "amp": {
+        "id": "n2",
+        "kind": "amp",
+        "name": "Amp",
+        "on": 1,
+        "a": 48,
+        "d": 710,
+        "s": 65,
+        "r": 635,
+        "curve": -35,
+        "attackBend": 0,
+        "ease": 0,
+        "releaseBend": -35,
+        "wait": 0,
+        "level": -1,
+        "pan": 0,
+        "gate": 0,
+        "length": 0,
+        "duration": 100,
+        "pitch": 0,
+        "stackDetune": 9,
+        "stackPan": 72,
+        "velocityOut": 100
+      }
+    }
+  ],
+  "pads": [],
+  "mods": [
+    {
+      "id": "n5",
+      "kind": "contour",
+      "name": "Arc",
+      "on": 1,
+      "clock": 0,
+      "mode": 1,
+      "time": 1750,
+      "r": 26,
+      "sync": 1,
+      "lift": 0,
+      "seek": 0,
+      "threshold": 25,
+      "gap": 50,
+      "first": 1,
+      "every": 1,
+      "direction": 0,
+      "hitMask": 1,
+      "line": {
+        "held": [
+          {
+            "at": 0,
+            "level": 0.052,
+            "bend": 0
+          },
+          {
+            "at": 0.15,
+            "level": 0.302,
+            "bend": 25
+          },
+          {
+            "at": 0.3,
+            "level": 0.349,
+            "bend": -35
+          },
+          {
+            "at": 0.67,
+            "level": 1,
+            "bend": 12
+          },
+          {
+            "at": 1,
+            "level": 0.756,
+            "bend": -26
+          }
+        ],
+        "loop": 0,
+        "release": [
+          {
+            "at": 1,
+            "level": 0,
+            "bend": 24
+          }
+        ]
+      },
+      "color": "red"
+    },
+    {
+      "id": "n21",
+      "kind": "combine",
+      "name": "Auto",
+      "on": 1,
+      "operation": 5,
+      "left": 0,
+      "right": 0,
+      "mix": 86,
+      "color": "green"
+    }
+  ],
+  "links": [
+    {
+      "id": "n9",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "pressure",
+      "to": "n4",
+      "key": "mallet",
+      "amount": 55,
+      "via": ""
+    },
+    {
+      "id": "n22",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "wheel",
+      "to": "n21",
+      "key": "left",
+      "amount": 100,
+      "via": ""
+    },
+    {
+      "id": "n23",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n5",
+      "to": "n21",
+      "key": "right",
+      "amount": 100,
+      "via": ""
+    },
+    {
+      "id": "n24",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n21",
+      "to": "n4",
+      "key": "position",
+      "amount": 100,
+      "via": ""
+    }
+  ],
+  "local": {},
+  "main": {
+    "id": "main",
+    "kind": "main",
+    "name": "Output",
+    "level": -2.5,
+    "stereo": 100,
+    "tune": 0,
+    "mode": 0,
+    "glide": 65,
+    "restrike": 0,
+    "voices": 16,
+    "velocity": 0,
+    "floor": 11.5,
+    "cutAt": 1,
+    "glideSnap": 0
+  },
+  "bus": [
+    {
+      "id": "n10",
+      "kind": "echo",
+      "name": "Delay",
+      "on": 1,
+      "type": 0,
+      "time": 375,
+      "sync": 1,
+      "feedback": 16,
+      "tone": 5430,
+      "width": 73,
+      "level": 0,
+      "mix": 13,
+      "spread": 26,
+      "fx": []
+    },
+    {
+      "id": "n11",
+      "kind": "room",
+      "name": "Room",
+      "on": 1,
+      "time": 13,
+      "size": 45,
+      "bloom": 0,
+      "decay": 3220,
+      "bassTime": 1,
+      "bassFreq": 230,
+      "dampFreq": 2200,
+      "damp": 55,
+      "motion": 0,
+      "cut": 243,
+      "width": 94,
+      "mix": 34,
+      "position": 0,
+      "distance": 0,
+      "balance": 0,
+      "wallSpan": 1,
+      "ceiling": 1,
+      "reflectLeft": 100,
+      "highsLeft": 100,
+      "reflectRight": 100,
+      "highsRight": 100,
+      "reflectFront": 100,
+      "highsFront": 100,
+      "reflectBack": 100,
+      "highsBack": 100,
+      "reflectFloor": 100,
+      "highsFloor": 100,
+      "reflectCeiling": 100,
+      "highsCeiling": 100,
+      "fx": []
+    }
+  ],
+  "seq": {
+    "id": "loop",
+    "kind": "transport",
+    "name": "Loop",
+    "bpm": 112,
+    "swing": 0,
+    "events": [
+      {
+        "id": "n16",
+        "kind": "event",
+        "name": "Strike",
+        "v": 115,
+        "key": 45,
+        "hold": 14.88,
+        "offset": 0,
+        "step": 0,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n17",
+        "kind": "event",
+        "name": "Strike",
+        "v": 82,
+        "key": 52,
+        "hold": 7.88,
+        "offset": 0,
+        "step": 13,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n18",
+        "kind": "event",
+        "name": "Strike",
+        "v": 97,
+        "key": 47,
+        "hold": 14.88,
+        "offset": 0,
+        "step": 20,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n19",
+        "kind": "event",
+        "name": "Strike",
+        "v": 64,
+        "key": 50,
+        "hold": 11.88,
+        "offset": 0,
+        "step": 29,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n20",
+        "kind": "event",
+        "name": "Strike",
+        "v": 101,
+        "key": 43,
+        "hold": 15.88,
+        "offset": 0,
+        "step": 40,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      }
+    ],
+    "steps": 56,
+    "meter": [
+      {
+        "groups": [
+          3,
+          2,
+          2
+        ],
+        "unit": 8
+      }
+    ]
+  },
+  "views": [
+    {
+      "name": "Play",
+      "fields": [
+        "n21.mix",
+        "n4.position",
+        "n4.mallet",
+        "n5.time",
+        "n4.decay",
+        "n11.mix"
+      ],
+      "pad": ""
+    }
+  ],
+  "automation": [
+    "n21.mix"
+  ],
+  "view": {
+    "layout": "Desk",
+    "aux": "Strip",
+    "focus": "n4",
+    "kept": [
+      "n5"
+    ],
+    "pages": [
+      [
+        "n4",
+        "strike"
+      ]
+    ],
+    "group": {
+      "title": "Sweep",
+      "paths": [
+        "n5.time",
+        "n4.position"
+      ],
+      "pages": [
+        [
+          "n4",
+          "strike"
+        ]
+      ],
+      "back": "n3"
+    },
+    "note": 48
+  }
+}
