@@ -166,9 +166,38 @@ void mesh_pitches() {
   }
 }
 
+void mesh_pickups() {
+  auto m = defaults(module_kind::mesh);
+  m[param::mix] = 100;
+  m[param::coupling] = 85;
+
+  const auto impulse = [&](unsigned outlet) {
+    return excite<mesh_state>(m, 60, 48000, 4096, outlet);
+  };
+  const auto a = impulse(2);
+  const auto b = impulse(3);
+  const auto c = impulse(4);
+  const auto d = impulse(5);
+  const auto full = impulse(0);
+
+  m[param::pickup_a] = m[param::pickup_c] = 0;
+  m[param::pickup_b] = 50;
+  m[param::pickup_d] = 200;
+  const auto edited = impulse(0);
+  CHECK(impulse(2) == a);
+  CHECK(impulse(5) == d);
+  for (unsigned i = 0; i < full.size(); ++i) {
+    CHECK(std::abs(full[i] - (a[i] + b[i] + c[i] + d[i])) < 2e-7);
+    CHECK(std::abs(edited[i] - (.5 * b[i] + 2 * d[i])) < 2e-7);
+  }
+}
+
 void mesh_response(double rate) {
   auto m = defaults(module_kind::mesh);
   m[param::tune] = 301.39;
+  m[param::pickup_a] = 43;
+  m[param::pickup_c] = 0;
+  m[param::pickup_d] = 157;
   m[param::decay] = 140;
   m[param::damp] = 62;
   const auto pulse = excite<mesh_state>(m, 57, rate, unsigned(.39 * rate));
@@ -212,6 +241,7 @@ void mesh_motion() {
   for (unsigned n = 0; n < 256; ++n) {
     m[param::tune] = (n / 23) % 2 ? 6000 : 24;
     m[param::ratio_b] = n % 3 ? 8 : 1;
+    m[param::pickup_c] = n % 13 ? 0 : 200;
     m[param::coupling] = n % 5 ? 100 : 0;
     const unsigned count = n < 64 ? 1 : 2;
     const float x = n % 7 ? .51f : -.64f;
@@ -244,6 +274,7 @@ void mesh_motion() {
 void check_comb() {
   taps();
   mesh_pitches();
+  mesh_pickups();
   mesh_decay();
   mesh_motion();
   for (double rate : {44100., 48000., 96000.}) {

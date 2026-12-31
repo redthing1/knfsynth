@@ -142,15 +142,15 @@ comb_filter::comb_filter(const comb_tuning& t) noexcept : current(t) {
   locate(early, t.spacing);
 }
 
-double comb_filter::process(
-    memory& side, comb_line& line, unsigned channel, double input
+comb_sample comb_filter::process(
+    memory& side, comb_line& line, unsigned channel, double input, unsigned
 ) const noexcept {
   const auto tape = line.channel(channel);
   const auto [delayed, feedback] = path.read(current, side[0], tape);
   const double wave = input + feedback;
   const double copy = current.loop == current.spacing ? delayed : early.read(tape);
   tape.write(wave);
-  return (wave + current.tap * copy) / (1 + std::abs(current.tap));
+  return {(wave + current.tap * copy) / (1 + std::abs(current.tap))};
 }
 
 std::pair<comb_path::complex, comb_path::complex> comb_path::response(

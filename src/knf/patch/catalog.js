@@ -320,6 +320,12 @@ const pitchRatio = (name, initial, hint) =>
     detents: ratioStops.filter((r) => r >= 1 && r <= 8),
     hint
   })
+export const meshLines = ['A', 'B', 'C', 'D'].map((name) => ({
+  name,
+  pitch: name === 'A' ? 'tune' : 'ratio' + name,
+  pickup: 'pickup' + name,
+  tap: 'line ' + name
+}))
 const meshRatio = (line, initial) =>
   pitchRatio(line + ' : A', initial, 'Relative to A · Enter ratio, Hz or note')
 
@@ -1401,6 +1407,16 @@ const defs = {
     ratioB: meshRatio('B', 1.41),
     ratioC: meshRatio('C', 2.09),
     ratioD: meshRatio('D', 2.73),
+    ...Object.fromEntries(
+      meshLines.map(({ pickup, name }) => [
+        pickup,
+        number(name + ' pickup', 100, 0, 200, '%', 100, {
+          digits: 1,
+          detents: [100],
+          hint: 'Level of ' + name + ' · All four lines keep ringing'
+        })
+      ])
+    ),
     coupling: { ...range('Couple', 65), hint: 'Share energy between the four lines' },
     decay: { ...time('Ring', 600, 8000, 40), hint: 'Time for low tones to fade 60 dB' },
     damp: wireControls.damp,
@@ -1597,6 +1613,7 @@ const bandEdges = [
 const envelopeBends = ['attackBend', 'ease', 'releaseBend']
 const optionalPorts = {
   comb: ['even'],
+  mesh: meshLines.map(({ pickup }) => pickup),
   event: ['pitch', 'tie'],
   dust: ['sync'],
   chorus: ['sync'],
@@ -1791,7 +1808,7 @@ export const roomReturns = ['early', 'late']
 export const menuTaps = {
   ...stereoTaps,
   comb: ['wet'],
-  mesh: ['wet'],
+  mesh: ['wet', ...meshLines.map(({ tap }) => tap)],
   room: [...stereoTaps.room, ...roomReturns],
   phaser: ['wet'],
   snare: ['wet'],

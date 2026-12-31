@@ -2,7 +2,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { math, library } = require('./setup.cjs')
-const { limits } = require('../../src/knf/patch/catalog.js')
+const { limits, meshLines } = require('../../src/knf/patch/catalog.js')
 const { filterPath, responseOf } = require('../../src/editor/model/filter_path.js')
 const { frequencyAt, stepPeak, SpectrumHistory } = require('../../src/editor/model/spectrum.js')
 const { plotHandles } = require('../../src/editor/modules/handles.js')
@@ -258,6 +258,8 @@ test('Mesh tracks all four pitches together and returns the coupled phase to a s
     ratioB: 1.5,
     ratioC: 2,
     ratioD: 3,
+    pickupA: 0,
+    pickupC: 165,
     coupling: 73,
     decay: 88
   })
@@ -271,6 +273,26 @@ test('Mesh tracks all four pitches together and returns the coupled phase to a s
   assert.equal(cutoff, lines[0])
   assert.deepEqual(lines.map(Math.round), [440, 660, 880, 1320])
   verify(path.stages, [122, 220, 334.2, 441, 680, 2915])
+})
+
+test('a muted Mesh line can still be heard on either side of the voice sum', () => {
+  for (const shared of [false, true]) {
+    const p = build('Pickup')
+    const part = addPart(p)
+    const m = insert(p, shared ? null : part, 'mesh', { mix: 100, coupling: 90 })
+    for (const { pickup } of meshLines) m[pickup] = 0
+
+    const samples = (tap) => play(p, m, tap)(3000).samples
+    const silence = samples()
+    assert.ok(silence.every((x) => x === 0))
+    for (const { tap, pickup } of meshLines) {
+      const line = samples(tap)
+      assert.ok(difference(silence, line) > 0.001)
+      m[pickup] = 100
+      assert.deepEqual(samples(), line)
+      m[pickup] = 0
+    }
+  }
 })
 
 for (const kind of ['phaser', 'comb', 'mesh']) {

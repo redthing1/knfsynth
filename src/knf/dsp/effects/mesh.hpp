@@ -10,6 +10,7 @@ template <class T> using mesh_lines = std::array<T, mesh_delay::lines>;
 
 struct mesh_tuning {
   mesh_lines<loop_tuning> lines;
+  mesh_lines<double> pickup;
   double coupling, mix;
 
   mesh_tuning(const control_values&, double key, double rate) noexcept;
@@ -50,7 +51,9 @@ public:
   }
 
   void follow(const mesh_tuning&, double amount) noexcept;
-  double process(memory&, mesh_delay&, unsigned side, double input) const noexcept;
+  comb_sample process(
+      memory&, mesh_delay&, unsigned side, double input, unsigned outlet
+  ) const noexcept;
   std::complex<double> response(double cycles) const noexcept;
 };
 

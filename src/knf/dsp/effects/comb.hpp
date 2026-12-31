@@ -74,6 +74,11 @@ struct comb_tuning : loop_tuning {
   double decay_ms(double rate) const noexcept;
 };
 
+struct comb_sample {
+  double wet;
+  double heard{wet};
+};
+
 class comb_filter {
   comb_path path;
   delay_tap<comb_line::width> early;
@@ -88,7 +93,9 @@ public:
 
   explicit comb_filter(const comb_tuning&) noexcept;
   void follow(const comb_tuning& target, double amount) noexcept;
-  double process(memory&, comb_line&, unsigned side, double input) const noexcept;
+  comb_sample process(
+      memory&, comb_line&, unsigned side, double input, unsigned outlet
+  ) const noexcept;
   std::complex<double> response(double cycles) const noexcept;
 };
 
@@ -118,10 +125,10 @@ protected:
       }
       for (unsigned ch = 0; ch < block.audio.size(); ++ch) {
         auto& sample = (*block.audio[ch])[i];
-        const double wet = filter->process(sides[ch], delay, ch, sample);
-        sample = float(sample + t.mix * (wet - sample));
+        const auto output = filter->process(sides[ch], delay, ch, sample, block.probe.outlet);
+        sample = float(sample + t.mix * (output.wet - sample));
         if (block.probe.outlet) {
-          (*block.probe.tap[ch])[i] = float(wet);
+          (*block.probe.tap[ch])[i] = float(output.heard);
         }
       }
       delay.advance(stereo);

@@ -39,7 +39,8 @@ mesh_lines<complex> solve(mesh_lines<mesh_lines<complex>> matrix) noexcept {
 } // namespace
 
 mesh_tuning::mesh_tuning(const control_values& m, double key, double rate) noexcept
-    : coupling(m.coupling() * .01), mix(m.mix() * .01) {
+    : pickup{m.pickup_a() * .01, m.pickup_b() * .01, m.pickup_c() * .01, m.pickup_d() * .01},
+      coupling(m.coupling() * .01), mix(m.mix() * .01) {
   const double root = .5 * rate / mesh_delay::period(m, key, rate);
   const mesh_lines<double> ratios{1, m.ratio_b(), m.ratio_c(), m.ratio_d()};
   for (unsigned i = 0; i < lines.size(); ++i) {
@@ -75,6 +76,7 @@ void mesh_filter::rotate() noexcept {
 void mesh_filter::follow(const mesh_tuning& target, double amount) noexcept {
   for (unsigned i = 0; i < paths.size(); ++i) {
     paths[i].follow(current.lines[i], target.lines[i], amount);
+    signal::smooth(current.pickup[i], target.pickup[i], amount);
   }
   if (current.coupling != target.coupling) {
     signal::smooth(current.coupling, target.coupling, amount);
@@ -83,24 +85,28 @@ void mesh_filter::follow(const mesh_tuning& target, double amount) noexcept {
   signal::smooth(current.mix, target.mix, amount);
 }
 
-double mesh_filter::process(
-    memory& side, mesh_delay& delay, unsigned channel, double input
+comb_sample mesh_filter::process(
+    memory& side, mesh_delay& delay, unsigned channel, double input, unsigned outlet
 ) const noexcept {
   mesh_lines<double> returns;
-  double wet = 0;
+  double wet = 0, isolated = 0;
   for (unsigned i = 0; i < paths.size(); ++i) {
     const auto tape = delay.channel(channel, i);
     const auto [wave, back] = paths[i].read(current.lines[i], side[i], tape);
-    wet += wave;
+    wet += wave * current.pickup[i];
+    if (outlet == i + 2) {
+      isolated = wave;
+    }
     returns[i] = back;
   }
 
-  // unit-length send and pickup. leave the direct strike on the dry path.
+  // move the pickups without changing excitation or coupling. a muted
+  // line still moves the other three and can be heard on its own.
   const auto waves = scatter(returns);
   for (unsigned i = 0; i < paths.size(); ++i) {
     delay.channel(channel, i).write(.5 * input + waves[i]);
   }
-  return .5 * wet;
+  return {.5 * wet, .5 * (outlet > 1 ? isolated : wet)};
 }
 
 complex mesh_filter::response(double cycles) const noexcept {
@@ -122,7 +128,7 @@ complex mesh_filter::response(double cycles) const noexcept {
   const auto input = solve(matrix);
   complex wet{};
   for (unsigned i = 0; i < paths.size(); ++i) {
-    wet += taps[i] * input[i];
+    wet += taps[i] * input[i] * current.pickup[i];
   }
   return 1. + current.mix * (.25 * wet - 1.);
 }
