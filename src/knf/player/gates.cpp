@@ -21,7 +21,7 @@ void gates::start(const key_state& key, frame now, repeat_position position) noe
     ++serial;
   }
   open[count++] = {
-      key.rule, key.trigger.id, key.trigger.input(), key.gate, key.automatic, serial
+      key.rule, key.trigger.id, key.trigger.input(), key.gate, key.from_pattern(), serial
   };
   sink->generated(key, {now, elapsed, serial}, position);
 }
@@ -36,7 +36,7 @@ void gates::expire(std::span<const key_state> keys, frame now) noexcept {
   close(now, [keys](const auto& note) {
     // a pattern event can overlap its next pass with the same identity.
     return std::none_of(keys.begin(), keys.end(), [&](const auto& key) {
-      return key.trigger.id == note.parent && key.automatic == note.automatic &&
+      return key.trigger.id == note.parent && key.from_pattern() == note.automatic &&
              key.gate == note.until;
     });
   });

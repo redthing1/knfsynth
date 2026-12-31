@@ -214,9 +214,9 @@ voice* voices::acquire(unsigned capacity, frame now, bool generated) noexcept {
 }
 
 void voices::remember(const key_state& key, frame now) noexcept {
-  if (!key.automatic) {
+  if (!key.from_pattern()) {
     for (unsigned i = 0; i < keys; ++i) {
-      if (!held[i].automatic && held[i].trigger.id == key.trigger.id) {
+      if (!held[i].from_pattern() && held[i].trigger.id == key.trigger.id) {
         std::move(held.begin() + i + 1, held.begin() + keys, held.begin() + i);
         --keys;
         release(key.trigger.id, now);
@@ -287,7 +287,7 @@ key_match voices::update_keys(node_id id, frame now, bool automatic, auto update
   // a held key owns future repeats and mono returns. a sounding child
   // follows the same handle until release, even after transposition.
   auto visit = [&](key_state& key) {
-    if (key.automatic != automatic || (id && key.trigger.id != id) || key.gate <= now) {
+    if (key.from_pattern() != automatic || (id && key.trigger.id != id) || key.gate <= now) {
       return false;
     }
     update(key);
@@ -302,6 +302,27 @@ key_match voices::update_keys(node_id id, frame now, bool automatic, auto update
     found.voice |= visit((*this)[i].playing);
   }
   return found;
+}
+
+bool voices::end_auditions(frame now, double rate) noexcept {
+  bool changed = false;
+  for (unsigned i = 0; i < keys; ++i) {
+    auto& key = held[i];
+    if (key.owner == key_owner::audition && key.gate > now) {
+      key.gate = now;
+      changed = true;
+    }
+  }
+  // a replayed attack can sound without a held key.
+  for (unsigned i = 0; i < count; ++i) {
+    auto& voice = (*this)[i];
+    if (voice.playing.owner == key_owner::audition && !voice.fade.stopping) {
+      voice.playing.gate = std::min(voice.playing.gate, now);
+      voice.fade.begin(now, rate);
+      changed = true;
+    }
+  }
+  return changed;
 }
 
 key_match voices::release(node_id id, frame now, bool automatic) noexcept {
@@ -454,7 +475,7 @@ voice_start voices::start(
   auto cursor = stream.cursor;
   next.turn = stream.next;
   positions.assign(next, cursor);
-  if (!hit.audition) {
+  if (hit.key.owner != key_owner::audition) {
     ++stream.next;
     stream.cursor = cursor;
   }

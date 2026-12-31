@@ -78,7 +78,7 @@ void instrument::audition_repeat(note hit, unsigned step) noexcept {
     if (const auto* pad = loaded->find_pad(hit.pad)) {
       hit.key = int(pad->settings.base.note());
     }
-    key_state key{.trigger = hit, .rule = rule.settings.id};
+    key_state key{.trigger = hit, .owner = key_owner::audition, .rule = rule.settings.id};
     key.transpose(pitch - hit.key);
     control_end = now;
     replay(key, &rule, step);
@@ -87,18 +87,18 @@ void instrument::audition_repeat(note hit, unsigned step) noexcept {
 }
 
 void instrument::replay(
-    const key_state& key, const repeat_rule* rule, unsigned audition
+    const key_state& key, const repeat_rule* rule, unsigned repeat_step
 ) noexcept {
   const auto& note = key.trigger;
   const auto* pad = note.pad ? loaded->find_pad(note.pad) : nullptr;
   if (note.pad && !pad) {
     return;
   }
-  const auto* event = key.automatic || note.preview
+  const auto* event = key.from_pattern() || note.preview
                           ? loaded->find_step(note.preview ? note.preview : note.id)
                           : nullptr;
-  const double phase = (key.automatic ? clock.position : now) / rate;
-  const strike hit{key, pad, phase, audition != 0};
+  const double phase = (key.from_pattern() ? clock.position : now) / rate;
+  const strike hit{key, pad, phase};
 
   const auto [fresh, accepted] = notes.start(hit, loaded->sound.output.base, now, rate);
   initialize(fresh, event);
@@ -106,10 +106,11 @@ void instrument::replay(
     if (fresh) {
       // the generated attack can override a value on the incoming key.
       const auto& grid = drawing_as<repeat_grid>(rule->settings.drawing);
-      fresh->repeat_step = audition ? audition : unsigned(rule->cycle.position().step + 1);
+      fresh->repeat_step =
+          repeat_step ? repeat_step : unsigned(rule->cycle.position().step + 1);
       fresh->hold(loaded->sound.modulators, grid[fresh->repeat_step - 1].holds);
     }
-    if (!audition) {
+    if (key.owner != key_owner::audition) {
       played.start(key, now, rule->cycle.position());
     }
   }
@@ -197,8 +198,12 @@ unsigned instrument::trigger_rules(unsigned frames) noexcept {
     return frames;
   }
   const auto time = beats();
+  const auto inputs = notes.inputs();
+  // the first live key takes over the entire preview, so clocks never
+  // have to print an audition and a played chord in the same pass.
+  const bool audition = !inputs.empty() && inputs.front().owner == key_owner::audition;
   for (auto& rule : loaded->repeats) {
-    if (!rule.drives_sound() || !rule.follows(notes.inputs())) {
+    if (!rule.drives_sound() || !rule.follows(inputs)) {
       continue;
     }
     const bool plays = rule.plays_notes();
@@ -211,14 +216,14 @@ unsigned instrument::trigger_rules(unsigned frames) noexcept {
     if (change.release) {
       release_rule(rule.settings.id);
     }
-    if (change.first_step) {
+    if (change.first_step && !audition) {
       played.cycle(
           rule.settings.id, now, rule.pass_open ? cycle_phase::wrap : cycle_phase::start
       );
       rule.pass_open = true;
     }
     if (change.hit) {
-      const unsigned count = rule.select(notes.inputs(), selected);
+      const unsigned count = rule.select(inputs, selected);
       for (const auto& key : std::span(selected).first(count)) {
         replay(key, &rule);
       }

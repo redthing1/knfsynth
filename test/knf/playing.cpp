@@ -11,7 +11,8 @@ namespace {
 constexpr double rate = 48000;
 
 strike key(node_id id, int pitch, frame end = indefinite) {
-  return {{{id, pitch, 87}, end, end != indefinite}, nullptr, 0};
+  const auto owner = end == indefinite ? key_owner::player : key_owner::pattern;
+  return {{{id, pitch, 87}, end, owner}, nullptr, 0};
 }
 
 void host_beats() {

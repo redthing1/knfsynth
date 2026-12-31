@@ -656,6 +656,27 @@ test('audition borrows the project or held keys and can start a note during a re
   assert.equal(started.key, 52)
 })
 
+test('transport and pattern starts retire idle previews before the first event', () => {
+  const patch = sound('init').p
+  patch.seq.events = []
+  const start = { type: 'transport', bpm: 120, beat: 0, playing: true }
+  for (const command of [start, { type: 'loop', play: true }]) {
+    const player = engine(48000)
+    const hit = { type: 'on', id: 'test', key: 48, v: 102, whenIdle: true }
+    const tick = () => {
+      player.render(new Float32Array(1536), new Float32Array(1536))
+      return player.info().count
+    }
+    player.message({ type: 'program', patch, restart: true })
+    player.message(hit)
+    assert.equal(tick(), 1)
+    player.message(command)
+    assert.equal(tick(), 0)
+    player.message(hit)
+    assert.equal(tick(), 0)
+  }
+})
+
 test('a silent branch is audible before its fader without touching the running mix', async () => {
   const s = sound('init')
   const part = s.group[0]

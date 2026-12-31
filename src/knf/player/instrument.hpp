@@ -90,11 +90,14 @@ class instrument {
   std::optional<double> tail_pressure;
   bool have_tail{};
 
-  void fire(note, const step*, bool audition = false) noexcept;
+  void fire(note, const step*, key_owner) noexcept;
+  void end_auditions() noexcept;
   void initialize(voice*, const step*) noexcept;
   bool receive(note) noexcept;
   void audition_repeat(note, unsigned step) noexcept;
-  void replay(const key_state&, const repeat_rule* = nullptr, unsigned audition = 0) noexcept;
+  void replay(
+      const key_state&, const repeat_rule* = nullptr, unsigned repeat_step = 0
+  ) noexcept;
   bool direct(node_id pad, node_id except = 0) const noexcept;
   void resume_direct(const program* previous, node_id disabled = 0) noexcept;
   void release_rule(node_id, std::optional<pad_stroke> input = {}) noexcept;

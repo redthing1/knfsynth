@@ -18,15 +18,21 @@ struct voice_origin {
   bool operator==(const voice_origin&) const noexcept = default;
 };
 
+enum class key_owner { player, pattern, audition };
+
 struct key_state {
   note trigger;
   frame gate{indefinite};
-  bool automatic{};
+  key_owner owner{};
   node_id rule{};
   int root{trigger.key}; // original input for Repeat capture, before any intervals
   int shift{};
   std::optional<double> pressure{};
   double tuning{};
+
+  bool from_pattern() const noexcept {
+    return owner == key_owner::pattern;
+  }
 
   double pitch_from(double base) const noexcept;
   void transpose(int semitones) noexcept;
@@ -142,7 +148,6 @@ struct strike {
   key_state key;
   const pad* drum;
   double phase;
-  bool audition{};
 };
 
 // a same-frame choke can silence an accepted MIDI gate before it needs a voice.
@@ -211,6 +216,7 @@ public:
   ) noexcept;
   void release_rule(node_id, frame now, std::optional<pad_stroke> input = {}) noexcept;
   void share_attack(unsigned position, node_id rule, unsigned capacity) noexcept;
+  bool end_auditions(frame now, double rate) noexcept;
   key_match release(node_id, frame now, bool automatic = false) noexcept;
   void key_pressure(node_id, std::optional<double>, frame now) noexcept;
   void key_tuning(node_id, double semitones, frame now) noexcept;

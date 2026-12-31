@@ -13,7 +13,7 @@ instrument::instrument(double sample_rate, note_listener* listener)
       ),
       events(listener), played(listener), mix(rate) {}
 
-void instrument::fire(note key, const step* event, bool audition) noexcept {
+void instrument::fire(note key, const step* event, key_owner owner) noexcept {
   const auto& sound = loaded->sound;
   const auto& pattern = loaded->sequence;
   const auto* pad = key.pad ? loaded->find_pad(key.pad) : nullptr;
@@ -52,14 +52,14 @@ void instrument::fire(note key, const step* event, bool audition) noexcept {
   // Only the pattern owns ties. A one-shot preview must still release.
   const bool tied = event && event->tied(pattern.grid.steps);
   if (tied && std::ranges::any_of(notes.inputs(), [&](const auto& held) {
-        return held.automatic && held.trigger.id == key.id && held.gate == indefinite;
+        return held.from_pattern() && held.trigger.id == key.id && held.gate == indefinite;
       })) {
     return;
   }
   const frame end = source && !tied
                         ? now + std::llround(pace.seconds(source->settings.base.hold()) * rate)
                         : indefinite;
-  strike hit{{key, end, bool(event)}, pad, phase, audition};
+  strike hit{{key, end, owner}, pad, phase};
   if (pad && source) {
     hit.key.transpose(int(source->settings.base.pitch()));
   }
@@ -104,6 +104,13 @@ void instrument::initialize(voice* fresh, const step* event) noexcept {
       signal::dice(fresh->seed() + first * 0x21f0aaadu) * 2 - 1;
 }
 
+void instrument::end_auditions() noexcept {
+  if (notes.end_auditions(now, rate)) {
+    control_end = now;
+    expire_inputs();
+  }
+}
+
 void instrument::note_on(note key, bool when_idle, unsigned repeat_step) noexcept {
   if (!loaded || key.key < 0 || key.key > 127 || key.velocity < 1 || key.velocity > 127) {
     return;
@@ -112,9 +119,9 @@ void instrument::note_on(note key, bool when_idle, unsigned repeat_step) noexcep
   // arrangement. a release tail alone still permits a fresh test note.
   if (when_idle) {
     const auto held = [this](const key_state& input) {
-      return !input.automatic && input.gate > now;
+      return !input.from_pattern() && input.gate > now;
     };
-    if (project.playing() || std::ranges::any_of(notes.inputs(), held)) {
+    if (clock.running || project.playing() || std::ranges::any_of(notes.inputs(), held)) {
       return;
     }
   }
@@ -124,12 +131,15 @@ void instrument::note_on(note key, bool when_idle, unsigned repeat_step) noexcep
     expire_inputs();
   }
   if (repeat_step) {
-    if (when_idle && !clock.running) {
+    if (when_idle) {
       audition_repeat(key, repeat_step);
     }
     return;
   }
-  fire(key, nullptr, when_idle);
+  if (!when_idle) {
+    end_auditions();
+  }
+  fire(key, nullptr, when_idle ? key_owner::audition : key_owner::player);
 }
 
 void instrument::note_off(node_id id, bool cut) noexcept {
@@ -144,7 +154,7 @@ void instrument::note_off(node_id id, bool cut) noexcept {
     if (cut) {
       for (unsigned i = 0; i < notes.size(); ++i) {
         auto& v = notes[i];
-        if (!v.playing.automatic && (!id || v.playing.trigger.id == id)) {
+        if (!v.playing.from_pattern() && (!id || v.playing.trigger.id == id)) {
           control_end = now;
           v.fade.begin(now, rate);
         }
@@ -186,7 +196,11 @@ void instrument::mod_wheel(double value) noexcept {
 void instrument::sync(transport change) noexcept {
   if (loaded) {
     const auto previous = beats();
+    const bool playing = project.playing();
     project.sync(change, now, rate, loaded->sequence.clock.base.bpm());
+    if (!playing && project.playing()) {
+      end_auditions();
+    }
     if (clock.running || !loaded->repeats.empty()) {
       const auto next = beats();
       if (!loaded->repeats.empty() && std::abs(next.first - previous.first) > .5 * next.step) {
@@ -204,6 +218,9 @@ void instrument::loop(bool play) noexcept {
   if (!play && !clock.running) {
     return;
   }
+  if (play && loaded) {
+    end_auditions();
+  }
   if (clock.running && loaded) {
     notes.release(0, now, true);
     expire_inputs();
@@ -211,7 +228,7 @@ void instrument::loop(bool play) noexcept {
       // jumping to a new phrase retires only the previous loop's voices.
       // ordinary stop still lets their full release envelopes play.
       for (unsigned i = 0; i < notes.size(); ++i) {
-        if (notes[i].playing.automatic) {
+        if (notes[i].playing.from_pattern()) {
           notes[i].fade.begin(now, rate);
         }
       }
@@ -425,7 +442,11 @@ void instrument::begin_interval() noexcept {
   }
   while (const auto* event = clock.next()) {
     const auto& hit = event->settings;
-    fire({hit.id, int(hit.base.key()), int(hit.base.v()), event->pad, event->alternate}, event);
+    fire(
+        {hit.id, int(hit.base.key()), int(hit.base.v()), event->pad, event->alternate},
+        event,
+        key_owner::pattern
+    );
   }
 
   // a host may request just part of this interval. only a timed event or

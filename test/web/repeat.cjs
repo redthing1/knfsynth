@@ -589,6 +589,52 @@ test('audition a played hit at its final pitch and velocity without advancing th
   assert.deepEqual(notes.map((n) => n.key), [36, 43])
 })
 
+test('a test key drives Repeat privately and yields the first attack to the player', () => {
+  const { p, core, wire } = split()
+  const { message, run, notes } = performance(p)
+  message({ type: 'on', id: 'probe', key: 55, v: 110, whenIdle: true })
+  const trial = run(6830)
+  assert.equal(trial.timing[core.id].pitch, 55)
+  assert.equal(trial.timing[wire.id].pitch, 62)
+  assert.deepEqual(notes, [])
+
+  message({ type: 'on', id: 'player', key: 48, v: 98 })
+  const first = run(1200)
+  assert.equal(first.count, 2)
+  assert.equal(first.timing[core.id].pitch, 48)
+  assert.equal(first.timing[wire.id].pitch, 48)
+  message({ type: 'off', id: 'probe', cut: true })
+  run(5200)
+  assert.deepEqual(
+    notes.map((n) => n.key),
+    [48, 55]
+  )
+})
+
+test('the player can take over a replayed chord before releasing the listen gesture', () => {
+  const { p, rule } = split()
+  const { message, run, notes } = performance(p)
+  for (const key of [55, 62]) {
+    message({
+      type: 'on',
+      id: 'probe' + key,
+      key,
+      v: 94,
+      preview: rule.id,
+      repeatStep: 2,
+      whenIdle: true
+    })
+  }
+  assert.equal(run(1000).count, 2)
+  assert.equal(notes.length, 0)
+  message({ type: 'on', id: 'player', key: 41, v: 80 })
+  assert.equal(run(1400).count, 2)
+  assert.deepEqual(
+    notes.map((n) => n.key),
+    [41]
+  )
+})
+
 test('a roll preview keeps the chosen stroke and its played interval from the pad root', () => {
   const p = build('Wood', 'Drum')
   const pad = addPad(p, 'Shell', 38)

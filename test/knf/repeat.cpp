@@ -567,13 +567,13 @@ void mixed_input() {
   player.note_on({12, 48});
   player.loop(true);
   audio(player, 6100);
-  CHECK(events.hits.size() == 3 && events.hits.back().key.automatic);
+  CHECK(events.hits.size() == 3 && events.hits.back().key.from_pattern());
   const auto* generated = player.inspect().current;
   CHECK(generated && generated->playing.rule == 7 && generated->locks[1] == .75);
   player.loop(false);
   audio(player, 6000);
   CHECK(events.hits.size() == 4 && events.hits.back().time == 12000);
-  CHECK(events.hits.back().key.trigger.id == 12 && !events.hits.back().key.automatic);
+  CHECK(events.hits.back().key.trigger.id == 12 && !events.hits.back().key.from_pattern());
   player.note_off(12);
   audio(player, 12000);
   CHECK(events.hits.size() == 4);
