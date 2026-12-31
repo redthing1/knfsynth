@@ -2,7 +2,7 @@
   "version": 1,
   "name": "Slink",
   "device": "Drum",
-  "serial": 92,
+  "serial": 93,
   "parts": [
     {
       "id": "n2",
@@ -913,6 +913,21 @@
       "to": "n6",
       "key": "cut",
       "amount": -6,
+      "via": ""
+    },
+    {
+      "id": "n93",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "pressure",
+      "to": "n8",
+      "key": "shift",
+      "amount": 2,
       "via": ""
     }
   ],
