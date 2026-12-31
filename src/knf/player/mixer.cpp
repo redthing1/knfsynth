@@ -253,10 +253,17 @@ void mixer::sum(
     const render_time& time
 ) noexcept {
   const auto& fade = member.note.fade;
-  const auto& selection = layer.timing[member.slot].selection;
+  auto& timing = layer.timing[member.slot];
+  const auto& selection = timing.selection;
+  const auto [level, left, right, width] = timing.mix.move(
+      audio.level,
+      signal::pan(audio.pan),
+      time.frames,
+      unsigned(time.until - time.now) - time.frames
+  );
   const auto level_at = [&](unsigned i) {
     const auto sample = time.now + i;
-    return audio.output_gain(i) * fade.level(sample) * selection.level(sample);
+    return level(i) * audio.output_touch(i) * fade.level(sample) * selection.level(sample);
   };
 
   const auto outputs = prepare_outputs(audio, time.frames);
@@ -271,26 +278,25 @@ void mixer::sum(
     }
   };
 
-  const auto [left, right, width] = signal::pan(audio.pan);
   const bool include_part = layer.data.in_mix(selected);
   const auto* send_only =
       selected && !include_part ? part_send(selected, layer.sends, outputs) : nullptr;
 
   audio.with_layout([&]<bool stereo>() {
-    const auto position = [&](double a, double b) -> dsp::sample_pair {
+    const auto position = [&](unsigned i, double a, double b) -> dsp::sample_pair {
       if constexpr (stereo) {
         const double mid = (a + b) * .5;
-        const double side = (a - b) * .5 * width;
-        return {(mid + side) * left, (mid - side) * right};
+        const double side = (a - b) * .5 * width(i);
+        return {(mid + side) * left(i), (mid - side) * right(i)};
       }
-      return {a * left, a * right};
+      return {a * left(i), a * right(i)};
     };
 
     const auto& other = stereo ? audio.right : audio.left;
     const auto accumulate = [&](unsigned i, double gain) {
       const double a = audio.left.dry[i] * gain;
       const double b = other.dry[i] * gain;
-      const auto dry = position(a, b);
+      const auto dry = position(i, a, b);
       add(full, i, dry);
       return dry;
     };
@@ -307,7 +313,7 @@ void mixer::sum(
           include_part || (selected && layer.copies[j].controls.spec().id == selected);
       for (unsigned i = 0; i < time.frames; ++i) {
         const double gain = level_at(i) * send.gain(i * audio.slew);
-        const auto value = position(copy.left[i] * gain, stereo ? copy.right[i] * gain : 0);
+        const auto value = position(i, copy.left[i] * gain, stereo ? copy.right[i] * gain : 0);
         full.inputs[send.slot].add(i, value);
         if (include_copy) {
           isolated.inputs[send.slot].add(i, value);
@@ -319,10 +325,10 @@ void mixer::sum(
     }
 
     // keep the ordinary stereo sum free of per-sample monitoring and fade branches.
-    if (layer.listeners.empty() && !audio.output_touch.moving && fade.settled(time.now) &&
-        selection.settled(time.now) && !include_part && !send_only &&
+    if (layer.listeners.empty() && !level.step && !audio.output_touch.moving &&
+        fade.settled(time.now) && selection.settled(time.now) && !include_part && !send_only &&
         audio.capture == part_audio::probe::none) {
-      const double gain = audio.output_gain(0) * fade.target * selection.target;
+      const double gain = level_at(0);
       for (unsigned i = 0; i < time.frames; ++i) {
         accumulate(i, gain);
       }
@@ -341,7 +347,7 @@ void mixer::sum(
         isolated.inputs[send_only->slot].add(i, sent(*send_only, i, dry));
       }
       if (audio.capture == part_audio::probe::tap) {
-        tap.add(i, position(audio.left.tap[i] * gain, other.tap[i] * gain));
+        tap.add(i, position(i, audio.left.tap[i] * gain, other.tap[i] * gain));
       } else if (audio.capture == part_audio::probe::part) {
         tap.add(i, dry);
       } else if (audio.capture == part_audio::probe::group) {

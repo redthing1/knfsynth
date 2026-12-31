@@ -396,6 +396,9 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
         for (auto& state : path.movements) {
           state.history[member.slot] = {};
         }
+      } else if (prior->stack(member.note.scope) != path.stack(member.note.scope)) {
+        // All members take their new share of the stereo sum on the same sample.
+        path.timing[member.slot].mix = {};
       }
     });
     for (auto& source : path.sources) {

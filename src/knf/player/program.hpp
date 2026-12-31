@@ -2,6 +2,7 @@
 
 #include "knf/dsp/effects/effect.hpp"
 #include "knf/dsp/effects/phase_match.hpp"
+#include "knf/dsp/mix.hpp"
 #include "knf/dsp/sources/source.hpp"
 #include "knf/dsp/sources/table_workspace.hpp"
 #include "knf/patch/pattern.hpp"
@@ -193,6 +194,7 @@ struct part_timing {
   std::array<double, limits::bus> levels{1.};
   gain_ramp selection;
   velocity_ramp amp_touch, output_touch;
+  dsp::mix_state mix;
   double duration{};
   held_beats beats{};
   onset attack{};

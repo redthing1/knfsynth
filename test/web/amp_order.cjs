@@ -3,6 +3,7 @@ const assert = require('node:assert/strict')
 const test = require('node:test')
 const { engine, library, math, renderNote } = require('./setup.cjs')
 const { host } = require('./support/host.cjs')
+const { amplitude, rate } = require('./support/overlap.cjs')
 const { play, difference } = require('./support/stereo.cjs')
 const { chain, insert } = require('../../src/editor/model/chain.js')
 const { groups } = require('../../src/editor/model/groups.js')
@@ -10,7 +11,7 @@ const { filterPath } = require('../../src/editor/model/filter_path.js')
 const { media, validate } = require('../../src/editor/model/material.js')
 const { copy, signalChain } = require('../../src/editor/model/patch.js')
 const { build } = require('../../src/editor/model/create.js')
-const { addPart, remove, route } = require('../../src/editor/model/compose.js')
+const { addMod, addPart, remove, route } = require('../../src/editor/model/compose.js')
 const {
   insertChoice,
   moveChoice,
@@ -34,6 +35,31 @@ function drivenNote() {
   const drive = insert(p, part, 'drive', { drive: 16, mix: 100, trim: -2, tone: 15000 })
   return { p, part, drive }
 }
+
+test('Amp tremolo and pan move without repeating the sidebands at the control rate', () => {
+  for (const [key, depth] of [
+    ['level', 11],
+    ['pan', 95]
+  ]) {
+    const p = build('Sway')
+    const part = addPart(
+      p,
+      'osc',
+      'Tone',
+      '',
+      { shape: 0, width: 0 },
+      { a: 1, d: 1, s: 100, level: -14 }
+    )
+    const lfo = addMod(p, 'lfo', 'Sway', { rate: 8 })
+    route(p, lfo, part.amp, key, depth)
+    const a = host(p, rate)
+    a.on(45)
+    const [left] = a.render(rate, 47)
+    const side = amplitude(left, 110 + 8)
+    const image = amplitude(left, 110 + rate / 64 - 8)
+    assert.ok(side > 0.01 && image < side * 0.0002, key)
+  }
+})
 
 test('the two velocity gains divide the touch response in dB, including at full velocity', () => {
   const { p, part, drive } = drivenNote()

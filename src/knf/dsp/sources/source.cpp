@@ -262,23 +262,11 @@ void source_voices::mix(
     return;
   }
 
-  auto& state = outputs[slot];
   // polarity belongs to the mix. a modulation driver keeps its own sign.
   const double gain = m.level() * (m.invert() ? -.01 : .01);
-  const bool fresh = !state.mixed;
-  state.mixed = true;
-  const auto follow = [&](double& current, double target) {
-    if (fresh) {
-      current = target;
-    }
-    return slice.ramp_to(current, target);
-  };
-  const auto volume = follow(state.level, gain);
-
   const auto position = signal::panorama::source(m.pan());
-  const auto left_gain = follow(state.left, position.left);
-  const auto right_gain = follow(state.right, position.right);
-  const auto spread = follow(state.width, position.width);
+  const auto [volume, left_gain, right_gain, spread] =
+      outputs[slot].mix.move(gain, position, slice.frames, slice.remaining);
 
   auto add = [&](const sample_block& centre,
                  const sample_block& side,

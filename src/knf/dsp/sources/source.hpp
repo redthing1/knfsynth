@@ -2,6 +2,7 @@
 
 #include "knf/dsp/block.hpp"
 #include "knf/dsp/channels.hpp"
+#include "knf/dsp/mix.hpp"
 #include "knf/dsp/random.hpp"
 #include "knf/dsp/sources/board.hpp"
 #include "knf/dsp/sources/bow.hpp"
@@ -216,10 +217,9 @@ class source_voices {
   };
 
   struct output_state {
-    double level{}, cursor{-1}, heard_band{-1};
-    double left{1}, right{1}, width{1};
+    mix_state mix;
+    double cursor{-1}, heard_band{-1};
     hit_counts strikes{};
-    bool mixed{};
   };
 
   struct table_edit {

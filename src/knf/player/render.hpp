@@ -111,10 +111,6 @@ struct part_audio {
   probe capture;
   group_level tapped;
 
-  double output_gain(unsigned i) const noexcept {
-    return level * output_touch(i);
-  }
-
   auto copies() noexcept {
     return std::span(copied).first(copy_count);
   }
