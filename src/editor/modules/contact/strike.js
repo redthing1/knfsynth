@@ -21,13 +21,12 @@ import {
 
 // The scope uses the same selection as the contact drawing and the grain strip.
 // Leave the actual strike times alone for playback and capture.
-export function strikeScope(plot, wire) {
+export function strikeScope(wire, plot) {
   const source = get(wire.from)
   const hand = contactOwner(source)
   if (!hand) return
 
-  const label = span('tap-name')
-  let latest, player
+  let latest, player, button, label
   function hints() {
     if (raking(hand)) return positions(points(hand)).map((x) => fmt(x) + '%')
     const settings = performance(hand, latest)
@@ -49,12 +48,15 @@ export function strikeScope(plot, wire) {
       })
     return list
   }
-  const button = menu('Show attack · ' + hand.name, choices, label, 'key strike-select')
-  button.append(symbol('down'))
-  mark(plot, plot.title + ' · M to hear each strike')
-  listenContacts(plot, hand, source, (x) =>
-    Math.min(points(hand).length - 1, Math.floor(x * points(hand).length))
-  )
+  if (plot) {
+    label = span('tap-name')
+    button = menu('Show attack · ' + hand.name, choices, label, 'key strike-select')
+    button.append(symbol('down'))
+    mark(plot, plot.title + ' · M to hear a hit')
+    listenContacts(plot, hand, source, (x) =>
+      Math.min(points(hand).length - 1, Math.floor(x * points(hand).length))
+    )
+  }
 
   let group, drawing, timing
   function project(frame, info, edited) {
@@ -78,10 +80,12 @@ export function strikeScope(plot, wire) {
         )
         drawing = { hand: contact.atStrike(input.contacts, indices, (time * frame.rate) / 1000) }
       }
-      const text = group.length === 1 ? name(hand) : group.length + ' hits'
-      if (label.textContent !== text) label.textContent = text
-      button.setAttribute('aria-label', 'Show attack · ' + text)
-      button.hidden = input.contacts.length < 2
+      if (button) {
+        const text = group.length === 1 ? name(hand) : group.length + ' hits'
+        if (label.textContent !== text) label.textContent = text
+        button.setAttribute('aria-label', 'Show attack · ' + text)
+        button.hidden = input.contacts.length < 2
+      }
     }
     projectStrike(frame.inputs, input, player, drawing)
   }

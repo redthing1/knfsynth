@@ -95,7 +95,7 @@ export function wireDisplay(m, wire, inline = false) {
     dragAxis(plot, wire, 'Depth', 'depth', 'depth')
     plotField(plot, wire, () => 'depth')
   } else if (!wire) dragAxis(plot, m, 'Tune', 'pitch', 'ratio')
-  const strike = wire && strikeScope(plot, wire)
+  const strike = wire && strikeScope(wire, plot)
   drawSource(plot, m, { wire, cycles: inline ? 1 : 2, sync, strike })
   return { plot, controls: sync?.controls, strike: strike?.button }
 }
@@ -106,8 +106,10 @@ export function drawSource(g, m, { axes, wire, cycles = 2, sync, divide, strike 
   const { coupled, driven, links, receivers } = view
   if (receivers.size) g.text('Before live input')
   const selected = wire || links.find((w) => w.id === editor.view.together?.receiver)
-  const input = selected || (axes && links.length === 1 && links[0])
+  const input = selected || (axes && links.length === 1 ? links[0] : null)
   const clock = input && linkMode(input).clock ? input : null
+  // A receiver with one clear input follows its selected attack, too.
+  const attack = input && !wire ? strikeScope(input) : strike
   const pulse = m.kind === 'pulse'
   const table = m.kind === 'table'
   const gain = pulse ? 0.27 : m.kind === 'noise' ? 0.33 : 0.36
@@ -124,7 +126,7 @@ export function drawSource(g, m, { axes, wire, cycles = 2, sync, divide, strike 
     const f = view.frame(info)
     if (receivers.size)
       for (const node of f.inputs) if (node.kind === 'wire' && receivers.has(node.from)) node.on = 0
-    strike?.project(f, info, edited)
+    attack?.project(f, info, edited)
     if (g.preview) f.tone = { ...f.tone, ...g.preview }
     if (divide && editor.session.monitor === m.id && editor.session.band === 'divided') {
       f.divided = true
