@@ -356,7 +356,7 @@ public:
       if ((comb.shifted() || group->comb.shifted()) && comb != group->comb) {
         return false;
       }
-    } else if (output != table_output::all || sweep || !prepared()) {
+    } else if (output != table_output::all || sweep) {
       return false;
     }
 

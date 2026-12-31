@@ -408,6 +408,11 @@ void projected_rows(const drawing_data& drawing, control_values m, bool fixed) {
       for (double phase : {.03, .67}) {
         const auto result = stream.sample(frame, phase, .51, .7);
         const auto original = main.render(frame, phase, .51, .7);
+        if (!split) {
+          // a live window can follow the same projected clock as a prepared row.
+          CHECK(main.can_stream({}));
+          CHECK(main.plan(nullptr).sample(frame, phase, .51, .7).full == original.full);
+        }
         const double detail = split ? moved.render(frame, phase, .51, .7).selected : 0;
         CHECK(result.full == original.full + detail);
         CHECK(result.selected == detail);
