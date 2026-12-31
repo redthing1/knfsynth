@@ -196,6 +196,13 @@ function apply(s, v, r) {
     )
       v.frames[key] = x
     else if (
+      /^contact[01](?:n\d+[AB])?$/.test(suffix) &&
+      Number.isInteger(x?.i) &&
+      x.i >= 0 &&
+      x.i < patchLimits.contacts
+    )
+      v.frames[key] = { i: x.i }
+    else if (
       /^spectrum[01](?:n\d+[AB])?$/.test(suffix) &&
       ['Wave', 'Level', 'Phase'].includes(x?.mode) &&
       Number.isInteger(x.i) &&

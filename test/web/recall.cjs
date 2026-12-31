@@ -735,6 +735,21 @@ test('Wavetable keeps its open editor, selected frame and alternate stroke drawi
   a.deepEqual(reopened.val(restored, 'cycles'), restored.cycles)
 })
 
+test('Open the same tap in a saved comparison without auditioning or extending the selection', () => {
+  const s = new Session(library.get('tumbler').open().patch)
+  s.compare(1)
+  const stick = s.p.parts.flatMap((b) => b.sources).find((m) => m.kind === 'contact')
+  s.select(s.owners.get(stick.id).pad, 'B')
+  const v = state(s)
+  v.focus = v.drawingId = stick.id
+  const key = s.frameKey(stick, 'contact')
+  v.frames[key] = { i: 1, indices: [0, 1], anchor: 0, zoom: 4 }
+  const { s: reopened, v: view } = read(comparison(s, capture(s, v, 'Desk')))
+  a.equal(view.drawingId, stick.id)
+  a.deepEqual(view.frames[key], { i: 1 })
+  a.ok(!reopened.monitor)
+})
+
 test('a comparison keeps the selected ring and axis without storing a solo', () => {
   const s = new Session(library.get('bronze').open().patch)
   const v = state(s)
