@@ -120,7 +120,7 @@ test('a detuned companion keeps a steady beat across octaves and follows pitch c
   }
   main.offsetHz = -0.25
   main.cents = 11
-  for (const kind of ['pulse', 'wave', 'formant', 'table', 'osc']) {
+  for (const kind of ['pulse', 'wave', 'formant', 'wrap', 'table', 'osc']) {
     replace(s.p, twin, kind)
     const reference = math.tuned(main, 220)
     assert.ok(Math.abs(reference - (220 * 2 ** (11 / 1200) - 0.25)) < 1e-8)
@@ -354,14 +354,18 @@ test('a frequency ratio, its gesture and its reference travel through every osci
   assert.equal(ratio.format(), '7:6')
 
   const bend = route(p, 'pressure', top, 'ratio', 1.5)
+  top.width = 35
+  const double = route(p, 'velocity', top, 'width', 20)
   const hz = math.tuned(top, 220)
   Object.assign(top, { on: 0 })
   const reference = play(p)().samples
-  for (const kind of ['pulse', 'wave', 'table', 'formant', 'osc']) {
+  for (const kind of ['pulse', 'wave', 'table', 'formant', 'wrap', 'osc']) {
     replace(p, top, kind)
     assert.equal(low.follows, top.id)
     assert.equal(math.tuned(top, 220), hz)
     assert.ok(p.links.includes(bend))
+    assert.equal(top.width, 35)
+    assert.ok(p.links.includes(double))
     assert.deepEqual(play(p)().samples, reference)
     validate(p)
   }

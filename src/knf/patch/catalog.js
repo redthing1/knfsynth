@@ -1771,6 +1771,7 @@ function carries(a, b, key) {
   if (!first || !last) return false
   if (first === last) return true
   if (key === 'level') return synths.includes(a) && synths.includes(b)
+  if (key === 'width') return oscillators.includes(a) && oscillators.includes(b)
   if (key === 'mix') return effects.includes(a) && effects.includes(b)
   return false
 }
