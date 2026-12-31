@@ -547,8 +547,8 @@ class Session {
     if (depth && m.from === 'key' && spec(this.p, this.byId.get(m.to), m.key).logPitch) {
       return () => {
         if (m.via || this.val(m, 'curve')) return scaledUnit('ct', 100)
-        const scale = this.val(m, 'scale')
-        const span = scale === 1 ? 2 : scale === 2 ? -1 : 1
+        const range = { scale: this.val(m, 'scale') }
+        const span = math.response(range, 1) - math.response(range, 0)
         return scaledUnit('%', (100 * span) / limits.keySpan)
       }
     }

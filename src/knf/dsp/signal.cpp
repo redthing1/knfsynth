@@ -74,11 +74,12 @@ double combine(const control_values& m) noexcept {
 }
 
 double response(const control_values& m, double x, double via, bool bipolar) noexcept {
-  if (m.scale() == 1) {
-    x = bipolar ? .5 + .5 * x : 2 * x - 1;
-  }
-  if (m.scale() == 2) {
+  const auto mode = unsigned(m.scale());
+  if (mode & route_modes::reverse) {
     x = bipolar ? -x : 1 - x;
+  }
+  if (mode & route_modes::convert) {
+    x = bipolar ? .5 + .5 * x : 2 * x - 1;
   }
   if (m.curve()) {
     x = std::copysign(bend(std::abs(x), factor(m.curve())), x);

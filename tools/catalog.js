@@ -31,6 +31,7 @@ import {
   timedProcessors,
   motionOutputs,
   bipolarSources,
+  routeModes,
   operations,
   envelopes,
   effects,
@@ -147,6 +148,10 @@ ${constants(limits)}
 namespace source_taps {
 ${constants(sourceTaps)}
 } // namespace source_taps
+
+namespace route_modes {
+${constants(routeModes)}
+} // namespace route_modes
 
 enum class module_kind : std::uint8_t { ${kinds.join(', ')}, count };
 

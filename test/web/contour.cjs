@@ -195,22 +195,25 @@ test('a borrowed trigger keeps its rhythm but follows the new player alone', () 
 })
 
 test('a signed input keeps both stroke polarities and their independent gains', () => {
-  const p = build('Rim', 'Drum')
-  const pad = addPad(p, 'Rim', 42)
-  const part = addPart(p, 'osc', 'Body', pad.id)
-  const driver = addMod(p, 'lfo', 'Fall', { rate: 14 })
-  const output = route(p, driver, part.amp, 'pitch', 4, 'velocity', { scale: 2, curve: 45 })
-  write(p, output, 'scale', 1, pad.id + 'B')
-  write(p, output, 'amount', 7, pad.id + 'B')
-  const play = () =>
-    [false, true].map((alt) =>
-      renderNote(validate(p), { keys: [42], frames: 4096, pad: pad.id, alt })
-    )
-  const initial = play()
-  assert.notDeepEqual(...initial)
-  processResponse(p, output)
-  assert.equal(output.amount, 4)
-  assert.deepEqual(play(), initial)
+  for (const scale of [0, 1, 2, 3]) {
+    const p = build('Rim', 'Drum')
+    const pad = addPad(p, 'Rim', 42)
+    const part = addPart(p, 'osc', 'Body', pad.id)
+    const driver = addMod(p, 'lfo', 'Fall', { rate: 14 })
+    const output = route(p, driver, part.amp, 'pitch', 4, 'velocity', { scale, curve: 45 })
+    write(p, output, 'scale', 3 - scale, pad.id + 'B')
+    write(p, output, 'amount', 7, pad.id + 'B')
+    const play = () =>
+      [false, true].map((alt) =>
+        renderNote(validate(p), { keys: [42], frames: 4096, pad: pad.id, alt })
+      )
+    const initial = play()
+    assert.notDeepEqual(...initial)
+    processResponse(p, output)
+    assert.equal(output.amount, 4)
+    assert.equal(p.local[pad.id + 'B'][output.id + '.amount'], 7)
+    assert.deepEqual(play(), initial)
+  }
 })
 
 test('scan follows key pressure in either direction without advancing on its own', () => {

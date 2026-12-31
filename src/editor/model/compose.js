@@ -7,6 +7,7 @@ import {
   scanMode,
   triggersContour,
   operations,
+  routeModes,
   colors,
   isOscillator,
   impactSources,
@@ -25,7 +26,7 @@ import {
   bipolar,
   followsChord,
   motionSource,
-  write,
+  address,
   signals,
   lookup,
   unique,
@@ -140,12 +141,24 @@ function route(p, src, target, key, amount, via = '', { scope, ...details } = {}
   return l
 }
 
+// A range change on the way in cancels the same change on the way out.
+// Only remap explicit stroke overrides. Other strokes still inherit the base.
+function reroute(p, link, source, change = 0) {
+  link.from = source.id
+  if (!change) return
+  link.scale ^= change
+  const key = address(link, 'scale')
+  for (const stroke of Object.values(p.local)) {
+    if (Object.hasOwn(stroke, key)) stroke[key] ^= change
+  }
+}
+
 // Insert a processor before one connection. The destination owns its
 // depth, bend, via source, automation address and both stroke settings.
 function processResponse(p, link, kind = 'contour', curve) {
   const input = motionSource(lookup(p, link.from))
   const signed = bipolar(input)
-  const reverse = signed && link.scale === 2
+  const reverse = signed && (link.scale & routeModes.reverse)
   const drawing = kind === 'contour'
   const key = drawing ? 'seek' : 'level'
   const name = curve?.name ?? (drawing ? input.name + ' curve' : labels[kind])
@@ -164,23 +177,7 @@ function processResponse(p, link, kind = 'contour', curve) {
     shape.line.loop = 0
   }
   route(p, input, shape, key, signed ? (reverse ? -50 : 50) : 100)
-  link.from = shape.id
-  if (signed) {
-    // Centre the signed input. An inverted stroke can
-    // still run in the opposite direction from the shared sound.
-    const convert = (scope) => {
-      const scale = patchRead(p, link, 'scale', scope)
-      const amount = patchRead(p, link, 'amount', scope)
-      if (scale === 1) return { scope, scale: reverse ? 2 : 0, amount }
-      const opposite = (scale === 2) !== reverse
-      return { scope, scale: 1, amount: opposite ? -amount : amount }
-    }
-    const settings = ['', ...Object.keys(p.local)].map(convert)
-    for (const { scope, scale, amount } of settings) {
-      write(p, link, 'scale', scale, scope)
-      write(p, link, 'amount', amount, scope)
-    }
-  }
+  reroute(p, link, shape, signed ? routeModes.convert | reverse : 0)
   return shape
 }
 

@@ -1,6 +1,7 @@
 import {
   audioLinks,
   blendOperation,
+  routeModes,
   syncControls,
   canDrive,
   isOscillator,
@@ -229,7 +230,7 @@ export function transfer(s, link, cache) {
     minimum,
     maximum,
     signed,
-    bipolar: minimum < 0 || signed !== (values.scale === 1),
+    bipolar: minimum < 0 || signed !== !!(values.scale & routeModes.convert),
     at: (x, via) => math.response(values, x, via, signed),
     atFull: (x, via) => math.response(full, x, via, signed)
   }

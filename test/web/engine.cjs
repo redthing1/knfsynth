@@ -711,6 +711,8 @@ test('Bipolar sources invert around zero. Unipolar ones invert around the middle
   assert.equal(response({ scale: 2 }, 0.25), 0.75)
   assert.equal(response({ scale: 1 }, 0.25), -0.5)
   assert.equal(response({ scale: 1 }, -0.5, 1, true), 0.25)
+  assert.equal(response({ scale: 3 }, 0.25), 0.5)
+  assert.equal(response({ scale: 3 }, -0.5, 1, true), 0.75)
 })
 
 test('Busy engine changes under a held chord stay finite and preserve the transport', () => {

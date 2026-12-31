@@ -440,6 +440,17 @@ const ladderCells = { ...range('Cells', 75), hint: 'Drive per stage' }
 const ringingFilters = ['sweep', 'transistor', 'cascade', 'diode', 'edge', 'junction']
 const resonanceOnset = 90
 const filterEngines = ['filter', 'ladder', ...ringingFilters, 'rise']
+// Direction and range are independent. The first three values are also
+// the original Normal, opposite polarity and Inverted settings.
+export const routeModes = { convert: 1, reverse: 2 }
+function responseRange(signed) {
+  const labels = Array.from({ length: 4 }, (_, mode) => {
+    const low = signed !== !!(mode & routeModes.convert) ? '−1' : '0'
+    return mode & routeModes.reverse ? '1 → ' + low : low + ' → 1'
+  })
+  return choice('Range', labels)
+}
+
 const operations = {
   add: 'Add',
   multiply: 'Multiply',
@@ -1028,7 +1039,7 @@ const defs = {
   route: {
     on: toggle,
     curve: percent('Curve'),
-    scale: choice('Scale', ['Normal', 'Bipolar', 'Inverted']),
+    scale: responseRange(false),
     viaAmount: range('Via', 100),
     follow: choice('Follow', ['Last', 'Held', 'Peak'])
   },
@@ -1944,7 +1955,7 @@ const isAudioDriver = (m) => audioDrivers.includes(m?.kind)
 const canDrive = (m, mode) =>
   isOscillator(m) || (isAudioDriver(m) && (mode == null || !!audioLinks[mode]?.samples))
 const colors = ['red', 'blue', 'green', 'violet', 'gold', 'pink', 'lime']
-const routeScale = choice('Scale', ['Normal', 'Unipolar', 'Inverted'])
+const routeScale = responseRange(true)
 const depthScales = { st: 0.25, ms: 0.5 }
 function routeDepth(t) {
   const unit = t.logPitch ? 'st' : (t.depthUnit ?? t.unit)

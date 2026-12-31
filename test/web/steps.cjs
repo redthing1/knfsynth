@@ -275,7 +275,7 @@ test('the row reads destination units through either orientation of a bent movem
   const link = s.byId.get(change.id)
   for (const amount of [-12, 12]) {
     s.update(link, 'amount', amount)
-    for (const scale of [0, 1, 2]) {
+    for (const scale of [0, 1, 2, 3]) {
       s.update(link, 'scale', scale)
       for (const curve of [-83, 0, 60]) {
         s.update(link, 'curve', curve)
