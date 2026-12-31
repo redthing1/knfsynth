@@ -3,8 +3,8 @@ import { defs, labels, motionProcessors, scansContour } from '../../knf/patch/ca
 import { menu } from '../fabric/controls.js'
 import { span, row, marker, $, short, cmd } from '../fabric/elements.js'
 import { canvas, curve } from '../fabric/plot.js'
-import { copyResponse as patchCopyResponse, processResponse, remove } from '../model/compose.js'
-import { connectionChoice, scalingChoice } from '../model/choices.js'
+import { copyResponse as patchCopyResponse, remove } from '../model/compose.js'
+import { connectionChoice, responseChoice, scalingChoice } from '../model/choices.js'
 import { hitStrength } from '../model/hit_choices.js'
 import { controlJoins } from '../model/control_path.js'
 import { transfer, offered, available } from '../model/assignment.js'
@@ -35,6 +35,7 @@ import { knob, number, fader, choice, source, drag } from '../workspace/controls
 import { live, motion } from '../workspace/live.js'
 import { editInput, follow, groupTargets, inputPair } from '../workspace/navigation.js'
 import { chooseBlend, chooseMovement } from '../workspace/modulation_picker.js'
+import { previewRow } from '../workspace/motion_clipboard.js'
 import { pickerButton } from '../workspace/module_picker.js'
 import { say } from '../workspace/messages.js'
 import { targetPath } from './route_target.js'
@@ -70,22 +71,20 @@ function showMovement(l, visit, node) {
   else follow({ from: node.id }, l.id)
 }
 
-export function responseAction(l, visit, kind = 'contour', curve) {
+export function responseAction(l, visit, kind = 'contour', drawing) {
   const from = getSource(l.from)
   if (from.on === 0 || (kind === 'contour' && scansContour(from))) return
-  const name = curve
-    ? 'Shape with ' + curve.name
+  const name = drawing
+    ? 'Shape with ' + drawing.name
     : kind === 'contour'
       ? 'Draw response'
       : labels[kind]
-  return cmd(name, () => {
-    try {
-      const node = editor.session.edit(name, (p) => processResponse(p, l, kind, curve))
-      showMovement(l, visit, node)
-    } catch (error) {
-      say(error.message)
-    }
-  })
+  const make = () => {
+    const edit = responseChoice(editor.session, l, name, kind, drawing)
+    return drawing && kind === 'steps' ? previewRow(edit, l.id) : edit
+  }
+  const show = (node) => showMovement(l, visit, node)
+  return drawing ? audibleItem(name, make, show) : cmd(name, () => acceptChoice(make, show))
 }
 
 function routeActions(l, visit) {
@@ -102,10 +101,12 @@ function routeActions(l, visit) {
     edit.hint = joins.includes('') || sequence.length > 32 ? nodes.length + ' editors' : sequence
     actions.push(edit)
   }
-  const curve = clipboard.motion?.source
+  const { shape, source } = clipboard.motion ?? {}
   const list = [
     responseAction(l, visit),
-    curve?.kind === 'contour' && responseAction(l, visit, 'contour', curve),
+    shape
+      ? responseAction(l, visit, 'steps', shape)
+      : source?.kind === 'contour' && responseAction(l, visit, 'contour', source),
     from.on !== 0 &&
       cmd('Blend with…', (anchor) => {
         const others = availableSources(l.to).filter((m) => m.id !== from.id && m.on !== 0)

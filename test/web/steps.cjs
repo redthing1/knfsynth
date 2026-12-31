@@ -10,7 +10,11 @@ const { contact } = require('../../src/editor/model/contact.js')
 const { hitResponse } = require('../../src/editor/model/hit_choices.js')
 const { followedContacts } = require('../../src/editor/model/hit_pattern.js')
 const { strikeContacts } = require('../../src/editor/model/contact_edit.js')
-const { drawingChoice, listenPosition } = require('../../src/editor/model/choices.js')
+const {
+  drawingChoice,
+  listenPosition,
+  responseChoice
+} = require('../../src/editor/model/choices.js')
 const { stepScale, stepShape, fitShape } = require('../../src/editor/model/step_scale.js')
 const { pitchRows } = require('../../src/editor/model/pitch_rows.js')
 const { Session } = require('../../src/editor/model/session.js')
@@ -352,6 +356,44 @@ test('a delayed part waits for its own crossing and rearms after Input', () => {
   check(4800, 6, 6)
   select(hitClocks.steps.trigger)
   check(160, 0, 0)
+})
+
+test('a pasted response keeps the displayed shape on either side of a signed conversion', () => {
+  for (const signed of [false, true])
+    for (const scale of [0, 1, 2, 3]) {
+      const p = build('Shape')
+      const part = addPart(p)
+      const source = signed ? addMod(p, 'lfo', 'Bend') : 'velocity'
+      const movement = route(p, source, part.amp, 'pan', -37, 'pressure', {
+        curve: 44,
+        scale,
+        viaAmount: 58
+      })
+      const s = new Session(p)
+      const before = structuredClone(s.p)
+      const link = s.byId.get(movement.id)
+      const copy = { name: 'Ripple', heights: [-100, -32, 48, 100] }
+      const edit = responseChoice(s, link, 'Shape with Ripple', 'steps', copy)
+      const { patch } = edit.hear()
+      const listen = hearSteps(s, edit.hear(), link.id, p.seq.bpm)
+      assert.ok(listen.listenMs > 400)
+      assert.deepEqual(s.p, before)
+      const row = edit.commit()
+      assert.equal(row.name, 'Ripple')
+      assert.equal(row.slots, 4)
+      assert.equal(row.clock, 0)
+      assert.deepEqual(s.p, patch)
+      const current = s.byId.get(movement.id)
+      assert.deepEqual({ ...current, scale: movement.scale, from: movement.from }, movement)
+      const shown = stepShape(row, stepScale(s, current))
+      for (const [i, y] of shown.heights.entries())
+        assert.ok(
+          Math.abs(y - copy.heights[i]) < 1e-5,
+          JSON.stringify({ signed, scale, i, y, shown })
+        )
+      s.undo()
+      assert.deepEqual(s.p, before)
+    }
 })
 
 test('a hand plays its own timing through the last hit of a borrowed row', () => {

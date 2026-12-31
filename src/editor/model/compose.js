@@ -19,6 +19,7 @@ import {
   limits
 } from '../../knf/patch/catalog.js'
 import { blockedSources, copyMovement, pasteMovement } from './movements.js'
+import { fitShape } from './step_scale.js'
 import { initialDepth } from './assignment.js'
 import { create } from './create.js'
 import { chain, insert } from './chain.js'
@@ -170,28 +171,41 @@ function reroute(p, link, source, change = 0) {
 
 // Insert a processor before one connection. The destination owns its
 // depth, bend, via source, automation address and both stroke settings.
-function processResponse(p, link, kind = 'contour', curve) {
+function processResponse(p, link, kind = 'contour', drawing, scale) {
   const input = motionSource(lookup(p, link.from))
   const signed = bipolar(input)
-  const reverse = signed && (link.scale & routeModes.reverse)
-  const drawing = kind === 'contour'
-  const key = drawing ? 'seek' : 'level'
-  const name = curve?.name ?? (drawing ? input.name + ' curve' : labels[kind])
-  const shape = addMod(p, kind, name, { [key]: signed ? 50 : 0 })
-  if (curve) {
+  const reverse = signed && link.scale & routeModes.reverse
+  const contour = kind === 'contour'
+  const key = contour ? 'seek' : 'level'
+  const name = drawing?.name ?? (contour ? input.name + ' curve' : labels[kind])
+  const base = signed ? 50 : 0
+  const depth = signed ? (reverse ? -50 : 50) : 100
+  const shape = addMod(p, kind, name, { [key]: base })
+  if (drawing && contour) {
     // Carry the phrase, leaving its original player and assignments behind.
-    const { time, sync, threshold, gap, line } = curve
-    const mode = triggersContour(curve) ? curve.mode : scanMode
+    const { time, sync, threshold, gap, line } = drawing
+    const mode = triggersContour(drawing) ? drawing.mode : scanMode
     Object.assign(shape, { mode, time, sync, threshold, gap, line: copy(line) })
-  } else if (drawing) {
+  } else if (contour) {
     shape.mode = scanMode
     shape.line.held = [
       { at: 0, level: 0 },
       { at: 1, level: 1 }
     ]
     shape.line.loop = 0
+  } else if (drawing && kind === 'steps') {
+    // The ruler still describes the old input. Express each point through
+    // the very same range conversion we put in front of the new row.
+    const ruler =
+      scale && !scale.idle
+        ? {
+            snap: scale.snap,
+            write: (y) => base + (depth * scale.write(y)) / 100
+          }
+        : undefined
+    Object.assign(shape, fitShape(kind, drawing, ruler))
   }
-  route(p, input, shape, key, signed ? (reverse ? -50 : 50) : 100)
+  route(p, input, shape, key, depth)
   reroute(p, link, shape, signed ? routeModes.convert | reverse : 0)
   return shape
 }

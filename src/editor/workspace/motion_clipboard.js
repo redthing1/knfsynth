@@ -11,19 +11,20 @@ import { useIn } from './capture.js'
 import { clipboard, editor, stepLinks, tempo } from './context.js'
 import { say } from './messages.js'
 
-export function rowChoice(m, name, values) {
+export function previewRow(choice, id) {
   const s = editor.session
-  const { choice, current } = drawingChoice(s, m, name, values)
   return {
-    current,
-    choice: {
-      ...choice,
-      hear() {
-        const trial = choice.hear()
-        return input.idle ? hearSteps(s, trial, m.id, tempo()) : trial
-      }
+    ...choice,
+    hear() {
+      const trial = choice.hear()
+      return input.idle ? hearSteps(s, trial, id, tempo()) : trial
     }
   }
+}
+
+export function rowChoice(m, name, values) {
+  const { choice, current } = drawingChoice(editor.session, m, name, values)
+  return { current, choice: previewRow(choice, m.id) }
 }
 
 function rowScale(m) {

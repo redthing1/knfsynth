@@ -42,7 +42,8 @@ export function playRow(trial, bpm, values) {
 
 export function hearSteps(s, trial, id, bpm) {
   const { patch } = trial
-  const m = lookup(patch, id)
+  const item = lookup(patch, id)
+  const m = item.kind === 'route' ? lookup(patch, item.from) : item
   const keys = stepCells.slice(0, m.slots)
   if (readsHits(m)) {
     // A hand already plays the row in its own rhythm and direction.
@@ -73,7 +74,7 @@ export function hearSteps(s, trial, id, bpm) {
     if (!step) return trial
     m.clock = defs.steps.clock.initial
     m.level = 0
-    for (const link of incoming(patch, id, 'level')) pin(patch, link, 'on', 0)
+    for (const link of incoming(patch, m.id, 'level')) pin(patch, link, 'on', 0)
     route(patch, step, m, 'level', 100)
   }
   return trial

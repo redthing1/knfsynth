@@ -18,9 +18,9 @@ import { chain, insert } from './chain.js'
 import { build } from './create.js'
 import { roomRhythm, rhythmLevels } from './tap_rhythm.js'
 import { addEffect, addWetReturn, effectName } from './effect_recipes.js'
-import { addMod, addSource, blendResponse, multiplyVia } from './compose.js'
+import { addMod, addSource, blendResponse, multiplyVia, processResponse } from './compose.js'
 import { groups } from './groups.js'
-import { startSteps } from './step_scale.js'
+import { stepScale, startSteps } from './step_scale.js'
 import { heldImprint, heldTone } from './imprint.js'
 import { driverId, filterInputs, setDriver, setTap } from './mod_path.js'
 import { upstream } from './movements.js'
@@ -174,6 +174,17 @@ export function inputChoice(s, listener, id) {
       return node
     },
     { group }
+  )
+}
+
+export function responseChoice(s, link, name, kind, drawing) {
+  const scale = drawing && kind === 'steps' && stepScale(s, link)
+  return choice(
+    s,
+    s.owners.get(link.to),
+    name,
+    (p) => processResponse(p, lookup(p, link.id), kind, drawing, scale),
+    destination(s, s.byId.get(link.to))
   )
 }
 
