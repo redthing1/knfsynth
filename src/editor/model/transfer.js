@@ -9,6 +9,7 @@ import {
   shapes,
   stackControls,
   stackFields,
+  tuning,
   waveSpread
 } from '../../knf/patch/catalog.js'
 import { chain } from './chain.js'
@@ -107,6 +108,8 @@ function restoreSources(p, bundle, part, share = false) {
   if (!chain.fitsSources(part, inputs)) throw Error('Not enough room for these sources')
   if ((part.wires?.length || 0) + (bundle.wires?.length || 0) > limits.routes)
     throw Error('No free connections')
+  if ((part.sends?.length || 0) + (bundle.sends?.length || 0) > limits.bus)
+    throw Error('No free sends on ' + part.name)
   const data = restoreSelection(p, bundle, part.pad, share)
   nameInserts(part, modulationNodes(data.sources || data.drivers))
   if (data.wires?.length) (part.wires ||= []).push(...data.wires)
@@ -126,18 +129,49 @@ const independent = new Set([
   'subTurns'
 ])
 
-// start from a fresh engine so no audio drivers or parked variants travel
-// with the tone. both sources listen to the same movements at their own depths.
-function addTone(p, part, source, scope) {
+// the follower already hears all of the reference's pitch gestures.
+const pitchFields = new Set(Object.keys(tuning))
+
+function oppose(tone, strokes) {
+  const turn = (value) => (value + 25) % 100
+  tone.phase = turn(tone.phase)
+  tone.invert = 1 - tone.invert
+  const phase = address(tone, 'phase')
+  const invert = address(tone, 'invert')
+  for (const local of Object.values(strokes)) {
+    if (phase in local) local[phase] = turn(local[phase])
+    if (invert in local) local[invert] = 1 - local[invert]
+  }
+}
+
+// an opposed voice starts on the same paths with its own input depths.
+// a sub or detuned voice takes just the timbre and its movements.
+function addTone(p, part, source, scope, opposed = false) {
   const { kind, id } = source
-  const keys = Object.keys(defs[kind]).filter((key) => !independent.has(mainKey(key)))
-  const fields = new Set(keys)
+  const skip = opposed ? pitchFields : independent
+  const fields = new Set(Object.keys(defs[kind]).filter((key) => !skip.has(mainKey(key))))
   if (shapes[kind]) fields.add(shapes[kind].key)
 
   const tone = create(kind, id)
   for (const key of fields) tone[key] = source[key]
-  const data = capture(p, { sources: [tone] }, part.pad, scope, fields)
-  const [node] = restoreSources(p, data, part, true).sources
+  const selection = { sources: [tone] }
+  if (opposed) {
+    selection.wires = (part.wires || []).filter((wire) => wire.to === id)
+    selection.sends = (part.sends || []).filter((send) => send.from === id)
+  }
+  const include = (target, key) => target !== id || fields.has(key)
+  const data = capture(p, selection, part.pad, scope, include)
+  if (opposed) oppose(data.sources[0], data.strokes)
+
+  const {
+    sources: [node],
+    sends
+  } = restoreSources(p, data, part, true)
+  if (opposed) {
+    if (source.output) node.output = source.output
+    if (source.bandOutput != null) node.bandOutput = source.bandOutput
+    if (sends.length) part.sends.push(...sends)
+  }
   part.sources.push(node)
   return node
 }

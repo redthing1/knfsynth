@@ -46,11 +46,11 @@ function strokeSettings(p, pad, includes, split = false) {
 
 // take only the movements required by this selection. overlapping paths
 // share one copy of their inputs, including assignments parked by an exchange.
-function capture(p, selection, pad, scope, fields) {
+function capture(p, selection, pad, scope, include) {
   const nodes = contents(selection)
   const owned = new Set(nodes.map((m) => m.id))
   if (selection.pad) owned.add(selection.pad.id)
-  const includes = (id, key) => owned.has(id) && (!fields || fields.has(key))
+  const includes = (id, key) => owned.has(id) && (!include || include(id, key))
   const links = p.links.filter((l) => includes(l.to, l.key))
   // a selected control takes the whole response, including each stroke's depth.
   const routes = new Set(links.map((l) => l.id))
@@ -81,6 +81,9 @@ function restoreSelection(p, bundle, pad, share = false) {
   const shared = share ? new Set(p.mods.map((m) => m.id)) : null
   const ids = bundle.local || share ? localInputs(p) : new Map()
   if (data.pad) ids.set(data.pad.id, pad)
+  // linked voices can use an existing driver. a driver inside the
+  // selection gets its own id in renew() like every other node.
+  if (share && data.sources) for (const wire of data.wires || []) ids.set(wire.from, wire.from)
   const saved = variants(nodes)
   function renew(m) {
     ids.set(m.id, uid(p))

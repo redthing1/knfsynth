@@ -1968,6 +1968,7 @@ export {
   tableTravel,
   groupPath,
   followScan,
+  tuning,
   oscillator,
   stackControls,
   stackTunes,

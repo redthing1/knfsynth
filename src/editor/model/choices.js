@@ -129,7 +129,16 @@ export function choice(session, owner, name, apply, path) {
     before: path?.before,
     hear: () => preview(session, owner, apply, path),
     commit() {
-      return session.edit(name, (p) => apply(p, owner))
+      const phases = path?.phaseFrom && {}
+      return session.edit(
+        name,
+        (p) => {
+          const item = apply(p, owner)
+          if (phases) phases[item.id] = path.phaseFrom
+          return item
+        },
+        { phases }
+      )
     }
   }
 }
@@ -295,14 +304,15 @@ export function contourChoice(s, curve, { m, key } = {}, amount, signed = false)
   )
 }
 
-function addingSource(s, part, target, title, make) {
-  return choice(s, part, title, (p, owner) => {
+function addingSource(s, part, target, title, make, path) {
+  const apply = (p, owner) => {
     const receiver = target && owner.sources.find((m) => m.id === target.id)
     if (target && !receiver) throw Error('Choose an oscillator in the same part')
     const { node, sources } = make(p, owner, receiver)
     for (const source of sources) s.localize(source, owner.pad, p)
     return node
-  })
+  }
+  return choice(s, part, title, apply, path)
 }
 
 export function sourceChoice(s, part, kind, { target, mode = 0, depth } = {}) {
@@ -333,19 +343,26 @@ export function extensionChoice(s, part, pivot, kind, { input, mode, move, depth
 }
 
 export function companionChoice(s, part, parent, mode) {
+  const opposed = mode === 'invert'
   const twin = mode === 'twin'
-  const title = twin ? 'Add detuned voice' : 'Add sub oscillator'
-  return addingSource(s, part, parent, title, (p, owner, reference) => {
-    const name = unique(owner.sources, twin ? 'Twin' : 'Sub')
+  const title = opposed ? 'Add inverted voice' : twin ? 'Add detuned voice' : 'Add sub oscillator'
+  const make = (p, owner, reference) => {
+    const name = unique(owner.sources, opposed ? 'Mirror' : twin ? 'Twin' : 'Sub')
+    const scope = s.scopeFor(reference) ? s.scope : 'both'
     const node =
       mode === 'sine'
         ? addSource(p, owner, 'osc', { shape: 0 })
-        : addTone(p, owner, reference, s.scopeFor(reference) ? s.scope : 'both')
-    Object.assign(node, companionTone, { name, follows: reference.id })
-    if (twin) node.offsetHz = 0.8
-    else node.pitch = -12
+        : addTone(p, owner, reference, scope, opposed)
+    if (!opposed) {
+      Object.assign(node, companionTone)
+      if (twin) node.offsetHz = 0.8
+      else node.pitch = -12
+    }
+    node.name = name
+    node.follows = reference.id
     return { node, sources: [node] }
-  })
+  }
+  return addingSource(s, part, parent, title, make, opposed ? { phaseFrom: parent.id } : undefined)
 }
 
 export function modTapChoice(s, plug, tap) {

@@ -1,7 +1,10 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const { host } = require('./support/host.cjs')
 const { math, renderNote } = require('./setup.cjs')
+const { oscillators } = require('../../src/knf/patch/catalog.js')
+const { groups } = require('../../src/editor/model/groups.js')
 const { play, difference } = require('./support/stereo.cjs')
 const { build } = require('../../src/editor/model/create.js')
 const { Session } = require('../../src/editor/model/session.js')
@@ -93,6 +96,123 @@ test('a matching sub keeps tone and its gestures without copying the stack or FM
   s.undo(true)
   s.update(s.byId.get(link.id), 'amount', 12)
   assert.equal(s.byId.get(motion.id).amount, -27)
+})
+
+test('an inverted voice follows pitch once and cancels at matching phase', () => {
+  for (const kind of oscillators) {
+    const patch = build('Pair')
+    const part = addPart(patch, kind, 'Stack', '', {
+      pitch: -5,
+      level: 33,
+      pan: 17,
+      unison: 3,
+      phase: 85,
+      invert: 1
+    })
+    route(patch, 'velocity', part.sources[0], 'pitch', 4)
+    const s = new Session(patch)
+    const [b] = s.group
+    const [tone] = b.sources
+    const choice = companionChoice(s, b, tone, 'invert')
+    const preview = choice.hear().patch
+    const mirror = choice.commit()
+    assert.deepEqual(s.p, preview)
+    assert.equal(mirror.follows, tone.id)
+    assert.equal(mirror.pitch, 0)
+    assert.equal(mirror.phase, 10)
+    assert.equal(mirror.invert, 0)
+    assert.equal(s.p.links.length, 1)
+    assert.ok(Math.max(...play(s.p)(3200).samples) > 0.01)
+    mirror.phase = tone.phase
+    const nulling = play(s.p)(3200)
+    for (const channel of [nulling.samples, nulling.right])
+      assert.ok(
+        channel.every((v) => Math.abs(v) < 2e-8),
+        kind
+      )
+  }
+})
+
+test('adding and redoing a mirror on a held note starts at the current phase', () => {
+  const p = build('Turning')
+  addPart(p, 'osc', 'Saw', '', { shape: 2, width: 0, unison: 3, phase: 11 })
+  const a = host(p)
+  const s = new Session(p, (type, edit) => {
+    if (type === 'structure') a.post({ type: 'program', patch: s.p, phases: edit.phases })
+  })
+  a.on(48)
+  a.render(6016)
+  const [b] = s.group
+  const mirror = companionChoice(s, b, b.sources[0], 'invert').commit()
+  const check = () => {
+    a.render(2048)
+    assert.ok(Math.abs(a.info().tuning[mirror.id].phase - 0.25) < 1e-8)
+  }
+  check()
+  s.undo()
+  a.render(1140)
+  s.undo(true)
+  check()
+})
+
+test('an opposed pair shares the driver, mixer paths and gestures with independent depths', () => {
+  const p = build('Comb')
+  const part = addPart(p, 'wave', 'Top')
+  const [tone] = part.sources
+  const driver = addSource(p, part, 'osc', { level: 0 })
+  const wire = addWire(p, part, driver, tone, { link: 1, depth: 37 })
+  const dry = groups.addSources(p, part, [tone], 'Dry')
+  const upper = groups.addBand(p, part, tone, 'Air')
+  const send = groups.send(p, part, groups.add(p, [], 'Return'), { from: tone.id })
+  const motion = addMod(p, 'lfo', 'Width')
+  route(p, motion.id, wire, 'depth', -17)
+  route(p, motion.id, send, 'level', 26)
+
+  const s = new Session(p)
+  const [b] = s.group
+  const mirror = companionChoice(s, b, b.sources[0], 'invert').commit()
+  const copy = b.wires[1]
+  assert.equal(b.sources.length, 3)
+  assert.equal(mirror.output, dry.id)
+  assert.equal(mirror.bandOutput, upper.id)
+  assert.equal(copy.from, driver.id)
+  assert.equal(copy.to, mirror.id)
+  assert.equal(copy.depth, 37)
+  assert.equal(b.sends[1].from, mirror.id)
+  assert.equal(s.p.mods.length, 1)
+  const depths = s.p.links.filter((l) => [copy.id, b.sends[1].id].includes(l.to))
+  assert.deepEqual(
+    depths.map((l) => l.amount),
+    [-17, 26]
+  )
+  assert.ok(depths.every((l) => l.from === motion.id))
+  validate(s.p)
+  s.undo()
+  assert.deepEqual(s.p, p)
+  s.undo(true)
+  validate(s.p)
+})
+
+test('the opposed phase and sign follow each pad stroke or only the chosen one', () => {
+  const p = build('Pair', 'Drum')
+  const pad = addPad(p, 'Head', 43)
+  const [tone] = addPart(p, 'pulse', 'Edge', pad.id, { phase: 8 }).sources
+  p.local[pad.id + 'B'] = { [tone.id + '.phase']: 94, [tone.id + '.invert']: 1 }
+  for (const scope of ['', 'B']) {
+    const s = new Session(p)
+    s.select(pad.id, scope)
+    const mirror = companionChoice(s, s.group[0], s.byId.get(tone.id), 'invert').commit()
+    validate(s.p)
+    s.select(pad.id, 'B')
+    assert.equal(s.val(mirror, 'phase'), 19)
+    assert.equal(s.val(mirror, 'invert'), 0)
+    s.select(pad.id, 'A')
+    assert.equal(s.val(mirror, 'on'), scope ? 0 : 1)
+    if (!scope) {
+      assert.equal(s.val(mirror, 'phase'), 33)
+      assert.equal(s.val(mirror, 'invert'), 1)
+    }
+  }
 })
 
 test('a detuned companion keeps a steady beat across octaves and follows pitch changes', () => {

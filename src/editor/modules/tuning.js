@@ -71,13 +71,17 @@ function partner(m, mode, label) {
     (added) => together([m, added])
   )
   if (mode === 'sub') item.help = 'Copy tone and modulation. Follow ' + m.name + ' in pitch.'
+  if (mode === 'invert') item.help = 'Opposite polarity, a quarter cycle ahead of ' + m.name
   if (mode === 'twin') item.help = 'Keep a steady beat with ' + m.name + ' across the keyboard'
   return item
 }
 
-const sineSub = (m) => partner(m, 'sine', 'Add sine sub')
-const subs = (m) => [sineSub(m), partner(m, 'sub', 'Add sub from ' + compactName(m))]
-export const companions = (m) => [...subs(m), partner(m, 'twin', 'Add detuned voice')]
+export const companions = (m) => [
+  partner(m, 'sine', 'Add sine sub'),
+  partner(m, 'sub', 'Add sub from ' + compactName(m)),
+  partner(m, 'twin', 'Add detuned voice'),
+  partner(m, 'invert', 'Add inverted voice')
+]
 
 function options(m) {
   const b = part(m.id)
@@ -148,14 +152,10 @@ export function companion(m) {
     return button
   }
   if (part(m.id).sources.length < limits.chain) {
-    const name = 'Sub under ' + m.name
-    const button = short(
-      'Add sine sub under ' + m.name,
-      '+ Sub',
-      () => sineSub(m).action(),
-      'key companion'
-    )
-    onContext(button, (_, point) => openCommands(button, name, subs(m), point))
+    const name = 'Pair with ' + m.name
+    const button = moduleMenu(name, () => companions(m), span('', '+ Pair'), 'key companion')
+    button.append(symbol('down'))
+    onContext(button, (_, point) => openCommands(button, name, companions(m), point))
     return button
   }
 }
