@@ -69,8 +69,8 @@
   justify-content: flex-start;
   overflow: hidden;
 }
-.link-row.muted .link-input > :not(:first-child),
-.link-row.muted .link-output {
+.link-row.muted .link-input > :not(:first-child, [data-heard]),
+.link-row.muted .link-output:not(:has([data-heard])) {
   opacity: 0.53;
 }
 /* With one destination, compare the sources side by side. */
@@ -478,6 +478,9 @@
 .route-item .route-count {
   white-space: nowrap;
 }
+.source[data-heard] .route-count {
+  color: inherit;
+}
 @container (width < 390px) {
   .route-item .route-count {
     display: none;
@@ -515,7 +518,7 @@
   color: var(--knf-muted);
   gap: 6px;
 }
-.route-item.muted .route-summary > :not(:first-child),
+.route-item.muted .route-summary > :not(:first-child, :has([data-heard])),
 .route-item.muted .step-editor,
 .route-item.muted .route-response {
   opacity: 0.55;
@@ -672,7 +675,7 @@
   max-width: 108px;
   --knf-width: 100%;
 }
-.depth-column.muted :is(.depth-pair, .depth-response, .destination) {
+.depth-column.muted :is(.depth-pair, .depth-response, .destination:not([data-heard])) {
   opacity: 0.53;
 }
 @container (width < 510px) {

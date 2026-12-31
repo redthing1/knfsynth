@@ -16,6 +16,7 @@ import { modActions, addMod, hostAction } from '../workspace/actions.js'
 import { tint, editor, get, getSource, part } from '../workspace/context.js'
 import { pair, knob, number, choice, power, source } from '../workspace/controls.js'
 import { live } from '../workspace/live.js'
+import { inspectRoutes } from '../workspace/model_comparison.js'
 import { follow } from '../workspace/navigation.js'
 import { scopeMark } from '../workspace/readout.js'
 import { combination } from './combine.js'
@@ -59,9 +60,11 @@ function modHead(m, units) {
 function outputs(m) {
   const s = editor.session
   const rail = row('motion-outputs')
-  for (const link of paths(s.p, m.id)) {
+  const links = paths(s.p, m.id)
+  const listen = inspectRoutes(links, { from: m.id })
+  links.forEach((link, i) => {
     const owner = part(link.to)
-    if (owner && owner.pad !== s.pad) continue
+    if (owner && owner.pad !== s.pad) return
     const via = link.from !== m.id
     const label = title(s.p, get(link.to), link.key)
     const name = (via ? '× ' + getSource(link.from).name + ' → ' : '→ ') + label
@@ -71,11 +74,12 @@ function outputs(m) {
       () => follow({ from: m.id }, link.id),
       'flat output-link'
     )
+    listen(button, i)
     const amount = knob(link, via ? 'viaAmount' : 'amount', '', { accent: 'var(--ink)' })
     const output = row('motion-output', amount, button)
     live(output, (n) => n.classList.toggle('muted', !s.val(link, 'on')))
     rail.append(output)
-  }
+  })
   return rail.childElementCount ? row('rotaries', rail) : null
 }
 

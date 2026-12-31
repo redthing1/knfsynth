@@ -19,7 +19,7 @@ const keyMode = Object.keys(variationModes).indexOf('key')
 
 function comparePositions(m, preview) {
   const listen = (key) => listenPosition(editor.session, m, key)
-  return inspectCandidates(stepCells, listen, preview, '', compareChoice)
+  return inspectCandidates(stepCells, listen, preview, { bind: compareChoice })
 }
 
 function column(m, field, i) {

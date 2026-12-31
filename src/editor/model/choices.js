@@ -24,6 +24,7 @@ import { addMod, addSource, multiplyVia } from './compose.js'
 import { groups } from './groups.js'
 import { heldImprint, heldTone } from './imprint.js'
 import { driverId, filterInputs, setDriver, setTap } from './mod_path.js'
+import { upstream } from './movements.js'
 import { forStroke } from './selection.js'
 import { replace, exchangePlan } from './exchange.js'
 import {
@@ -33,6 +34,7 @@ import {
   incoming,
   lookup,
   partEnabled,
+  paths,
   read,
   unique,
   write
@@ -611,6 +613,34 @@ export function listenSetting(s, target, key, value) {
   )
 }
 
+function pin(p, node, key, value, scope) {
+  if (scope) return write(p, node, key, value, scope)
+  node[key] = value
+  for (const fields of Object.values(p.local)) delete fields[address(node, key)]
+}
+
+// At a dial, hear one input. At a source, hear one destination.
+// Removing a multiplier must leave the movement underneath it playing.
+export function listenRoute(s, link, from) {
+  return preview(
+    s,
+    s.owners.get(link.to),
+    (p) => {
+      const peers = from ? paths(p, from) : incoming(p, link.to, link.key)
+      const required = from ? upstream(p, [link.from, link.via]) : null
+      for (const l of peers) {
+        if (required?.has(l.to)) continue
+        const pad = s.scope && s.padFor(l)
+        const scope = pad && pad.id + s.scope
+        const keep = l.id === link.id
+        if (!keep && from && l.from !== from) pin(p, l, 'viaAmount', 0, scope)
+        else pin(p, l, 'on', keep ? 1 : 0, scope)
+      }
+    },
+    destination(s, s.byId.get(link.to))
+  )
+}
+
 // Hold the chosen settings still while the rest of the patch keeps moving.
 export function listenFixed(s, target, values) {
   const owner = s.owners.get(target.id)
@@ -619,13 +649,10 @@ export function listenFixed(s, target, values) {
     owner,
     (p) => {
       const m = lookup(p, target.id)
-      const set = (node, key, value) => {
-        node[key] = value
-        for (const fields of Object.values(p.local)) delete fields[address(node, key)]
-      }
-      set(m, 'on', 1)
-      for (const [key, value] of Object.entries(values)) set(m, key, value)
-      for (const link of incoming(p, m.id)) if (Object.hasOwn(values, link.key)) set(link, 'on', 0)
+      pin(p, m, 'on', 1)
+      for (const [key, value] of Object.entries(values)) pin(p, m, key, value)
+      for (const link of incoming(p, m.id))
+        if (Object.hasOwn(values, link.key)) pin(p, link, 'on', 0)
     },
     destination(s, target)
   )

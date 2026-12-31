@@ -118,7 +118,7 @@ export function driveWeights(m, compare) {
     (key, patch, info) => {
       if (!info) compare(key && reference(key))
     },
-    'Alone at 100%'
+    { tip: 'Alone at 100%' }
   )
   const buttons = driveHarmonics.map((key, i) => {
     const name = defs.drive[key].name

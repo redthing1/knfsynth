@@ -12,10 +12,13 @@ const endAudition = () => current?.stop()
 export function endTappedAudition() {
   if (current?.tapped?.()) endAudition()
 }
-export const auditionFrame = (info) => current?.draw?.(info)
-function ownAudition(stop, draw, tapped) {
+export function auditionFrame(info) {
+  current?.draw?.(info)
+  return current?.live
+}
+function ownAudition(stop, draw, { tapped, live } = {}) {
   endAudition()
-  current = { stop, draw, tapped }
+  current = { stop, draw, tapped, live }
   return () => {
     if (current?.stop === stop) {
       current = undefined
@@ -159,7 +162,7 @@ function audition(prepare, report, label) {
           return
         }
         active?.leave()
-        release = ownAudition(stop, trial.draw, () => timeout != null)
+        release = ownAudition(stop, trial.draw, { tapped: () => timeout != null })
         sounding = true
         window.addEventListener('blur', stop)
         dialog = button.closest('dialog')

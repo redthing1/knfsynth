@@ -6,6 +6,7 @@ const assert = require('node:assert/strict')
 const { library } = require('./setup.cjs')
 const {
   connectionChoice,
+  listenRoute,
   feedChoice,
   sourceChoice,
   modulationChoice
@@ -62,6 +63,48 @@ test('listen at several depths before connecting a movement to one stroke', () =
   assert.equal(s.val(link, 'on'), 0)
   s.undo()
   assert.deepEqual(s.p, before)
+})
+
+test('hearing one input changes only that control on the selected stroke', () => {
+  const p = library.get('emptyKit').open().patch
+  const part = p.parts[0]
+  const quiet = route(p, 'pressure', part.amp, 'level', -8, '', { on: 0 })
+  const other = route(p, 'key', part.amp, 'level', 3)
+  const release = route(p, 'key', part.amp, 'r', 40)
+  const s = new Session(p)
+  s.select(part.pad, 'B')
+  const before = copy(s.p)
+  const heard = listenRoute(s, quiet)
+  const enabled = (stroke) =>
+    heard.patch.links.map((l) => read(heard.patch, l, 'on', part.pad + stroke))
+  assert.deepEqual(enabled('A'), [0, 1, 1])
+  assert.deepEqual(enabled('B'), [1, 0, 1])
+  assert.equal(heard.scope, 'B')
+  assert.equal(heard.parts[0].id, part.id)
+  assert.deepEqual(heard.patch.links, [quiet, other, release])
+  assert.deepEqual(s.p, before)
+  assert.equal(s.hasHistory, false)
+})
+
+test('hearing one destination leaves its inputs and the unscaled motion elsewhere', () => {
+  const p = build('Three paths')
+  const b = addPart(p, 'osc', 'Tone')
+  const env = addMod(p, 'env')
+  const input = route(p, 'pressure', env, 'a', 22)
+  const level = route(p, 'pressure', b.amp, 'level', 3, env)
+  const release = route(p, 'pressure', b.amp, 'r', 42)
+  const pitch = route(p, 'wheel', b.sources[0], 'pitch', 1, 'pressure')
+  const s = new Session(p)
+  const only = (l) => listenRoute(s, l, 'pressure').patch.links
+  assert.deepEqual(only(level), [input, level, { ...release, on: 0 }, { ...pitch, viaAmount: 0 }])
+  assert.deepEqual(only(pitch), [
+    { ...input, on: 0 },
+    { ...level, on: 0 },
+    { ...release, on: 0 },
+    pitch
+  ])
+  assert.deepEqual(s.p, p)
+  assert.equal(s.hasHistory, false)
 })
 
 test('new depth follows a short stroke and accepts pitch movement in cents', () => {

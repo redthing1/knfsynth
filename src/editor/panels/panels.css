@@ -1330,7 +1330,7 @@
   flex: none;
   gap: 1px;
 }
-.motion-output.muted {
+.motion-output.muted:not(:has([data-heard])) {
   opacity: 0.5;
 }
 .knf .output-link {

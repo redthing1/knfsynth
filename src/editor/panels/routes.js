@@ -19,11 +19,18 @@ import { voiceLinks } from '../model/variation.js'
 import { hasMotion } from '../model/route_motion.js'
 import { available, offered, requires } from '../model/assignment.js'
 import { upstream, blockedSources } from '../model/movements.js'
-import { destinations as patchDestinations, title as patchTitle, spec } from '../model/patch.js'
+import {
+  destinations as patchDestinations,
+  title as patchTitle,
+  spec,
+  paths,
+  incoming
+} from '../model/patch.js'
 import { get, getSource, targetPad, val, tint, editor, clipboard } from '../workspace/context.js'
 import { power, segments } from '../workspace/controls.js'
 import { destination, targetPath } from './route_target.js'
 import { live } from '../workspace/live.js'
+import { inspectRoutes } from '../workspace/model_comparison.js'
 import { follow, allRoutes, returnDock } from '../workspace/navigation.js'
 import { into } from '../workspace/scroll.js'
 import {
@@ -40,14 +47,11 @@ import { sources, sourceEditor } from './motion.js'
 import { keepButton } from './strip.js'
 import { together } from './together.js'
 
-function assignments(f = editor.view.follow) {
-  const { session: s } = editor
-  return s.p.links.filter(
-    (l) =>
-      (!f.from || l.from === f.from || l.via === f.from) &&
-      (!f.to || l.to === f.to) &&
-      (!f.key || l.key === f.key)
-  )
+function assignments({ from, to, key }) {
+  const { p } = editor.session
+  if (from) return paths(p, from)
+  if (to) return incoming(p, to, key)
+  return p.links
 }
 
 function markRoute(list, id) {
@@ -160,7 +164,7 @@ function routeTable() {
   if (back) top.append(icon('Return to ' + back.title, 'left', back.restore))
   if (f.from || f.to) top.append(short('Show all connections', 'All', allRoutes), symbol('right'))
   const source = f.from && getSource(f.from)
-  const own = assignments()
+  const own = assignments(f)
   const aligned = source?.kind === 'variation' ? voiceLinks(editor.session, source) : []
   const name = editor.session.kit ? 'Hit' : 'Voice'
   const positions = aligned.some((l) => l.from === f.from) && name + 's'
@@ -225,7 +229,14 @@ function routeTable() {
   if (columns) list.classList.add('depths')
   if (f.to && links.length)
     list.classList.add(f.mode === 'Details' ? 'link-settings' : 'link-cards')
-  for (const l of links) list.append(linkRow(l, columns, f.to && f))
+  const inputs = !f.from && inspectRoutes(links)
+  const outputs = !f.to && !voices && inspectRoutes(links, f)
+  links.forEach((link, i) => {
+    const row = linkRow(link, columns, f.to && f)
+    if (inputs) inputs($('.source', row), i)
+    if (outputs) outputs($('.destination', row), i)
+    list.append(row)
+  })
   if (!links.length) {
     if (f.to) list.append(quickSources(f, showLink))
     else

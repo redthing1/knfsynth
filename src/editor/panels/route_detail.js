@@ -15,6 +15,7 @@ import {
 import { power } from '../workspace/controls.js'
 import { live, refresh } from '../workspace/live.js'
 import { say } from '../workspace/messages.js'
+import { inspectRoutes } from '../workspace/model_comparison.js'
 import { follow, openField, returnDock } from '../workspace/navigation.js'
 import { into } from '../workspace/scroll.js'
 import {
@@ -217,7 +218,12 @@ function render() {
   if (links.length) {
     const { strip, meters } = controlHistory(target, key, links)
     box.append(strip)
-    links.forEach((link, i) => rows.append(compact(link, meters[i].element)))
+    const listen = inspectRoutes(links)
+    links.forEach((link, i) => {
+      const line = compact(link, meters[i].element)
+      listen($('.source', line), i)
+      rows.append(line)
+    })
   } else rows.append(quickSources(origin.target, select))
   box.append(rows)
   rows.scrollTop = origin.scroll
