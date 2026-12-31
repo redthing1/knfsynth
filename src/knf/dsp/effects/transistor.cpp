@@ -137,6 +137,7 @@ void transistor_state::run(
   const double travel = start == target ? 0 : 1 - std::exp(-2000 / rate);
   ladder filter(m, start);
   motion.set(m, filter.path.feedback, rate);
+  cells.set(filter.junctions.cells, rate);
   filter.tune(pitch.base);
 
   const auto step = [&](const auto& points, std::optional<double> at) {
@@ -150,6 +151,7 @@ void transistor_state::run(
   const driven_ladder::input_gain level(m, rate);
   const auto process = [&](const auto& input, filter_mix balance) {
     const auto control = motion.next(balance.gain);
+    const bool cells_changed = filter.junctions.set(cells.next());
     balance.gain = control.gain;
     filter.bass.set(control.balance);
     filter.output = {control.tap, control.loop};
@@ -170,7 +172,8 @@ void transistor_state::run(
         }
       }
     }
-    if (return_changed || feedback_changed) {
+    const bool ringing = filter.path.ring(*return_level) != 0;
+    if (return_changed || feedback_changed || (cells_changed && ringing)) {
       filter.move(*return_level);
       if (!pitch.connected()) {
         filter.tune(pitch.base);
@@ -179,7 +182,6 @@ void transistor_state::run(
 
     // on the coupled mode the cells move at a quarter of the clock.
     const double motion_scale = 1 + filter.weight * (1 / transistor_return::squared - 1);
-    const bool ringing = filter.path.ring(*return_level) != 0;
     for (unsigned i = 0; i < input.size(); ++i) {
       level.approach(sides[i], ringing, motion_scale);
     }

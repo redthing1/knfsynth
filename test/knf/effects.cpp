@@ -593,7 +593,7 @@ void check_junction() {
   CHECK(std::abs(level * .7 - audio.back()) < 1e-4);
 }
 
-enum class filter_move { cutoff, vowel, resonance, output };
+enum class filter_move { cutoff, vowel, resonance, output, cells };
 
 void check_filter_glide(module_kind kind, filter_move move = filter_move::cutoff) {
   auto m = defaults(kind);
@@ -631,6 +631,11 @@ void check_filter_glide(module_kind kind, filter_move move = filter_move::cutoff
       m[param::push] = 17;
       m[param::mix] = 70 + 28 * sweep;
       m[param::trim] = -2 + 6 * std::cos(signal::tau * i / period);
+    } else if (move == filter_move::cells) {
+      // the band tap exposes steps in the difference between cells.
+      m[param::cut] = 1280;
+      m[param::poles] = -1;
+      m[param::cells] = 50 + 48 * sweep;
     } else if (move == filter_move::resonance) {
       m[param::q] = 55 + 42 * sweep;
       if (kind == module_kind::sweep || kind == module_kind::junction) {
@@ -661,10 +666,12 @@ void check_filter_glide(module_kind kind, filter_move move = filter_move::cutoff
     energy += audio[i] * audio[i];
     residual += difference * difference;
   }
-  CHECK(energy > 1 && residual < 1e-4 * energy);
+  const double limit = move == filter_move::cells ? 1e-5 : 1e-4;
+  CHECK(energy > 1 && residual < limit * energy);
 }
 
 void check_driven_ladder(module_kind kind) {
+  check_filter_glide(kind, filter_move::cells);
   auto m = defaults(kind);
   check_ring_drive(m);
   m[param::cut] = 2200;
@@ -974,6 +981,9 @@ void check_filter_fm(module_kind kind) {
       } else if (kind == module_kind::junction) {
         m[param::morph] = n % 3 ? 100 : 0;
         m[param::push] = n % 5 ? 36 : 0;
+      }
+      if (kind == module_kind::transistor || kind == module_kind::diode) {
+        m[param::cells] = n % 5 ? 100 : 0;
       }
       m[param::cut] = n % 2 ? 16000 : 440;
       for (unsigned i = 0; i < quantum; ++i) {

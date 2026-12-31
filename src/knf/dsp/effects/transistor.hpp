@@ -8,10 +8,12 @@ struct transistor_state : oversampled_filter {
   // four ladder cells and two coupling capacitors share one release.
   std::array<ladder_channel<6>, 2> sides{};
   ladder_motion motion;
+  filter_ramp<ramp_scale::linear> cells;
   std::optional<double> return_level;
 
   void sleep() noexcept {
     motion.sleep();
+    cells.sleep();
     return_level.reset();
   }
 

@@ -62,13 +62,23 @@ struct input_pair {
 // the two ladders use the same input pair and junction law. their
 // wiring determines which voltage each junction sees.
 struct junctions {
-  double cells, scale;
+  double cells{}, scale{};
   input_pair pair;
   double depth{};
 
   explicit junctions(const control_values& m) noexcept {
-    cells = .2 + .01 * m.cells();
+    set(.2 + .01 * m.cells());
+  }
+
+  // a change in junction current also moves the ringing pitch. keep
+  // its compensation on the same sample as the voltage curve.
+  bool set(double value) noexcept {
+    if (cells == value) {
+      return false;
+    }
+    cells = value;
     scale = cells * cells / 15;
+    return true;
   }
 
   // the [3/2] Padé current v * (1+t) / (1+6t) keeps a positive

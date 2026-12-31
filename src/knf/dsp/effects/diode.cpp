@@ -156,6 +156,7 @@ void diode_state::run(
 ) noexcept {
   ladder filter(m);
   motion.set(m, filter.feedback, rate);
+  cells.set(filter.junctions.cells, rate);
   filter.tune(pitch.base);
 
   const auto step = [&](const auto& points, std::optional<double> at) {
@@ -167,10 +168,11 @@ void diode_state::run(
   const driven_ladder::input_gain level(m, rate);
   const auto process = [&](const auto& input, filter_mix balance) {
     const auto control = motion.next(balance.gain);
+    const bool cells_changed = filter.junctions.set(cells.next());
     balance.gain = control.gain;
     filter.bass.set(control.balance);
     filter.output = {control.tap, control.loop, onset};
-    if (control.loop != filter.feedback) {
+    if (control.loop != filter.feedback || (cells_changed && control.loop > onset)) {
       filter.set_feedback(control.loop);
       if (!pitch.connected()) {
         filter.tune(pitch.base);
