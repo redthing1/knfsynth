@@ -97,9 +97,10 @@ function commands() {
           return { type: m.type, id: id(m.id), outlet: sourceTaps.peak + steps }
         }
         if (m.band === 'partial') return { type: m.type, id: id(m.id), outlet: 2 + m.index }
-        if (m.band === 'contact') {
+        if (m.band === 'contact' || m.band === 'strike') {
           const selected = Array.isArray(m.index) ? m.index : [m.index ?? 0]
-          return { type: m.type, id: id(m.id), outlet: contactMask(selected) }
+          const input = m.band === 'strike' ? limits.inputTap : 0
+          return { type: m.type, id: id(m.id), outlet: input | contactMask(selected) }
         }
         return {
           type: m.type,

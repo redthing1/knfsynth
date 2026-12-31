@@ -100,6 +100,15 @@ void mixer::listen(
     const module_spec* point, unsigned outlet, bool immediate, double hz
 ) noexcept {
   heard = 0;
+  // Hear a strike through the instrument. The same row mask without the
+  // input bit goes to the headphones and leaves the instrument untouched.
+  audition.strike = {};
+  const unsigned rows = outlet & (limits::input_tap - 1);
+  if (point && point->kind() == module_kind::contact && rows && (outlet & limits::input_tap)) {
+    audition.strike = {point->id, rows};
+    point = nullptr;
+    outlet = 0;
+  }
   pressed = point != nullptr;
   if (pressed || immediate) {
     const node_id id = point ? point->id : 0;

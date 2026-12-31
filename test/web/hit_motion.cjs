@@ -66,6 +66,43 @@ test('A silent drawing starts a curve and catches a value on independent turns',
   assert.equal(play(p)(512).info().cursor[snap.id], undefined)
 })
 
+test('Hear passes only the selected attacks into the sound and keeps their original turn', () => {
+  const { p, hand, snap, held } = instrument([8, 0, 4, 12])
+  hand.contacts.forEach((row, i) => (row.level = [87, 92, -48, 31][i]))
+  snap.every = held.every = 2
+  held.first = 2
+  held.input = 1
+  const hear = play(p, hand, 'strike', [2])
+  const tap = hear(320).info()
+  assert.equal(tap.x[snap.id], 0)
+  assert.ok(Math.abs(tap.x[held.id] - 0.48) < 1e-5)
+  const after = hear(448).info()
+  assert.equal(after.x[snap.id], 0)
+  assert.equal(after.x[held.id], tap.x[held.id])
+
+  const normal = play(p)(768).info()
+  const dry = play(p, hand, 'contact', [2])(768).info()
+  assert.deepEqual(dry.x, normal.x)
+  assert.ok(normal.x[snap.id] > 0)
+  assert.ok(Math.abs(normal.x[held.id] - 0.31) < 1e-5)
+
+  // Lifting the button midway through a roll restores the later hits.
+  const part = play(p, hand, 'strike', [2])
+  part(320).post({ type: 'listen' })
+  assert.deepEqual(part(448).info().x, normal.x)
+})
+
+test('The selected taps reach the normal output with the rest of the sound intact', () => {
+  const p = build('Double')
+  addPart(p)
+  const contacts = [0, 2, 5].map((at) => contact.make([], at))
+  const [hand] = addPart(p, 'contact', 'Drum', '', { contacts }).sources
+  const selected = play(p, hand, 'strike', [0, 2])(2048)
+  assert.notDeepEqual(selected.samples, play(p)(2048).samples)
+  hand.contacts[1].level = 0
+  assert.deepEqual(selected.samples, play(p)(2048).samples)
+})
+
 test('Strength catches the strongest accepted strike, even from a silent or inverted row', () => {
   const { p, hand, held } = instrument([0, 0.25, 4])
   held.input = 1

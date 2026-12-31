@@ -70,7 +70,9 @@ bool renderer::generate(
     const auto& model = *settings[i].model;
     slice.hz = settings[i].reference;
     const bool tapped = listen.probe == node.controls.spec().id && model.values.on();
-    const auto outlet = tapped ? listen.outlet : 0;
+    const bool strike = listen.strike.hand == node.controls.spec().id &&
+                        model.kind() == module_kind::contact && model.values.on();
+    const auto outlet = strike ? listen.strike.mask : tapped ? listen.outlet : 0;
     const auto* input = node.ports.bind(i, links[i], buffer, triggers);
     if (node.stream) {
       links[i].part = &node.stream->from->audio;
@@ -97,6 +99,12 @@ bool renderer::generate(
     node.voices.render(
         slot, model, slice, input, buffer, note.scope, outlet, split || node.copy_band
     );
+    if (strike) {
+      std::copy_n(buffer.detail.begin(), slice.frames, buffer.audio.begin());
+      if (buffer.events) {
+        buffer.events->isolate(outlet);
+      }
+    }
     if (!node.hit_clocks.empty()) {
       const auto events = buffer.events->read();
       for (const auto index : node.hit_clocks) {

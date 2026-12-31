@@ -79,6 +79,18 @@ public:
     }
   }
 
+  // Filter after numbering. A lone second strike still reaches a player
+  // set to take every other hit starting at two.
+  void isolate(unsigned mask) noexcept {
+    unsigned kept = 0;
+    for (const auto& event : std::span(events).first(count)) {
+      if (mask & (1u << event.row)) {
+        events[kept++] = event;
+      }
+    }
+    count = kept;
+  }
+
   void add(
       unsigned frame, unsigned row, double strength, double hz = 0, std::uint8_t direction = 0
   ) noexcept {

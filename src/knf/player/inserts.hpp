@@ -15,6 +15,11 @@
 namespace knf::player {
 
 struct monitor {
+  struct {
+    node_id hand{};
+    unsigned mask{};
+  } strike;
+
   node_id probe{};
   // zero monitors the main signal. further outlets belong to the module.
   unsigned outlet{};
