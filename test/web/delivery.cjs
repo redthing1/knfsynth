@@ -62,7 +62,7 @@ test('a replacement becomes audible only when its whole recording has arrived', 
 
   const file = recording('long', 160000)
   const take = build('New material')
-  addPart(take, 'take', 'Attack', '', { asset: { id: 'long' }, track: 0 }, { s: 100 })
+  addPart(take, 'take', 'Attack', '', { asset: { id: 'long' }, track: 0 })
   const data = new TextEncoder().encode(programEncoder()(take, true).body)
   inbox.receive({ type: 'materials', items: [file] })
   inbox.receive({
