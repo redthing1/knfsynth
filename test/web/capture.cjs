@@ -5,6 +5,7 @@ const { library, math, renderNote } = require('./setup.cjs')
 const { play } = require('./support/stereo.cjs')
 const {
   cutTake,
+  fileTake,
   hearTake,
   takeRange,
   takePart,
@@ -99,6 +100,26 @@ test('Audio capture trims only the outside silence and opens Grains on sound', (
   s.undo()
   s.undo()
   assert.equal(media.pack(s.p).recordings, undefined)
+})
+
+test('Opening audio preserves the full recording for a cut without adding it to the patch', () => {
+  const size = media.rows.size
+  const channels = [new Float32Array(4800), new Float32Array(4800)]
+  channels[0][600] = 0.75
+  channels[1][600] = -0.25
+  const data = {
+    sampleRate: 48000,
+    numberOfChannels: 2,
+    length: 4800,
+    duration: 0.1,
+    getChannelData: (i) => channels[i]
+  }
+  const take = fileTake({ data, title: 'Stick' })
+  assert.equal(take.title, 'Stick')
+  assert.equal(take.samples.length, 4800)
+  assert.equal(take.samples[600], 0.25)
+  assert.equal(take.peak, 0.25)
+  assert.equal(media.rows.size, size)
 })
 
 test('A take can keep a precise rest, cross the boundaries and save only the cut', () => {

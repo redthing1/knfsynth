@@ -1,6 +1,7 @@
 import { midi } from '../fabric/parameter.js'
 import { media } from '../model/material.js'
 import { translate } from '../model/translate.js'
+import { openTake } from './capture.js'
 import { editor } from './context.js'
 import { say } from './messages.js'
 import { recall } from './recall.js'
@@ -54,8 +55,7 @@ export async function openFile(dropped) {
 }
 
 export function installFileDrop(target) {
-  const offered = (data) =>
-    data?.types?.includes('Files') || data?.types?.includes('text/uri-list')
+  const offered = (data) => data?.types?.includes('Files') || data?.types?.includes('text/uri-list')
   const accept = (e) => {
     if (!offered(e.dataTransfer)) return
     e.preventDefault()
@@ -73,6 +73,6 @@ export function installFileDrop(target) {
     e.preventDefault()
     if (!file) return say('Could not read the drop · use Open patch…')
     if (editor.host.files.isPatch(file)) return openFile(file)
-    say('Drop a KNF patch')
+    openTake(file, e.target.closest?.('[data-module]')?.dataset.module)
   })
 }

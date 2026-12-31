@@ -5,6 +5,7 @@ import { ms } from '../fabric/parameter.js'
 import { symbol } from '../fabric/symbols.js'
 import {
   cutTake,
+  fileTake,
   takeRange,
   takePart,
   addTapDelay,
@@ -25,6 +26,7 @@ import {
 import { tableBank } from '../model/overtones.js'
 import { readPeriod } from '../model/wavetable.js'
 import { audition } from './audition.js'
+import { openAudio } from './audio_file.js'
 import { newPart } from './build.js'
 import { chooseTone } from './imprint_picker.js'
 import { chooseContour } from './contour_picker.js'
@@ -56,7 +58,10 @@ export function captureKey(key) {
 }
 
 export function fromCut(m) {
-  return cmd('From cut…', (anchor) => useTake(anchor, m))
+  return cmd('From cut…', (anchor) => {
+    const range = { take: selectedCut(editor.session, m) }
+    cutMenu(anchor, range, takeCommands(range, true))
+  })
 }
 
 function addBank(name, create, select) {
@@ -156,11 +161,8 @@ export function useIn(m, focused = false) {
   )
 }
 
-function useTake(anchor, from) {
-  const range = from ? { take: selectedCut(editor.session, from) } : ready
-  const items = takeCommands(range, from)
-  if (from) return cutMenu(anchor, range, items)
-  chooseCut(anchor, range, items, useIn(get(editor.view.focus), true))
+function useTake(anchor, target = get(editor.view.focus)) {
+  chooseCut(anchor, ready, takeCommands(ready), useIn(target, true))
 }
 
 function takeCommands(range, from) {
@@ -216,16 +218,29 @@ export function cancelCapture() {
   showCapture()
 }
 
+function available() {
+  if (!recording && !ready) return true
+  say('Finish the current take first')
+  return false
+}
+
+export function openTake(file, id = editor.view.focus) {
+  if (!available()) return
+  const target = get(id) ?? editor.session.p.main
+  return openAudio(target, file, (clip) => {
+    if (!available()) return
+    ready = takeRange(fileTake(clip))
+    showCapture()
+    useTake($('#capture button'), target)
+  })
+}
+
 // Hold already has a deliberate cut, including its silence. Put those
 // original samples into the same editor as Catch, before any pitch change.
 export function keepHeld(m) {
   if (!editor.audio?.capture?.held) return
   return short('Keep the held cut as a mono take', 'Keep', () => {
-    if (recording || ready) {
-      say('Finish the current take first')
-      return
-    }
-    start(true, m)
+    if (available()) start(true, m)
   })
 }
 
@@ -268,7 +283,11 @@ function captureAction() {
 
 export function captureActions() {
   const items = [captureAction()]
-  if (!recording && !ready) items.push(cmd('Catch recent audio…', () => start(true)))
+  if (!recording && !ready)
+    items.push(
+      cmd('Catch recent audio…', () => start(true)),
+      cmd('Open audio…', () => openTake(), 'folder')
+    )
   return items
 }
 

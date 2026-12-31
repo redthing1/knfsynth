@@ -2,7 +2,7 @@ import { defs, grainRead, orbitRead, shapes } from '../../knf/patch/catalog.js'
 import { gridOf } from '../../knf/patch/cycles.js'
 import { clamp, lookup, write } from './patch.js'
 import { strongestSpan } from './analysis.js'
-import { media } from './material.js'
+import { media, monoSamples } from './material.js'
 import { preview } from './choices.js'
 import { addPad, addPart, insert } from './compose.js'
 import { build } from './create.js'
@@ -17,6 +17,12 @@ import { recordedTaps } from './tap_rhythm.js'
 import { echoClock } from './timing.js'
 
 const silence = 0.00003
+
+// A file is already a deliberate cut. Keep its edges and register only
+// the samples the player decides to use.
+export function fileTake({ data, title }) {
+  return cutTake({ samples: monoSamples(data), rate: data.sampleRate }, title, undefined, true)
+}
 
 // Leave the gaps between hits alone. Keep a millisecond either side
 // of the audible region so a soft entrance doesn't turn into a click.
