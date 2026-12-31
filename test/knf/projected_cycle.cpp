@@ -63,6 +63,19 @@ void moving_depth() {
   m[param::width] = m[param::shape] = 0;
   m[param::phase] = start_phase * 100;
 
+  // a table a twelfth below the carrier can play the same trajectory
+  // on its third harmonic. divide both the phase and its modulation.
+  wavetable::point point;
+  for (unsigned i = 0; i < point.samples.size(); ++i) {
+    const double t = signal::tau * i / point.samples.size();
+    point.samples[i] = float(.5 * (std::sin(t) + std::sin(3 * t)));
+  }
+  const auto drawing = make_drawing(wavetable({&point, 1}, nullptr, {3, 3}));
+  auto table = defaults(module_kind::table);
+  table[param::width] = 0;
+  table[param::ratio] = 1. / 3;
+  table[param::phase] = m.phase() / 3;
+
   // keep the carrier and all the sidebands in phase with an eightfold
   // reference, including the slow beat from a second driver.
   for (bool pair : {false, true}) {
@@ -81,21 +94,30 @@ void moving_depth() {
     }
     fft::forward(target);
 
-    oscillator_bank bank;
+    oscillator_bank bank, scanned;
     source_output out{};
     source_input input;
-    spectrum played{};
+    spectrum played{}, detail{};
+    const render_slice slice{rate, rate * turns / size, 0, quantum};
     for (unsigned start = 0; start < 2 * size; start += quantum) {
       input.clear(quantum);
       for (unsigned i = 0; i < quantum; ++i) {
         input.phase[i] = float(drive(double(start + i) / size));
       }
-      bank.render({m, {}}, {rate, rate * turns / size, 0, quantum}, &input, out);
+      bank.render({m, {}}, slice, &input, out);
       for (unsigned i = 0; i < quantum; ++i) {
         played[start % size + i].real = out.audio[i] / size;
+        input.phase[i] /= 3;
+      }
+      scanned.render(
+          {table, drawing}, slice, &input, out, {.table = {.read = table_output::split}}
+      );
+      for (unsigned i = 0; i < quantum; ++i) {
+        detail[start % size + i].real = 2 * out.detail[i] / size;
       }
     }
     compare(played, target, 1);
+    compare(detail, target, 1);
   }
 }
 

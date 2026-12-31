@@ -51,7 +51,7 @@ prediction fit(phase_projection& state, double step, projection_band band) noexc
   // where d = (1-r*r)/2. skip roundoff and clearly non-tonal inputs.
   double factor = cosine, lag = 1;
   const double noise = power * 1.e-10 + 1.e-14;
-  if (band.follow_depth && cosine < .9 && error > noise && error < .01 * power) {
+  if (cosine < .9 && error > noise && error < .01 * power) {
     // fit only the part of x[n-2] independent of x[n-1]. recover its
     // product with middle from the difference of the endpoint powers.
     const double current = .5 * state.power + displacement * displacement;

@@ -506,7 +506,7 @@ void oscillator_bank::play(
     }
     const bool sine = (!stack || tones->shared) && controls.sine_only();
     predict([&](oscillator_rates rates) {
-      return projection_band{.step = sine ? rates.side_rate : 0., .follow_depth = true};
+      return projection_band{sine ? rates.side_rate : 0.};
     });
     cycle.emplace(controls, slice.frames, speed, projected.active() ? &projected : nullptr);
   }
