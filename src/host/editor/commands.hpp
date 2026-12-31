@@ -73,21 +73,6 @@ struct control {
   parameter::binding published{};
 };
 
-struct shape {
-  node_id target;
-  stroke local;
-  drawing_data data;
-
-  void apply(player::instrument& synth) noexcept {
-    synth.replace_drawing(target, local, data);
-  }
-};
-
-struct audition_edits {
-  std::vector<std::variant<player::edit, shape>> values;
-  std::optional<std::vector<player::edit>> restore;
-};
-
 struct holds {
   node_id target;
   std::vector<held_value> values;
@@ -96,7 +81,7 @@ struct holds {
 enum class signal { finish, release_keys, end_audition, panic, close };
 using action = std::variant<
     control,
-    shape,
+    drawing_edit,
     holds,
     std::unique_ptr<phrase>,
     press,

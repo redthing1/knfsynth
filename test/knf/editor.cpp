@@ -265,6 +265,7 @@ void audition_drawings() {
 }
 
 void borrowed_cycles() {
+  using namespace knf;
   using editor::result;
   session project(device::voice);
   editor::connection window(project);
@@ -297,11 +298,14 @@ void borrowed_cycles() {
   CHECK(save(edited) == result::invalid);
 
   const auto samples = cycle("0.123456789012345");
+  const auto frame = [&](unsigned id) {
+    return R"({"kind":"table","target":)" + std::to_string(target) +
+           R"(,"drawing":[{"at":0,"samples":)" + std::to_string(id) + "}]}";
+  };
   const auto panel = [&](unsigned id) {
     return window.receive(
         R"({"type":"panel","waves":[[)" + std::to_string(id) + "," + samples +
-        R"(]],"changes":[{"kind":"table","target":)" + std::to_string(target) +
-        R"(,"drawing":[{"at":0,"samples":81}]}]})"
+        R"(]],"changes":[)" + frame(81) + "]}"
     );
   };
   CHECK(panel(1) == result::invalid);
@@ -312,7 +316,26 @@ void borrowed_cycles() {
   window.consume(live, host);
   in_audio_callback = false;
 
-  // an audition borrows the old table while the live stroke is pending.
+  // audition a new period and return to the uncommitted stroke. neither
+  // packet may change which rows can be used in the next save.
+  const auto trial = R"({"type":"audition","waves":[[82,)" + cycle("-1") + R"(]],"changes":[)" +
+                     frame(82) + R"(],"restore":[)";
+  CHECK(window.receive(trial + frame(83) + "]}") == result::invalid);
+  CHECK(window.receive(trial + frame(81) + "]}") == result::sent);
+  const auto current = [&] {
+    in_audio_callback = true;
+    window.consume(live, host);
+    in_audio_callback = false;
+    return drawing_as<wavetable>(live.player().current()->find(target)->drawing).at(0).first;
+  };
+  const auto base =
+      drawing_as<wavetable>(*project.last_table(target, stroke::shared)).at(0).first;
+  CHECK(current() != base);
+  CHECK(window.receive(R"({"type":"audition"})") == result::sent);
+  CHECK(current() == base);
+  CHECK(drawing_as<wavetable>(*project.last_table(target, stroke::shared)).at(0).first == base);
+
+  // a graph preview can still borrow the saved table.
   CHECK(
       window.receive(R"({"type":"audition","reuse":true,"waves":[],"file":)" + file + "}") ==
       result::sent
@@ -778,6 +801,65 @@ void compare_settings() {
   consume();
   CHECK(source.base.level() == level);
   CHECK(player.current()->find(macro->node)->base.value() == 37.5);
+}
+
+void compare_drawings() {
+  using namespace knf;
+  using editor::result;
+  session project(device::drum);
+  editor::connection window(project);
+  gestures sink;
+  const auto file = preset_file("tabletop");
+  CHECK(project.load(file) && project.activate(48000));
+  CHECK(window.receive("ready") == result::ready);
+  window.display(48000);
+
+  auto& live = project.begin_block();
+  const auto* original = live.player().current();
+  const auto& roll = *original->find(5);
+  const auto& lid = *original->find(17);
+  const auto first = [&] { return drawing_as<repeat_grid>(roll.drawing).front().action; };
+  const auto compare = [&](const std::string& edits, const std::string& restore) {
+    return window.receive(
+        R"({"type":"audition","changes":[)" + edits + R"(],"restore":[)" + restore + "]}"
+    );
+  };
+  const auto consume = [&] {
+    in_audio_callback = true;
+    window.consume(project.begin_block(), sink);
+    in_audio_callback = false;
+    CHECK(live.player().current() == original && !sink.count);
+    CHECK(project.current().save() == file);
+  };
+
+  const auto begin = file.find('[', file.find(R"("grid":)"));
+  const auto grid = file.substr(begin, file.find(']', begin) - begin + 1);
+  const auto rhythm = R"({"target":5,"kind":"repeat","drawing":)" + grid + "}";
+  auto hit = rhythm;
+  hit.replace(hit.find("rest"), 4, "hit");
+  CHECK(compare(hit, R"({"target":5,"kind":"repeat","drawing":[]})") == result::invalid);
+  CHECK(compare(hit, R"({"target":5,"kind":"take","drawing":{}})") == result::invalid);
+  consume();
+  CHECK(first() == articulation::rest);
+
+  CHECK(compare(hit, rhythm) == result::sent);
+  consume();
+  CHECK(first() == articulation::hit);
+
+  // switching candidates restores the rhythm and introduces a local override.
+  const auto strike = R"({"target":17,"local":2,"kind":"body","drawing":[1,0,0,0,0,0,0,0]},
+                         {"target":17,"local":2,"index":0,"value":0})";
+  const auto inherit = R"({"target":17,"local":2,"kind":"body","drawing":null},
+                          {"target":17,"local":2,"index":0,"value":null})";
+  CHECK(compare(rhythm + "," + strike, inherit) == result::sent);
+  consume();
+  CHECK(first() == articulation::rest);
+  CHECK(drawing_as<mode_shape>(lid.shape(stroke::alternate)).levels.front() == 1);
+  CHECK(lid.stored(0, stroke::alternate) == 0);
+  window.close();
+  consume();
+  CHECK(&lid.shape(stroke::alternate) == &lid.drawing);
+  CHECK(!lid.stored(0, stroke::alternate));
 }
 
 void audition() {
@@ -1353,5 +1435,6 @@ int main() {
   live_table();
   audition_drawings();
   compare_settings();
+  compare_drawings();
   borrowed_cycles();
 }

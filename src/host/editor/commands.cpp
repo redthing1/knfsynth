@@ -26,7 +26,7 @@ bool commands::send(session& project, action command) noexcept {
   } else if (auto* change = std::get_if<control>(&command)) {
     change->published = project.publish(change->edit);
   } else if (
-      auto* curve = std::get_if<shape>(&command);
+      auto* curve = std::get_if<drawing_edit>(&command);
       curve && std::holds_alternative<drawing_ptr<wavetable>>(curve->data)
   ) {
     // only an accepted live edit advances the table used by later gestures.
@@ -93,24 +93,8 @@ void commands::apply(
   if (auto* trial = std::get_if<audition>(&command)) {
     output.audition(trial->graph, trial->scope);
   } else if (auto* edits = std::get_if<audition_edits>(&command)) {
-    if (!current) {
-      return;
-    }
-    if (edits->restore) {
-      if (!output.compare_settings(*edits->restore)) {
-        return;
-      }
-    } else if (!output.can_adjust_audition()) {
-      return;
-    }
-    for (auto& edit : edits->values) {
-      if (auto* value = std::get_if<player::edit>(&edit)) {
-        synth.set(*value);
-      } else {
-        std::get<shape>(edit).apply(synth);
-      }
-    }
-  } else if (auto* curve = std::get_if<shape>(&command)) {
+    output.audition(*edits);
+  } else if (auto* curve = std::get_if<drawing_edit>(&command)) {
     curve->apply(synth);
   } else if (auto* step = std::get_if<holds>(&command)) {
     synth.exchange_holds(step->target, step->values);
@@ -208,7 +192,8 @@ void commands::consume(performance& output, gesture_sink& sink) noexcept {
     }
     const bool current = item.stamp.revision == stamp.revision;
     if (!current && (std::holds_alternative<audition>(item.command) ||
-                     std::holds_alternative<shape>(item.command) ||
+                     std::holds_alternative<audition_edits>(item.command) ||
+                     std::holds_alternative<drawing_edit>(item.command) ||
                      std::holds_alternative<std::unique_ptr<phrase>>(item.command) ||
                      std::holds_alternative<holds>(item.command))) {
       continue;

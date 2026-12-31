@@ -149,8 +149,7 @@ std::optional<wave_sources> wave_sources::receive(
 
   // replace each wire id with a local index. stale ids must fail the entire
   // edit instead of silently selecting a different period.
-  const auto body = get(packet, string(get(packet, "type")) == "panel" ? "changes" : "file");
-  const auto complete = visit_samples(body, [&](value samples) {
+  const auto resolve = [&](value samples) {
     const auto id = yyjson_get_uint(samples);
     const auto found = known.find(id);
     if (!yyjson_is_uint(samples) || found == known.end() || !next.append(found->second)) {
@@ -158,7 +157,14 @@ std::optional<wave_sources> wave_sources::receive(
     }
     unused.erase(id);
     return yyjson_set_uint(samples, next.rows.size() - 1);
-  });
+  };
+
+  const auto type = string(get(packet, "type"));
+  const bool preview = type == "audition" && get(packet, "changes");
+  const auto body = get(packet, type == "panel" || preview ? "changes" : "file");
+  const auto restore = preview ? get(packet, "restore") : nullptr;
+  const auto complete =
+      visit_samples(body, resolve) && (!restore || visit_samples(restore, resolve));
   if (!complete || !unused.empty() || next.rows.empty()) {
     return {};
   }

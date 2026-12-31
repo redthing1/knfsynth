@@ -225,6 +225,7 @@ void session::deactivate() noexcept {
   output.active = selected.get();
   if (selected) {
     selected->graph.reset();
+    selected->original_settings.clear();
   }
   retained.reset();
 }

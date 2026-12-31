@@ -9,10 +9,28 @@
 #include <memory>
 #include <optional>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace knf::host {
 enum class audition_scope { none, settings, parts, sound };
+
+struct drawing_edit {
+  node_id target;
+  stroke local;
+  drawing_data data;
+
+  void apply(player::instrument& synth) noexcept {
+    synth.replace_drawing(target, local, data);
+  }
+};
+
+struct audition_edits {
+  using sequence = std::vector<std::variant<player::edit, drawing_edit>>;
+
+  sequence values;
+  std::optional<sequence> restore;
+};
 
 struct version {
   uint64_t preset{}, revision{};
@@ -37,6 +55,7 @@ class sound {
   wave_sources waves;
   std::string editor_view;
   std::unique_ptr<player::program> graph;
+  audition_edits::sequence original_settings;
   std::vector<player::phase_copy> phases;
   version stamp{};
 
@@ -73,9 +92,9 @@ class performance {
   uint64_t generation{};
   player::channel_controls physical;
   audition_scope listening{};
-  std::vector<player::edit> original_settings;
 
   bool apply(const parameter&, double) noexcept;
+  void apply(audition_edits::sequence&) noexcept;
   void apply_parameters() noexcept;
   void use(sound&) noexcept;
 
@@ -84,10 +103,6 @@ public:
 
   bool playing() const noexcept {
     return bool(synth);
-  }
-
-  bool can_adjust_audition() const noexcept {
-    return listening == audition_scope::parts;
   }
 
   version identity() const noexcept {
@@ -102,7 +117,7 @@ public:
   bool set(unsigned id, double position) noexcept;
   void play(std::span<const player::key_action>) noexcept;
   void audition(std::unique_ptr<player::program>& trial, audition_scope scope) noexcept;
-  bool compare_settings(std::vector<player::edit>& original) noexcept;
+  void audition(audition_edits&) noexcept;
   void end_audition() noexcept;
   void restore_expression() noexcept;
   void reset() noexcept;

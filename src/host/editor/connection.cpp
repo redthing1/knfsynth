@@ -121,10 +121,37 @@ std::optional<action> change(value item, session& project, document::cycle_rows 
         return {};
       }
     }
-    return shape{id, stroke(scope), std::move(payload)};
+    return drawing_edit{id, stroke(scope), std::move(payload)};
   }
 
   return {};
+}
+
+bool read_settings(
+    value list, session& project, document::cycle_rows rows, audition_edits::sequence& edits
+) {
+  if (!yyjson_is_arr(list)) {
+    return false;
+  }
+  edits.reserve(yyjson_arr_size(list));
+  auto iter = yyjson_arr_iter_with(list);
+  while (auto* item = yyjson_arr_iter_next(&iter)) {
+    auto update = change(item, project, rows);
+    if (!update) {
+      return false;
+    }
+    if (auto* knob = std::get_if<control>(&*update)) {
+      if (!knob->edit.value && knob->edit.scope == stroke::shared) {
+        return false;
+      }
+      edits.emplace_back(knob->edit);
+    } else if (auto* curve = std::get_if<drawing_edit>(&*update)) {
+      edits.emplace_back(std::move(*curve));
+    } else {
+      return false;
+    }
+  }
+  return true;
 }
 } // namespace
 
@@ -196,39 +223,12 @@ result connection::receive(std::string_view packet) {
       return result::ignored;
     }
     if (auto changes = get(data, "changes")) {
-      if (!yyjson_is_arr(changes)) {
-        return result::invalid;
-      }
       audition_edits edits;
-      if (auto restore = get(data, "restore")) {
-        if (!yyjson_is_arr(restore)) {
-          return result::invalid;
-        }
-        auto& original = edits.restore.emplace();
-        original.reserve(yyjson_arr_size(restore));
-        auto iter = yyjson_arr_iter_with(restore);
-        while (auto* item = yyjson_arr_iter_next(&iter)) {
-          auto edit = read_edit(item);
-          if (!edit || !edit->value) {
-            return result::invalid;
-          }
-          original.push_back(*edit);
-        }
-      }
-      edits.values.reserve(yyjson_arr_size(changes));
-      auto iter = yyjson_arr_iter_with(changes);
-      while (auto* item = yyjson_arr_iter_next(&iter)) {
-        auto update = change(item, project, waves->cycles());
-        if (!update) {
-          return result::invalid;
-        }
-        if (auto* value = std::get_if<control>(&*update); value && value->edit.value) {
-          edits.values.emplace_back(value->edit);
-        } else if (auto* curve = std::get_if<shape>(&*update); curve && !edits.restore) {
-          edits.values.emplace_back(std::move(*curve));
-        } else {
-          return result::invalid;
-        }
+      const auto restore = get(data, "restore");
+      if (!read_settings(changes, project, waves->cycles(), edits.values) ||
+          (restore &&
+           !read_settings(restore, project, waves->cycles(), edits.restore.emplace()))) {
+        return result::invalid;
       }
       return send(std::move(edits)) ? result::sent : result::invalid;
     }

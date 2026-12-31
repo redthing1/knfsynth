@@ -57,15 +57,29 @@ void performance::audition(
   }
 }
 
-bool performance::compare_settings(std::vector<player::edit>& original) noexcept {
-  if (listening != audition_scope::none && listening != audition_scope::settings) {
-    return false;
+void performance::apply(audition_edits::sequence& edits) noexcept {
+  for (auto& edit : edits) {
+    if (auto* value = std::get_if<player::edit>(&edit)) {
+      synth->set(*value);
+    } else {
+      std::get<drawing_edit>(edit).apply(*synth);
+    }
   }
-  // keep the return path here even if the window closes mid-gesture. the
-  // command carries the previous storage back to the editor for disposal.
-  original_settings.swap(original);
-  listening = audition_scope::settings;
-  return true;
+}
+
+void performance::audition(audition_edits& edits) noexcept {
+  if (edits.restore) {
+    if (listening != audition_scope::none && listening != audition_scope::settings) {
+      return;
+    }
+    // each candidate supplies a direct return to the selected sound. the
+    // previous drawings travel back in the command for main-thread disposal.
+    active->original_settings.swap(*edits.restore);
+    listening = audition_scope::settings;
+  } else if (listening != audition_scope::parts) {
+    return;
+  }
+  apply(edits.values);
 }
 
 void performance::end_audition() noexcept {
@@ -73,9 +87,9 @@ void performance::end_audition() noexcept {
     return;
   }
   if (listening == audition_scope::settings) {
-    for (const auto& edit : original_settings) {
-      synth->set(edit);
-    }
+    // exchanged drawings stay with this sound until the next audition
+    // takes them back or the main thread retires the sound.
+    apply(active->original_settings);
   } else {
     active->graph = synth->install(std::move(active->graph), false);
   }
