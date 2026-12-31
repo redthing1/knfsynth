@@ -10,7 +10,8 @@ import {
 import { cmd, row, short, span } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
 import { symbol } from '../fabric/symbols.js'
-import { hitPairs, hitChoice, exchangeChoice } from '../model/choices.js'
+import { exchangeChoice } from '../model/choices.js'
+import { hitPairs, hitChoice, hitSources } from '../model/hit_choices.js'
 import { grainPlayers, paths } from '../model/patch.js'
 import { audibleItem } from '../workspace/audition.js'
 import { editor, get, hitTargets, param, part, playsHits, val } from '../workspace/context.js'
@@ -66,7 +67,7 @@ function inputs(target) {
   const s = editor.session
   const sample = target.kind === 'take'
   const parts = sample ? [part(target.id)] : s.group
-  const sources = parts.flatMap((b) => b.sources.filter(isImpactSource))
+  const sources = sample ? parts[0].sources.filter(isImpactSource) : hitSources(s, target.id)
   const items = sources.map((m) => {
     const item = connect(m.name, m, target)
     if (sources.some((n) => n !== m && n.name === m.name)) item.hint = part(m.id).name

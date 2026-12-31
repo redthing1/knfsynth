@@ -9,7 +9,8 @@ const { available } = require('../../src/editor/model/assignment.js')
 const { publish } = require('../../src/editor/model/automation.js')
 const { branch } = require('../../src/editor/model/branch.js')
 const { changes } = require('../../src/editor/model/changes.js')
-const { hitPairs, exchangeChoice, hitChoice } = require('../../src/editor/model/choices.js')
+const { exchangeChoice } = require('../../src/editor/model/choices.js')
+const { hitPairs, hitChoice } = require('../../src/editor/model/hit_choices.js')
 const {
   addPad,
   addPart,
