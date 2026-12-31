@@ -12,32 +12,48 @@ bool program::build_listeners() {
   // a null sidechain reads the processor's own input. an empty external
   // input stays silent even when a loud signal runs through the processor.
   static constexpr dsp::stereo silence{};
-  taps.reserve(std::min(sound.listeners.size(), paths.size()));
+  // Deduplicate by endpoint. Several processors can read the same pad,
+  // and a layer can also supply an independent detector of its own.
+  taps.reserve(sound.listeners.size());
+  const auto input = [&](node_id id) -> mix_tap* {
+    const auto* endpoint = find(id);
+    if (!endpoint || !is_mix_input(endpoint->kind())) {
+      return nullptr;
+    }
+    const auto it = std::ranges::find(taps, id, &mix_tap::source);
+    if (it != taps.end()) {
+      return &*it;
+    }
+    auto& tap = taps.emplace_back(id);
+    for (auto& path : paths) {
+      if (path.data.in_mix(id)) {
+        path.listeners.push_back(&tap.audio);
+      }
+    }
+    return &tap;
+  };
+
   std::bitset<limits::modulators> assigned;
   for (const auto& link : sound.listeners) {
-    const auto source =
-        std::ranges::find(paths, link.part, [](const path& p) { return p.data.settings.id; });
+    auto* source = link.source ? input(link.source) : nullptr;
     const auto receiver = index.find(link.listener);
-    if (receiver == index.end() || (link.part && source == paths.end())) {
+    if (receiver == index.end() || (link.source && !source)) {
       return false;
-    }
-    if (link.part && !source->tap) {
-      source->tap = &taps.emplace_back(link.part);
     }
 
     const auto& node = receiver->second;
     if (has_detector(node.module->kind())) {
-      if (node.processor->sidechain) {
+      if (!node.processor || node.processor->sidechain) {
         return false;
       }
-      node.processor->sidechain = link.part ? &source->tap->audio : &silence;
-    } else if (link.part && node.module->kind() == module_kind::follower) {
+      node.processor->sidechain = source ? &source->audio : &silence;
+    } else if (source && node.module->kind() == module_kind::follower) {
       const auto slot = unsigned(node.module - sound.modulators.data());
       if (assigned[slot]) {
         return false;
       }
       assigned.set(slot);
-      source->tap->listeners.emplace_back(*node.module, slot);
+      source->listeners.emplace_back(*node.module, slot);
     } else {
       return false;
     }
@@ -50,15 +66,15 @@ void program::reset_listeners(const program* previous) noexcept {
     output.value = 0;
     output.active = false;
   }
-  std::span<const part_tap> prior;
+  std::span<const mix_tap> prior;
   if (previous) {
-    prior = previous->listened_parts();
+    prior = previous->listened_mixes();
   }
   for (auto& input : taps) {
-    const auto part = std::ranges::find(prior, input.part, &part_tap::part);
-    std::span<const part_tap::reading> listeners;
-    if (part != prior.end()) {
-      listeners = part->listeners;
+    const auto match = std::ranges::find(prior, input.source, &mix_tap::source);
+    std::span<const mix_tap::reading> listeners;
+    if (match != prior.end()) {
+      listeners = match->listeners;
     }
 
     // an audition can return a used graph. only keep an envelope if both
@@ -75,7 +91,7 @@ void program::reset_listeners(const program* previous) noexcept {
   }
 }
 
-void part_tap::publish() noexcept {
+void mix_tap::publish() noexcept {
   // hold the preceding interval's peak for every note, even when listening
   // to the part being modulated or rendering in short host buffers.
   for (auto& listener : listeners) {
@@ -84,7 +100,7 @@ void part_tap::publish() noexcept {
   }
 }
 
-void part_tap::finish(double rate, unsigned frames) noexcept {
+void mix_tap::finish(double rate, unsigned frames) noexcept {
   if (listeners.empty()) {
     audio.clear(frames);
     return;

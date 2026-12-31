@@ -53,7 +53,7 @@ void route_outputs(
     node_id probe,
     auto read
 ) noexcept {
-  if (probe && (probe == layer.data.settings.id || probe == layer.data.pad)) {
+  if (layer.data.in_mix(probe)) {
     audio.capture = part_audio::probe::part;
   }
 

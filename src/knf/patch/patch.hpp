@@ -85,6 +85,11 @@ struct part {
   std::vector<group_send> sends;
   insert_chain inserts;
   unsigned pre_amp{}; // top-level inserts before the envelope, excluding source groups
+
+  // Part, pad and full instrument all tap the signal before shared effects.
+  bool in_mix(node_id id) const noexcept {
+    return id && (id == settings.id || id == pad || id == ids::main);
+  }
 };
 
 enum class choke_mode { both, send, receive };
@@ -107,15 +112,15 @@ struct route {
   unsigned port{};
 };
 
-struct part_listener {
-  node_id listener{}, part{}; // zero keeps an external detector connected to silence
+struct mix_listener {
+  node_id listener{}, source{}; // zero keeps an external detector connected to silence
 };
 
 struct patch {
   std::vector<part> parts;
   std::vector<pad> pads;
   std::vector<module_spec> modulators;
-  std::vector<part_listener> listeners;
+  std::vector<mix_listener> listeners;
   std::vector<route> routes;
   insert_chain inserts;
   module_spec output{module_kind::main, ids::main};

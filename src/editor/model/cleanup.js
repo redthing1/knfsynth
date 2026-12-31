@@ -1,5 +1,5 @@
 import { reunite } from './outlets.js'
-import { defs, shapes } from '../../knf/patch/catalog.js'
+import { defs, mixInputs, shapes } from '../../knf/patch/catalog.js'
 import { canFollow } from './oscillators.js'
 import { driverId, storedInputs } from './mod_path.js'
 import { groupMixer, sendTargets, modules, partOf, signals, spec } from './patch.js'
@@ -42,7 +42,7 @@ export function clean(p, previousEngine) {
   const known = new Map(modules(p).map((m) => [m.id, m]))
   const src = new Set(signals(p, true).map((m) => m.id))
   for (const m of known.values()) {
-    if (m.listen && known.get(m.listen)?.kind !== 'part') delete m.listen
+    if (m.listen && !mixInputs.includes(known.get(m.listen)?.kind)) delete m.listen
   }
   for (const b of p.parts) {
     if (b.rule && known.get(b.rule)?.kind !== 'repeat') delete b.rule
@@ -74,7 +74,7 @@ export function clean(p, previousEngine) {
   const saved = new Set()
   for (const m of known.values())
     for (const v of Object.values(m.variants || {})) {
-      if (v.listen && known.get(v.listen)?.kind !== 'part') delete v.listen
+      if (v.listen && !mixInputs.includes(known.get(v.listen)?.kind)) delete v.listen
       v.parked = v.parked.filter(connected)
       for (const r of v.parked) saved.add(r.id)
       for (const fields of Object.values(v.locals))

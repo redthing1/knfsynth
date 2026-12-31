@@ -31,6 +31,20 @@ function moveTouch(view, pad, toKeys) {
   view.fields = [...new Set(paths)]
 }
 
+// A pad becomes the full pre-FX mix in Voice, and vice versa. Keep
+// parked processors wired to the same group when the surface changes.
+function retargetMix(p, from, to) {
+  const inputs = new Set([p.main.id, ...p.pads.map((d) => d.id), ...p.parts.map((b) => b.id)])
+  for (const node of [...p.mods, ...chainNodes(p.bus)]) {
+    for (const m of [node, ...Object.values(node.variants || {})]) {
+      if (m.listen === from) m.listen = to
+      // A missing external detector must stay silent. Falling back to
+      // Self would let a pad duck itself when played alone.
+      else if (m.listen && !inputs.has(m.listen) && m.kind !== 'follower') m.listen = ''
+    }
+  }
+}
+
 function asVoice(source, pad, alt) {
   const p = copy(source)
   const d = p.pads.find((d) => d.id === pad)
@@ -89,14 +103,7 @@ function asVoice(source, pad, alt) {
     p.views = p.views.filter((v) => v.pad === d.id)
     for (const view of p.views) moveTouch(view, d, true)
   }
-  // a pad played alone never triggers a detector keyed by another pad.
-  // leave that input silent so the controls and assignments stay editable.
-  const parts = new Set(p.parts.map((b) => b.id))
-  for (const m of chainNodes(p.bus)) {
-    for (const fx of [m, ...Object.values(m.variants || {})]) {
-      if (fx.listen && !parts.has(fx.listen)) fx.listen = ''
-    }
-  }
+  retargetMix(p, d.id, p.main.id)
   audition(p, d.note)
   clean(p)
   const roots = new Set(p.mods.map((m) => m.id))
@@ -123,6 +130,7 @@ function asDrum(source, key) {
   const p = copy(source)
   p.device = 'Drum'
   const d = addPad(p, p.name, key, 'Hit', 'Alt')
+  retargetMix(p, p.main.id, d.id)
   d.altMax = 0
   d.restrike = p.main.mode ? 0 : p.main.restrike
   d.cutAt = p.main.cutAt

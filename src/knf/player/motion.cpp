@@ -176,8 +176,8 @@ void motion::sample(
       touch[i] = src.pressure_map;
     }
   }
-  for (const auto& part : patch.listened_parts()) {
-    for (const auto& listener : part.listeners) {
+  for (const auto& mix : patch.listened_mixes()) {
+    for (const auto& listener : mix.listeners) {
       sampled[listener.slot].value = listener.settings.base.on() ? listener.state.value : 0;
     }
   }

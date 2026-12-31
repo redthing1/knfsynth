@@ -186,8 +186,7 @@ void mixer::sum(
   };
 
   const auto [left, right, width] = signal::pan(audio.pan);
-  const bool include_part =
-      selected && (selected == layer.data.pad || selected == layer.data.settings.id);
+  const bool include_part = layer.data.in_mix(selected);
   const auto* send_only =
       selected && !include_part ? part_send(selected, layer.sends, outputs) : nullptr;
 
@@ -234,7 +233,7 @@ void mixer::sum(
     }
 
     // keep the ordinary stereo sum free of per-sample monitoring and fade branches.
-    if (!layer.tap && !audio.amp_touch.moving && fade.settled(time.now) &&
+    if (layer.listeners.empty() && !audio.amp_touch.moving && fade.settled(time.now) &&
         selection.settled(time.now) && !include_part && !send_only &&
         audio.capture == part_audio::probe::none) {
       const double gain = audio.output_gain(0) * fade.target * selection.target;
@@ -247,8 +246,8 @@ void mixer::sum(
     for (unsigned i = 0; i < time.frames; ++i) {
       const double gain = level_at(i);
       const auto dry = accumulate(i, gain);
-      if (layer.tap) {
-        layer.tap->audio.add(i, dry);
+      for (auto* input : layer.listeners) {
+        input->add(i, dry);
       }
       if (include_part) {
         add(isolated, i, dry);

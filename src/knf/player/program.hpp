@@ -189,7 +189,7 @@ struct path {
   const part& data;
   chord held;
   repeat_rule* rule{};
-  part_tap* tap{};
+  std::vector<dsp::stereo*> listeners;
   unsigned destination{};
   unsigned outputs{};
   std::vector<feed> sends;
@@ -295,7 +295,7 @@ class program {
   std::vector<dsp::oscillator_audition> auditions;
   std::vector<target> pad_controls;
   std::vector<path> paths;
-  std::vector<part_tap> taps;
+  std::vector<mix_tap> taps;
   std::vector<repeat_rule> repeats;
   input_layout inputs;
   std::vector<insert> bus;
@@ -347,7 +347,7 @@ public:
     return repeats;
   }
 
-  std::span<const part_tap> listened_parts() const noexcept {
+  std::span<const mix_tap> listened_mixes() const noexcept {
     return taps;
   }
 

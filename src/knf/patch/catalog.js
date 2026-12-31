@@ -1602,6 +1602,7 @@ const stereoTaps = {
   )
 }
 const stereoEffects = Object.keys(stereoTaps)
+export const mixInputs = ['part', 'pad', 'main']
 export const detectorEffects = stereoEffects.filter((kind) => stereoTaps[kind].includes('detector'))
 export const menuTaps = {
   ...stereoTaps,
