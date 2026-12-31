@@ -342,9 +342,6 @@
 .knf .bank-group [aria-pressed='true'].key {
   color: var(--knf-green);
 }
-.knf .bank-base .group-dials .held {
-  opacity: 0.52;
-}
 .knf .region-controls {
   flex-wrap: wrap;
   justify-content: center;

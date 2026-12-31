@@ -2,7 +2,12 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { math } = require('./setup.cjs')
-const { requires } = require('../../src/editor/model/assignment.js')
+const {
+  available,
+  controlUse,
+  requires,
+  tracksUsage
+} = require('../../src/editor/model/assignment.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { partials, build } = require('../../src/editor/model/create.js')
 const { addMod, addPart, route, insert } = require('../../src/editor/model/compose.js')
@@ -390,6 +395,30 @@ test('A bank sends stereo to the selected return and keeps its placement through
     assert.ok(difference(a.samples, b.right) < 1e-7)
     assert.ok(difference(a.right, b.samples) < 1e-7)
   }
+})
+
+test('quiet group controls stay editable and follow the gesture that makes them audible', () => {
+  const { p, m } = experiment(4)
+  const depth = route(p, 'pressure', m, 'air', 50)
+  const s = new Session(p)
+  const source = s.byId.get(m.id)
+  const idle = (key) => !!controlUse(s, source, key)?.idle
+  assert.equal(tracksUsage(source, 'airWidth'), true)
+  assert.equal(idle('airWidth'), false)
+  s.update(s.byId.get(depth.id), 'on', 0)
+  assert.equal(idle('airWidth'), true)
+  assert.equal(available(s, source, 'airWidth'), true)
+  s.update(source, 'air', 14)
+  assert.equal(idle('airWidth'), false)
+  assert.equal(idle('life'), true)
+  s.reshape(source, (x) => (x.rings = [200, 0, 0, 0]))
+  assert.equal(idle('life'), false)
+  s.reshape(source, (x) => bank.mask(x, 'Even'))
+  assert.equal(idle('life'), true)
+  s.reshape(source, (x) => bank.mask(x, 'None'))
+  assert.equal(idle('air'), true)
+  assert.equal(idle('tune'), true)
+  assert.equal(idle('pitch'), false)
 })
 
 test('A smaller group parks the unused pan endpoint and preserves its assignment', () => {

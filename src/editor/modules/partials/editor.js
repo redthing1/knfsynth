@@ -183,9 +183,6 @@ export function bankEditor(m) {
           row('rotaries', ...controls.map((k) => knob(m, k)))
         )
       : null
-  const length = live(knob(m, 'life'), (el) => {
-    el.classList.toggle('held', !data(m).rings?.some((t, i) => t && data(m).group[i]))
-  })
   const sound = row(
     'bank-sound',
     tuning,
@@ -195,7 +192,7 @@ export function bankEditor(m) {
       knob(m, 'gain'),
       knob(m, 'tune'),
       n > 1 && knob(m, 'stagger'),
-      length,
+      knob(m, 'life'),
       knob(m, 'air'),
       knob(m, 'airWidth')
     ),

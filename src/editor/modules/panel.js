@@ -449,10 +449,10 @@ function modulePanel(m, big = false, tree = false) {
   if (mid.showField) card.showField = mid.showField
   if (m.kind === 'bank')
     card.showField = (key) => {
-      if (['firstPan', 'lastPan', 'air', 'airWidth'].includes(key)) {
-        partialSelection(m, true).mode = 'Group'
+      if (['firstPan', 'lastPan', 'air', 'airWidth', 'life'].includes(key)) {
+        partialSelection(m, true).mode = key === 'life' ? 'Ring' : 'Group'
         openDrawing(m)
-      } else if (['window', 'centre', 'radius', 'tracking', 'life'].includes(key)) openDrawing(m)
+      } else if (['window', 'centre', 'radius', 'tracking'].includes(key)) openDrawing(m)
     }
   if (pages) pages.mount(card, mid, bottom, tone)
   return card

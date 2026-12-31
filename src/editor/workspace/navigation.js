@@ -398,9 +398,12 @@ function openField(id, key, detail = true, panel) {
   const card = $(':is(#editors, .motions) [data-module="' + panel + '"]')
   if (!card) return
   card.showField?.(key, id)
-  const area = card.querySelector('[data-wire="' + id + '"]') || card
+  // opening a drawing replaces the card and its controls.
+  const drawing = editor.view.drawingId === panel
+  const area = drawing ? $('#editors') : card.querySelector('[data-wire="' + id + '"]') || card
   const field = area.querySelector('[data-control="' + address(node, key) + '"]')
   const control = field?.matches('.kf-edit') ? field : field?.querySelector('.kf-edit')
+  if (drawing && field) into(field, area)
   control?.focus({ preventScroll: true })
 }
 

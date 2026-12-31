@@ -253,9 +253,26 @@ export function hasEarly(s, m) {
 
 const wallControl = (m, key) => m.kind === 'room' && (key === 'wallSpan' || key === 'ceiling')
 
+const groupControls = ['gain', 'tune', 'stagger', 'life', 'firstPan', 'lastPan', 'air', 'airWidth']
+const partialGroup = (m, key) => m.kind === 'bank' && groupControls.includes(key)
+
+// keep the dials assignable while the group is quiet. a player can wire
+// the movement first, then bring up the tone that makes it audible.
+function groupUse(s, m, key) {
+  const { group, points, rings } = s.val(m, 'partials')
+  if (!group.includes(1)) return { idle: true, label: 'Select partials in Group' }
+  if (!points.some((p) => p.levels.some((v, i) => v && group[i])))
+    return { idle: true, label: 'Group levels are zero' }
+  if (key === 'life' && !rings?.some((t, i) => t && group[i]))
+    return { idle: true, label: 'Set Ring on a group member' }
+  if (key === 'airWidth' && !hasLevel(s, m, 'air') && !s.p.automation?.includes(m.id + '.air'))
+    return { idle: true, label: 'Raise Air' }
+}
+
 export function tracksUsage(m, key) {
   return (
     spreadControl(m, key) ||
+    partialGroup(m, key) ||
     wallControl(m, key) ||
     (m.kind === 'phaser' && key === 'spread') ||
     (key === 'level' && canDrive(m)) ||
@@ -289,6 +306,7 @@ function usesCharge(s, m) {
 }
 
 export function controlUse(s, m, key) {
+  if (partialGroup(m, key)) return groupUse(s, m, key)
   if (wallControl(m, key) && !hasEarly(s, m)) return { idle: true, label: 'Place the source first' }
   if (spreadControl(m, key) && s.val(s.owners.get(m.id), 'stack') === 1)
     return { idle: true, label: 'One voice' }
