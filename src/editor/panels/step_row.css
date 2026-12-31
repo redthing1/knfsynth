@@ -186,8 +186,10 @@
 .knf .offset-tools > .setting {
   flex: none;
 }
-.step-input:not([hidden]) + .step-count {
-  display: none;
+.knf .step-order {
+  flex: none;
+  gap: 8px;
+  --knf-select-width: 79px;
 }
 .step-editor:has(.hit-clock:not([hidden])) {
   gap: 4px;

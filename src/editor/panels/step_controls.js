@@ -8,6 +8,7 @@ import { inputButton } from '../workspace/assignments.js'
 import { editor, get, getSource, param } from '../workspace/context.js'
 import { choice, number } from '../workspace/controls.js'
 import { live } from '../workspace/live.js'
+import { inspectSettings } from '../workspace/model_comparison.js'
 
 // choosing units edits the same row through one of its destinations.
 export function stepDestination(m, path) {
@@ -94,20 +95,29 @@ function order(m) {
   return by
 }
 
+function advance(m, input) {
+  const level = stepInput(m, input)
+  const pick = choice(m, 'order', {
+    arrows: false,
+    icon: 'down',
+    inspect: inspectSettings(m, 'order')
+  })
+  const hits = row('step-order', pick, span('pair-name', 'Steps'))
+  live(hits, () => {
+    level.hidden = readsHits(m)
+    hits.hidden = !level.hidden
+  })
+  return [level, hits]
+}
+
 export function stepControls(m, { separate, input }, scale) {
   const steps = m.kind === 'steps'
-  const by = steps
-    ? live(stepInput(m, input), (field) => {
-        field.hidden = readsHits(m)
-      })
-    : order(m)
   const reading = span('offset-value')
   const shape = menu('Shape offsets', () => shapes(m, scale()), 'Shape')
   const tools = row(
     'offset-tools',
     steps && input && launchControl(m),
-    by,
-    steps && span('pair-name step-count', 'Steps'),
+    ...(steps ? advance(m, input) : [order(m)]),
     number(m, 'slots', { arrows: true }),
     reading,
     separate && short(separate.name, 'Separate', separate.action),

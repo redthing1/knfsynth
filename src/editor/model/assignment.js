@@ -101,7 +101,10 @@ export function requires(s, m, key) {
     if (['trigger', 'gap', 'threshold'].includes(key) && gate !== 1) return 'Trigger'
     if (key === 'fade' && clock === orbitRead) return 'Playback'
   }
-  if (m.kind === 'steps' && key === 'level' && readsHits(m)) return 'Input'
+  if (m.kind === 'steps') {
+    if (key === 'level' && readsHits(m)) return 'Input'
+    if (key === 'order' && !readsHits(m)) return 'Hits'
+  }
   if (hitFields.includes(key) && (m.kind === 'take' || hitClocks[m.kind])) {
     if (m.kind === 'take' ? s.val(m, 'gate') !== hitLaunch : !readsHits(m)) return 'Hits'
     const source = s.byId.get(m.triggerFrom)
