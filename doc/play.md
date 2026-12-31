@@ -73,6 +73,8 @@ Use **+ FX** to process a source before the amp. **Series** adds the next effect
 
 On a split source, select an outlet beside its destination. **+ FX** follows that path. Hold **M** and step with ← → to compare.
 
+Drag an effect or **Amp** to a new position. Hold **M** to hear it there and **Shift** to compare the original. Drop to keep the move or press **Esc** to cancel.
+
 Use **Shared** to process all playing notes together.
 
 In **SVF → Vowel**, slide from **oo** to **ee** or drag either peak sideways to tune it and vertically to change the balance. **Cutoff** moves both together.

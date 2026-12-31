@@ -1,8 +1,7 @@
 import { chain } from '../model/chain.js'
 import { moveToGap } from '../model/choices.js'
 import { acceptChoice } from './audition.js'
-import { editor, get, part, strokeLabel } from './context.js'
-import { neighbours } from './insert_picker.js'
+import { editor, get, part } from './context.js'
 import { open } from './navigation.js'
 
 function afterAnchor(spot, here, node, pointer) {
@@ -50,17 +49,7 @@ function canDrop(p, node, path, from, to) {
   return chain.fits(p, to, node, { from, source: path.source }) && !chain.contains(node, fx)
 }
 
-function moveLabel(choice, from, to) {
-  const { path, node, target } = choice
-  const s = editor.session
-  const stroke = from?.pad && s.local && !to ? ' · ' + strokeLabel(s) : ''
-  if (path.newLane) return node.name + ' → ' + target + stroke
-  const name = path.source ? path.source.name + ' · Mod FX' : path.owner?.name || 'Shared'
-  const [left, right] = neighbours(path, to, choice)
-  return name + stroke + ' · ' + [left, node.name, right].join(' › ')
-}
-
-export function insertDrop(node, target, pointer) {
+export function insertDrop(node, target, pointer, prior) {
   const hit = target?.closest(
     '[data-insert],[data-insert-gap],[data-lane],[data-new-lane],[data-join],[data-part],.module[data-module]'
   )
@@ -68,9 +57,11 @@ export function insertDrop(node, target, pointer) {
   // A full chain can still move one of its processors into an existing gap.
   const spot = hit.insertTarget || hit
   if (spot.disabled && spot.dataset.insertGap == null) return
+  if (prior?.element === spot && !prior.side) return prior
   const s = editor.session
   const path = dropPoint(s.p, node, spot, pointer)
   if (!path) return
+  if (prior?.element === spot && prior.side === path.side) return prior
   const from = part(node.id)
   const to = part(path.owner?.id)
   if (!canDrop(s.p, node, path, from, to)) return
@@ -78,7 +69,6 @@ export function insertDrop(node, target, pointer) {
   if (choice.current()) return
   return {
     element: spot,
-    label: moveLabel(choice, from, to),
     side: path.side,
     choice,
     commit: () =>

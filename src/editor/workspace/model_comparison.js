@@ -54,6 +54,41 @@ export function inspectRoutes(links, output) {
 
 // one audition owns the keys for the whole slide. moving between
 // buttons never publishes the original graph between candidates.
+export function beginComparison(prepare, stop, { preview, live, sustain, alternate } = {}) {
+  const { session, audio } = editor
+  const voice = auditionVoice(audio)
+  let kind, candidate
+  const release = ownAudition(
+    stop,
+    (info) => {
+      if (info && candidate) preview?.(kind, candidate.patch, info)
+    },
+    { live }
+  )
+  return {
+    visit(next) {
+      if (editor.session !== session || session.pending) return stop()
+      try {
+        const keep = sustain && candidate
+        kind = next
+        candidate = prepare(kind)
+        preview?.(kind, candidate.patch)
+        if (keep) voice.update(candidate)
+        else voice.play(candidate, alternate)
+      } catch (error) {
+        stop()
+        say(error.message)
+      }
+    },
+    finish() {
+      release()
+      voice.release()
+      if (editor.session === session) audio.audition(null)
+      preview?.()
+    }
+  }
+}
+
 export function inspectCandidates(
   kinds,
   prepare,
@@ -62,38 +97,18 @@ export function inspectCandidates(
 ) {
   let listening = false
   function begin(stop, press) {
-    const { session, audio } = editor
-    const voice = auditionVoice(audio)
-    let kind, candidate
-    const release = ownAudition(
-      stop,
-      (info) => {
-        if (info && candidate) preview?.(kind, candidate.patch, info)
-      },
-      { live }
-    )
+    const trial = beginComparison(prepare, stop, {
+      preview,
+      live,
+      sustain,
+      alternate: press.shiftKey
+    })
     listening = true
     return {
-      visit(next) {
-        if (editor.session !== session || session.pending) return stop()
-        try {
-          const keep = sustain && candidate
-          kind = next
-          candidate = prepare(kind)
-          preview?.(kind, candidate.patch)
-          if (keep) voice.update(candidate)
-          else voice.play(candidate, press.shiftKey)
-        } catch (error) {
-          stop()
-          say(error.message)
-        }
-      },
+      visit: trial.visit,
       finish() {
         listening = false
-        release()
-        voice.release()
-        if (editor.session === session) audio.audition(null)
-        preview?.()
+        trial.finish()
       }
     }
   }

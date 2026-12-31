@@ -198,6 +198,8 @@ export function followPath(press, hear, cancel, shift = press?.shiftKey) {
   }
   function move(e) {
     if (press && press.pointerId !== e.pointerId) return
+    // A dragged processor will take over M. Don't strike the passing node first.
+    if (!press && (e.buttons & 1) && current?.label.closest('[data-insert]')) return
     visit(pointAt(press ? document.elementFromPoint(e.clientX, e.clientY) : e.target, e))
   }
 

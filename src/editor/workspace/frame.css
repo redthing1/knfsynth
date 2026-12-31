@@ -643,6 +643,30 @@ body {
   color: var(--ink);
   padding: 5px 10px;
 }
+#drag[data-compare]:not([hidden]) {
+  display: flex;
+  align-items: center;
+}
+#drag .move-label {
+  gap: 12px;
+  min-width: 0;
+  color: var(--knf-muted);
+}
+#drag .fx-route {
+  gap: 5px;
+  min-width: 0;
+  color: var(--knf-ink);
+}
+#drag .fx-slot {
+  color: var(--ink);
+}
+#drag[data-compare]::after {
+  content: attr(data-compare);
+  margin-left: 12px;
+  color: var(--knf-muted);
+  font-size: var(--knf-compact);
+  white-space: nowrap;
+}
 .knf dialog.float {
   inset: 0;
   margin: auto;
@@ -886,9 +910,7 @@ body {
   padding-bottom: 1px;
   justify-content: space-between;
 }
-.module-picker .fx-owner,
-.module-picker .fx-stroke,
-.module-picker .fx-neighbour {
+:is(.module-picker, .move-label) :is(.fx-owner, .fx-stroke, .fx-neighbour) {
   max-width: 95px;
   overflow: hidden;
   white-space: nowrap;
@@ -902,7 +924,7 @@ body {
   padding: 3px 5px 5px;
   min-height: 42px;
 }
-.module-picker .fx-slot {
+:is(.module-picker, .move-label) .fx-slot {
   display: block;
   flex: none;
   max-width: 78px;

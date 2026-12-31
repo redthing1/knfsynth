@@ -39,7 +39,7 @@ function splitInput(p, stage, moving) {
 }
 
 // name the two sides of the gap as the player hears them.
-export function neighbours(place, part, moving) {
+function neighbours(place, part, moving) {
   const { owner, index, band, source, pin } = place
   const p = editor.session.p
   if (owner?.kind === 'parallel') return [splitInput(p, owner), outputName(owner)]
@@ -210,11 +210,36 @@ function pathItem(p, path, active, choose) {
   return { ...item, hint }
 }
 
+function moveEnds({ node, path, order }) {
+  const s = editor.session
+  if (!path.newLane) return neighbours(path, s.owners.get(path.owner?.id), { order })
+  const source = s.branchInputs(path.owner)[path.input] || splitInput(s.p, path.owner, node)
+  return [source, outputName(path.owner)]
+}
+
+export function moveLabel(choice) {
+  const { node, path } = choice
+  const s = editor.session
+  const from = s.owners.get(node.id)
+  const to = s.owners.get(path.owner?.id)
+  const stroke = from?.pad && s.local && !to ? ' · ' + strokeLabel(s) : ''
+  let title = path.owner?.name || 'Shared'
+  if (path.source) title = path.source.name + ' · Mod FX'
+  if (path.newLane) title = '+ ' + path.newLane + ' · ' + chain.branchLevel + '%'
+  const slot = span('fx-slot', node.name)
+  const left = path.empty && span('move-empty', path.empty.lane.name + ' ' + path.empty.state)
+  return row(
+    'move-label',
+    span('fx-owner', title + stroke),
+    signalLine(moveEnds(choice), slot),
+    left
+  )
+}
+
 // each destination remembers its own gap while comparing positions.
 function movePosition(item, mark) {
   const { node, path, order, current } = item.choice
   const s = editor.session
-  const part = s.owners.get(path.owner?.id)
   const ports = path.newLane && s.branchInputs(path.owner)
   const key = $('.menu-item', item.tool.parentElement)
   const names = pathNames(path)
@@ -231,19 +256,20 @@ function movePosition(item, mark) {
   item.tool.before(steps)
 
   function show(index) {
-    let ends
     if (path.newLane) {
       path.input = index
-      const source = ports[index] || splitInput(s.p, path.owner, node)
-      ends = [source, outputName(path.owner)]
-      buttons = stepControls(index, 0, ports.length - 1, change, (delta) =>
-        'Input · ' + (ports[index + delta] || ports[index])
+      buttons = stepControls(
+        index,
+        0,
+        ports.length - 1,
+        change,
+        (delta) => 'Input · ' + (ports[index + delta] || ports[index])
       )
     } else {
       path.index = index
-      ends = neighbours(path, part, item.choice)
       buttons = gapControls(order, index, change)
     }
+    const ends = moveEnds(item.choice)
     const line = signalLine(ends, slot)
     if (current()) line.append(symbol('check'))
     key.setAttribute('aria-current', current())
@@ -281,7 +307,7 @@ function movePosition(item, mark) {
     e.stopPropagation()
     step.click()
   }
-  show(path.newLane ? path.input : path.index ?? order.length)
+  show(path.newLane ? path.input : (path.index ?? order.length))
 }
 
 export function chooseMove(anchor, node, paths) {

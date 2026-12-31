@@ -5,6 +5,7 @@ import { captureDrag, dragged } from '../fabric/input.js'
 import { $ } from '../fabric/elements.js'
 import { editor, get, tint } from './context.js'
 import { insertDrop } from './insert_drop.js'
+import { moveAudition } from './move_audition.js'
 
 function modulationDrop(source, target, point) {
   const lane = target?.closest('[data-source-drop]')
@@ -64,7 +65,7 @@ export function dragNode(start) {
   const listeners = new AbortController()
   const options = { signal: listeners.signal }
   let moving = false
-  let drop, pointer, edge, frame, last
+  let drop, pointer, edge, frame, last, preview
 
   function move(event) {
     if (event.pointerId !== start.pointerId) return
@@ -74,6 +75,8 @@ export function dragNode(start) {
       moving = true
       root.classList.add(mode)
       captureDrag(handle, event)
+      if (!mod) preview = moveAudition(node, tag, listeners.signal, placeTag, event.shiftKey)
+      tag.textContent = node.name
       tint(tag, node)
       tag.hidden = false
     }
@@ -92,11 +95,22 @@ export function dragNode(start) {
     edge = next
     if (edge && !frame) frame = requestAnimationFrame(scroll)
 
-    if (drop) delete drop.element.dataset.drop
-    drop = find(node, target, pointer)
-    if (drop) drop.element.dataset.drop = drop.side || 'into'
-    const label = drop?.label || node.name
-    if (tag.textContent !== label) tag.textContent = label
+    const candidate = find(node, target, pointer, drop)
+    if (candidate !== drop) {
+      if (drop) delete drop.element.dataset.drop
+      drop = candidate
+      if (drop) drop.element.dataset.drop = drop.side || 'into'
+      preview?.aim(drop)
+    }
+    if (mod) {
+      const label = drop?.label || node.name
+      if (tag.textContent !== label) tag.textContent = label
+    }
+    placeTag()
+  }
+
+  function placeTag() {
+    const { clientX: x, clientY: y } = pointer
     const height = tag.offsetHeight
     let top = y - height - 16
     if (top < 2) top = y + 16
@@ -138,11 +152,13 @@ export function dragNode(start) {
       capture: true,
       signal: AbortSignal.timeout(150)
     })
-    if (event.type !== 'pointerup' || get(node.id) !== origin || !drop?.element.isConnected) return
-    // a redraw must not redirect the drag to a different control.
-    const target = document.elementFromPoint(event.clientX, event.clientY)
-    const final = find(node, target, event)
-    if (handle.isConnected && final?.element === drop.element) final.commit()
+    if (event.type === 'pointerup' && get(node.id) === origin && drop?.element.isConnected) {
+      // a redraw must not redirect the drag to a different control.
+      const target = document.elementFromPoint(event.clientX, event.clientY)
+      const final = find(node, target, event)
+      if (handle.isConnected && final?.element === drop.element) final.commit()
+    }
+    preview?.finish()
   }
   window.addEventListener('pointermove', move, options)
   const capture = { ...options, capture: true }
