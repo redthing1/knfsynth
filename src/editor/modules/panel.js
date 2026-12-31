@@ -294,6 +294,8 @@ function toneDials(m, big) {
       return ['speed', 'force', 'position', 'damp', ...(big ? ['decay'] : [])]
     case 'noise':
       return ['tone', 'grain']
+    case 'dust':
+      return ['rate', 'scatter', 'size']
     case 'contact':
       return [...contactDials(big), 'texture']
     case 'field':

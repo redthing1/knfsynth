@@ -225,6 +225,17 @@ export function plotField(plot, m, locate) {
   }
 }
 
+// A plot's axis captions also act as independent, fine adjustments.
+export function plotAxes(m, across, up, reading) {
+  const label = (key, style, arrow) => {
+    const name = param(m, key).name
+    const node = span(style, name + ' ' + arrow)
+    plotField(node, m, () => key)
+    return dragAxis(node, m, name, key, key)
+  }
+  return row('plot-axes', label(up, 'axis-y', '↕'), label(across, 'axis-x', '↔'), reading)
+}
+
 // lock to the first deliberate direction so a long sweep on a small
 // plot can leave the other setting exactly where it was.
 export function dragAxis(plot, m, label, across, up, bind, finish) {

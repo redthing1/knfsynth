@@ -659,7 +659,7 @@ const defs = {
     ...sourceLevel(50),
     tone: hz('Colour', 6000),
     grain: range('Grain', 0),
-    color: choice('Noise', ['White', 'Pink', 'Dust', 'Metal']),
+    color: choice('Noise', ['White', 'Pink', 'Sparse', 'Metal']),
     seed: number('Seed', 7, 1, 255, '', 0, { step: 1 })
   },
   contact: {
@@ -1267,6 +1267,22 @@ const defs = {
     bite: { ...range('Hardness', 76), hint: 'Stiffness at contact' },
     spread: { ...range('Spread', 48), hint: 'Distance between tunings' },
     mix: range('Mix', 38)
+  },
+  dust: {
+    on: toggle,
+    rate: number('Rate', 32, 0.5, 640, 'Hz', 640, {
+      digits: 2,
+      log: true,
+      excursion: (value) => Math.max(4, value * 2)
+    }),
+    scatter: { ...range('Scatter', 72), hint: 'Vary the gaps and strength' },
+    size: number('Size', 0.56, 0.08, 8, 'ms', 8, {
+      digits: 2,
+      log: true,
+      hint: 'Longer hits sound softer'
+    }),
+    seed: number('Seed', 1, 1, 999, '', 0, { step: 1 }),
+    ...sourceLevel(90)
   }
 }
 const labels = {
@@ -1276,6 +1292,7 @@ const labels = {
   wave: 'Harmonics',
   table: 'Wavetable',
   noise: 'Noise',
+  dust: 'Dust',
   contact: 'Contact',
   field: 'Noise field',
   pulse: 'Pulse train',
@@ -1359,7 +1376,7 @@ const fixed = [
 ].map(([id, name, color]) => ({ id, name, color, kind: 'input' }))
 const oscillators = ['osc', 'table', 'wave', 'pulse', 'formant']
 // These sources supply a signal without a pitch reference or cycle clock.
-const audioDrivers = ['contact', 'noise', 'bow']
+const audioDrivers = ['contact', 'noise', 'dust', 'bow']
 const peakBand = ['Rest', 'Peak']
 export const sourceBands = {
   wave: ['Low', 'High'],
@@ -1564,7 +1581,7 @@ const shapes = {
   contact: { key: 'contacts', name: 'Contact', editor: 'Edit contacts' },
   body: { key: 'modes', name: 'Modes' }
 }
-const synths = [...oscillators, 'bow', 'noise', 'field', 'contact', 'take', 'bank']
+const synths = [...oscillators, 'bow', 'noise', 'field', 'contact', 'dust', 'take', 'bank']
 for (const kind of oscillators) optionalPorts[kind].push('offsetHz', ...stackTunes)
 for (const kind of synths) optionalPorts[kind] = [...(optionalPorts[kind] ?? []), 'pan']
 const voiceEffects = [...filterEngines, 'body', 'string', 'snare', 'drive', 'eq', 'phaser', 'shifter']

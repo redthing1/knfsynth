@@ -1069,6 +1069,55 @@ void check_bow_clock() {
   }
 }
 
+void check_dust() {
+  auto m = defaults(module_kind::dust);
+  m[param::rate] = 400;
+  m[param::scatter] = 87;
+  dust_source whole, split;
+  sample_block expected, single;
+  for (unsigned j = 0; j < 60; ++j) {
+    m[param::rate] = 300 + j;
+    m[param::size] = .1 + j * .09;
+    const auto cursor = whole.render(m, {44100, 220, 0, quantum}, expected);
+    double position = 0;
+    for (unsigned i = 0; i < quantum; ++i) {
+      position = split.render(m, {44100, 220, 0, 1}, single);
+      CHECK(single[0] == expected[i]);
+    }
+    CHECK(position == cursor);
+  }
+
+  // The same hit, integrated over one or two samples. It has no DC
+  // component even when the next hit is almost a second away.
+  m[param::rate] = 1;
+  m[param::scatter] = 0;
+  m[param::size] = .5;
+  dust_source low, high;
+  double sum = 0;
+  for (unsigned j = 0; j < 16; ++j) {
+    low.render(m, {48000, 220, 0, quantum}, expected);
+    if (j == 0) {
+      CHECK(power(expected) > 1);
+    }
+    for (const auto value : expected) {
+      high.render(m, {96000, 220, 0, 2}, single);
+      CHECK(std::abs(value - .5 * (single[0] + single[1])) < 1.e-6);
+      sum += value;
+    }
+  }
+  CHECK(std::abs(sum) < 1.e-5);
+
+  // Rate changes the speed of a partly elapsed gap, without a retrigger.
+  dust_source stream;
+  m[param::rate] = 100;
+  const auto read = [&] { return stream.render(m, {8000, 220, 0, 40}, expected); };
+  CHECK(std::abs(read() - .5) < 1.e-12);
+  m[param::rate] = 50;
+  CHECK(std::abs(read() - .75) < 1.e-12);
+  CHECK(std::abs(read() - 1) < 1.e-12);
+  CHECK(std::abs(read() - 1.25) < 1.e-12);
+}
+
 void check_noise_grains() {
   noise_source block, individual;
   auto settings = defaults(module_kind::noise);
@@ -1440,6 +1489,7 @@ void check_sources() {
   check_orbit_scan();
   check_bow_contact();
   check_bow_clock();
+  check_dust();
   check_noise_grains();
   check_noise_clock();
   check_field_surface();

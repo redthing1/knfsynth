@@ -1,9 +1,9 @@
 import { math } from '../../host/wasm/module.js'
-import { div, span } from '../fabric/elements.js'
+import { span } from '../fabric/elements.js'
 import { canvas } from '../fabric/plot.js'
 import { clamp } from '../model/patch.js'
 import { param, part, signal, soundingPitch, val } from '../workspace/context.js'
-import { drag, dragAxis, plotField } from '../workspace/controls.js'
+import { drag, plotAxes, plotField } from '../workspace/controls.js'
 import { liveSize, plotChanges, activePlot } from '../workspace/live.js'
 import { read } from '../workspace/readout.js'
 
@@ -82,18 +82,9 @@ function play(g, m) {
 export function bow(m) {
   const g = canvas('Speed ↔ · Pressure ↕ · Light marks where the note catches', 'bow-map')
   const map = span('bow-field')
-  const grip = span('bow-grip')
+  const grip = span('axis-reading')
   grip.title = 'Average grip over the last vibration'
   g.prepend(map)
-  const speed = span('bow-speed', 'Speed ↔')
-  const force = span('bow-force', 'Pressure ↕')
-  for (const [label, key] of [
-    [speed, 'speed'],
-    [force, 'force']
-  ]) {
-    plotField(label, m, () => key)
-    dragAxis(label, m, param(m, key).name, key, key)
-  }
   g.trace('base-line')('M180 0V100')
   const position = axes(g, m)
   const heard = g.handle(null, 'sounding')
@@ -133,5 +124,5 @@ export function bow(m) {
   })
   activePlot(g, m, motion)
   play(g, m)
-  return [g, div('bow-axes', force, speed, grip)]
+  return [g, plotAxes(m, 'speed', 'force', grip)]
 }

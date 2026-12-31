@@ -5,6 +5,7 @@
 #include "knf/dsp/random.hpp"
 #include "knf/dsp/sources/bow.hpp"
 #include "knf/dsp/sources/contact.hpp"
+#include "knf/dsp/sources/dust.hpp"
 #include "knf/dsp/sources/input.hpp"
 #include "knf/dsp/sources/orbit.hpp"
 #include "knf/dsp/sources/oscillator.hpp"
@@ -254,6 +255,7 @@ class source_voices {
       oscillator_bank,
       harmonic_voice,
       noise_source,
+      dust_source,
       field_source,
       bow_source,
       contact_source,

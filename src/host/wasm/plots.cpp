@@ -23,6 +23,7 @@
 #include "knf/dsp/follower.hpp"
 #include "knf/dsp/sources/bow.hpp"
 #include "knf/dsp/sources/classic.hpp"
+#include "knf/dsp/sources/dust.hpp"
 #include "knf/dsp/sources/field_surface.hpp"
 #include "knf/dsp/sources/formant.hpp"
 #include "knf/dsp/sources/orbit.hpp"
@@ -999,6 +1000,20 @@ const float* contact_wave(
     std::copy_n(channel.begin(), n, audio.data() + i);
   }
   return audio.data();
+}
+
+const double* dust_impacts(unsigned first, unsigned count) KNF_EXPORT(dust_impacts) {
+  static std::array<double, 512> data;
+  if (count > data.size() / 2) {
+    return nullptr;
+  }
+  const auto m = read(module_kind::dust);
+  for (unsigned i = 0; i < count; ++i) {
+    const auto hit = dsp::dust_impact::at(m, first + i);
+    data[2 * i] = hit.strength;
+    data[2 * i + 1] = hit.gap;
+  }
+  return data.data();
 }
 
 const float* field_relief(unsigned seed, double ridges, double time, double rate) KNF_EXPORT(

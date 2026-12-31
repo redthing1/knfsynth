@@ -1972,18 +1972,18 @@
   width: 3px;
 }
 .bow-map[data-axis='speed'],
-.bow-speed {
+.plot-axes .axis-x {
   cursor: ew-resize;
 }
 .bow-map[data-axis='force'],
-.bow-force {
+.plot-axes .axis-y {
   cursor: ns-resize;
 }
 .bow-map:hover[data-axis='speed'] .along,
 .bow-map:hover[data-axis='force'] .across {
   background-color: var(--knf-focus);
 }
-.bow-axes {
+.knf .plot-axes {
   display: flex;
   align-items: center;
   width: 100%;
@@ -1994,17 +1994,30 @@
   line-height: 1.32;
   white-space: nowrap;
 }
-.bow-grip {
+.axis-reading {
   margin-left: auto;
   font-variant-numeric: tabular-nums;
 }
 @container (width < 320px) {
-  .bow-grip {
+  .axis-reading {
     display: none;
   }
-  .bow-axes {
+  .knf .plot-axes {
     justify-content: space-between;
   }
+}
+.dust .dust-stems {
+  stroke: var(--ink);
+  opacity: .48;
+}
+.dust .dust-head {
+  stroke: var(--knf-lit);
+  stroke-width: 1px;
+  opacity: .6;
+}
+.dust .dust-hit {
+  stroke: var(--knf-lit);
+  stroke-width: 3px;
 }
 .string-modes.plot {
   --grid-x: calc(100% / 6);

@@ -25,6 +25,9 @@ void source_voices::prepare(module_kind kind, unsigned count, table_workspace* w
   case module_kind::noise:
     engines.prepare<noise_source>(count);
     break;
+  case module_kind::dust:
+    engines.prepare<dust_source>(count);
+    break;
   case module_kind::bow:
     engines.prepare<bow_source>(count);
     break;
@@ -166,6 +169,7 @@ void source_voices::render(
         cursor = m.wander() ? wave.oscillator.wander_cursor() : -1;
       },
       [&](noise_source& noise) { noise.render(m, slice, out.audio); },
+      [&](dust_source& dust) { cursor = dust.render(m, slice, out.audio); },
       [&](field_source& field) {
         cursor = field.render(m, drawing_as<noise_field>(shape), slice, out.audio);
       },

@@ -725,6 +725,13 @@ export function plots(api) {
       bind()
       return new Float32Array(buffer, ptr, samples).slice()
     },
+    dustImpacts(m, first, count) {
+      bind()
+      set('dust', m)
+      const ptr = api.dust_impacts(first, count)
+      if (!ptr) throw Error('Invalid impact count')
+      return new Float64Array(buffer, ptr, count * 2)
+    },
     fieldRelief(seed, ridges, time, rate) {
       bind()
       return new Float32Array(buffer, api.field_relief(seed, ridges, time, rate), 360)
