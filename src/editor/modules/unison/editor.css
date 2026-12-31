@@ -131,19 +131,31 @@
 
 .knf .module .stack-content .parameters {
   min-width: 129px;
+  justify-content: flex-start;
 }
-.knf .module .stack-mode {
-  gap: 4px;
+.knf .module .stack-content .parameters:has(.stack-mode .kf-group > :nth-child(4)) {
+  min-width: 170px;
 }
-.knf .parameters .stack-mode .kf-number:has(+ .kf-steps) {
+.knf .stack-balance {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+.knf .stack-balance .kf-number:has(+ .kf-steps) {
   width: 28px;
 }
-.knf .stack-mode .setting {
-  flex: none;
+.knf .stack-balance .voice-weight {
+  flex: 1;
+  min-height: 0;
 }
 .knf .stack-mode .kf-group {
-  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  grid-template-columns: repeat(3, 1fr);
   min-width: 0;
+}
+.knf .stack-mode .kf-group:has(> :nth-child(4)) {
+  grid-template-columns: repeat(4, 1fr);
 }
 .knf .stack-mode .tuned[aria-checked='false'] {
   color: var(--knf-ink);
@@ -159,6 +171,7 @@
   width: 18px;
 }
 .knf .stack-field {
+  --knf-button: 17px;
   justify-content: space-between;
 }
 .knf .stack-field .key {
@@ -260,11 +273,11 @@
   background: var(--knf-grid);
   --kf-thumb-x: min(15px, 76cqi);
 }
-.knf .stack-lines:not([data-row='level']) .kf-rail::before {
+.knf .stack-lines[data-row='tune'] .kf-rail::before {
   top: min(50%, calc(100% - var(--kf-pos)));
   bottom: min(50%, var(--kf-pos));
 }
-.knf .stack-lines[data-row='level'] .kf-rail::before {
+.knf .stack-lines:not([data-row='tune']) .kf-rail::before {
   bottom: 0;
   top: calc(100% - var(--kf-pos));
 }
@@ -326,21 +339,35 @@
   }
 }
 
-.knf .module .stack-content .parameters:has(.stack-mode .kf-group > :nth-child(3)) {
-  min-width: 170px;
-}
-.knf .stack-mode .kf-group:has(> :nth-child(3)) {
-  grid-template-columns: 1fr 1fr 1fr;
-}
 .knf .stack-content .parameters .stack-wave-field .kf-number {
   --knf-number-width: 88px;
 }
-.knf .wave-stack .wave-selection {
+.knf .stack-content .wave-selection {
   max-width: 100%;
   height: var(--knf-button);
   flex: none;
   gap: 5px;
   line-height: 1;
+  font-size: var(--knf-compact);
+}
+.knf .stack-starts .stack-lines::before {
+  bottom: 6px;
+}
+.knf .stack-starts .start-meter {
+  height: auto;
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+.knf .stack-starts .start-meter .kf-fader {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+.knf .stack-starts .waiting .kf-rail::after {
+  display: none;
+}
+.knf .stack-starts .wave-selection .key {
   font-size: var(--knf-compact);
 }
 .knf .wave-member {

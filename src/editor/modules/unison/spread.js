@@ -1,5 +1,5 @@
 import { math } from '../../../host/wasm/module.js'
-import { stackControls } from '../../../knf/patch/catalog.js'
+import { stackControls, stackVoices } from '../../../knf/patch/catalog.js'
 import { div, row, span } from '../../fabric/elements.js'
 import { clamp } from '../../model/patch.js'
 import { editor, signal, val, stackSelection } from '../../workspace/context.js'
@@ -66,13 +66,15 @@ function image(m) {
     // adding a member during a note invalidates the old launch order.
     const next = played?.length === positions.length ? played : null
     const same = launch === next || next?.every((v, i) => v === launch?.[i])
-    if (!moved && phase === origin && same) return
+    if (info && !moved && phase === origin && same) return
 
     launch = next
     origin = phase
     plot.classList.toggle('struck', !!launch)
+    const fixed = !val(m, 'restart')
     for (const [i, voice] of positions.entries()) {
-      const angle = launch?.[i] ?? phase + voice.phase
+      const start = fixed ? val(m, stackVoices[voice.slot].starts.main) * 0.01 : 0
+      const angle = launch?.[i] ?? start + phase + voice.phase
       markers[i].style.transform = 'translate(-50%,-50%) rotate(' + angle + 'turn)'
     }
   }

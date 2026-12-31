@@ -2,11 +2,13 @@ import { waveSpread } from '../../../knf/patch/catalog.js'
 import { cmd, div, gap, row, span } from '../../fabric/elements.js'
 import { onContext, openCommands } from '../../fabric/menu.js'
 import { editedMember, resetStackRow, stackField, stackRows } from '../../model/stack.js'
+import { hasCustomStarts } from '../../model/starts.js'
 import { editor, val, stackSelection } from '../../workspace/context.js'
 import { choice, fader, number, pair, segments } from '../../workspace/controls.js'
 import { live, refresh } from '../../workspace/live.js'
 import { phaseSetting } from '../tuning.js'
 import { placement } from './spread.js'
+import { stackStarts, startMenu } from './starts.js'
 import { stackWaves, waveMenu } from './waves.js'
 import { stackEditor } from './voices.js'
 
@@ -25,13 +27,17 @@ export function unison(m) {
     fader(m, 'weight', { caption: '' }),
     span('', 'Inner')
   )
-  const tabs = ['Spread', 'Voices']
-  if (m.kind === 'osc') tabs.push('Waves')
+  const views = { Spread: null, Voices: () => stackEditor(m) }
+  if (m.kind === 'osc') views.Waves = () => stackWaves(m)
+  views.Starts = () => stackStarts(m, phaseStart(m))
+  const tabs = Object.keys(views)
+  const start = tabs.indexOf('Starts')
   const mode = segments('Unison view', tabs, tabs[0], (_, i) => show(i))
   const voices = number(m, 'unison', { arrows: true, format: (n) => '×' + n })
   const controls = [phaseStart(m), phaseSetting(m), pair(m, 'scatter'), pair(m, 'wanderRate')]
-  const fields = div('parameters', row('stack-mode', mode, voices), ...controls)
-  const body = row('module-content stack-content', spread, weight, fields)
+  const fields = div('parameters', row('stack-mode', mode), ...controls)
+  const balance = div('stack-balance', voices, weight)
+  const body = row('module-content stack-content', spread, balance, fields)
   const pages = [{ scale: spread, controls }]
   const voicesTab = mode.children[1]
   voicesTab.title = 'Tune and mix individual voices'
@@ -48,19 +54,24 @@ export function unison(m) {
   const shapes = Object.keys(waveSpread)
   const hasSpan = () =>
     shapes.some((key) => val(m, key) || editor.session.targets.has(m.id + '.' + key))
-  if (mode.children[2]) {
+  if (m.kind === 'osc') {
     const waves = mode.children[2]
     waveMenu(waves, m)
     waves.title = 'Spread wave and warp across voices'
     live(waves, (tab) => tab.classList.toggle('tuned', hasSpan()))
   }
 
+  const starts = mode.children[start]
+  starts.title = 'Edit starting phases · Keep a played start'
+  onContext(starts, (_, point) => startMenu(starts, m, point, undefined, () => show(start)))
+  live(starts, (tab) => tab.classList.toggle('tuned', hasCustomStarts(editor.session, m)))
+
   function show(i, key) {
     state[id] = { i: 1, ...stackSelection(m), mode: tabs[i].toLowerCase() }
     if (!pages[i]) {
-      const page = i === 1 ? stackEditor(m) : stackWaves(m)
+      const page = views[tabs[i]]()
       pages[i] = page
-      weight.before(page.scale)
+      balance.before(page.scale)
       fields.append(...page.controls)
     }
     mode.parameter.set(i, true)
@@ -73,7 +84,8 @@ export function unison(m) {
   }
 
   body.showField = (key) => {
-    if (stackField(key)) show(1, key)
+    const field = stackField(key)
+    if (field) show(field.clock ? start : 1, key)
     else if (shapes.includes(key)) show(2)
     else if (['phase', 'restart', 'scatter', 'wanderRate', 'spreadX', 'spreadY'].includes(key))
       show(0)
@@ -85,7 +97,8 @@ export function unison(m) {
   } else {
     const tuned = editedMember(editor.session, m)
     if (tuned) show(1, tuned)
-    else if (mode.children[2] && hasSpan()) show(2)
+    else if (m.kind === 'osc' && hasSpan()) show(2)
+    else if (hasCustomStarts(editor.session, m)) show(start)
     else show(0)
   }
   return body
