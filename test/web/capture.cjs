@@ -426,6 +426,42 @@ test('A hit becomes independent, pitched modes that ring beyond a new Contact', 
   }
 })
 
+test('A 32 ms cut keeps the pitches and decays behind a noisy attack', () => {
+  const rings = [
+    [431.3, 260, 0.4],
+    [809.2, 176, 0.6],
+    [2373.2, 198, 0.3],
+    [3717.8, 86, 0.15],
+    [6927, 91, 0.11]
+  ]
+  for (const rate of [44100, 96000]) {
+    let seed = 17
+    const samples = Float32Array.from({ length: Math.round(rate * 0.032) }, (_, i) => {
+      const t = i / rate
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      const noise = (seed / 2 ** 32 - 0.5) * 0.65 * Math.exp(-180 * t)
+      return rings.reduce(
+        (a, [hz, ms, gain]) => a + gain * sine(hz, t) * 0.001 ** ((1000 * t) / ms),
+        noise
+      )
+    })
+    const s = new Session(library.get('init').open().patch)
+    const measured = (samples) => {
+      const body = bodyPart(s, cutTake({ rate, samples }, 'Latch', 60, true)).fx[0]
+      return math.resonances(body).filter((r) => r.level)
+    }
+    const result = measured(samples)
+    assert.equal(result.length, rings.length)
+    for (const [i, [hz, ms]] of rings.entries()) {
+      assert.ok(Math.abs(result[i].frequency - hz) < 1)
+      assert.ok(Math.abs(result[i].decay - ms) < 7)
+    }
+    const padded = new Float32Array(rate / 2)
+    padded.set(samples)
+    assert.deepEqual(measured(padded), result)
+  }
+})
+
 test('Borrowing a shell on a pad keeps the original pitch and only the selected stroke', () => {
   const s = new Session(library.get('metro').open().patch)
   s.select(s.pad, 'B')
@@ -460,6 +496,8 @@ test('A burst of noise leaves the part list alone', () => {
     return (seed / 2 ** 32 - 0.5) * Math.exp(-12 * t)
   })
   assert.throws(() => bodyPart(s, { rate: 48000, samples }), /No clear ringing/)
+  const attack = samples.subarray(0, 1536)
+  assert.throws(() => bodyPart(s, { rate: 48000, samples: attack }), /No clear ringing/)
   assert.equal(s.p.parts.length, 1)
 })
 

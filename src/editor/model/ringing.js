@@ -1,11 +1,12 @@
 import { math } from '../../host/wasm/module.js'
 import { defs, limits } from '../../knf/patch/catalog.js'
-import { hann, powerSpectrum } from './analysis.js'
+import { hann, powerSpectrum, peakOffset } from './analysis.js'
 import { modeShape } from './resonator.js'
 import { clamp } from './patch.js'
 
 const tau = 2 * Math.PI
 const size = limits.tableSamples
+const fullBand = (rate) => Math.max(1, Math.round(rate / 50000))
 
 const sub = ([x, y], [u, v]) => [x - u, y - v]
 const mul = ([x, y], [u, v]) => [x * u - y * v, x * v + y * u]
@@ -71,13 +72,13 @@ function track(input, rate, window, bin) {
     )
       break
   }
-  const mode = (path) => measure(path, rate, window, bin)
+  const mode = (path, paired = false) => measure(path, rate, window, bin, paired)
   const single = mode(series)
   if (series.length >= 8 && (!single || single.coherence < 0.9996)) {
-    const pair = split(series).map(mode)
+    const pair = split(series).map((path) => mode(path, true))
     if (
       pair.length === 2 &&
-      pair.every((m) => m && m.coherence > Math.max(0.992, single?.coherence ?? 0)) &&
+      pair.every((m) => m && m.coherence > (single?.coherence ?? 0)) &&
       Math.abs(pair[0].hz - pair[1].hz) * series.length * step > 0.7 * rate
     )
       return pair
@@ -88,7 +89,7 @@ function track(input, rate, window, bin) {
 // A freely ringing mode rotates by the same angle and loses the same fraction
 // of its amplitude on each hop. Measure those on the original audio so aliases
 // from the coarse search are rejected.
-function measure(series, rate, window, bin) {
+function measure(series, rate, window, bin, paired) {
   const width = window.length,
     step = width / 4
   const peak = energy(series[0])
@@ -110,12 +111,15 @@ function measure(series, rate, window, bin) {
     count++
   }
   const coherence = (dot * dot + cross * cross) / (a * b)
-  if (count < 4 || !(a > b && coherence > 0.986)) return
+  if (count < 4 || !(a > b && coherence > 0.998)) return
   const slip = Math.atan2(cross, dot) / tau - bin / 4
   const offset = (slip - Math.round(slip)) * 4
-  if (Math.abs(offset) > 0.68) return
+  if (Math.abs(offset) > (paired ? 1.35 : 0.68)) return
   const hz = ((bin + offset) * rate) / width
   const loss = 0.5 * Math.log(a / b)
+  // A noisy attack can resemble a very slow decay. Require the measured
+  // loss to stand out from the variation between consecutive hops.
+  if (loss * loss * (count - 1) < 1 - coherence) return
   const decay = (1000 * Math.log(1000) * step) / (rate * loss)
   if (decay < 60 || decay > defs.body.decay.max * limits.modeLengthen) return
   // Undo the window's attenuation of a fading, off-bin sinusoid.
@@ -131,21 +135,33 @@ function measure(series, rate, window, bin) {
   return { hz, level, decay, coherence }
 }
 
-function search(samples, rate, stride) {
-  const width = stride * size
-  if (samples.length < 2 * width) return []
+function search(samples, rate, width) {
+  // Locate peaks using as much of the cut as fits, then track their phase
+  // in shorter windows. A bin is only a fraction of a cycle in each one.
+  const available = Math.min(fullBand(rate), Math.floor(samples.length / size))
+  const stride = Math.max(Math.ceil(width / size), available)
+  const span = stride * size
+  const cycles = width / span
   const window = hann(width)
-  const power = powerSpectrum(samples, window, stride, size)
+  const power = powerSpectrum(
+    samples,
+    span === width ? window : hann(Math.min(span, samples.length)),
+    stride,
+    size
+  )
   const peak = Math.max(...power)
   if (peak < power.reduce((a, b) => a + b, 0) * 0.016) return []
   const floor = peak * 0.0001
+  const log = (i) => Math.log(Math.max(floor, power[i]))
   const peaks = []
-  for (let i = 2; i < power.length - 1; i++)
+  for (let i = Math.ceil(2 / cycles); i < power.length - 1; i++)
     if (power[i] > floor && power[i] > power[i - 1] && power[i] >= power[i + 1]) peaks.push(i)
   return peaks
     .sort((a, b) => power[b] - power[a])
     .slice(0, 3 * limits.modes)
-    .map((i) => track(samples, rate, window, i))
+    .map((i) =>
+      track(samples, rate, window, (i + peakOffset(log(i - 1), log(i), log(i + 1))) * cycles)
+    )
     .filter((group) => group.length)
 }
 
@@ -153,12 +169,27 @@ function ringing({ samples, rate }) {
   let peak = 0
   for (let i = 0; i < samples.length; i++) peak = Math.max(peak, Math.abs(samples[i]))
   const start = samples.findIndex((x) => Math.abs(x) >= peak * 0.15)
-  const audio = samples.subarray(start + Math.round(rate * 0.003))
+  // Trailing silence shouldn't turn a short strike back into a long take.
+  const end = samples.findLastIndex((x) => Math.abs(x) >= peak * 0.003)
+  const audio = samples.subarray(start + Math.round(rate * 0.003), end + 1)
   const found = []
-  // The long window separates neighbours. The short one catches fast
-  // decays. Keep the more consistent estimate where both heard a peak.
-  const strides = new Set([19000, 50000].map((hz) => Math.max(1, Math.round(rate / hz))))
-  const groups = [...strides].flatMap((stride) => search(audio, rate, stride))
+  // A single mode needs four quarter-window hops, a pair needs more.
+  // Let the attack settle before the last pass, then refer all levels
+  // back to the same instant so the late pass doesn't favour long tails.
+  const groups = []
+  const fit = (n) => 4 * Math.floor(audio.length / (4 * n))
+  const width = Math.min(fit(2), size * Math.max(1, Math.round(rate / 19000)))
+  const short = Math.min(fit(4), size * fullBand(rate))
+  function scan(width, skip = 0) {
+    if (width < rate * 0.006) return
+    for (const group of search(audio.subarray(skip), rate, width)) {
+      for (const m of group) m.level *= 1000 ** ((skip * 1000) / (rate * m.decay))
+      groups.push(group)
+    }
+  }
+  scan(width)
+  if (fit(3) < width) scan(fit(3))
+  scan(short, Math.min(audio.length - 2 * short, Math.round(rate * 0.022)))
   const score = (group) => Math.min(...group.map((m) => m.coherence))
   for (const group of groups.sort((a, b) => score(b) - score(a))) {
     if (!group.some((m) => found.some((r) => Math.abs(m.hz - r.hz) < 4))) found.push(...group)
