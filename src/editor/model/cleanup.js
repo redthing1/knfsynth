@@ -43,6 +43,7 @@ export function clean(p, previousEngine) {
   const src = new Set(signals(p, true).map((m) => m.id))
   for (const m of known.values()) {
     if (m.listen && !mixInputs.includes(known.get(m.listen)?.kind)) delete m.listen
+    if (m.triggerFrom && !known.has(m.triggerFrom)) delete m.triggerFrom
   }
   for (const b of p.parts) {
     if (b.rule && known.get(b.rule)?.kind !== 'repeat') delete b.rule

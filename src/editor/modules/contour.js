@@ -1,4 +1,4 @@
-import { scansContour, triggersContour } from '../../knf/patch/catalog.js'
+import { scansContour, triggersContour, readsHits } from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
 import { div, row, mark, span } from '../fabric/elements.js'
 import { onContext, openCommands } from '../fabric/menu.js'
@@ -17,6 +17,7 @@ import { positionText, loopText, setLoop, togglePoint, contourActions } from './
 import { read } from '../workspace/readout.js'
 import { envelope } from './envelope.js'
 import { triggerFields } from './trigger.js'
+import { hitInput, launchControl } from './hit_input.js'
 
 const y = (level) => 0.91 - 0.82 * level
 const { heldWidth, sections, width, x } = contour
@@ -223,19 +224,12 @@ function controls(m) {
   const label = span('pair-name', 'Position')
   const input = row('contour-input', button, label, position)
   const edge = triggerFields(m)
-  const fields = row(
-    'contour-fields',
-    choice(m, 'mode', { arrows: false }),
-    travel,
-    lift,
-    input,
-    edge
-  )
+  const fields = row('contour-fields', launchControl(m), travel, lift, input, edge, hitInput(m))
   return live(fields, () => {
     const scan = scansContour(m)
     const trigger = triggersContour(m)
     travel.hidden = scan
-    lift.hidden = scan || trigger
+    lift.hidden = scan || trigger || readsHits(m)
     input.hidden = !scan && !trigger
     edge.hidden = !trigger
     label.hidden = !scan

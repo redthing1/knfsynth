@@ -26,7 +26,7 @@ import {
 import {
   address,
   chainNodes,
-  grainPlayers,
+  hitReaders,
   incoming,
   insertNodes,
   modulationNodes,
@@ -62,7 +62,7 @@ function copySource(p, part, node, scope = 'both') {
   const driver =
     outputs.some((w) => w.to) ||
     chain.modTargets(p, part, node).length > 0 ||
-    (isImpactSource(node) && grainPlayers(part, node).length > 0)
+    (isImpactSource(node) && hitReaders(p, part, node).length > 0)
   const selection = { sources: [...sources, ...refs], root, wires, driver }
   const data = capture(p, selection, part.pad, scope)
   if (refs.length) quietDirect(data, data.sources.slice(sources.length))

@@ -44,7 +44,9 @@ function collect(p, roots) {
 // a clipboard may outlive its patch. only local duplicates can keep
 // listening to a part or effect outside the selection.
 function localInputs(p) {
-  return new Map([...p.parts, ...emitters(p, true)].map((m) => [m.id, m.id]))
+  const ids = new Map([...p.parts, ...emitters(p, true)].map((m) => [m.id, m.id]))
+  for (const m of p.mods) if (m.triggerFrom) ids.set(m.triggerFrom, m.triggerFrom)
+  return ids
 }
 
 // paste always receives a private copy. remap an entire set once, including
@@ -60,9 +62,10 @@ function install(p, mods, ids, share = false) {
     if (m.kind === 'repeat') m.channel = 0
     // Borrowed dependencies don't take over host controls.
     if (m.kind === 'macro') m.host = false
-    if (m.listen) {
-      if (ids.has(m.listen)) m.listen = ids.get(m.listen)
-      else delete m.listen
+    for (const key of ['listen', 'triggerFrom']) {
+      if (!m[key]) continue
+      if (ids.has(m[key])) m[key] = ids.get(m[key])
+      else delete m[key]
     }
     m.name = unique(p.mods, m.name)
     p.mods.push(m)
@@ -86,7 +89,10 @@ function copyMovement(p, from, via = '') {
   const data = copy(collect(p, [from, via]))
   const used = new Set([from, via, ...data.links.flatMap((l) => [l.from, l.via])])
   const outputs = emitters(p).filter((m) => used.has(m.id))
-  if (outputs.length) data.outputs = outputs
+  for (const m of data.mods) {
+    if (m.triggerFrom) outputs.push(lookup(p, m.triggerFrom))
+  }
+  if (outputs.length) data.outputs = [...new Set(outputs)]
   const find = (id) => data.mods.find((m) => m.id === id) || motionSource(lookup(p, id)) || null
   return { ...data, source: find(from), via: via ? find(via) : null }
 }

@@ -2,7 +2,7 @@ import { plotAxis } from '../../fabric/adjustment.js'
 import { available } from '../../model/assignment.js'
 import { editor, val } from '../../workspace/context.js'
 import { contact } from '../../model/contact.js'
-import { grainOutput } from '../grain_input.js'
+import { hitOutput } from '../hit_input.js'
 import { rakeStrip } from './rake.js'
 import { div, row, short, gap } from '../../fabric/elements.js'
 import { ms } from '../../fabric/parameter.js'
@@ -176,7 +176,7 @@ export function contactBody(m, big) {
     'contact-link',
     button,
     rake && choice(m, 'direction', { arrows: false }),
-    grainOutput(m),
+    hitOutput(m),
     big && gap(),
     big && available(editor.session, m, 'seed') && pair(m, 'seed')
   )

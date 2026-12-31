@@ -21,7 +21,7 @@ import { phaser } from './phaser.js'
 import { transpose } from './transpose.js'
 import { bow } from './bow.js'
 import { dust } from './dust.js'
-import { grainOutput } from './grain_input.js'
+import { hitOutput } from './hit_input.js'
 import { snare } from './snare.js'
 import { stringBody } from './string.js'
 import { resonator } from './resonator/modes.js'
@@ -184,7 +184,7 @@ function chart(m) {
     osc: waveform,
     table: waveform,
     noise: waveform,
-    dust: (source) => dust(source, grainOutput(source)),
+    dust: (source) => dust(source, hitOutput(source)),
     pulse: waveform,
     wrap: waveform,
     fmo: waveform,

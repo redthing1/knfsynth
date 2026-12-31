@@ -2,7 +2,13 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { build } = require('../../src/editor/model/create.js')
-const { addPart, addMod, replace, route } = require('../../src/editor/model/compose.js')
+const { addPart, addMod, remove, replace, route } = require('../../src/editor/model/compose.js')
+const { hitChoice } = require('../../src/editor/model/choices.js')
+const { available } = require('../../src/editor/model/assignment.js')
+const { exchangePlan } = require('../../src/editor/model/exchange.js')
+const { copyMovement, pasteMovement, separate } = require('../../src/editor/model/movements.js')
+const { copyParts, paste } = require('../../src/editor/model/transfer.js')
+const { Session } = require('../../src/editor/model/session.js')
 const { contact } = require('../../src/editor/model/contact.js')
 const { hitClocks } = require('../../src/knf/patch/catalog.js')
 const { validate } = require('../../src/editor/model/material.js')
@@ -125,4 +131,56 @@ test('A hit clock requires a real impact source and can wait disconnected', () =
   assert.equal(play(p)(384).info().x[snap.id], 0)
   tone.triggerFrom = hand.id
   assert.throws(() => validate(p))
+})
+
+test('Choosing either end of a hit connection previews one reversible edit', () => {
+  const s = new Session(instrument([0, 100]).p)
+  const { p } = s
+  const [snap, held] = p.mods
+  const [hand] = p.parts[1].sources
+  const make = hitChoice(s, hand, 'contour')
+  const preview = make.hear()
+  assert.equal(preview.parts.length, 2)
+  const added = make.commit()
+  assert.deepEqual(s.p, preview.patch)
+  assert.equal(added.triggerFrom, hand.id)
+  assert.equal(added.mode, hitClocks.contour.value)
+  assert.equal(added.line.held.at(-1).level, 0)
+  assert.ok(available(s, added, 'every'))
+  for (const key of ['seek', 'threshold', 'gap', 'direction', 'r'])
+    assert.ok(!available(s, added, key))
+  assert.ok(available(s, held, 'first') && !available(s, held, 'trigger'))
+  assert.deepEqual(
+    exchangePlan(p, p.parts[1], hand, 'osc').hits.map((l) => l.to),
+    [snap, held, added]
+  )
+  hitChoice(s, null, held).commit()
+  const dust = hitChoice(s, 'dust', held, p.parts[0])
+  const listen = dust.hear().patch
+  dust.commit()
+  assert.deepEqual(s.p, listen)
+  const next = s.byId.get(held.triggerFrom)
+  assert.equal(next.kind, 'dust')
+  assert.equal(next.level, 0)
+  assert.ok(p.parts[0].sources.includes(next))
+  s.undo()
+  assert.equal(s.byId.get(held.id).triggerFrom, undefined)
+  assert.ok(!s.byId.has(next.id))
+  s.undo()
+  assert.equal(s.byId.get(held.id).triggerFrom, hand.id)
+})
+
+test('Copied clocks follow their own hand and never borrow an unrelated source by id', () => {
+  const { p, snap, hand } = instrument([4])
+  const data = copyMovement(p, snap.id)
+  assert.equal(separate(p, snap).triggerFrom, hand.id)
+  assert.equal(pasteMovement(p, data).source.triggerFrom, hand.id)
+  const foreign = instrument([8]).p
+  assert.equal(pasteMovement(foreign, data).source.triggerFrom, undefined)
+  paste(foreign, copyParts(p, p.parts))
+  assert.equal(foreign.mods.at(-1).triggerFrom, foreign.parts.at(-1).sources[0].id)
+  validate(foreign)
+  remove(p, p.parts[1])
+  assert.ok(p.mods.every((m) => !m.triggerFrom))
+  validate(p)
 })

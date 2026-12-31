@@ -16,7 +16,7 @@ import { clean } from './cleanup.js'
 import { chain } from './chain.js'
 import { create } from './create.js'
 import { setDriver, setTap } from './mod_path.js'
-import { grainPlayers, incoming, insertNodes, partOf, unique } from './patch.js'
+import { hitReaders, incoming, insertNodes, partOf, unique } from './patch.js'
 
 // only active ends count. a wire stays in the patch while either source
 // is incompatible, so changing a model can both close and open wires.
@@ -36,7 +36,7 @@ function wireChanges(part, m, next) {
 
 // collect compatible settings even when the player picks a different
 // oscillator on the way back. only follow links that are audible again.
-function returning(part, m, next, wires) {
+function returning(p, part, m, next, wires) {
   const routes = [],
     followers = []
   let driver
@@ -62,17 +62,17 @@ function returning(part, m, next, wires) {
     driver,
     wires,
     band: separated(next),
-    hits: triggers(part, next, m)
+    hits: triggers(p, part, next, m)
   }
 }
 
-function triggers(part, source, other) {
+function triggers(p, part, source, other) {
   if (source.kind === 'take' && other.kind !== 'take') {
     const from = hitSource(part, source)
     if (from) return [{ from, to: source }]
   }
   if (isImpactSource(source) && !isImpactSource(other)) {
-    return grainPlayers(part, source).map((to) => ({ from: source, to }))
+    return hitReaders(p, part, source).map((to) => ({ from: source, to }))
   }
   return []
 }
@@ -86,8 +86,8 @@ export function exchangePlan(p, part, m, kind) {
   const band = kind !== m.kind && separated(m)
   const driver = m.driver && !carriesKey('fm') ? part?.sources.find((o) => o.id === m.driver) : null
   const wires = wireChanges(part, m, next)
-  const hits = triggers(part, m, next)
-  const restored = returning(part, m, next, wires.returning)
+  const hits = triggers(p, part, m, next)
+  const restored = returning(p, part, m, next, wires.returning)
   const released = releasedLanes(p, m, carriesKey, parked)
   return {
     carriesKey,

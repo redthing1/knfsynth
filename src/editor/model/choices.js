@@ -1,6 +1,7 @@
 import {
   audioLinks,
   hitLaunch,
+  hitClocks,
   isImpactSource,
   impactSources,
   limits,
@@ -30,7 +31,6 @@ import { replace, exchangePlan } from './exchange.js'
 import {
   address,
   copy,
-  grainPlayers,
   incoming,
   lookup,
   partEnabled,
@@ -450,31 +450,45 @@ export function hitPairs(s, take) {
   return pairs
 }
 
-// The link is shared. An existing Sample can use a different reader on the
-// other stroke. Either endpoint can be created while auditioning a connection.
-export function grainChoice(s, source, take) {
-  const part = s.owners.get(take?.id ?? source?.id)
-  const create = typeof source === 'string'
-  if (
-    !part ||
-    (take && !grainPlayers(part).includes(take)) ||
-    (create && !impactSources.includes(source)) ||
-    (source && !create && (!isImpactSource(source) || !part.sources.includes(source)))
-  )
+// A grain starts in its own part. A movement can reach any part on the
+// same key, so audition the whole key when changing its clock.
+export function hitChoice(s, source, target = 'take', home = s.recentPart) {
+  const createInput = typeof source === 'string'
+  const createTarget = typeof target === 'string'
+  const kind = createTarget ? target : target.kind
+  const clock = hitClocks[kind]
+  const sender = createInput ? home : s.owners.get(source?.id)
+  const part = clock || createTarget ? sender : s.owners.get(target.id)
+  if (source && !(createInput ? impactSources.includes(source) : isImpactSource(source)))
+    throw Error('Choose a hit source in the same part')
+  if (!clock && (kind !== 'take' || !part || (!createInput && source && sender !== part)))
     throw Error('Choose a hit source and a Sample in the same part')
-  return choice(s, part, source ? 'Connect hits' : 'Disconnect hits', (p, owner) => {
-    const find = (node) => owner.sources.find((m) => m.id === node.id)
-    const reader = take
-      ? find(take)
-      : addSource(p, owner, 'take', { clock: grainRead, gate: hitLaunch })
+  return choice(s, clock ? null : part, source ? 'Connect hits' : 'Disconnect hits', (p) => {
+    function newTarget() {
+      if (!clock)
+        return addSource(p, lookup(p, part.id), 'take', { clock: grainRead, gate: hitLaunch })
+      const m = addMod(p, kind)
+      if (kind === 'contour') {
+        m.time = 180
+        m.line.loop = 0
+        m.line.held = [
+          { at: 0, level: 1 },
+          { at: 1, level: 0, bend: 32 }
+        ]
+      }
+      return m
+    }
+    const reader = createTarget ? newTarget() : lookup(p, target.id)
     if (!source) {
       delete reader.triggerFrom
       return reader
     }
-    const input = create ? addSource(p, owner, source, { level: 0 }) : find(source)
+    const input = createInput ? addSource(p, lookup(p, part.id), source, { level: 0 }) : source
     reader.triggerFrom = input.id
-    if (take) {
-      const scope = s.scopeFor(take)
+    if (clock) reader[clock.key] = clock.value
+    else if (!createTarget) {
+      // The connection is shared. A stroke can still choose a different reader.
+      const scope = s.scopeFor(target)
       if (read(p, reader, 'clock', scope) !== grainRead) write(p, reader, 'clock', grainRead, scope)
       if (read(p, reader, 'gate', scope) !== hitLaunch) write(p, reader, 'gate', hitLaunch, scope)
     }

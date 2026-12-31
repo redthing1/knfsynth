@@ -9,7 +9,7 @@ const { available } = require('../../src/editor/model/assignment.js')
 const { publish } = require('../../src/editor/model/automation.js')
 const { branch } = require('../../src/editor/model/branch.js')
 const { changes } = require('../../src/editor/model/changes.js')
-const { hitPairs, exchangeChoice, grainChoice } = require('../../src/editor/model/choices.js')
+const { hitPairs, exchangeChoice, hitChoice } = require('../../src/editor/model/choices.js')
 const {
   addPad,
   addPart,
@@ -280,7 +280,7 @@ test('A stroke chooses its own launch mode while sharing the Contact link', () =
   const s = new Session(p)
   s.select(pad.id, 'B')
   const take = s.group[0].sources[0]
-  const choose = grainChoice(s, 'contact', take)
+  const choose = hitChoice(s, 'contact', take)
   const trial = choose.hear().patch
   assert.deepEqual(s.p, p)
   choose.commit()
@@ -304,9 +304,9 @@ test('A stroke chooses its own launch mode while sharing the Contact link', () =
     { id: take.id, key: 'gate', value: 2, scope: pad.id + 'B' }
   ])
   assert.equal(take.triggerFrom, input.id)
-  grainChoice(s, input, take).commit()
+  hitChoice(s, input, take).commit()
   assert.deepEqual(s.p, connected)
-  grainChoice(s, null, take).commit()
+  hitChoice(s, null, take).commit()
   assert.equal(changes(connected, s.p), null)
   assert.equal(take.triggerFrom, undefined)
   assert.equal(s.val(take, 'gate'), hitLaunch)
@@ -511,7 +511,7 @@ test('Connecting from Dust or Sample previews the same edit as commit', () => {
   addPart(p, 'dust', 'Wind', '', { level: 0, rate: 24 })
   const s = new Session(p)
   const [dust] = s.group[0].sources
-  const connect = grainChoice(s, dust)
+  const connect = hitChoice(s, dust)
   const trial = connect.hear().patch
   assert.equal(s.group[0].sources.length, 1)
   const take = connect.commit()
@@ -527,7 +527,7 @@ test('Connecting from Dust or Sample previews the same edit as commit', () => {
   s.swapModule(dust, 'dust')
   assert.deepEqual(sound(), playing)
 
-  const next = grainChoice(s, 'dust', take)
+  const next = hitChoice(s, 'dust', take)
   const preview = next.hear().patch
   next.commit()
   assert.deepEqual(s.p, preview)
@@ -548,9 +548,9 @@ test('A parked Contact goes quiet, reconnects on restore and clears on removal',
   other.on = 0
   const s = new Session(p)
   const take = s.group[0].sources[0]
-  assert.throws(() => grainChoice(s, s.group[1].sources[0], take), /same part/)
-  assert.throws(() => grainChoice(s, take, take), /same part/)
-  grainChoice(s, 'contact', take).commit()
+  assert.throws(() => hitChoice(s, s.group[1].sources[0], take), /same part/)
+  assert.throws(() => hitChoice(s, take, take), /same part/)
+  hitChoice(s, 'contact', take).commit()
   const input = s.byId.get(take.triggerFrom)
   const hit = () => renderNote(s.p, { keys: [48], frames: 4800 })
   const sound = hit()

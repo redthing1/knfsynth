@@ -1,5 +1,5 @@
 import { matchLevel } from './level_match.js'
-import { hitAction } from '../modules/grain_input.js'
+import { hitAction } from '../modules/hit_input.js'
 import { portName } from './ports.js'
 import { bandName, separated } from '../model/outlets.js'
 import {

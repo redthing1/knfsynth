@@ -244,6 +244,39 @@
   gap: 6px;
   --knf-number-width: 48px;
 }
+.knf .hit-clock {
+  container-type: inline-size;
+  gap: 4px;
+}
+.knf .hit-clock .trigger-source {
+  flex: 1;
+  min-width: 0;
+  gap: 3px;
+  padding-inline: 5px;
+  justify-content: space-between;
+}
+.hit-clock .trigger-source.fired {
+  color: var(--ink);
+}
+.hit-clock .source-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.knf .hit-clock .grain-rule {
+  gap: clamp(4px, 2cqw, 8px);
+}
+.knf .hit-clock .kf-select {
+  --knf-select-width: clamp(42px, 17cqw, 60px);
+}
+.knf .hit-clock .kf-number {
+  --knf-number-width: clamp(26px, 10cqw, 38px);
+}
+@container (width < 248px) {
+  .knf .hit-clock .flat {
+    display: none;
+  }
+}
 .knf .trigger-threshold {
   gap: 7px;
   flex: 1;

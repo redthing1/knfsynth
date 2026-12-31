@@ -1,9 +1,10 @@
 import { bandName, outletName, separated } from '../model/outlets.js'
-import { field, grainPlayers, incoming, motionSource } from '../model/patch.js'
+import { field, grainPlayers, hitReaders, incoming, motionSource } from '../model/patch.js'
 import { harmonicRange } from '../model/harmonics.js'
 import { frameAt } from '../model/wavetable.js'
 import {
   hitLaunch,
+  readsHits,
   fields,
   grainRead,
   hasPeakBand,
@@ -196,6 +197,10 @@ export function contactOwner(m) {
 
 export function grainTargets(m) {
   return grainPlayers(part(m.id), m).filter(playsHits)
+}
+
+export function hitTargets(m) {
+  return hitReaders(editor.session.p, part(m.id), m).filter((n) => playsHits(n) || readsHits(n))
 }
 
 export function contactSelection(m) {

@@ -4,7 +4,7 @@ import { gap, row, span } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
 import { hasLevel } from '../model/assignment.js'
 import { separated, restName } from '../model/outlets.js'
-import { grainTargets, editor, part, tableGroupName, val } from '../workspace/context.js'
+import { hitTargets, editor, part, tableGroupName, val } from '../workspace/context.js'
 import { choice } from '../workspace/controls.js'
 import { linkMode } from '../workspace/driver.js'
 import { addTarget } from '../workspace/wire_picker.js'
@@ -13,7 +13,7 @@ import { insertButton, bandEffect } from '../workspace/insert_actions.js'
 import { tap } from '../workspace/listening.js'
 import { live } from '../workspace/live.js'
 import { portName } from '../workspace/ports.js'
-import { launchControl } from './grain_input.js'
+import { launchControl } from './hit_input.js'
 import { beatMenu } from './beats.js'
 import { scanDials } from './field.js'
 import { filterTargets } from './filter/input.js'
@@ -66,7 +66,7 @@ export function sourceStrip(m, pages) {
     const prefix = span('outlet-name', restName(m) + ' → ')
     target.querySelector('.destination').prepend(prefix)
   }
-  const direct = driven || outputsOf(b, m).length || (isImpactSource(m) && grainTargets(m).length)
+  const direct = driven || outputsOf(b, m).length || (isImpactSource(m) && hitTargets(m).length)
   if (direct) {
     const name = target.title
     live(target, (button) => {

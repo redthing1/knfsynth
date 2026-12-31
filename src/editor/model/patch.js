@@ -170,6 +170,10 @@ export function grainPlayers(part, source) {
   return part.sources.filter((m) => m.kind === 'take' && (!source || m.triggerFrom === source.id))
 }
 
+export function hitReaders(p, part, source) {
+  return [...grainPlayers(part, source), ...p.mods.filter((m) => m.triggerFrom === source.id)]
+}
+
 export function wireName(from, to) {
   return from.name + ' → ' + (to?.name || 'Unpatched')
 }

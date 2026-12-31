@@ -4,6 +4,7 @@ import { div, mark, row, span } from '../fabric/elements.js'
 import { resetGesture } from '../fabric/input.js'
 import { canvas, plotPoint, fill } from '../fabric/plot.js'
 import { clamp } from '../model/patch.js'
+import { hitInput } from '../modules/hit_input.js'
 import { triggerFields } from '../modules/trigger.js'
 import { inputButton } from '../workspace/assignments.js'
 import { signal, tempo, val } from '../workspace/context.js'
@@ -109,7 +110,7 @@ function capture(m, display) {
   const trigger = input(m, 'trigger')
   const group = div('mini-fields capture', period, trigger)
   const edge = triggerFields(m)
-  return live(row('mod-mid', display, group, edge), () => {
+  return live(row('mod-mid', display, group, edge, hitInput(m)), () => {
     const clock = val(m, 'clock')
     group.hidden = clock !== 0 && clock !== 1
     period.hidden = clock !== 0

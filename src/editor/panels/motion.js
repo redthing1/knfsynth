@@ -9,6 +9,7 @@ import { menu } from '../fabric/controls.js'
 import { div, span, row, head, panel, gap, icon, short } from '../fabric/elements.js'
 import { midi } from '../fabric/parameter.js'
 import { paths, read, signals, title } from '../model/patch.js'
+import { launchControl } from '../modules/hit_input.js'
 import { contourEditor } from '../modules/contour.js'
 import { envelope } from '../modules/envelope.js'
 import { chart } from '../modules/graph.js'
@@ -49,7 +50,7 @@ function modHead(m, units) {
     gap(),
     envelopes.includes(m.kind) ? envelope.start(m) : null,
     m.kind === 'follower' ? choice(m, 'type', { arrows: false }) : null,
-    m.kind === 'hold' ? choice(m, 'clock', { arrows: false }) : null,
+    m.kind === 'hold' ? launchControl(m) : null,
     units,
     n,
     power(m),

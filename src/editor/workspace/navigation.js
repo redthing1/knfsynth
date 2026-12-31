@@ -2,6 +2,7 @@ import {
   defs,
   isImpactSource,
   labels,
+  readsHits,
   modulators,
   shapes,
   syncControls
@@ -67,7 +68,15 @@ export function inputPair(receiver) {
   if (!source || !target) return
   if (plug.triggerFrom) {
     if (!isImpactSource(source)) return
-    const timing = source.kind === 'contact' ? 'stretch' : 'rate'
+    const timing = source.kind === 'contact' ? (source.clock ? 'seek' : 'stretch') : 'rate'
+    if (modulators.includes(target.kind) && !readsHits(target)) return
+    if (readsHits(target))
+      return {
+        title: source.name + ' → ' + target.name,
+        paths: [address(source, timing), address(target, 'first')],
+        source,
+        target
+      }
     const active = playsHits(target)
     const readers = active ? grainTargets(source) : [target]
     return {

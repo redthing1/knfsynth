@@ -10,7 +10,7 @@ import {
   wireBetween
 } from '../model/oscillators.js'
 import { filterDestinations } from '../modules/filter/input.js'
-import { grainDestinations } from '../modules/grain_input.js'
+import { hitDestinations } from '../modules/hit_input.js'
 import { audibleItem } from './audition.js'
 import { editor, get, part, playsHits, val } from './context.js'
 import { scoped } from './commands.js'
@@ -100,7 +100,7 @@ export function wirePicker(anchor, pivot, input, move) {
     return { ...mode, depth, items: endpoints(mode.index, depth) }
   })
   if (!input && !move && isImpactSource(pivot))
-    tabs.push({ name: 'Hits', items: grainDestinations(pivot) })
+    tabs.push({ name: 'Hits', items: hitDestinations(pivot) })
   const choices = tabs.filter((tab) => tab.items.length)
   if (!choices.length) return say('No available connections')
   function show(i) {
