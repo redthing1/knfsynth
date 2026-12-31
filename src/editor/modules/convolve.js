@@ -124,7 +124,7 @@ function spectrum(m) {
   plot.trace('gate-line')('M0 40H360')
   const shade = plot.trace('shade')
   const line = plot.trace()
-  const inspect = probe(plot)
+  const inspect = probe(plot, m)
   const draw = plotChanges(m, fields.convolve, (model, rate, recording) => {
     const grid = frequencyGrid(axis, [], rate, 244)
     const { curve } = math.filterStage({ ...model, recording }, grid.hz, 60, rate)
@@ -146,7 +146,8 @@ function spectrum(m) {
 export function convolve(m) {
   const wave = cut(m)
   const tone = spectrum(m)
-  tone.hidden = true
+  tone.hidden = editor.view.spectrum !== m.id
+  wave.hidden = !tone.hidden
   const swap = icon('Frequency response', 'eq', () => {
     wave.hidden = !wave.hidden
     tone.hidden = !wave.hidden
@@ -154,6 +155,7 @@ export function convolve(m) {
     const active = wave.hidden ? tone : wave
     active.reactive()
   })
+  pressed(swap, wave.hidden)
   for (const graph of [wave, tone]) dropRecording(graph, m)
   const reverse = toggle(m, 'reverse', { icon: 'flip', style: 'icon' })
   return [wave, tone, row('take-picker', recordingMenu(m), reverse, swap, pair(m, 'trim'))]

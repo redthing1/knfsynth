@@ -63,6 +63,19 @@ export function liveSize(node, paint, bounds = node) {
 const visible = new Set(),
   watching = new Set()
 let observer
+
+export function focusMeters() {
+  const id = editor.view?.spectrum
+  if (id && !document.hidden) {
+    for (const node of visible) {
+      if (node.isConnected && node.dataset.spectrum === id) {
+        return editor.audio.focus(editor.session.pad, id)
+      }
+    }
+  }
+  if (editor.session) editor.audio.focus(editor.session.pad)
+}
+
 function visibilityChanged(records) {
   for (const { target: n, isIntersecting } of records) {
     if (!n.isConnected) continue
@@ -72,6 +85,7 @@ function visibilityChanged(records) {
       if (n.tick && editor.audio?.info && !editor.audio.info.preview) n.tick(editor.audio.info)
     } else visible.delete(n)
   }
+  if (editor.view?.spectrum) focusMeters()
 }
 function watch(n) {
   if (!watching.has(n)) {
@@ -183,6 +197,7 @@ function refresh() {
         visible.delete(n)
       }
     paintControls()
+    focusMeters()
   })
 }
 

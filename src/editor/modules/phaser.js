@@ -24,7 +24,7 @@ export function phaser(m) {
   const line = plot.trace()
   const late = plot.trace('phase-delay')
   const marker = plot.trace('base-line')
-  const inspect = probe(plot, null, height)
+  const inspect = probe(plot, m, null, height)
   const paint = plotChanges(m, fields.phaser, (model, rate) => {
     const grid = frequencyGrid(centre, phaserPoints(model, rate), rate, 240)
     const { curve, delay } = math.phaserCurve(model, grid.hz, rate)

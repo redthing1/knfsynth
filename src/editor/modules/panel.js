@@ -66,6 +66,7 @@ import { lift } from './lift.js'
 import { imprint } from './imprint.js'
 import { mountEQ } from './eq.js'
 import { filterBody } from './filter/editor.js'
+import { spectrumButton } from './filter/spectrum.js'
 import { responseButton } from './filter/path.js'
 import { sourceStrip } from './source_strip.js'
 import { beatMenu } from './beats.js'
@@ -201,6 +202,7 @@ function cap(m, big, pages, homePath, compareType) {
   if (m.kind === 'parallel') n.append(divider(m))
   if (['drive', 'compressor', 'chorus', 'transpose'].includes(m.kind))
     n.append(choice(m, 'type', { arrows: false, inspect: inspectSettings(m, 'type', compareType) }))
+  if (isFilter(m)) n.append(spectrumButton(m))
   if (!chain.isMixer(m)) n.append(tap(m))
   if (!editor.view.together && (editor.layout === 'Rack' || editor.layout === 'Ranges')) {
     const more = short(

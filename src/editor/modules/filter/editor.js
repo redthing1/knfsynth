@@ -147,7 +147,7 @@ export function filterBody(m, big) {
   const vowel = m.kind === 'filter' && vowelHandles(g, m, cut)
   const dip = 'poles' in m && dipHandle(g, m, cut, point)
   const secondary = lift || vowel || dip
-  const inspect = probe(g, secondary)
+  const inspect = probe(g, m, secondary)
   const compare = comparison(g, m, cut)
   const resonance = param(m, 'q')
   const targets = incoming(editor.session.p, m.id)

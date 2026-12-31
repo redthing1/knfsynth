@@ -3,6 +3,8 @@ import { span } from '../../fabric/elements.js'
 import { fill } from '../../fabric/plot.js'
 import { notes } from '../../model/notes.js'
 import { editor } from '../../workspace/context.js'
+import { live } from '../../workspace/live.js'
+import { spectrumOverlay } from './spectrum.js'
 import { math } from '../../../host/wasm/module.js'
 
 // use the same log scale for a single filter and for the result of a chain.
@@ -155,11 +157,13 @@ export function filterDrag({ m, cut, q, axis = cut }, start) {
   }
 }
 
-export function probe(plot, handle, height = responseHeight) {
+export function probe(plot, m, handle, height = responseHeight) {
   const mark = plot.trace('reading')
   const value = span('plot-reading')
   plot.append(value)
   let grid, levels, delays, x, over
+  const spectrum = m && spectrumOverlay(plot, m, paint)
+  if (m) live(value, paint)
   function paint() {
     if (over) {
       value.hidden = false
@@ -168,8 +172,11 @@ export function probe(plot, handle, height = responseHeight) {
       return mark('')
     }
     const hidden = x == null || !grid || x > grid.x.at(-1)
-    value.hidden = hidden
+    const measuring = spectrum?.(value, hidden ? null : x)
+    value.hidden = hidden && !measuring
+    value.classList.toggle('left', !hidden && x > 0.6)
     if (hidden) return mark('')
+    if (measuring) return mark('M' + (360 * x).toFixed(2) + ' 0V100')
     let i = 0
     while (i + 1 < grid.x.length && Math.abs(grid.x[i + 1] - x) <= Math.abs(grid.x[i] - x)) i++
     const gain = gainAt(levels, i)
@@ -179,7 +186,6 @@ export function probe(plot, handle, height = responseHeight) {
     const db = gain ? (20 * Math.log10(gain)).toFixed(1) : '−∞'
     value.textContent =
       freq(grid.hz[i]) + ' · ' + db + ' dB' + (delays ? ' · ' + ms(delays[i]) : '')
-    value.classList.toggle('left', x > 0.6)
   }
   plot.addEventListener('pointermove', (e) => {
     const rect = plot.getBoundingClientRect()

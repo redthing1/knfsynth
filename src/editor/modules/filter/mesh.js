@@ -71,7 +71,7 @@ export function mesh(m) {
   const base = (line) => ({ x: axis.fraction(baseHz(line)), y: 0.86 })
   const handles = plotHandles(plot, lines, base)
   const closest = (p) => handles.closest(root, p)
-  const inspect = probe(plot, {
+  const inspect = probe(plot, m, {
     hit(p) {
       const line = closest(p)
       const { x, y } = line.grip

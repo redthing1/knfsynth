@@ -44,7 +44,7 @@ import {
   cancelListen
 } from './listening.js'
 import { levels } from './level_match.js'
-import { refresh, animate, advanceCursors, controllersChanged } from './live.js'
+import { refresh, animate, advanceCursors, controllersChanged, focusMeters } from './live.js'
 import { say } from './messages.js'
 import { closeDrawing, open, highlight, returnFromVisit, setView } from './navigation.js'
 import { interruptTakes, dismissPreview as resetPreview } from './preview.js'
@@ -132,7 +132,6 @@ function draw(options) {
   }
   if (s.kit && v.aux === 'Keys') v.aux = 'Kit'
   if (!s.kit && v.aux === 'Kit') v.aux = 'Keys'
-  editor.audio.focus(s.pad)
   $('#instrument').dataset.instrument = s.p.device
   renderTop()
   sidebar()
@@ -202,7 +201,7 @@ function paintMeters(m, time) {
     if (!wheel.editing) wheel.set(m.x.wheel * 127, true)
     if (!pressure.editing) pressure.set(m.x.pressure * 127, true)
   }
-  const idle = !m.count && m.peak < 0.00001 && !Object.keys(m.steps).length
+  const idle = !m.spectrum && !m.count && m.peak < 0.00001 && !Object.keys(m.steps).length
   if (idle && editor.sleeping && m.hostBpm === hostBpm) return
   hostBpm = m.hostBpm
   editor.sleeping = idle
@@ -210,6 +209,7 @@ function paintMeters(m, time) {
 }
 
 function listen() {
+  document.addEventListener('visibilitychange', focusMeters)
   installFileDrop(window)
   resizeSurface(selected)
   contextMenus($('#instrument'))
@@ -249,7 +249,7 @@ function listen() {
       if (e.button !== 0 || e.ctrlKey) return
       if (
         e.target.closest(
-          '[data-solo],[data-tap],[data-keep],[data-insert],.add-insert,.capture-output'
+          '[data-solo],[data-tap],[data-keep],[data-insert],.add-insert,.capture-output,.spectrum-button'
         )
       )
         return
