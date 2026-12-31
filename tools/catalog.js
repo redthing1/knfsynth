@@ -65,6 +65,7 @@ import {
   followScan,
   audioLinks,
   filterEngines,
+  ladderKinds,
   ringingFilters,
   resonanceOnset,
   vowelType,
@@ -335,6 +336,7 @@ constexpr bool has_hit_clock(module_kind k) noexcept { return ${kindTest(Object.
 constexpr bool is_audio_driver(module_kind k) noexcept { return ${kindTest(audioDrivers)}; }
 constexpr bool has_band(module_kind k) noexcept { return ${kindTest(Object.keys(sourceBands))}; }
 constexpr bool has_peak_band(module_kind k) noexcept { return ${kindTest(synths.filter(hasPeakBand))}; }
+constexpr bool is_ladder(module_kind k) noexcept { return ${kindTest(ladderKinds)}; }
 constexpr bool is_ringing_filter(module_kind k) noexcept { return ${kindTest(ringingFilters)}; }
 constexpr bool is_filter(module_kind k) noexcept { return ${kindTest(filterEngines)}; }
 constexpr bool shared_only(module_kind k) noexcept { return ${kindTest(sharedEffects)}; }

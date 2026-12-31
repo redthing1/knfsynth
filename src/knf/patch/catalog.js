@@ -426,7 +426,7 @@ const ladderPorts = {
   bass: { ...range('Boost', 85), hint: 'Restore level lost to resonance' }
 }
 const ladderCells = { ...range('Cells', 75), hint: 'Drive per stage' }
-const ringingFilters = ['sweep', 'transistor', 'diode', 'edge', 'junction']
+const ringingFilters = ['sweep', 'transistor', 'cascade', 'diode', 'edge', 'junction']
 const resonanceOnset = 90
 const filterEngines = ['filter', 'ladder', ...ringingFilters, 'rise']
 const operations = {
@@ -1468,6 +1468,11 @@ const defs = {
     core: { ...range('Root', 100), hint: 'Lower the fundamental to isolate the overtones' },
     ...peakControls,
     ...stackControls
+  },
+  cascade: {
+    ...ladderPorts,
+    trim: filterTrim(),
+    cells: { ...range('Slew', 65), hint: 'Soften fast edges inside the cascade' }
   }
 }
 const labels = {
@@ -1490,6 +1495,7 @@ const labels = {
   ladder: 'Ladder',
   sweep: 'Sweep',
   transistor: 'Transistor',
+  cascade: 'Cascade',
   diode: 'Diode',
   edge: 'Edge',
   junction: 'Junction',
@@ -1969,6 +1975,7 @@ export {
   feedbackPaths,
   sharedEffects,
   filterEngines,
+  ladderKinds,
   ratioStops,
   ringingFilters,
   resonanceOnset,

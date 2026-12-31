@@ -77,9 +77,7 @@ filter_tuning filter_pitches(const control_values& m, double key, double rate) n
     return {hz, rate * second_formant(m.ratio(), hz / rate)};
   }
   double dip = 0;
-  if ((m.kind() == module_kind::ladder || m.kind() == module_kind::transistor ||
-       m.kind() == module_kind::diode) &&
-      m.poles() > 2) {
+  if (is_ladder(m.kind()) && m.poles() > 2) {
     dip = dip_axis(m, hz, rate).frequency(m.poles());
   }
   if (m.kind() == module_kind::transistor) {
@@ -105,6 +103,8 @@ std::complex<double> filter_response(
     wet = sweep_response(m, x, at);
   } else if (m.kind() == module_kind::transistor) {
     wet = transistor_response(m, x, at);
+  } else if (m.kind() == module_kind::cascade) {
+    wet = cascade_response(m, x, at);
   } else if (m.kind() == module_kind::diode) {
     wet = diode_response(m, x, at);
   } else if (m.kind() == module_kind::edge) {
@@ -151,6 +151,9 @@ void filter_state::run(
         .run(settings, frequency, audio, peaks.input, rate, gated);
   } else if (settings.kind() == module_kind::transistor) {
     select<transistor_state>(circuit, previous)
+        .run(settings, frequency, audio, peaks, rate, gated);
+  } else if (settings.kind() == module_kind::cascade) {
+    select<cascade_state>(circuit, previous)
         .run(settings, frequency, audio, peaks, rate, gated);
   } else if (settings.kind() == module_kind::diode) {
     select<diode_state>(circuit, previous).run(settings, frequency, audio, peaks, rate, gated);

@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const a = require('node:assert/strict')
-const { filterEngines } = require('../../src/knf/patch/catalog.js')
+const { filterEngines, ladderKinds } = require('../../src/knf/patch/catalog.js')
 const { library, math } = require('./setup.cjs')
 const { replace, insert, route: addRoute } = require('../../src/editor/model/compose.js')
 const { create } = require('../../src/editor/model/create.js')
@@ -10,7 +10,7 @@ const { copy, incoming, lookup, read } = require('../../src/editor/model/patch.j
 const { play } = require('./support/stereo.cjs')
 const { evaluate, measure, sweepPair } = require('./support/response.cjs')
 test('Small-signal plots agree with measured amplitude and phase at all taps', () => {
-  for (const kind of ['ladder', 'transistor', 'diode'])
+  for (const kind of ladderKinds)
     for (const rate of [32000, 44100, 48000, 96000])
       for (const poles of [0, 1, 2]) {
         const m = create(kind, 'n1', 'Test', {
@@ -30,7 +30,7 @@ test('Small-signal plots agree with measured amplitude and phase at all taps', (
       }
 })
 test('a narrower boost keeps the bass while releasing the peak', () => {
-  for (const kind of ['ladder', 'transistor', 'diode']) {
+  for (const kind of ladderKinds) {
     const m = create(kind, 'n1', 'Lift', { cut: 1200, q: 82, bass: 100, push: 24 })
     const level = (hz) => Math.hypot(...math.transfer(m, hz, 60, 48000))
     const bass = level(0)
@@ -48,7 +48,7 @@ test('a narrower boost keeps the bass while releasing the peak', () => {
 })
 
 test('The band stays level and the dip follows the same pitch in both directions', () => {
-  for (const kind of ['ladder', 'transistor', 'diode']) {
+  for (const kind of ladderKinds) {
     const m = create(kind, 'n1', 'Tap', { cut: 1600, q: 0, poles: -1, key: 100 })
     const at = measure(m, 1600)
     a.ok(Math.abs(at.db) < 0.01)
@@ -118,7 +118,7 @@ test('The filter reports input and internal attenuation independently', () => {
     a.ok(loss[m.id] > 0)
     return depth[m.id]
   }
-  for (const kind of ['transistor', 'diode']) {
+  for (const kind of ['transistor', 'diode', 'cascade']) {
     replace(p, m, kind)
     const quiet = readPeak(0)
     const driven = readPeak(100)

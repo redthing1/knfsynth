@@ -36,6 +36,7 @@ add_library(knf STATIC
   dsp/effects/svf.cpp
   dsp/effects/sweep.cpp
   dsp/effects/transistor.cpp
+  dsp/effects/cascade.cpp
   dsp/effects/diode.cpp
   dsp/effects/modal_touch.cpp
   dsp/effects/resonator.cpp

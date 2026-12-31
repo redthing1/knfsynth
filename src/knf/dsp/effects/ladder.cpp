@@ -91,13 +91,20 @@ void ladder_state::run(
 std::complex<double> ladder_response(
     const control_values& settings, double normalized, double at
 ) noexcept {
-  const double feedback = feedback_for(settings);
+  return buffered_response(settings, normalized, at, feedback_for(settings));
+}
+
+std::complex<double> buffered_response(
+    const control_values& settings, double normalized, double at, double feedback
+) noexcept {
+  // show a sustained note from the stable side of the resonant peak.
+  const double loop = feedback < 4 ? feedback : 3.999;
   const double g = std::tan(signal::pi * .25 * at);
   const ladder_output output(settings.poles(), feedback);
   return ladder_gain(settings, feedback) * oversampler_4x::response(normalized, [&](double f) {
            const double ratio = std::tan(signal::pi * f) / g;
            return ladder_bass::response(settings, feedback, ratio) *
-                  ladder_transfer(ratio, feedback, output);
+                  ladder_transfer(ratio, loop, output);
          });
 }
 

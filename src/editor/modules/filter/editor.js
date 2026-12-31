@@ -55,7 +55,7 @@ function metered(m, key = 'push') {
   const control = pair(m, key)
   const label = $('.pair-name', control)
   if (key === 'cells')
-    attenuation(m, label, 'cells', 'Strongest attenuation inside the four stages', 16)
+    attenuation(m, label, 'cells', 'Peak attenuation between stages', 16)
   else attenuation(m, label, 'loss', 'Peak attenuation at the input')
   return control
 }

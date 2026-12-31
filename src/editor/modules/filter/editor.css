@@ -192,7 +192,7 @@
   border-color: var(--knf-panel);
   border-radius: 1px;
 }
-@container (width < 32em) {
+@container (width < 39em) {
   .knf .filter-engines > .kf-group {
     display: none;
   }
@@ -201,7 +201,7 @@
     --knf-button: 18px;
   }
 }
-@container (width >= 32em) {
+@container (width >= 39em) {
   .knf .filter-engines > .kf-select {
     display: none;
   }

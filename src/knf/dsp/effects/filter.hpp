@@ -1,5 +1,6 @@
 #pragma once
 
+#include "knf/dsp/effects/cascade.hpp"
 #include "knf/dsp/effects/diode.hpp"
 #include "knf/dsp/effects/edge.hpp"
 #include "knf/dsp/effects/junction.hpp"
@@ -39,6 +40,7 @@ struct filter_state {
       ladder_state,
       sweep_state,
       transistor_state,
+      cascade_state,
       diode_state,
       edge_state,
       junction_state,

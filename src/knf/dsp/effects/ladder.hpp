@@ -105,6 +105,10 @@ struct ladder_state : oversampled_filter {
   ) noexcept;
 };
 
+std::complex<double> buffered_response(
+    const control_values&, double frequency, double cutoff, double feedback
+) noexcept;
+
 std::complex<double> ladder_response(
     const control_values&, double normalized, double at
 ) noexcept;

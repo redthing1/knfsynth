@@ -128,6 +128,7 @@ function sweepPair() {
   route(patch, open, fx, 'cut', 19)
   route(patch, drift, pulse, 'skew', 16)
   for (const [kind, trim] of Object.entries({
+    cascade: 1.11,
     diode: 2.18,
     sweep: 0.36,
     edge: 2.42,

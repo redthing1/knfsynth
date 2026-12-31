@@ -597,7 +597,7 @@ enum class filter_move { cutoff, vowel, resonance, output, cells };
 
 void check_filter_glide(module_kind kind, filter_move move = filter_move::cutoff) {
   auto m = defaults(kind);
-  const bool driven = kind == module_kind::transistor || kind == module_kind::diode;
+  const bool driven = port(kind, "cells") != nullptr;
   // a 16 Hz sweep, a hot 320 Hz carrier and a bright 640 Hz driver
   // repeat together every 3000 frames. the control clock does not.
   constexpr unsigned period = 3000;
@@ -708,6 +708,30 @@ void check_driven_ladder(module_kind kind) {
   check_folded_energy(m, 8001);
   check_folded_energy(m, 17339);
   check_clipped_fm(m);
+}
+
+void check_cascade() {
+  auto m = defaults(module_kind::cascade);
+  m[param::q] = 0;
+  m[param::cut] = 1800;
+  m[param::push] = 36;
+  // the charging current limits the edge, not the final voltage.
+  const auto midpoint = [&](double level, double slew) {
+    m[param::cells] = slew;
+    filter_state filter;
+    std::array<float, 512> wave;
+    wave.fill(float(level));
+    filter.run(m, 60, 48000, {wave});
+    CHECK(std::abs(wave.back() / level - 1) < 1e-5);
+    return std::ranges::find_if(wave, [&](float x) { return x > .5 * level; }) - wave.begin();
+  };
+  for (unsigned tap = 0; tap < 3; ++tap) {
+    m[param::poles] = tap;
+    const auto quiet = midpoint(.0001, 0);
+    CHECK(midpoint(.0001, 100) == quiet);
+    const auto fast = midpoint(.65, 0);
+    CHECK(fast > quiet && midpoint(.65, 100) > fast * 1.4);
+  }
 }
 
 void check_diode() {
@@ -1052,7 +1076,7 @@ void check_filter_fm(module_kind kind) {
         m[param::morph] = n % 3 ? 100 : 0;
         m[param::push] = n % 5 ? 36 : 0;
       }
-      if (kind == module_kind::transistor || kind == module_kind::diode) {
+      if (port(kind, "cells") != nullptr) {
         m[param::cells] = n % 5 ? 100 : 0;
       }
       m[param::cut] = n % 2 ? 16000 : 440;
@@ -1343,7 +1367,11 @@ void check_effects() {
   check_shared_cutoff();
   check_sweep();
   check_clipped_fm(defaults(module_kind::sweep));
-  for (const auto kind : {module_kind::ladder, module_kind::transistor, module_kind::diode}) {
+  for (const auto kind :
+       {module_kind::ladder,
+        module_kind::transistor,
+        module_kind::diode,
+        module_kind::cascade}) {
     check_ladder_output(kind);
     check_ladder_bass(kind);
   }
@@ -1351,6 +1379,8 @@ void check_effects() {
   check_clipped_fm(defaults(module_kind::ladder));
   check_driven_ladder(module_kind::transistor);
   check_driven_ladder(module_kind::diode);
+  check_driven_ladder(module_kind::cascade);
+  check_cascade();
   check_diode();
   check_return();
   check_edge_response(0);
@@ -1367,6 +1397,7 @@ void check_effects() {
        {module_kind::ladder,
         module_kind::transistor,
         module_kind::diode,
+        module_kind::cascade,
         module_kind::sweep,
         module_kind::junction,
         module_kind::rise}) {
@@ -1377,6 +1408,7 @@ void check_effects() {
         module_kind::ladder,
         module_kind::transistor,
         module_kind::diode,
+        module_kind::cascade,
         module_kind::sweep,
         module_kind::junction,
         module_kind::edge,
@@ -1388,6 +1420,7 @@ void check_effects() {
   for (auto kind :
        {module_kind::transistor,
         module_kind::diode,
+        module_kind::cascade,
         module_kind::edge,
         module_kind::sweep,
         module_kind::junction,
