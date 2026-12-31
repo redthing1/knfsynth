@@ -17,6 +17,8 @@
 namespace knf::dsp {
 
 class table_scan {
+  using projection = table_warp::projection;
+
   const wavetable& waves;
   table_bands& pitch;
   const table_output output;
@@ -385,18 +387,12 @@ public:
 #if defined(NDEBUG) && defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
     [[gnu::always_inline]]
 #endif
-    table_warp::projection project(unsigned i, double main, double side) const noexcept {
+    projection project(unsigned i, double main, double side) const noexcept {
       return motion(i).project<n>(main, n == 2 ? signal::fraction(side) : 0.);
     }
 
-    template <std::size_t n, bool shifted = false>
-#if defined(NDEBUG) && defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
-    // keep the row descriptors in the calling loop.
-    [[gnu::always_inline]]
-#endif
-    outputs read_rows(
-        unsigned frame, const table_warp::projection& p, double spread
-    ) const noexcept {
+    template <std::size_t n, bool shifted>
+    auto read_phases(unsigned frame, const projection& p) const noexcept {
       // both taps see the same point. gather their windows together
       // so even a direct read only walks the drawing once.
       constexpr auto count = shifted ? 2 * n : n;
@@ -406,9 +402,22 @@ public:
         const auto delay = scan.delayed_phase<n>(frame, p);
         std::copy_n(phases<n>(delay).begin(), n, phase.begin() + n);
       }
+      return phase;
+    }
 
-      const auto whole = full.data ? scan.sample<true>(band, phase, {}, full.at(frame))
-                                   : scan.primary<shifted>(frame, phase);
+    template <std::size_t n, std::size_t count>
+#if defined(NDEBUG) && defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
+    // keep the row descriptors in the calling loop.
+    [[gnu::always_inline]]
+#endif
+    outputs combine(
+        unsigned frame,
+        const projection& p,
+        double spread,
+        const std::array<double, count>& phase,
+        const std::array<double, count>& whole
+    ) const noexcept {
+      constexpr bool shifted = count > n;
 
       // each tap keeps its own width mix. comb the two ranges separately,
       // just as we would for two independent scans.
@@ -445,13 +454,68 @@ public:
       return result;
     }
 
+    template <std::size_t n, bool shifted = false>
+#if defined(NDEBUG) && defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
+    [[gnu::always_inline]]
+#endif
+    outputs read_rows(unsigned frame, const projection& p, double spread) const noexcept {
+      const auto phase = read_phases<n, shifted>(frame, p);
+      const auto whole = full.data ? scan.sample<true>(band, phase, {}, full.at(frame))
+                                   : scan.primary<shifted>(frame, phase);
+      return combine<n>(frame, p, spread, phase, whole);
+    }
+
+    template <std::size_t n>
+    void render(
+        std::span<const projection> projected, double spread, auto write
+    ) const noexcept {
+      const auto frames = unsigned(projected.size());
+
+      const auto run = [&]<bool shifted>() {
+        // the tap count and the available bands stay fixed for the slice.
+        // a single window can go straight from the clock to the output.
+        constexpr auto count = shifted ? 2 * n : n;
+        if constexpr (count == 1) {
+          for (unsigned i = 0; i < frames; ++i) {
+            write(i, read_rows<n>(i, projected[i], spread));
+          }
+          return;
+        }
+
+        // keeping the full-band and selected windows in separate loops
+        // leaves room for both channels of a comb tap in registers.
+        std::array<std::array<double, count>, quantum> phase, whole;
+        for (unsigned i = 0; i < frames; ++i) {
+          phase[i] = read_phases<n, shifted>(i, projected[i]);
+        }
+
+        if (full.data) {
+          for (unsigned i = 0; i < frames; ++i) {
+            whole[i] = scan.sample<true>(band, phase[i], {}, full.at(i));
+          }
+        } else {
+          for (unsigned i = 0; i < frames; ++i) {
+            whole[i] = scan.primary<shifted>(i, phase[i]);
+          }
+        }
+
+        for (unsigned i = 0; i < frames; ++i) {
+          write(i, combine<n>(i, projected[i], spread, phase[i], whole[i]));
+        }
+      };
+
+      if (scan.comb.shifted()) {
+        run.template operator()<true>();
+      } else {
+        run.template operator()<false>();
+      }
+    }
+
     template <std::size_t n>
 #if defined(NDEBUG) && defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
     [[gnu::always_inline]]
 #endif
-    outputs read(
-        unsigned frame, const table_warp::projection& p, double spread
-    ) const noexcept {
+    outputs read(unsigned frame, const projection& p, double spread) const noexcept {
       if (scan.comb.shifted()) {
         return read_rows<n, true>(frame, p, spread);
       }
@@ -683,8 +747,7 @@ private:
     return direct.data && (!direct.stride || !pitch.nominal.blend);
   }
 
-  template <std::size_t n>
-  static std::array<double, n> phases(const table_warp::projection& p) noexcept {
+  template <std::size_t n> static std::array<double, n> phases(const projection& p) noexcept {
     if constexpr (n == 2) {
       return {p.main, p.side};
     } else {
@@ -694,7 +757,7 @@ private:
 
   template <std::size_t n, std::size_t count>
   static double mix(
-      const table_warp::projection& p,
+      const projection& p,
       double spread,
       const std::array<double, count>& audio,
       unsigned start = 0
@@ -730,8 +793,6 @@ private:
   }
 
   enum class lookup { full, split, prepared };
-
-  using projection = table_warp::projection;
 
   template <std::size_t n>
   projection delayed_phase(unsigned frame, const projection& p) const noexcept {

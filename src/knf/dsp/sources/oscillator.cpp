@@ -164,9 +164,7 @@ void oscillator_state::render(
             projected[i] = path.project<n>(i, sample.main, sample.side);
           }
 
-          for (unsigned i = 0; i < slice.frames; ++i) {
-            write(i, path.read<n>(i, projected[i], n == 2 ? spread : 0.));
-          }
+          path.render<n>(std::span(projected).first(slice.frames), n == 2 ? spread : 0., write);
         };
 
         if (spread > 0) {
