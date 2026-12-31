@@ -1037,7 +1037,6 @@
   align-items: stretch;
 }
 .strip .kf-number {
-  --knf-number-width: 80px;
   --knf-button: 18px;
 }
 .strip .strip-rail .quiet {
@@ -1111,13 +1110,9 @@
 .strip-card.changed :is(.kf-caption, .kf-number) {
   color: var(--knf-green);
 }
-.strip-card .kf-knob {
-  --knf-width: 92px;
-}
-.strip-card .kf-knob .kf-caption {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.knf .strip-card .dial-value {
+  --knf-width: 74px;
+  gap: 0;
 }
 .strip .strip-card {
   max-height: 178px;
@@ -1125,9 +1120,104 @@
 .strip-card > .setting {
   flex: none;
 }
-.strip-card > .setting:has(.kf-number) > .mod-mark {
+.strip {
+  container: strip / inline-size;
+  --knf-number-width: 80px;
+}
+.strip-module,
+.strip-values {
+  display: contents;
+}
+.strip-module > .motion-header {
   display: none;
 }
+@container strip (width >= 640px) {
+  .knf .strip-module {
+    display: flex;
+    min-width: min-content;
+    flex-direction: column;
+    max-height: 178px;
+  }
+  .strip-module > .motion-header {
+    display: flex;
+    contain: inline-size;
+  }
+  .strip-owner {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    position: sticky;
+    left: 6px;
+    min-width: 0;
+  }
+  .strip-values {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(86px, 1fr);
+    flex: 1;
+  }
+  .knf .strip-values .strip-card {
+    width: 100px;
+    max-width: 100%;
+    background: none;
+    border-radius: 0;
+    justify-content: center;
+    padding: 4px 0 0;
+  }
+  .strip-values .strip-card + .strip-card {
+    border-left: 1px solid var(--knf-grid);
+  }
+  .knf .strip .strip-tools {
+    position: absolute;
+    top: 2px;
+    padding: 0 2px;
+    height: 18px;
+    background: none;
+    pointer-events: none;
+  }
+  .knf .strip-tools .kf-btn {
+    pointer-events: auto;
+    min-width: 16px;
+    width: 16px;
+    height: 18px;
+  }
+  .knf .strip-tools .control-scope {
+    display: none;
+  }
+  .knf .strip-tools .origin {
+    font-size: 0;
+  }
+  .strip-tools .origin::before {
+    content: '↗';
+    font-size: 13px;
+  }
+  .strip-card:not(:hover, :focus-within) .strip-tools .origin {
+    opacity: 0;
+  }
+  .knf .strip-tools .trim-mark {
+    position: absolute;
+    top: 22px;
+    left: 3px;
+  }
+}
+.strip-card .dial-value > .kf-number {
+  order: 1;
+}
+.knf .strip-card .dial-value > .mod-mark {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  height: 12px;
+}
+.knf .strip-card .dial-value > .mod-mark .mark-add {
+  display: block;
+}
+.knf .strip-card .dial-value :is(.restore, .exception-tag) {
+  top: auto;
+  right: -2px;
+  bottom: 8px;
+}
+
 #editors[data-layout='Together'] {
   background: var(--knf-case);
 }

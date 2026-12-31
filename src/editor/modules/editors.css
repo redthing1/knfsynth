@@ -237,6 +237,19 @@
 .knf .setting.level .kf-number {
   flex: none;
 }
+.setting.dial-value {
+  flex-direction: column;
+  gap: 2px;
+  --knf-width: 66px;
+  --knf-number-width: var(--knf-width);
+}
+.knf .dial-value .kf-caption {
+  width: 100%;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .setting:has(.kf-edit[data-active]) {
   z-index: 5;
 }
@@ -254,7 +267,8 @@
 .setting > .kf-knob:not(.bare) + .mod-mark {
   width: 100%;
 }
-.setting > .kf-knob:not(.bare) + .mod-mark::before {
+.setting > .kf-knob:not(.bare) + .mod-mark::before,
+.strip-card .dial-value > .mod-mark::before {
   content: '';
   position: absolute;
   inset: -14px 0 0;

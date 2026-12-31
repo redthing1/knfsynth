@@ -532,8 +532,7 @@
   gap: 4px;
   min-width: 0;
 }
-.depth-factor .source-name,
-.knf .dial-value .kf-caption {
+.depth-factor .source-name {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -668,19 +667,10 @@
     min-height: 38px;
   }
 }
-.setting.dial-value {
-  flex-direction: column;
-  gap: 2px;
-  --knf-width: 66px;
-  --knf-number-width: var(--knf-width);
-}
 .depth-pair > .setting.dial-value {
   flex: 1;
   max-width: 108px;
   --knf-width: 100%;
-}
-.knf .dial-value .kf-caption {
-  width: 100%;
 }
 .depth-column.muted :is(.depth-pair, .depth-response, .destination) {
   opacity: 0.53;

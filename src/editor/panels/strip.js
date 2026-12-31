@@ -6,7 +6,7 @@ import { offered } from '../model/assignment.js'
 import { address, title, constituents } from '../model/patch.js'
 import { strip as S } from '../model/strip.js'
 import { get, getSource, tint, editor, compactName } from '../workspace/context.js'
-import { knob, number } from '../workspace/controls.js'
+import { dialValue } from '../workspace/controls.js'
 import { live } from '../workspace/live.js'
 import { say, ask } from '../workspace/messages.js'
 import { openField, setView, follow } from '../workspace/navigation.js'
@@ -143,13 +143,13 @@ function card(c, bar) {
   const targets = m.kind === 'macro' ? S.macroTargets(editor.session, m) : null
   const label =
     m.kind === 'feed' ? '→ ' + get(m.to).name : source?.name || targets?.caption || d.name
-  const dial = knob(m, key, label)
+  const dial = dialValue(m, key, label)
   if (targets?.hint) {
     const control = dial.firstChild
     control.title = targets.hint
     control.setAttribute('aria-description', targets.hint)
   }
-  const tile = panel('strip-card', bar, dial, number(m, key))
+  const tile = panel('strip-card', bar, dial)
   tile.dataset.path = path
   if (source) tint(tile, source)
   return tile
@@ -187,7 +187,7 @@ function workingCard(c, group, origin) {
     : null
   const name = cap + ' on Strip'
   const bar = head(
-    'motion-header',
+    'motion-header strip-tools',
     go,
     gap(),
     scopeMark(m),
@@ -198,6 +198,25 @@ function workingCard(c, group, origin) {
   const tile = card(c, bar)
   tile.classList.toggle('linked', active)
   return tile
+}
+
+// group neighbours only. a stored strip also records the order in which
+// controls should be reached, even across several visits to one module.
+function workingStrip(fields, group) {
+  const origin = origins(fields)
+  const runs = []
+  let last, row
+  for (const c of fields) {
+    if (last !== c.m) {
+      const go = origin(c, title(editor.session.p, c.m))
+      const bar = head('motion-header', span('strip-owner', go, scopeMark(c.m)))
+      row = div('strip-values')
+      runs.push(panel('strip-module', bar, row))
+      last = c.m
+    }
+    row.append(workingCard(c, group, origin))
+  }
+  return runs
 }
 
 function captureCard(field, origin, marked) {
@@ -339,8 +358,7 @@ function strip() {
     tray.append(workingBar(fields, add))
     const trim = groupTrim(group)
     if (trim) tray.append(trim)
-    const origin = origins(fields)
-    rail.append(...fields.map((c) => workingCard(c, group, origin)))
+    rail.append(...workingStrip(fields, group))
   }
   if (!rail.childElementCount)
     rail.append(
