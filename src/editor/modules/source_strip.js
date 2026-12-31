@@ -1,4 +1,4 @@
-import { grainRead } from '../../knf/patch/catalog.js'
+import { grainRead, isAudioDriver } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { gap, row, span } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
@@ -7,6 +7,7 @@ import { separated, restName } from '../model/outlets.js'
 import { contactTargets, editor, part, tableGroupName, val } from '../workspace/context.js'
 import { choice } from '../workspace/controls.js'
 import { linkMode } from '../workspace/driver.js'
+import { addTarget } from '../workspace/wire_picker.js'
 import { sourceOutputs, bandOutputs } from '../workspace/groups.js'
 import { insertButton, bandEffect } from '../workspace/insert_actions.js'
 import { tap } from '../workspace/listening.js'
@@ -50,6 +51,7 @@ export function sourceStrip(m, pages) {
   const { current, output, options } = sourceOutputs(m, b)
   const tools = row('source-tools')
   if (pages) tools.append(pages.tab)
+  else if (isAudioDriver(m)) tools.append(addTarget(m))
   const scan = m.kind === 'field' || (m.kind === 'bank' && val(m, 'partials').points.length > 1)
   if (scan || m.kind === 'take') tools.append(choice(m, 'clock', { arrows: false }))
   if (m.kind === 'take' && val(m, 'clock') === grainRead) tools.append(launchControl(m))

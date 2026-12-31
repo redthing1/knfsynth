@@ -8,6 +8,7 @@ import {
   menuTaps,
   labels,
   isOscillator,
+  canDrive,
   shapes,
   limits
 } from '../../knf/patch/catalog.js'
@@ -212,11 +213,9 @@ function moduleActions(m) {
     }
     if (isOscillator(m)) {
       if (ms.length < limits.chain) list.push(...companions(m))
-      list.push(
-        cmd('Add input…', (anchor) => wirePicker(anchor, m, true)),
-        cmd('Add target…', (anchor) => wirePicker(anchor, m, false))
-      )
+      list.push(cmd('Add input…', (anchor) => wirePicker(anchor, m, true)))
     }
+    if (canDrive(m)) list.push(cmd('Add target…', (anchor) => wirePicker(anchor, m, false)))
     const targets = modTargets(m)
     if (targets.length === 1) {
       const [to] = targets

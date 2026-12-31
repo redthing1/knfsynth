@@ -1,4 +1,4 @@
-import { tableTravel, groupPath, followScan, defs } from '../../knf/patch/catalog.js'
+import { isAudioDriver, tableTravel, groupPath, followScan, defs } from '../../knf/patch/catalog.js'
 import { span, short, pressed } from '../fabric/elements.js'
 import { pagesFor, pageForField } from '../model/pages.js'
 import { wiresAt } from '../model/oscillators.js'
@@ -73,6 +73,8 @@ function badge(button, m, id) {
 export function modulePages(m) {
   const layout = pagesFor(m)
   if (!layout) return
+  const driver = isAudioDriver(m)
+  if (driver && !wiresAt(part(m.id), m).length) return
   const { pages } = layout
   const state = (editor.view.together || editor.view).pages
   const paired = m.kind === 'body' && (val(m, 'coupling') || val(m, 'aim') || val(m, 'pickup'))
@@ -152,5 +154,5 @@ export function modulePages(m) {
     }
     if (current) show(current, true)
   }
-  return { tab, mount, shared: (key) => layout.shared.includes(key) }
+  return { tab, mount, shared: (key) => driver || layout.shared.includes(key) }
 }

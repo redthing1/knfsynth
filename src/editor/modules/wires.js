@@ -1,4 +1,4 @@
-import { audioLinks, isOscillator } from '../../knf/patch/catalog.js'
+import { audioLinks, canDrive, isAudioDriver, isOscillator } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { cmd, div, gap, row, short, span } from '../fabric/elements.js'
 import { onContext, openCommands } from '../fabric/menu.js'
@@ -6,7 +6,7 @@ import { symbol } from '../fabric/symbols.js'
 import { incoming } from '../model/patch.js'
 import { feedChoice } from '../model/choices.js'
 import { remove } from '../model/compose.js'
-import { inputUnits, wiresAt } from '../model/oscillators.js'
+import { acceptsDriver, connected, inputUnits, wiresAt } from '../model/oscillators.js'
 import { audibleItem } from '../workspace/audition.js'
 import { editor, compactName, get, part, val } from '../workspace/context.js'
 import { level, power } from '../workspace/controls.js'
@@ -17,7 +17,7 @@ import { live } from '../workspace/live.js'
 import { modInsert } from '../workspace/insert_actions.js'
 import { pickerButton } from '../workspace/module_picker.js'
 import { editInput, follow, open } from '../workspace/navigation.js'
-import { wirePicker } from '../workspace/wire_picker.js'
+import { addTarget, modesFor, wirePicker } from '../workspace/wire_picker.js'
 import { pair } from './operators.js'
 import { wireDisplay } from './waveform.js'
 
@@ -25,7 +25,7 @@ function type(wire, from, to) {
   const s = editor.session
   const list = () => {
     const amount = s.param(wire, 'depth')
-    const items = audioLinks.map(({ name }, i) => {
+    const items = modesFor(from).map(({ name, index: i }) => {
       const item = audibleItem(name, () => feedChoice(s, from, to, i, wire))
       item.current = val(wire, 'link') === i
       item.hint = amount.secondary(amount.value, inputUnits(i)) || amount.format()
@@ -39,7 +39,7 @@ function type(wire, from, to) {
   }
   const name = 'Connection · ' + compactName(wire)
   const button = menu(name, list, '…', 'key wire-type')
-  button.disabled = !isOscillator(from) || !isOscillator(to)
+  button.disabled = !connected(wire, from, to)
   return live(button, (n) => {
     const mode = linkMode(wire)
     if (n.textContent === mode.short) return
@@ -51,14 +51,15 @@ function type(wire, from, to) {
 function commands(wire, from, to) {
   const s = editor.session
   const list = []
-  if (isOscillator(from) && isOscillator(to)) {
+  if (connected(wire, from, to)) {
     list.push(cmd('Edit together', () => pair(wire)))
     const tap = tapAction(wire)
     if (tap) list.push(tap)
     for (const fx of from.modFx || []) list.push(cmd('Edit ' + fx.name, () => open(fx.id)))
   }
-  if (isOscillator(to)) list.push(cmd('Change input…', (anchor) => wirePicker(anchor, to, true, wire)))
-  if (isOscillator(from))
+  if (isOscillator(to))
+    list.push(cmd('Change input…', (anchor) => wirePicker(anchor, to, true, wire)))
+  if (canDrive(from))
     list.push(cmd('Change target…', (anchor) => wirePicker(anchor, from, false, wire)))
   if (to) list.push(cmd('Disconnect', () => feedChoice(s, from, null, undefined, wire).commit()))
   list.push(cmd('Remove connection', () => s.edit('Remove connection', (p) => remove(p, wire))))
@@ -90,6 +91,7 @@ function endpoint(m, wire, node, input) {
 }
 
 function addLink(m) {
+  if (isAudioDriver(m)) return addTarget(m)
   return menu(
     'Add connection',
     () => [
@@ -112,10 +114,21 @@ function assignments(wire) {
   )
 }
 
+function resume(wire, from, to) {
+  const s = editor.session
+  if (!isOscillator(to) || !acceptsDriver(s.p, from, wire)) return span('wire-self', 'Parked')
+  return short(
+    'Use ' + from.name,
+    'Connect',
+    () => feedChoice(s, from, to, undefined, wire).commit(),
+    'key'
+  )
+}
+
 function connection(m, wire, multiple, add) {
   const from = get(wire.from),
     to = get(wire.to)
-  const ready = isOscillator(from) && isOscillator(to)
+  const ready = connected(wire, from, to)
   const sound = ready && !linkMode(wire).clock
   const effects =
     sound && (hasTaps(from, wire) ? tapPicker(from, wire) : modInsert(from, { text: '+ FX' }))
@@ -126,7 +139,7 @@ function connection(m, wire, multiple, add) {
   const path = row(
     'wire-path',
     power(wire),
-    tap(monitor),
+    !ready && to ? resume(wire, from, to) : tap(monitor),
     endpoint(m, wire, from, true),
     effects,
     symbol('right'),
@@ -154,9 +167,7 @@ function empty(m) {
   const input = pickerButton('Add input to ' + m.name, '+ Input', (anchor) =>
     wirePicker(anchor, m, true)
   )
-  const target = pickerButton('Add target of ' + m.name, '+ Target', (anchor) =>
-    wirePicker(anchor, m, false)
-  )
+  const target = addTarget(m)
   const processed = m.modFx?.length || modTargets(m).length
   const heading = row(
     'wire-empty',

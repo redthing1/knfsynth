@@ -1,6 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const { replace } = require('../../src/editor/model/exchange.js')
 const { engine, math, renderNote } = require('./setup.cjs')
 const { audioLinks, fields } = require('../../src/knf/patch/catalog.js')
 const { build } = require('../../src/editor/model/create.js')
@@ -58,6 +59,79 @@ test('one oscillator drives two pitches and only the left input responds to pres
   assert.ok(changed(pressed.r, bypass.r))
   assert.deepEqual(pressed.l, bypass.l)
   assert.equal(canFeed(part, right, driver), false)
+})
+
+test('a silent contact moves just the attack in the player and the scope', () => {
+  const p = build('Pick')
+  const part = addPart(p, 'osc', 'Bell', '', { shape: 0 }, { a: 0.1 })
+  const [tone] = part.sources
+  const pick = addSource(p, part, 'contact', { level: 0 })
+  const wire = addWire(p, part, pick, tone, { depth: 38 })
+  const trace = () => math.waveform(tone, 48000, [pick, wire], 60, 100, 4).samples.slice()
+  const hear = () => renderNote(p, { keys: [60], frames: 5760 })
+  wire.on = 0
+  const dry = hear()
+  const plain = trace()
+  wire.on = 1
+  const hit = hear()
+  assert.notDeepEqual(trace(), plain)
+  assert.notDeepEqual(hit.slice(0, 480), dry.slice(0, 480))
+  assert.deepEqual(hit.slice(480), dry.slice(480))
+
+  pick.contacts[0].at = 50
+  const late = hear()
+  assert.deepEqual(trace(), plain)
+  assert.deepEqual(late.slice(0, 2400), dry.slice(0, 2400))
+  assert.notDeepEqual(late.slice(2400), dry.slice(2400))
+  assert.deepEqual(late.slice(2880), dry.slice(2880))
+})
+
+test('exchanging an oscillator parks its outlet until an explicit connection', () => {
+  const p = build('Exchange')
+  const part = addPart(p)
+  const [tone] = part.sources
+  const source = addSource(p, part, 'osc', { level: 0 })
+  const wire = addWire(p, part, source, tone, { depth: 35 })
+  publish(p, wire, 1, 'depth')
+  replace(p, source, 'noise')
+
+  const s = new Session(media.open(media.pack(p)).patch)
+  const [receiver, noise] = s.group[0].sources
+  const current = s.byId.get(wire.id)
+  assert.equal(quickWire(s.group[0], noise), undefined)
+  const saved = copy(s.p)
+  const hear = (patch) => renderNote(patch, { keys: [60], frames: 2048 })
+  const dry = hear(s.p)
+  feedChoice(s, noise, receiver, undefined, current).commit()
+  const live = media.open(media.pack(s.p)).patch
+  assert.notDeepEqual(hear(live), dry)
+  assert.deepEqual(live.parts[0].wires, [{ ...wire, outlet: 'audio' }])
+  assert.deepEqual(live.automation, [wire.id + '.depth'])
+  const [t, driver] = live.parts[0].sources
+  replace(live, driver, 'osc')
+  assert.deepEqual(hear(live), dry)
+  replace(live, driver, 'noise')
+  assert.ok(quickWire(live.parts[0], driver))
+  assert.equal(canFeed(live.parts[0], driver, t, 2), false)
+  s.undo()
+  assert.deepEqual(s.p, saved)
+})
+
+test('a shared input must supply the mode on both strokes', () => {
+  const p = build('Pair', 'Drum')
+  const pad = addPad(p, 'Bell', 49)
+  const part = addPart(p, 'osc', 'Body', pad.id)
+  const clock = addSource(p, part, 'osc')
+  addSource(p, part, 'bow')
+  const wire = addWire(p, part, clock, part.sources[0])
+  const s = new Session(p)
+  s.select(pad.id, 'B')
+  const link = s.byId.get(wire.id)
+  s.update(link, 'link', 2)
+  s.select(pad.id, 'A')
+  const [tone, , bow] = s.group[0].sources
+  assert.throws(() => feedChoice(s, bow, tone, undefined, link), /both strokes/)
+  assert.throws(() => addWire(p, part, part.sources[2], clock, { link: 4 }))
 })
 
 test('move either end while keeping an assignment and its host slot', () => {

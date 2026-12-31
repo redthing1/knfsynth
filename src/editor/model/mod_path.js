@@ -1,5 +1,5 @@
 import { audioLinks, modStop } from '../../knf/patch/catalog.js'
-import { audioGraph } from './oscillators.js'
+import { audioGraph, setOutlet } from './oscillators.js'
 import { chainNodes, read } from './patch.js'
 
 const clock = (p, plug, scope) =>
@@ -51,8 +51,10 @@ export function setTap(plug, tap) {
 const driverKey = (plug) => (plug.kind === 'wire' ? 'from' : 'driver')
 export const driverId = (plug) => plug[driverKey(plug)]
 
-export function setDriver(plug, id) {
+export function setDriver(plug, source) {
   const key = driverKey(plug)
+  const id = source?.id
+  if (plug.kind === 'wire') setOutlet(plug, source)
   if (plug[key] === id) return
   if (id) plug[key] = id
   else delete plug[key]

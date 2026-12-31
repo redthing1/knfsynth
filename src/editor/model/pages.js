@@ -1,5 +1,6 @@
 import {
   isOscillator,
+  isAudioDriver,
   stackControls,
   stackTunes,
   waveSpread,
@@ -68,6 +69,7 @@ const wires = {
 }
 const tones = [tone, unison]
 const stack = { pages: [...tones, wires], shared: ['level', 'pan', 'depth'] }
+const driver = { pages: [tone, { ...wires, dials: [], also: [] }], shared: stack.shared }
 const table = { ...stack, pages: [...tones, scan, groupScan, wires] }
 const body = {
   pages: [{ id: 'modes', label: 'Modes', also: ['position'] }, strike, touch, pair],
@@ -127,6 +129,7 @@ export function pagesFor(m) {
   if (m?.kind === 'body') return body
   if (m?.kind === 'table') return table
   if (isOscillator(m)) return stack
+  if (isAudioDriver(m)) return driver
 }
 
 // stay on the current page when the requested dial or handle is already there.

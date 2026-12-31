@@ -32,7 +32,7 @@ export function moduleTarget(intent, receiver) {
         target
           ? source.name + ' ' + audioLinks[mode].short + ' → ' + target.name
           : source.name + ' → Mix',
-      entries: (entries) => sourceCandidates(entries, part, target),
+      entries: (entries) => sourceCandidates(entries, part, target, mode),
       capture: (patch, source) => copySource(patch, partOf(patch, source.id), source),
       choose: (data) => pasteSourceChoice(s, part, data, target, mode)
     }

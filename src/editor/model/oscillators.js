@@ -1,4 +1,13 @@
-import { audioLinks, isOscillator, labels, limits, oscillators } from '../../knf/patch/catalog.js'
+import {
+  audioLinks,
+  audioDrivers,
+  canDrive,
+  isAudioDriver,
+  isOscillator,
+  labels,
+  limits,
+  oscillators
+} from '../../knf/patch/catalog.js'
 
 import { scaledUnit } from '../fabric/parameter.js'
 import { create } from './create.js'
@@ -6,9 +15,31 @@ import { modulationNodes, uid } from './patch.js'
 
 export const wiresFrom = (part, m) => (part.wires || []).filter((wire) => wire.from === m.id)
 export const wiresAt = (part, m) =>
-  (part.wires || []).filter((w) => w.from === m.id || w.to === m.id)
+  (part.wires || []).filter((w) => w.from === m.id || (isOscillator(m) && w.to === m.id))
 export const wireBetween = (part, from, to) =>
   part.wires?.find((wire) => wire.from === from.id && wire.to === to.id)
+
+// A saved oscillator connection sleeps while an audio-only model occupies
+// its slot. Changing endpoints explicitly selects the new model's outlet.
+export function setOutlet(wire, source) {
+  if (isAudioDriver(source)) wire.outlet = 'audio'
+  else delete wire.outlet
+}
+
+export function matchesOutlet(wire, source) {
+  return wire.outlet === 'audio' ? isAudioDriver(source) : isOscillator(source)
+}
+
+export function connected(wire, from, to) {
+  return matchesOutlet(wire, from) && isOscillator(to)
+}
+
+// The endpoints are shared. A replacement must serve both strokes.
+export function acceptsDriver(p, source, wire) {
+  if (!canDrive(source, wire.link)) return false
+  const port = wire.id + '.link'
+  return Object.values(p.local).every((stroke) => canDrive(source, stroke[port]))
+}
 
 // the connection keeps its identity while either end is a different type of source.
 export function audioGraph(part, dormant = false) {
@@ -19,7 +50,7 @@ export function audioGraph(part, dormant = false) {
   for (const wire of part.wires || []) {
     const from = nodes.get(wire.from),
       to = nodes.get(wire.to)
-    if (!from || !to || (!dormant && (!isOscillator(from) || !isOscillator(to)))) continue
+    if (!from || !to || (!dormant && !connected(wire, from, to))) continue
     if (!upstream.has(to)) upstream.set(to, [])
     if (!downstream.has(from)) downstream.set(from, [])
     upstream.get(to).push(from)
@@ -39,7 +70,7 @@ export const outputsOf = (b, m) => audioGraph(b).outputs(m)
 // keep the quick depth dial on its driver. at a fork put the amounts on
 // individual receivers instead, provided each has just that one connection.
 export function quickWire(b, m) {
-  if (!isOscillator(m) || !b.wires?.length) return
+  if (!canDrive(m) || !b.wires?.length) return
   const graph = audioGraph(b)
   const outputs = graph.outputs(m)
   if (outputs.length) return outputs.length === 1 ? wireBetween(b, m, outputs[0]) : null
@@ -50,8 +81,8 @@ export function quickWire(b, m) {
 
 // pitch can run against the audio direction. a loop in either relation is
 // invalid, including one that would only appear on restoring an oscillator.
-export function canFeed(part, source, target) {
-  if (!isOscillator(source) || !isOscillator(target) || source.id === target.id) return false
+export function canFeed(part, source, target, mode) {
+  if (!canDrive(source, mode) || !isOscillator(target) || source.id === target.id) return false
   const downstream = new Set([target.id])
   for (const id of downstream) {
     for (const wire of part.wires || []) {
@@ -78,12 +109,13 @@ export function addWire(p, part, source, target, values = {}) {
   if (
     !part.sources.includes(source) ||
     !part.sources.includes(target) ||
-    !canFeed(part, source, target)
+    !canFeed(part, source, target, values.link)
   )
     throw Error('Choose an independent oscillator in this part')
   if (wireBetween(part, source, target)) throw Error('Already connected')
   if (part.wires?.length >= limits.routes) throw Error('No free connections')
   const wire = create('wire', uid(p), '', { ...values, from: source.id, to: target.id })
+  setOutlet(wire, source)
   ;(part.wires ||= []).push(wire)
   return wire
 }
@@ -187,15 +219,18 @@ const newClock = { kind: 'osc', name: 'Clock' }
 
 // a silent clock supplies only crossings. the choice of a waveform
 // matters once the source is audible or drives another input.
-export function inputOptions(mode, kinds = oscillators) {
-  return audioLinks[mode]?.clock ? [newClock] : kinds.map((kind) => ({ kind, name: labels[kind] }))
+export function inputOptions(mode, kinds) {
+  if (audioLinks[mode]?.clock) return [newClock]
+  kinds ??= audioLinks[mode]?.samples ? [...oscillators, ...audioDrivers] : oscillators
+  return kinds.map((kind) => ({ kind, name: labels[kind] }))
 }
 
 // new drivers follow the played key at a clean octave, without doubling.
 // the sync master runs below the key to leave room between resets.
 export function inputSettings(kind, mode, input = false) {
   const role = audioLinks[mode]?.id
-  if (!oscillators.includes(kind) || !role) throw Error('Choose an oscillator and input type')
+  if (!canDrive({ kind }, mode) || !role) throw Error('Choose a compatible input')
+  if (isAudioDriver({ kind })) return { source: {}, wire: { link: mode } }
   const sync = audioLinks[mode].clock
   const source = { ratio: sync ? 0.5 : 2, width: 0 }
   if (kind === 'osc') source.shape = 0
@@ -212,7 +247,7 @@ export function inputSettings(kind, mode, input = false) {
 // follow a single stream through the focused oscillator. stop at a fork
 // instead of silently choosing one of its destinations.
 function trace(graph, focus) {
-  if (!isOscillator(focus)) return []
+  if (!canDrive(focus)) return []
   const steps = [{ node: focus, inputs: graph.inputs(focus) }]
   while (steps[0].inputs.length === 1) {
     const node = steps[0].inputs[0]

@@ -9,6 +9,7 @@ import {
   operations,
   colors,
   isOscillator,
+  canDrive,
   limits
 } from '../../knf/patch/catalog.js'
 import { blockedSources, copyMovement, pasteMovement } from './movements.js'
@@ -58,7 +59,7 @@ function addPart(p, kind = 'osc', name = '', pad = '', src = {}, amp = {}) {
 
 function addSource(p, b, kind = 'osc', options = {}, to, wire) {
   if (b.sources.length >= limits.chain) throw Error('No free sources')
-  if (to && (!b.sources.includes(to) || !isOscillator(to) || !isOscillator({ kind })))
+  if (to && (!b.sources.includes(to) || !isOscillator(to) || !canDrive({ kind }, wire?.link)))
     throw Error('Choose a receiving oscillator in the same part')
   const m = create(
     kind,

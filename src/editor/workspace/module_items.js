@@ -1,9 +1,4 @@
-import {
-  isOscillator,
-  feedbackPaths,
-  labels,
-  splitInputs
-} from '../../knf/patch/catalog.js'
+import { canDrive, feedbackPaths, labels, splitInputs } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { cmd, row, span } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
@@ -137,7 +132,7 @@ export function pasteEffects(place, part, room) {
 export function pasteSources(part, target, mode) {
   const bundle = clipboard.source
   if (!bundle || !chain.fitsSources(part, bundle.sources)) return []
-  if (target && !isOscillator(bundle.sources[bundle.root])) return []
+  if (target && !canDrive(bundle.sources[bundle.root], mode)) return []
   return pasteOptions(part, bundle, (name, data) =>
     audibleItem(
       name,

@@ -1,6 +1,7 @@
 import {
   audioLinks,
   isOscillator,
+  canDrive,
   defs,
   limits,
   oscillator,
@@ -14,15 +15,8 @@ import { choke } from './choke.js'
 import { contact } from './contact.js'
 import { addPad } from './compose.js'
 import { create } from './create.js'
-import { addWire, inputTree, sourceReferences, wiresFrom } from './oscillators.js'
-import {
-  address,
-  chainNodes,
-  incoming,
-  insertNodes,
-  modulationNodes,
-  unique
-} from './patch.js'
+import { addWire, inputTree, matchesOutlet, sourceReferences, wiresFrom } from './oscillators.js'
+import { address, chainNodes, incoming, insertNodes, modulationNodes, unique } from './patch.js'
 import { mainKey } from './scans.js'
 import { capture, internalWires, restoreSelection } from './selection.js'
 
@@ -137,7 +131,7 @@ function pasteSource(p, bundle, part, target, mode) {
   if (
     target &&
     (!part.sources.includes(target) ||
-      !isOscillator(original) ||
+      !canDrive(original, mode) ||
       !isOscillator(target) ||
       !audioLinks[mode])
   )
@@ -150,7 +144,7 @@ function pasteSource(p, bundle, part, target, mode) {
     part.sources.push(m)
   }
   if (target) {
-    const wire = wires.find((w) => w.from === node.id && !w.to)
+    const wire = wires.find((w) => w.from === node.id && !w.to && matchesOutlet(w, node))
     if (wire) {
       wire.to = target.id
       wire.link = mode

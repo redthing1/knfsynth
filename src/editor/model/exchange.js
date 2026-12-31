@@ -1,4 +1,5 @@
 import {
+  isAudioDriver,
   isOscillator,
   carries,
   defs,
@@ -22,9 +23,11 @@ export function exchangePlan(p, part, m, kind) {
   const carriesKey = (key) => carries(m.kind, kind, key)
   const parked = incoming(p, m.id).filter((link) => !carriesKey(link.key))
   const disconnect = isOscillator(m) && !isOscillator({ kind })
-  const wires = disconnect
-    ? audioGraph(part).edges.filter(({ from, to }) => from === m || to === m)
-    : []
+  const parkAudio = isAudioDriver(m) && !isAudioDriver({ kind })
+  const wires =
+    disconnect || parkAudio
+      ? audioGraph(part).edges.filter(({ from, to }) => from === m || to === m)
+      : []
   const followers = disconnect ? part.sources.filter((o) => o.follows === m.id) : []
   const band = kind !== m.kind && separated(m)
   const driver = m.driver && !carriesKey('fm') ? part?.sources.find((o) => o.id === m.driver) : null

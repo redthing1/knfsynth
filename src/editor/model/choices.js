@@ -26,8 +26,10 @@ import { forStroke } from './selection.js'
 import { replace, exchangePlan } from './exchange.js'
 import { address, copy, incoming, lookup, partEnabled, read, unique, write } from './patch.js'
 import {
+  acceptsDriver,
   addWire,
   canFeed,
+  matchesOutlet,
   canFollow,
   inputSettings,
   wireBetween,
@@ -238,7 +240,8 @@ export function extensionChoice(s, part, pivot, kind, input, mode, selected) {
     const [from, to] = input ? [node, fixed] : [fixed, node]
     if (selected) {
       const wire = owner.wires.find((w) => w.id === selected.id)
-      setDriver(wire, from.id)
+      if (!acceptsDriver(p, from, wire)) throw Error('Choose an input for both strokes')
+      setDriver(wire, from)
       wire.to = to.id
     } else addWire(p, owner, from, to, settings.wire)
     return { node, sources: [node] }
@@ -310,7 +313,7 @@ export function filterInputChoice(s, filter, source) {
       const scope = s.scopeFor(filter)
       if (!fx.driver && !read(p, fx, 'fm', scope) && !s.targets.has(fx.id + '.fm'))
         write(p, fx, 'fm', 12, scope)
-      setDriver(fx, node.id)
+      setDriver(fx, node)
       return node
     },
     destination(s, filter)
@@ -372,14 +375,16 @@ export function feedChoice(s, source, target, mode, selected) {
   const part = s.owners.get(source.id)
   if (
     !part?.sources.includes(source) ||
-    (target && (!part.sources.includes(target) || !canFeed(part, source, target)))
+    (target && (!part.sources.includes(target) || !canFeed(part, source, target, mode)))
   )
     throw Error('Choose an independent oscillator in this part')
   if (mode != null && !audioLinks[mode]) throw Error('Choose an input type')
 
   const outputs = wiresFrom(part, source)
   const existing = target && wireBetween(part, source, target)
-  const free = target ? outputs.find((w) => !w.to) : outputs.length === 1 && outputs[0]
+  const free = target
+    ? outputs.find((w) => !w.to && matchesOutlet(w, source))
+    : outputs.length === 1 && outputs[0]
   const wire = selected || existing || free
   if ((wire && !part.wires?.includes(wire)) || (!target && !wire))
     throw Error('Choose a connection')
@@ -387,7 +392,9 @@ export function feedChoice(s, source, target, mode, selected) {
 
   const to = target?.id || ''
   const scope = s.scopeFor(source)
-  const action = target ? 'Connect oscillator' : 'Disconnect oscillator'
+  if (target && wire && !matchesOutlet(wire, source) && !acceptsDriver(s.p, source, wire))
+    throw Error('Choose an input for both strokes')
+  const action = target ? 'Connect source' : 'Disconnect source'
   const result = choice(s, part, action, (p, owner) => {
     if (!wire) {
       const from = owner.sources.find((m) => m.id === source.id)
@@ -396,13 +403,13 @@ export function feedChoice(s, source, target, mode, selected) {
       return s.localize(addWire(p, owner, from, receiver, options), owner.pad, p)
     }
     const current = owner.wires.find((w) => w.id === wire.id)
-    setDriver(current, source.id)
+    if (target) setDriver(current, source)
     current.to = to
     if (mode != null && read(p, current, 'link', scope) !== mode)
       write(p, current, 'link', mode, scope)
     return current
   })
-  if (wire?.from === source.id && wire.to === to) {
+  if (wire?.from === source.id && wire.to === to && matchesOutlet(wire, source)) {
     result.commit = () => {
       if (mode != null) s.update(wire, 'link', mode)
       return wire
