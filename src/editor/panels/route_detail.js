@@ -102,7 +102,9 @@ function compact(link, meter) {
   const { origin } = active
   const src = getSource(link.from)
   const show = (from, kind) => (kind === 'steps' ? select(link) : visit({ from }, link.id))
-  const controls = routeControls(link, show, (from) => visit({ from }, link.id, '.via'))
+  const controls = routeControls(link, show, {
+    visitVia: (from) => visit({ from }, link.id, '.via')
+  })
   const draw = responseAction(link, show)
   const count = paths(editor.session.p, src.id).length
   if (count > 1) {

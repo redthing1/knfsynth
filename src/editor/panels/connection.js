@@ -24,7 +24,7 @@ import {
   clipboard
 } from '../workspace/context.js'
 import { knob, number, fader, choice, source, drag } from '../workspace/controls.js'
-import { live } from '../workspace/live.js'
+import { live, motion } from '../workspace/live.js'
 import { follow } from '../workspace/navigation.js'
 import { chooseMovement } from '../workspace/modulation_picker.js'
 import { pickerButton } from '../workspace/module_picker.js'
@@ -127,19 +127,38 @@ function quickSources(target, select) {
   )
 }
 
-function plotRoute(m) {
+function plotRoute(m, track = false) {
   const via = getSource(m.via)
   const hint = via ? ' · dashed at minimum ' + via.name : ''
   const g = canvas('Drag the response curve' + hint, 'route-curve')
   const faint = via && g.trace('base-line')
   const trace = g.trace()
+  const y = (x, bipolar) => (bipolar ? 0.5 - x * 0.42 : 0.92 - x * 0.84)
+  let response
+  if (track) {
+    const point = g.handle('', 'response-point')
+    point(-1, 0)
+    const scope = editor.session.scopeFor(m)
+    motion(g, (info) => {
+      const input = m.from === 'pressure' ? info.notePressure : info.x?.[m.from]
+      const amount = val(m, 'amount')
+      const value = info.contributions?.[m.id]
+      if (
+        !response ||
+        input == null ||
+        value == null ||
+        !amount ||
+        !val(m, 'on') ||
+        (scope && scope !== info.scope)
+      )
+        return point(-1, 0)
+      point(response.signed ? (input + 1) / 2 : input, y(value / amount, response.bipolar))
+    })
+  }
   live(g, () => {
-    const { minimum, maximum, signed, bipolar, at } = transfer(editor.session, m)
-    const line = (level) =>
-      curve(75, (t) => {
-        const x = at(signed ? 2 * t - 1 : t, level)
-        return bipolar ? 0.5 - x * 0.42 : 0.92 - x * 0.84
-      })
+    response = transfer(editor.session, m)
+    const { minimum, maximum, signed, bipolar, at } = response
+    const line = (level) => curve(75, (t) => y(at(signed ? 2 * t - 1 : t, level), bipolar))
     trace(line(maximum))
     if (via) faint(minimum === maximum ? '' : line(minimum))
   })
@@ -203,30 +222,37 @@ function routeOptions(l, visit) {
   return menu('Connection options', () => routeActions(l, visit), '', 'plain')
 }
 
-function responseControls(l, visit, plot = plotRoute) {
+function scaling(l, visit) {
   const via = getSource(l.via)
-  const multiplier = menu(
+  return menu(
     'Scale this connection with another source',
     () => viaChoices(l, visit),
-    via ? '× ' + via.name : '× Via',
+    via ? '× ' + via.name : 'Scale by…',
     'key via'
   )
+}
+
+function responseControls(l, visit, plot = plotRoute) {
   return {
-    multiplier,
-    viaLevel: via && fader(l, 'viaAmount', { horizontal: true, length: 44 }),
+    multiplier: scaling(l, visit),
+    viaLevel: l.via && fader(l, 'viaAmount', { horizontal: true, length: 44 }),
     scale: choice(l, 'scale', { arrows: false }),
     curve: plot(l),
     follow: followsChord(editor.session.p, get(l.to)) && sharedFollow(l)
   }
 }
 
-function routeControls(l, visit, visitVia = visit) {
+function routeControls(l, visit, { visitVia = visit, focused = false, compact = false } = {}) {
   const src = getSource(l.from)
   return {
-    ...responseControls(l, visitVia),
+    ...(compact
+      ? { multiplier: l.via && scaling(l, visitVia), curve: plotRoute(l, true) }
+      : responseControls(l, visitVia)),
     input: source(src, 'source', src.name, () => visit(src.id)),
     depth: number(l, 'amount', { format: signedDepth(l) }),
-    amount: knob(l, 'amount', '', { accent: 'var(--ink)' }),
+    amount: focused
+      ? fader(l, 'amount', { horizontal: true })
+      : knob(l, 'amount', '', { accent: 'var(--ink)' }),
     options: routeOptions(l, visit)
   }
 }

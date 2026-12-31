@@ -1,10 +1,4 @@
-import {
-  shapes,
-  defs,
-  canDrive,
-  eqBands,
-  limits as patchLimits
-} from '../../knf/patch/catalog.js'
+import { shapes, defs, canDrive, eqBands, limits as patchLimits } from '../../knf/patch/catalog.js'
 import { performanceLanes } from '../model/pattern_lane.js'
 import { axes } from '../model/resonator.js'
 import { bendFields } from '../model/envelope_shape.js'
@@ -143,11 +137,13 @@ function apply(s, v, r) {
   } else if (
     (editors.has(f?.to) ||
       dockedTargets.has(s.byId.get(f?.to)?.kind) ||
-      ['lane', 'feed'].includes(s.byId.get(f?.to)?.kind)) &&
+      ['lane', 'feed', 'wire'].includes(s.byId.get(f?.to)?.kind)) &&
     typeof f.key === 'string' &&
     defs[s.byId.get(f.to).kind][f.key]?.span
-  )
+  ) {
     v.follow = { to: f.to, key: f.key }
+    if (f.mode === 'Details') v.follow.mode = f.mode
+  }
   v.strips = new Map()
   for (const a of array(r.strips)) {
     if (typeof a?.scope === 'string' && /^[01]-(?:n\d+)?-[AB]?$/.test(a.scope))

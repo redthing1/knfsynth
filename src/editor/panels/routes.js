@@ -1,6 +1,18 @@
 import { defs, modulators } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
-import { div, span, row, head, panel, gap, $, short, cmd, icon } from '../fabric/elements.js'
+import {
+  div,
+  span,
+  row,
+  head,
+  panel,
+  gap,
+  $,
+  short,
+  cmd,
+  icon,
+  pressed
+} from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
 import { symbol } from '../fabric/symbols.js'
 import { hasMotion } from '../model/route_motion.js'
@@ -25,7 +37,7 @@ import {
 } from '../workspace/context.js'
 import { power, segments } from '../workspace/controls.js'
 import { live } from '../workspace/live.js'
-import { openField, openGroup, follow, allRoutes } from '../workspace/navigation.js'
+import { openField, openGroup, follow, allRoutes, returnDock } from '../workspace/navigation.js'
 import { into } from '../workspace/scroll.js'
 import { routeControls, pasteResponse, connect, quickSources, sourceChoices } from './connection.js'
 import { dampingEditor } from './damping.js'
@@ -95,18 +107,17 @@ function destinations(from) {
   return [...nearby, ...rest]
 }
 
-function linkRow(l, columns) {
-  const s = editor.session
+function destination(l, caption) {
   const target = get(l.to)
   const b = part(l.to)
-  const field = spec(s.p, target, l.key).name
+  const field = spec(editor.session.p, target, l.key).name
   const path = targetPath(target)
   const name = path + ' · ' + field
-  const where = columns ? columns.caption(l) : path
-  const destination = span('route-path', where)
+  const where = caption || path
+  const label = span('route-path', where)
   const go = short(
     'Reveal ' + name,
-    [destination, span('route-field', ' · ' + field)],
+    [label, span('route-field', ' · ' + field)],
     () => {
       // a modulation destination normally opens in this same dock.
       // give it a full editor above so the source remains in reach.
@@ -123,20 +134,41 @@ function linkRow(l, columns) {
   )
   if (!b && target.kind !== 'pad')
     go.title += modulators.includes(target.kind) ? ' · motion' : ' · shared'
-  const r = columns ? columns.column(l, target, go) : fullRow(l, go)
-  tint(r, getSource(l.from))
-  r.dataset.route = l.id
-  live(r, (n) => {
-    const needs = requires(s, target, l.key)
+  return live(go, () => {
+    const needs = requires(editor.session, target, l.key)
     const text = needs ? needs + ' only · ' + where : where
-    if (destination.textContent !== text) destination.textContent = text
-    n.classList.toggle('muted', !!needs || !val(l, 'on'))
+    if (label.textContent !== text) label.textContent = text
   })
-  return r
 }
 
-function fullRow(l, go) {
-  const parts = routeControls(l, (from) => follow({ from }, l.id, editor.view.routeBack))
+function linkRow(l, columns, focus) {
+  const target = get(l.to)
+  const go = !focus && destination(l, columns && columns.caption(l))
+  const r = columns ? columns.column(l, target, go) : inputRow(l, go, focus)
+  tint(r, getSource(l.from))
+  r.dataset.route = l.id
+  return live(r, (n) =>
+    n.classList.toggle('muted', !!requires(editor.session, target, l.key) || !val(l, 'on'))
+  )
+}
+
+function inputRow(l, go, focus) {
+  const visit = (from) => {
+    const back = focus
+      ? returnDock({ target: focus, title: patchTitle(editor.session.p, get(l.to), l.key) })
+      : editor.view.routeBack
+    follow({ from }, l.id, back)
+  }
+  const compact = focus && focus.mode !== 'Details'
+  const parts = routeControls(l, visit, { focused: !!focus, compact })
+  if (compact) {
+    return div(
+      'link-card',
+      row('link-title', power(l), parts.input, parts.multiplier, gap(), parts.options),
+      parts.curve,
+      row('link-amount', parts.amount, parts.depth)
+    )
+  }
   return row(
     'link-row',
     row(
@@ -148,7 +180,15 @@ function fullRow(l, go) {
       parts.scale,
       parts.curve
     ),
-    row('link-output', parts.amount, parts.depth, symbol('right'), go, parts.follow, parts.options)
+    row(
+      'link-output',
+      parts.amount,
+      parts.depth,
+      go && symbol('right'),
+      go,
+      parts.follow,
+      parts.options
+    )
   )
 }
 
@@ -181,9 +221,9 @@ function routeTable() {
   const modes = routeModes(source, links.length)
   const mode = modes.includes(f.mode) ? f.mode : modes[0]
   const columns = bySource && mode !== 'Curves' && depths(source, links, mode === 'Travel')
-  top.append(span('where', title))
+  top.append(f.to ? destination(f) : span('where', title))
   if (columns?.factor) top.append(columns.factor)
-  if (links.length) top.append(span('route-count', String(links.length)))
+  if (links.length && !f.to) top.append(span('route-count', String(links.length)))
   top.append(gap())
   if (modes.length) {
     top.append(
@@ -193,6 +233,12 @@ function routeTable() {
     )
   }
   if (f.to) {
+    if (links.length) {
+      const detailed = f.mode === 'Details'
+      const toggle = () =>
+        follow({ to: f.to, key: f.key, mode: detailed ? '' : 'Details' }, editor.view.route, back)
+      top.append(pressed(short('Show response settings', 'Details', toggle), detailed))
+    }
     const keep = keepButton(get(f.to), f.key)
     if (keep) top.append(keep)
     if (clipboard.response)
@@ -228,7 +274,9 @@ function routeTable() {
     if (editors) top.insertBefore(editors, top.lastChild)
   }
   if (columns) list.classList.add('depths')
-  for (const l of links) list.append(linkRow(l, columns))
+  if (f.to && links.length)
+    list.classList.add(f.mode === 'Details' ? 'link-settings' : 'link-cards')
+  for (const l of links) list.append(linkRow(l, columns, f.to && f))
   if (!links.length) {
     if (f.to) list.append(quickSources(f, showLink))
     else

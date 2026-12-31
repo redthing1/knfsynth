@@ -47,6 +47,22 @@ test('walk from Cutoff through Bloom Attack to Fingers and back one assignment a
   assert.deepEqual(opened, ['a', 'cut'])
 })
 
+test('return from a source to the selected input, then to the original control', () => {
+  const { v, cutoff, opened } = inlay()
+  const { to, key, from, id } = cutoff
+  const target = { to, key }
+  const back = returnDock({ target, show: () => opened.push(key) })
+  const settings = { ...target, mode: 'Details' }
+  follow(settings, id, back)
+  follow({ from }, id, returnDock({ target: settings }))
+  v.routeBack.restore()
+  assert.deepEqual(v.follow, settings)
+  assert.equal(v.route, id)
+  v.routeBack.restore()
+  assert.equal(v.aux, 'Strip')
+  assert.deepEqual(opened, ['cut'])
+})
+
 test('revisiting a source through the palette does not build a loop of return buttons', () => {
   const { v, cutoff, attack, visit, opened } = inlay()
   visit(cutoff)

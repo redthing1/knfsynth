@@ -167,7 +167,12 @@ function returnDock(detail) {
   const parent = previous.routeBack?.target
   // go back through actual inputs. changing sources in the palette or
   // reopening a Base dial must not stack visits to the same control.
-  if (target && previous.routeBack) {
+  const sameControl =
+    previous.aux === 'Routes' &&
+    target &&
+    previous.follow.to === target.to &&
+    previous.follow.key === target.key
+  if (target && previous.routeBack && !sameControl) {
     const upstream =
       !parent || paths(session.p, target.to).some((l) => l.to === parent.to && l.key === parent.key)
     if (!upstream || previous.follow.from !== target.to) previous.routeBack = null
@@ -182,7 +187,7 @@ function returnDock(detail) {
       Object.assign(editor.view, previous)
       if (!detail || !restorePad(position)) editor.redraw.dock()
       if (detail && get(position.focus)) highlight(position.focus)
-      detail?.show()
+      detail?.show?.()
     }
   }
 }

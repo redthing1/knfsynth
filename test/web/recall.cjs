@@ -129,6 +129,18 @@ test('Keep oscillator detail selection and both independently edited sides of a 
   a.equal(q.val(q.byId.get(m.id), 'partials').offsets[73], 0)
 })
 
+test('return to the response settings for a connection on reopening', () => {
+  const s = new Session(library.get('luma').open().patch)
+  const v = state(s)
+  const [wire] = s.p.parts[0].wires
+  v.aux = 'Routes'
+  v.follow = { to: wire.id, key: 'depth', mode: 'Details' }
+  v.route = s.p.links.find((l) => l.to === wire.id).id
+  const { v: opened } = read(comparison(s, capture(s, v, 'Desk')))
+  a.deepEqual(opened.follow, v.follow)
+  a.equal(opened.route, v.route)
+})
+
 test('a drum comparison keeps the Pitch lane and the pad editor open beside its routes', () => {
   const s = new Session(library.get('kit').open().patch)
   const v = state(s)
