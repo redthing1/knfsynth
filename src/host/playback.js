@@ -3,7 +3,6 @@ import { changes } from '../editor/model/changes.js'
 import { shapes } from '../knf/patch/catalog.js'
 
 const drawings = new Set(Object.values(shapes).map(({ key }) => key))
-const numericEdit = ({ value }) => Number.isFinite(value)
 
 function listenTo(id = '', band = '', index = 0, cycle, strike) {
   const message = { type: 'listen', id, band, index }
@@ -12,9 +11,10 @@ function listenTo(id = '', band = '', index = 0, cycle, strike) {
   return message
 }
 
-function previewEdit(edit) {
-  if (numericEdit(edit)) return true
-  return edit.key !== 'asset' && drawings.has(edit.key) && edit.value != null
+function previewEdit({ key, scope, value }) {
+  if (key === 'asset') return false
+  if (value == null) return !!scope
+  return Number.isFinite(value) || drawings.has(key)
 }
 
 // The editor describes gestures and notes once. Hosts supply the connection
@@ -125,9 +125,8 @@ function playback(port, { update, error }) {
     const edits = changes(trial?.patch ?? active.p, next.patch)
     if (!edits?.every(previewEdit)) return false
     if (!trial || trial.restore) {
-      if (!edits.every(numericEdit)) return false
       const restore = changes(next.patch, active.p)
-      if (!restore?.every(numericEdit)) return false
+      if (!restore?.every(previewEdit)) return false
       next.restore = restore
     }
 

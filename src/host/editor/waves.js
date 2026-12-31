@@ -51,7 +51,8 @@ function waves() {
   }
 
   function encode(message) {
-    const drawing = message.type === 'panel' && message.changes.some((x) => x.kind === 'table')
+    const table = (edit) => edit.kind === 'table' && edit.drawing
+    const drawing = message.changes?.some(table) || message.restore?.some(table)
     if (!drawing && !message.file) return JSON.stringify(message)
 
     const known = new Map()
@@ -79,7 +80,7 @@ function waves() {
     })
 
     // a preview borrows the current material without replacing either base.
-    if (drawing) {
+    if (message.type === 'panel') {
       if (rows.length) draft = rows
     } else if (message.type !== 'audition') {
       saved = rows

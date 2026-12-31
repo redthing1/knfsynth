@@ -549,7 +549,13 @@ test('native table edits send one period and keep A/B independent', async () => 
   frames(audition)[0].samples[9] = -0.22
   audio.audition(audition)
   audio.audition(null)
-  assert.equal(packets.find((p) => p.type === 'audition').waves.length, 1)
+  const trial = packets.find((p) => p.type === 'audition')
+  const preview = trial.changes[0].drawing.rows[0].frames
+  assert.equal(trial.file, undefined)
+  assert.deepEqual(trial.waves, [[preview[0].samples, frames(audition)[0].samples]])
+  assert.equal(preview[1].samples, frames(a)[1].samples)
+  assert.equal(trial.restore[0].drawing.rows[0].frames[0].samples, moved)
+  assert.deepEqual(packets.at(-1), { type: 'audition' })
   s.compare(1)
   await Promise.resolve()
   const current = packets.filter((p) => p.type === 'program').at(-1)
@@ -621,7 +627,11 @@ test('scrubbing a draft wave only delivers its changed drawing to the audition',
   assert.equal(last.type, 'audition')
   assert.equal(last.changes.length, 1)
   assert.equal(last.changes[0].kind, 'table')
-  assert.deepEqual(last.changes[0].drawing, source.cycles)
+  const drawing = last.changes[0].drawing
+  const periods = new Map(last.waves)
+  for (const row of drawing.rows)
+    for (const frame of row.frames) frame.samples = periods.get(frame.samples)
+  assert.deepEqual(drawing, source.cycles)
   audio.audition(null)
   assert.equal(s.p.parts.length, moved.parts.length - 1)
   assert.equal(s.hasHistory, false)
