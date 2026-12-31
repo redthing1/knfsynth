@@ -781,6 +781,37 @@ void check_diode() {
   }
 }
 
+void check_transistor_pulse() {
+  auto m = defaults(module_kind::transistor);
+  m[param::cut] = 13800;
+  m[param::q] = 73;
+  m[param::push] = 36;
+  m[param::cells] = 75;
+  m[param::poles] = 2;
+
+  // a high square wave with only two harmonics in band. the steep
+  // crossings under feedback expose folds that a sine misses.
+  constexpr unsigned n = 1024;
+  constexpr double step = signal::tau * 131 / n;
+  std::array<float, 2 * n> wave;
+  for (unsigned i = 0; i < wave.size(); ++i) {
+    wave[i] = float(.5 * (std::sin(step * i) + std::sin(3 * step * i) / 3));
+  }
+  filter_state state;
+  state.run(m, 60, 44100, {wave});
+
+  double power = 0;
+  std::complex<double> first{}, third{};
+  for (unsigned i = 0; i < n; ++i) {
+    const double x = wave[n + i];
+    power += x * x;
+    first += x * std::polar(1., step * i);
+    third += x * std::polar(1., 3 * step * i);
+  }
+  const double folded = power - 2 * (std::norm(first) + std::norm(third)) / n;
+  CHECK(power > 1 && folded < 1e-6 * power);
+}
+
 void check_return() {
   auto m = defaults(module_kind::transistor);
   CHECK(m.feedback() == 0);
@@ -1409,6 +1440,7 @@ void check_effects() {
   check_driven_ladder(module_kind::cascade);
   check_cascade();
   check_diode();
+  check_transistor_pulse();
   check_return();
   check_edge_response(0);
   check_edge_response(100);

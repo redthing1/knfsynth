@@ -12,7 +12,7 @@ template <typename Value> using stages = std::array<Value, 4>;
 struct ladder {
   transistor_return path;
   driven_ladder::junctions junctions;
-  double g, slope_scale, first, second;
+  double g, crossing_gain, slope_scale, first, second;
   double amount{}, weight{}, correction{}, ring_power{};
   double coupling{}, headroom{}, slope_gain{};
   ladder_output output;
@@ -54,6 +54,7 @@ struct ladder {
       coupling = 1 / (1 + g * (path.damping + g));
       slope_gain = 2 / (1 + g * g);
     }
+    crossing_gain = feedback / (1 + g);
     slope_scale = feedback * 2 * g / (1 + g * g);
     first = 12 - 3 * g;
     second = 36 + 6 * g;
@@ -64,7 +65,11 @@ struct ladder {
       std::span<Value, count> state, Value input, Value slope, Value curvature
   ) noexcept {
     constexpr bool coupled = count == 6;
-    slope = junctions.pair.slope(input, slope, curvature, .625, .15625);
+
+    // feedback moves the pair's zero crossing. use the fourth cell's
+    // linear offset here so the bend can run alongside the full solve.
+    const Value crossing = input - crossing_gain * state[3];
+    slope = junctions.pair.slope(crossing, slope, curvature, .625, .15625);
 
     // estimate the return energy at the predicted fourth-cell voltage.
     // the limiter can run in parallel with the four cell tangents.
