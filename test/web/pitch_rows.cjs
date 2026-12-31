@@ -6,7 +6,7 @@ const { build } = require('../../src/editor/model/create.js')
 const { addEvent, addPart, addPad } = require('../../src/editor/model/compose.js')
 const { copy } = require('../../src/editor/model/patch.js')
 const { melodies } = require('../../src/editor/model/pitch_rows.js')
-const { fitPhrase } = require('../../src/editor/model/scales.js')
+const { fitOctaves, fitPhrase } = require('../../src/editor/model/scales.js')
 const { Session } = require('../../src/editor/model/session.js')
 
 test('a phrase follows the selected note, repeats and highest or lowest voice', () => {
@@ -41,6 +41,15 @@ test('a drum melody comes from one pitch lane and ignores unpitched pads', () =>
   }
   const s = new Session(p)
   assert.deepEqual(melodies(s), [{ name: 'Skin', pitches: [0, 3, 0, -2] }])
+})
+
+test('a missing register can shift the whole line without splitting it', () => {
+  const onBars = (n) => (n === 0 ? [-1, 1] : [1, 2])
+  assert.deepEqual(fitOctaves([0, 7, 3], 4, onBars), [12, 19, 15, 12])
+  assert.equal(
+    fitOctaves([0, 7], 4, (n) => (n === 0 ? [0] : [])),
+    undefined
+  )
 })
 
 test('an octave shift keeps a whole line together where possible and never clips a note', () => {

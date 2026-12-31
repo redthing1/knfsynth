@@ -1,5 +1,3 @@
-import { clamp } from './patch.js'
-
 const scales = [
   ['Major', [0, 2, 4, 5, 7, 9, 11]],
   ['Minor', [0, 2, 3, 5, 7, 8, 10]],
@@ -28,26 +26,41 @@ export function tuningScales(s, m) {
   return noteSets(s.p.seq.events, s.padFor(m) || s.byId.get(s.pad))
 }
 
-// Place a phrase by octaves alone. Carry every register that fits the
-// preceding notes, moving only when the next key can't reach one of them.
-// Walking back selects a shared register wherever the line allows it.
-export function fitPhrase(pitches, bounds) {
-  if (!pitches.length) return
-  const steps = bounds.map((_, i) => pitches[i % pitches.length])
-  const shifts = []
-  for (const [i, [low, high]] of bounds.entries()) {
-    const lo = Math.ceil((low - steps[i]) / 12 - 1e-8)
-    const hi = Math.floor((high - steps[i]) / 12 + 1e-8)
-    if (lo > hi) return
-    const previous = shifts.at(-1)
-    shifts.push(previous ? previous.map((n) => clamp(n, lo, hi)) : [lo, hi])
+// A register change is audible where it happens. Keep the whole phrase
+// together whenever possible, even with missing notes in a row of bars.
+export function fitOctaves(pitches, count, available) {
+  if (!pitches.length || !count) return
+  let paths
+  for (let i = 0; i < count; i++) {
+    const note = pitches[i % pitches.length]
+    const options = available(note, i)
+    if (!options.length) return
+    paths = options.map((shift) => {
+      if (!paths) return { shift, cost: 0 }
+      const cost = (path) => path.cost + Math.abs(path.shift - shift)
+      // Break ties by keeping the earlier notes in their previous register.
+      const previous = paths.reduce((a, b) => ((cost(a) - cost(b) || a.cost - b.cost) <= 0 ? a : b))
+      return { shift, cost: cost(previous), previous }
+    })
   }
-  let shift = 0
-  for (let i = steps.length - 1; i >= 0; --i) {
-    shift = clamp(shift, ...shifts[i])
-    steps[i] += 12 * shift
+  let path = paths.reduce((a, b) =>
+    (a.cost - b.cost || Math.abs(a.shift) - Math.abs(b.shift)) <= 0 ? a : b
+  )
+  const steps = []
+  for (let i = count - 1; i >= 0; i--) {
+    steps[i] = pitches[i % pitches.length] + 12 * path.shift
+    path = path.previous
   }
   return steps
+}
+
+export function fitPhrase(pitches, bounds) {
+  return fitOctaves(pitches, bounds.length, (note, i) => {
+    const [low, high] = bounds[i]
+    const lo = Math.ceil((low - note) / 12 - 1e-8)
+    const hi = Math.floor((high - note) / 12 + 1e-8)
+    return Array.from({ length: hi - lo + 1 }, (_, i) => lo + i)
+  })
 }
 
 export function degrees(notes, span) {
@@ -68,11 +81,15 @@ export function stepRun(notes, count, low, high) {
   const keys = degrees(notes, high - start)
     .map((key) => key + start)
     .filter((key) => key >= low)
-  if (keys.length < 2) return
   if (keys.at(-1) === 0) keys.reverse()
+  return noteRun(keys, count, keys.indexOf(0))
+}
+
+export function noteRun(keys, count, centre = 0) {
+  if (keys.length < 2) return
   const last = keys.length - 1
   if (count <= keys.length) {
-    const before = keys.indexOf(0) - Math.floor((count - 1) / 2)
+    const before = centre - Math.floor((count - 1) / 2)
     const first = Math.max(0, Math.min(before, keys.length - count))
     return keys.slice(first, first + count)
   }
