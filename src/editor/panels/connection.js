@@ -5,15 +5,22 @@ import { span, row, marker, $, short, cmd } from '../fabric/elements.js'
 import { canvas, curve } from '../fabric/plot.js'
 import { copyResponse as patchCopyResponse, processResponse, remove } from '../model/compose.js'
 import { connectionChoice, scalingChoice } from '../model/choices.js'
-import { transfer } from '../model/assignment.js'
-import { blockedSources, separate } from '../model/movements.js'
-import { followsChord, paths } from '../model/patch.js'
+import { transfer, offered, available } from '../model/assignment.js'
+import { blockedSources, separate, upstream } from '../model/movements.js'
+import {
+  destinations as patchDestinations,
+  followsChord,
+  paths,
+  signals,
+  read
+} from '../model/patch.js'
 import { scoped } from '../workspace/commands.js'
 import { acceptChoice, audibleItem } from '../workspace/audition.js'
 import { compareItems, inspectCandidates } from '../workspace/model_comparison.js'
 import {
   get,
   getSource,
+  targetPad,
   val,
   param,
   color,
@@ -27,7 +34,7 @@ import { follow } from '../workspace/navigation.js'
 import { chooseMovement } from '../workspace/modulation_picker.js'
 import { pickerButton } from '../workspace/module_picker.js'
 import { say } from '../workspace/messages.js'
-import { sources } from './motion.js'
+import { targetPath } from './route_target.js'
 
 function copyResponse(l) {
   clipboard.response = patchCopyResponse(editor.session.p, l, editor.session.scopeFor(l))
@@ -115,26 +122,56 @@ function connectionItem(name, from, { to, key }, select) {
   return choice.current ? { ...item, current: true, hint: 'Edit' } : item
 }
 
-export function targetChoices(from, target, keys, select) {
+export function sources() {
+  const { p } = editor.session
+  const stacked = p.parts.some((b) =>
+    b.pad ? ['A', 'B'].some((side) => read(p, b, 'stack', b.pad + side) > 1) : b.stack > 1
+  )
+  return signals(p).filter((m) => m.id !== 'stackIndex' || stacked || paths(p, m.id).length)
+}
+
+export function targetMenu(from, name, select) {
+  return menu('Assign ' + name, () => destinations(from, select), '+ Target', 'key add-target')
+}
+
+function destinations(from, select) {
+  const { session: s } = editor
+  const blocked = upstream(s.p, [from])
+  const nearby = [],
+    rest = []
+  for (const m of patchDestinations(s.p)) {
+    if (blocked.has(m.id) || (from === 'stackIndex' && blockedSources(s.p, m).has(from))) continue
+    const fields = offered(s, m).filter((key) => defs[m.kind][key].span && available(s, m, key))
+    if (!fields.length) continue
+    const name = targetPath(m)
+    const items = s.kit && targetPad(m.id) === s.pad ? nearby : rest
+    items.push(
+      cmd(name, (anchor) => openCommands(anchor, name, targetChoices(from, m, fields, select)))
+    )
+  }
+  return [...nearby, ...rest]
+}
+
+function targetChoices(from, target, keys, select) {
   const fields = defs[target.kind]
   return compareItems(
     keys.map((key) => connectionItem(fields[key].name, from, { to: target.id, key }, select))
   )
 }
 
-function available(to) {
+function availableSources(to) {
   const blocked = blockedSources(editor.session.p, get(to))
   return sources().filter((m) => !blocked.has(m.id))
 }
 
 function sourceChoices(target, select) {
-  const existing = available(target.to).map((m) => connectionItem(m.name, m.id, target, select))
+  const existing = availableSources(target.to).map((m) => connectionItem(m.name, m.id, target, select))
   const create = cmd('New source…', (anchor) => chooseMovement(anchor, target, select))
   return compareItems([create, ...existing])
 }
 
 function quickSources(target, select) {
-  const sources = available(target.to)
+  const sources = availableSources(target.to)
   const inspect = inspectCandidates(
     sources.map((m) => m.id),
     (from) => connectionChoice(editor.session, from, target.to, target.key).hear()
@@ -199,7 +236,7 @@ function plotRoute(m, track = false) {
 
 function viaChoices(l, visit) {
   const via = getSource(l.via)
-  const sources = available(l.to)
+  const sources = availableSources(l.to)
   const choose = (id, multiply) => scalingChoice(editor.session, l, id, multiply)
   const followProduct = (product) => visit(product.id)
   function item({ name, id }, multiply = false) {

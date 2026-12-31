@@ -8,7 +8,7 @@ import {
 import { menu } from '../fabric/controls.js'
 import { div, span, row, head, panel, gap, icon, short } from '../fabric/elements.js'
 import { midi } from '../fabric/parameter.js'
-import { paths, read, signals, title } from '../model/patch.js'
+import { paths, title } from '../model/patch.js'
 import { launchControl } from '../modules/hit_input.js'
 import { contourEditor } from '../modules/contour.js'
 import { envelope } from '../modules/envelope.js'
@@ -20,29 +20,19 @@ import { live } from '../workspace/live.js'
 import { inspectRoutes } from '../workspace/model_comparison.js'
 import { follow } from '../workspace/navigation.js'
 import { scopeMark } from '../workspace/readout.js'
+import { targetMenu } from './connection.js'
 import { combination } from './combine.js'
 import { responsePanel } from './response.js'
 import { repeatPreview } from './repeat.js'
 import { stepDestination } from './step_controls.js'
 import { stepRow } from './step_row.js'
 
-function sources() {
-  const { p } = editor.session
-  const stacked = p.parts.some((b) =>
-    b.pad ? ['A', 'B'].some((side) => read(p, b, 'stack', b.pad + side) > 1) : b.stack > 1
-  )
-  return signals(p).filter((m) => m.id !== 'stackIndex' || stacked || paths(p, m.id).length)
-}
-
 function modHead(m, units) {
-  const n = live(
-    short('See where ' + m.name + ' goes', '', () => follow({ from: m.id }), 'flat use-count'),
-    (b) => {
-      const count = paths(editor.session.p, m.id).length
-      b.hidden = !count && m.kind === 'repeat'
-      b.textContent = '→ ' + count
-    }
-  )
+  const count = paths(editor.session.p, m.id).length
+  const show = (link) => follow({ from: m.id }, link?.id)
+  const n = count
+    ? short('See where ' + m.name + ' goes', '→ ' + count, () => show(), 'flat use-count')
+    : m.kind !== 'repeat' && targetMenu(m.id, m.name, show)
   return head(
     'motion-header',
     source(m),
@@ -199,4 +189,4 @@ function sourceEditor(m, large = false) {
   return m.kind === 'macro' ? macros([m]) : modPanel(m, large)
 }
 
-export { modHead, sources, sourceEditor, motions }
+export { modHead, sourceEditor, motions }

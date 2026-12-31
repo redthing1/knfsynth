@@ -1,4 +1,4 @@
-import { defs, modulators } from '../../knf/patch/catalog.js'
+import { modulators } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import {
   div,
@@ -13,20 +13,12 @@ import {
   icon,
   pressed
 } from '../fabric/elements.js'
-import { openCommands } from '../fabric/menu.js'
 import { symbol } from '../fabric/symbols.js'
 import { voiceLinks } from '../model/variation.js'
 import { hasMotion } from '../model/route_motion.js'
-import { available, offered, requires } from '../model/assignment.js'
-import { upstream, blockedSources } from '../model/movements.js'
-import {
-  destinations as patchDestinations,
-  title as patchTitle,
-  spec,
-  paths,
-  incoming
-} from '../model/patch.js'
-import { get, getSource, targetPad, val, tint, editor, clipboard } from '../workspace/context.js'
+import { requires } from '../model/assignment.js'
+import { title as patchTitle, spec, paths, incoming } from '../model/patch.js'
+import { get, getSource, val, tint, editor, clipboard } from '../workspace/context.js'
 import { power, segments } from '../workspace/controls.js'
 import { destination, targetPath } from './route_target.js'
 import { live } from '../workspace/live.js'
@@ -38,12 +30,13 @@ import {
   pasteResponse,
   quickSources,
   sourceChoices,
-  targetChoices
+  sources,
+  targetMenu
 } from './connection.js'
 import { dampingEditor } from './damping.js'
 import { depths } from './depths.js'
 import { voiceEditor } from './voices.js'
-import { sources, sourceEditor } from './motion.js'
+import { sourceEditor } from './motion.js'
 import { keepButton } from './strip.js'
 import { together } from './together.js'
 
@@ -73,24 +66,6 @@ function showLink(link, { created } = {}) {
   if (created) return follow({ from: link.from }, link.id)
   editor.view.route = link.id
   locateRoute($('#lower .link-list'), link.id)
-}
-
-function destinations(from) {
-  const { session: s } = editor
-  const blocked = upstream(s.p, [from])
-  const nearby = [],
-    rest = []
-  for (const m of patchDestinations(s.p)) {
-    if (blocked.has(m.id) || (from === 'stackIndex' && blockedSources(s.p, m).has(from))) continue
-    const fields = offered(s, m).filter((key) => defs[m.kind][key].span && available(s, m, key))
-    if (!fields.length) continue
-    const name = targetPath(m)
-    const items = s.kit && targetPad(m.id) === s.pad ? nearby : rest
-    items.push(
-      cmd(name, (anchor) => openCommands(anchor, name, targetChoices(from, m, fields, showLink)))
-    )
-  }
-  return [...nearby, ...rest]
 }
 
 function linkRow(l, columns, focus) {
@@ -201,7 +176,7 @@ function routeTable() {
         )
       )
     top.append(menu('Add source to ' + title, () => sourceChoices(f, showLink), '+ Source'))
-  } else if (f.from) top.append(menu('Assign ' + title, () => destinations(f.from), '+ Target'))
+  } else if (f.from) top.append(targetMenu(f.from, title, showLink))
   else
     top.append(
       menu(
