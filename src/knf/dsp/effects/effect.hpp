@@ -41,6 +41,7 @@ class snare_state;
 struct snare_meter;
 class string_state;
 class comb_state;
+class mesh_state;
 
 struct return_peaks {
   double input{}, output{};
@@ -102,6 +103,7 @@ class effect {
       snare_state,
       string_state,
       comb_state,
+      mesh_state,
       chorus,
       diffuser,
       convolver,

@@ -68,23 +68,28 @@ template <unsigned N> struct delay_tap : lagrange_tap<N> {
 
 // reserve once. a note starts with no readable samples, and each channel
 // can keep reading shared history until its own delay line has filled.
-template <module_kind Kind, unsigned Width> class tuned_delay {
+template <module_kind Kind, unsigned Width, unsigned Lines = 1, unsigned Trips = 1>
+class tuned_delay {
   static constexpr double minimum_hz = port(Kind, "tune")->minimum;
 
   static constexpr unsigned capacity(double rate) noexcept {
-    return std::bit_ceil(unsigned(rate / minimum_hz) + Width / 2 + 1);
+    return std::bit_ceil(unsigned(rate / (Trips * minimum_hz)) + Width / 2 + 1);
   }
 
   std::unique_ptr<float[]> data =
-      std::make_unique_for_overwrite<float[]>(2 * capacity(maximum_rate));
+      std::make_unique_for_overwrite<float[]>(2 * Lines * capacity(maximum_rate));
   unsigned size{}, head{}, filled{}, separate{};
 
 public:
   static constexpr unsigned width = Width;
+  static constexpr unsigned lines = Lines;
+
+  static double period(double hz, double rate) noexcept {
+    return rate / (Trips * std::clamp(hz, minimum_hz, std::min(18000., rate / 8)));
+  }
 
   static double period(const control_values& m, double key, double rate) noexcept {
-    const double hz = m.tune() * std::exp2((key - 60) * m.key() / 1200);
-    return rate / std::clamp(hz, minimum_hz, std::min(18000., rate / 8));
+    return period(m.tune() * std::exp2((key - 60) * m.key() / 1200), rate);
   }
 
   void reset() noexcept {
@@ -104,10 +109,9 @@ public:
     return !separate;
   }
 
-  delay_history channel(unsigned side) noexcept {
-    return {
-        data.get(), data.get() + side * size, head, filled, side ? separate : filled, size - 1
-    };
+  delay_history channel(unsigned side, unsigned line = 0) noexcept {
+    auto* base = data.get() + 2 * line * size;
+    return {base, base + side * size, head, filled, side ? separate : filled, size - 1};
   }
 
   void advance(bool stereo) noexcept {

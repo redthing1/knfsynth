@@ -11,6 +11,7 @@
 #include "knf/dsp/effects/filter.hpp"
 #include "knf/dsp/effects/imprint.hpp"
 #include "knf/dsp/effects/lift.hpp"
+#include "knf/dsp/effects/mesh.hpp"
 #include "knf/dsp/effects/phaser.hpp"
 #include "knf/dsp/effects/pitch_shift.hpp"
 #include "knf/dsp/effects/resonator.hpp"
@@ -181,6 +182,8 @@ void effect::prepare(module_kind kind, unsigned count) {
     states.prepare<string_state>(count);
   } else if (kind == module_kind::comb) {
     states.prepare<comb_state>(count);
+  } else if (kind == module_kind::mesh) {
+    states.prepare<mesh_state>(count);
   } else if (kind == module_kind::body) {
     states.prepare<pair<resonator_state>>(count);
   } else if (kind == module_kind::parallel) {
@@ -277,6 +280,7 @@ void effect::process(
         }
       },
       [&](comb_state& comb) { comb.run(m, key, rate, block); },
+      [&](mesh_state& mesh) { mesh.run(m, key, rate, block); },
       [&](snare_state& wires) { wires.run(m, rate, block); },
       [&](string_state& string) {
         const auto right = block.audio.size() > 1 ? block.samples(1) : std::span<float>{};
@@ -404,6 +408,9 @@ double effect::ringing_decay(unsigned slot, module_kind kind) const noexcept {
   }
   if (kind == module_kind::comb) {
     return states.get<comb_state>(slot).tail_ms;
+  }
+  if (kind == module_kind::mesh) {
+    return states.get<mesh_state>(slot).tail_ms;
   }
   return states.get<pair<resonator_state>>(slot)[0].tail_ms;
 }

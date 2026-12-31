@@ -18,12 +18,8 @@ void locate(tap& point, double delay) noexcept {
 }
 
 // bound the read speed so that a long sweep never reverses a tap.
-void move(double& delay, double target, double amount) noexcept {
-  const double step = (target - delay) * amount;
-  delay += std::clamp(step, -.45, .45);
-  if (std::abs(delay - target) < 1e-9) {
-    delay = target;
-  }
+double travel(double distance, double amount) noexcept {
+  return distance * amount > .45 ? .45 / distance : amount;
 }
 
 } // namespace
@@ -68,10 +64,15 @@ comb_tuning::comb_tuning(const control_values& m, double key, double rate) noexc
   spacing = period / m.ratio();
   mix = m.mix() * .01;
 
+  damp(retention);
+}
+
+void loop_tuning::damp(double retention) noexcept {
   // compensate the low-pass phase at the first resonance. reversing the
   // return puts that resonance one octave lower.
   loop = period;
-  if (m.damp() > 0) {
+  pole = 0;
+  if (retention < 1) {
     const double omega = (feedback < 0 ? signal::pi : signal::tau) / period;
     const double lag = std::acos(retention * std::cos(.5 * omega)) - .5 * omega;
     pole = std::sin(lag) / std::sin(omega + lag);
@@ -84,34 +85,49 @@ double comb_tuning::decay_ms(double rate) const noexcept {
   return 1000 * (period * turns + spacing) / rate;
 }
 
-comb_filter::comb_filter(const comb_tuning& t) noexcept : limit(t.ring_period()), current(t) {
-  locate(loop, t.loop);
-  locate(early, t.spacing);
+void comb_path::set(const loop_tuning& tuning) noexcept {
+  limit = loop_limiter(tuning.ring_period());
+  locate(loop, tuning.loop);
 }
 
-void comb_filter::follow(const comb_tuning& target, double amount) noexcept {
+void comb_path::follow(
+    loop_tuning& current, const loop_tuning& target, double amount
+) noexcept {
+  if (current == target) {
+    return;
+  }
+  // keep loss per trip in step with the delay, even when a pitch
+  // jump is too large for the ordinary smoothing time.
+  const double distance =
+      std::max(std::abs(current.period - target.period), std::abs(current.loop - target.loop));
+  amount = travel(distance, amount);
   const double period = current.ring_period();
-  move(current.period, target.period, amount);
+  signal::smooth(current.period, target.period, amount);
   signal::smooth(current.feedback, target.feedback, amount);
   if (period != current.ring_period()) {
     limit = loop_limiter(current.ring_period());
   }
 
   if (current.loop != target.loop) {
-    move(current.loop, target.loop, amount);
+    signal::smooth(current.loop, target.loop, amount);
     locate(loop, current.loop);
   }
+  signal::smooth(current.pole, target.pole, amount);
+}
+
+void comb_filter::follow(const comb_tuning& target, double amount) noexcept {
+  path.follow(current, target, amount);
   if (current.spacing != target.spacing) {
-    move(current.spacing, target.spacing, amount);
+    const double distance = std::abs(current.spacing - target.spacing);
+    signal::smooth(current.spacing, target.spacing, travel(distance, amount));
     locate(early, current.spacing);
   }
 
-  signal::smooth(current.pole, target.pole, amount);
   signal::smooth(current.tap, target.tap, amount);
   signal::smooth(current.mix, target.mix, amount);
 }
 
-void comb_filter::memory::settle() noexcept {
+void comb_path::memory::settle() noexcept {
   const auto zero = [](double& value) {
     if (std::abs(value) < 1e-60) {
       value = 0;
@@ -121,67 +137,44 @@ void comb_filter::memory::settle() noexcept {
   std::for_each(power.begin(), power.end(), zero);
 }
 
-double comb_filter::process(memory& state, delay_history tape, double input) const noexcept {
-  const double delayed = loop.read(tape);
-  state.low += (1 - current.pole) * (delayed - state.low);
-  const double wave = input + current.feedback * limit.apply(state.low, state.power);
+comb_filter::comb_filter(const comb_tuning& t) noexcept : current(t) {
+  path.set(t);
+  locate(early, t.spacing);
+}
+
+double comb_filter::process(
+    memory& side, comb_line& line, unsigned channel, double input
+) const noexcept {
+  const auto tape = line.channel(channel);
+  const auto [delayed, feedback] = path.read(current, side[0], tape);
+  const double wave = input + feedback;
   const double copy = current.loop == current.spacing ? delayed : early.read(tape);
   tape.write(wave);
   return (wave + current.tap * copy) / (1 + std::abs(current.tap));
 }
 
+std::pair<comb_path::complex, comb_path::complex> comb_path::response(
+    const loop_tuning& t, double angle, complex z
+) const noexcept {
+  const auto delayed = std::polar(1., angle * loop.first) * loop.response(z).first;
+  const auto low = (1 - t.pole) / (1. - t.pole * z);
+  return {delayed, t.feedback * low * delayed};
+}
+
 std::complex<double> comb_filter::response(double cycles) const noexcept {
   const double angle = -signal::tau * cycles;
   const auto z = std::polar(1., angle);
-  const auto delayed = [&](const tap& point) {
-    return std::polar(1., angle * point.first) * point.response(z).first;
-  };
-  const auto low = (1 - current.pole) / (1. - current.pole * z);
-  const auto forward = 1. + current.tap * delayed(early);
-  const auto feedback = 1. - current.feedback * low * delayed(loop);
+  const auto delayed = std::polar(1., angle * early.first) * early.response(z).first;
+  const auto forward = 1. + current.tap * delayed;
+  const auto feedback = 1. - path.response(current, angle, z).second;
   const auto wet = forward / ((1 + std::abs(current.tap)) * feedback);
   return 1. + current.mix * (wet - 1.);
-}
-
-void comb_state::reset() noexcept {
-  line.reset();
-  sides = {};
-  tail_ms = 0;
 }
 
 void comb_state::run(
     const control_values& m, double key, double rate, const effect_block& block
 ) noexcept {
-  const comb_tuning target(m, key, rate);
-  if (line.start(rate)) {
-    filter.emplace(target);
-    sides = {};
-  }
-  const bool stereo = block.audio.size() > 1;
-  if (stereo && line.shared()) {
-    sides[1] = sides[0];
-  }
-
-  const auto& t = filter->tuning();
-  const auto smooth = t == target ? 0. : 1 - std::exp(-1 / (.003 * rate));
-  for (unsigned i = 0; i < block.frames; ++i) {
-    if (smooth) {
-      filter->follow(target, smooth);
-    }
-    for (unsigned ch = 0; ch < block.audio.size(); ++ch) {
-      auto& sample = (*block.audio[ch])[i];
-      const double wet = filter->process(sides[ch], line.channel(ch), sample);
-      sample = float(sample + t.mix * (wet - sample));
-      if (block.probe.outlet) {
-        (*block.probe.tap[ch])[i] = float(wet);
-      }
-    }
-    line.advance(stereo);
-  }
-
-  for (auto& side : sides) {
-    side.settle();
-  }
+  const auto& t = render(comb_tuning(m, key, rate), rate, block);
   tail_ms = t.decay_ms(rate);
 }
 

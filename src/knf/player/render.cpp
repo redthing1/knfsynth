@@ -32,7 +32,8 @@ double tail_ms(std::span<const insert> chain, part_voice member) noexcept {
       release += dsp::resonance_tail_ms;
     } else if (
         spec.kind() == module_kind::body || spec.kind() == module_kind::string ||
-        spec.kind() == module_kind::snare || spec.kind() == module_kind::comb
+        spec.kind() == module_kind::snare || spec.kind() == module_kind::comb ||
+        spec.kind() == module_kind::mesh
     ) {
       const auto& model = spec.values(note.scope);
       if (model.on()) {

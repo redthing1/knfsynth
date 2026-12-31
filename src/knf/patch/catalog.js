@@ -312,6 +312,17 @@ const resonatorPitch = {
   key: { ...range('Track', 100), noteOnly: true }
 }
 
+const pitchRatio = (name, initial, hint) =>
+  number(name, initial, 1, 8, '×', 7, {
+    digits: 3,
+    log: true,
+    ratioBase: 'tune',
+    detents: ratioStops.filter((r) => r >= 1 && r <= 8),
+    hint
+  })
+const meshRatio = (line, initial) =>
+  pitchRatio(line + ' : A', initial, 'Relative to A · Enter ratio, Hz or note')
+
 const wireControls = {
   decay: { ...time('Ring', 1400, 10000, 40), hint: 'Time to fade 60 dB' },
   damp: { ...range('Damp', 38), hint: 'Fade high tones faster' },
@@ -369,6 +380,7 @@ export const vowelControls = {
     logPitch: true,
     digits: 2,
     stops: ratioStops,
+    ratioBase: 'cut',
     hint: 'Second formant relative to cutoff'
   }),
   balance: { ...percent('Balance'), hint: 'First formant (−) to second (+)' }
@@ -1349,13 +1361,19 @@ const defs = {
     even: { ...option('Even decay'), noteOnly: true, hint: 'Keep the same ring time across keys' },
     damp: { ...range('Damp', 34), hint: 'Fade high frequencies with every repeat' },
     tap: { ...percent('Tap', 75), detents: [0], hint: 'Add or subtract a delayed copy' },
-    ratio: number('Spacing', 3, 1, 8, '×', 7, {
-      digits: 3,
-      log: true,
-      detents: ratioStops.filter((r) => r >= 1 && r <= 8),
-      hint: 'Notch spacing relative to pitch'
-    }),
+    ratio: pitchRatio('Spacing', 3, 'Notch spacing relative to pitch'),
     mix: range('Mix', 100)
+  },
+  mesh: {
+    on: toggle,
+    ...resonatorPitch,
+    ratioB: meshRatio('B', 1.41),
+    ratioC: meshRatio('C', 2.09),
+    ratioD: meshRatio('D', 2.73),
+    coupling: { ...range('Couple', 65), hint: 'Share energy between the four lines' },
+    decay: { ...time('Ring', 600, 8000, 40), hint: 'Time for low tones to fade 60 dB' },
+    damp: wireControls.damp,
+    mix: range('Mix', 78)
   }
 }
 const labels = {
@@ -1381,6 +1399,7 @@ const labels = {
   junction: 'Junction',
   rise: 'Rise',
   comb: 'Comb',
+  mesh: 'Mesh',
   body: 'Resonator',
   string: 'String',
   drive: 'Drive',
@@ -1677,7 +1696,7 @@ const shapes = {
 for (const kind of oscillators) optionalPorts[kind].push('offsetHz', ...stackTunes)
 for (const kind of synths) optionalPorts[kind] = [...(optionalPorts[kind] ?? []), 'pan']
 const voiceEffects = [
-  ...filterEngines, 'comb', 'body', 'string', 'snare', 'drive', 'eq', 'phaser', 'shifter'
+  ...filterEngines, 'comb', 'mesh', 'body', 'string', 'snare', 'drive', 'eq', 'phaser', 'shifter'
 ]
 const feedbackPaths = { echo: 'Repeats', trails: 'Repeats', room: 'Tail' }
 // The order within each effect is also the monitor outlet number, starting at 1.
@@ -1701,6 +1720,7 @@ export const roomReturns = ['early', 'late']
 export const menuTaps = {
   ...stereoTaps,
   comb: ['wet'],
+  mesh: ['wet'],
   room: [...stereoTaps.room, ...roomReturns],
   phaser: ['wet'],
   snare: ['wet'],

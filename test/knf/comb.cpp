@@ -1,6 +1,7 @@
 #include "knf/dsp/effects/comb.hpp"
 #include "check.hpp"
 #include "knf/dsp/effects/effect.hpp"
+#include "knf/dsp/effects/mesh.hpp"
 #include "knf/dsp/signal.hpp"
 
 #include <vector>
@@ -10,10 +11,11 @@ using namespace knf::dsp;
 
 namespace {
 
+template <class Effect = comb_state>
 std::vector<float> excite(
     const control_values& m, double key, double rate, unsigned frames, unsigned outlet = 0
 ) {
-  comb_state comb;
+  Effect comb;
   std::vector<float> result(frames);
   sample_block x{}, wet;
   std::array audio{&x}, tap{&wet};
@@ -53,6 +55,17 @@ void taps() {
   CHECK(std::abs(split[128] - .125) < 1e-6);
 }
 
+void compare(const auto& filter, const std::vector<float>& impulse, double rate, double pitch) {
+  for (double hz : {71., pitch / 2, pitch, pitch * 2, 3249., .41 * rate}) {
+    std::complex<double> value{};
+    for (unsigned i = 0; i < impulse.size(); ++i) {
+      value += double(impulse[i]) * std::polar(1., -signal::tau * hz * i / rate);
+    }
+    const auto expected = filter.response(hz / rate);
+    CHECK(std::abs(value - expected) < 2e-5 * (1 + std::abs(expected)));
+  }
+}
+
 void response(double rate, double feedback) {
   auto m = defaults(module_kind::comb);
   m[param::tune] = 293.66477;
@@ -66,14 +79,7 @@ void response(double rate, double feedback) {
   const comb_filter filter(t);
   const auto impulse = excite(m, 65, rate, unsigned(.4 * rate));
   const double pitch = rate / t.period;
-  for (double hz : {71., pitch / 2, pitch, pitch * 2, 3249., .41 * rate}) {
-    std::complex<double> value{};
-    for (unsigned i = 0; i < impulse.size(); ++i) {
-      value += double(impulse[i]) * std::polar(1., -signal::tau * hz * i / rate);
-    }
-    const auto expected = filter.response(hz / rate);
-    CHECK(std::abs(value - expected) < 2e-5 * (1 + std::abs(expected)));
-  }
+  compare(filter, impulse, rate, pitch);
 }
 
 void decay_across_keys() {
@@ -127,13 +133,123 @@ void change_pitch() {
   CHECK(left == sample_block{} && left == right);
 }
 
+void mesh_pitches() {
+  auto m = defaults(module_kind::mesh);
+  m[param::tune] = 250;
+  m[param::ratio_b] = 1.5;
+  m[param::ratio_c] = 2.4;
+  m[param::ratio_d] = 3.2;
+  m[param::damp] = m[param::coupling] = m[param::mix] = 0;
+
+  // each pitch returns half a cycle after the strike. listen to the
+  // isolated wet outlet even with the insert fully dry.
+  const auto wet = excite<mesh_state>(m, 60, 48000, 128, 1);
+  const mesh_filter filter(m, 60, 48000);
+  const unsigned arrivals[]{96, 64, 40, 30};
+  for (unsigned i = 0; i < 4; ++i) {
+    CHECK(filter.frequency(i, 48000) == 24000. / arrivals[i]);
+    CHECK(wet[arrivals[i]] == .25f);
+  }
+  CHECK(wet[0] == 0 && wet[60] < 0);
+
+  // with four identical delays the fully coupled reflection returns
+  // to its starting direction every third trip. only Ring costs energy.
+  m[param::tune] = 375;
+  m[param::ratio_b] = m[param::ratio_c] = m[param::ratio_d] = 1;
+  m[param::mix] = m[param::coupling] = 100;
+  m[param::decay] = 800;
+  for (const auto [key, period] : {std::pair{48, 128u}, {60, 64u}, {72, 32u}}) {
+    const auto wet = excite<mesh_state>(m, key, 48000, 19201 + period);
+    CHECK(wet[period] == 1);
+    CHECK(wet[2 * period] < -.47 && wet[2 * period] > -.5);
+    CHECK(std::abs(wet.back() - std::sqrt(.001)) < 2e-6);
+  }
+}
+
+void mesh_response(double rate) {
+  auto m = defaults(module_kind::mesh);
+  m[param::tune] = 301.39;
+  m[param::decay] = 140;
+  m[param::damp] = 62;
+  const auto pulse = excite<mesh_state>(m, 57, rate, unsigned(.39 * rate));
+  const mesh_filter filter(m, 57, rate);
+  compare(filter, pulse, rate, filter.frequency(0, rate));
+}
+
+void mesh_decay() {
+  auto m = defaults(module_kind::mesh);
+  m[param::mix] = 100;
+  m[param::decay] = 680;
+  m[param::damp] = 0;
+  mesh_state mesh;
+  sample_block x{};
+  std::array audio{&x};
+
+  // ask for the next pitch before the tap can get there. the gain
+  // must follow the actual distance travelled on each trip.
+  constexpr unsigned section = 4800 / quantum;
+  std::array<double, 8> energy{};
+  x[0] = .125f;
+  for (unsigned n = 0; n < energy.size() * section; ++n) {
+    m[param::tune] = (n / 8) % 2 ? 6000 : 24;
+    mesh.run(m, 60, 48000, {audio, {}, quantum, false});
+    for (double sample : x) {
+      energy[n / section] += sample * sample;
+    }
+    x.fill(0);
+  }
+  const double tail = energy.back() / energy.front();
+  CHECK(tail > 1e-8 && tail < 1e-5);
+}
+
+void mesh_motion() {
+  auto m = defaults(module_kind::mesh);
+  m[param::decay] = 8000;
+  m[param::damp] = 0;
+  mesh_state whole, split;
+  sample_block left, right;
+  std::array both{&left, &right};
+  for (unsigned n = 0; n < 256; ++n) {
+    m[param::tune] = (n / 23) % 2 ? 6000 : 24;
+    m[param::ratio_b] = n % 3 ? 8 : 1;
+    m[param::coupling] = n % 5 ? 100 : 0;
+    const unsigned count = n < 64 ? 1 : 2;
+    const float x = n % 7 ? .51f : -.64f;
+    left.fill(x);
+    right.fill(n < 128 ? x : -x);
+    whole.run(m, 60, 48000, {std::span(both).first(count), {}, quantum, false});
+
+    // the right side inherits the mono history on widening. feeding
+    // it a different signal later must not change the left side.
+    sample_block mono;
+    std::array channel{&mono};
+    const auto at = 1 + n % (quantum - 1);
+    unsigned start = 0;
+    for (unsigned frames : {at, quantum - at}) {
+      mono.fill(x);
+      split.run(m, 60, 48000, {channel, {}, frames, false});
+      for (unsigned i = 0; i < frames; ++i) {
+        CHECK(left[start + i] == mono[i] && std::abs(mono[i]) < 4);
+      }
+      start += frames;
+    }
+    if (n >= 64 && n < 128) {
+      CHECK(left == right);
+    }
+  }
+}
+
 } // namespace
 
 void check_comb() {
   taps();
+  mesh_pitches();
+  mesh_decay();
+  mesh_motion();
   for (double rate : {44100., 48000., 96000.}) {
     response(rate, 83);
     response(rate, -83);
+    mesh_response(rate);
   }
   decay_across_keys();
   change_pitch();
