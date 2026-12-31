@@ -8,6 +8,7 @@ using namespace knf::player;
 namespace {
 
 void check_catalog() {
+  control_values scratch;
   for (unsigned i = 0; i < unsigned(module_kind::count); ++i) {
     const auto kind = module_kind(i);
     auto values = defaults(kind);
@@ -20,10 +21,13 @@ void check_catalog() {
     }
 
     for (unsigned j = 0; j < fields.size(); ++j) {
-      values[fields[j].field] = j + .5;
+      values[fields[j].field] = i + j + .5;
     }
+    scratch.copy_ports(values);
+    CHECK(scratch.kind() == kind);
     for (unsigned j = 0; j < fields.size(); ++j) {
-      CHECK(values[fields[j].field] == j + .5);
+      CHECK(values[fields[j].field] == i + j + .5);
+      CHECK(scratch[fields[j].field] == values[fields[j].field]);
     }
   }
 }

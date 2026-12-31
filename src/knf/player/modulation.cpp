@@ -346,7 +346,7 @@ part_trigger target::trigger(
 
   // only key time can define the part's clock. a held note keeps its original
   // duration even when automation changes before a delayed part sounds.
-  adjusted = base;
+  adjusted.copy_ports(base);
   if (duration) {
     adjusted[param::duration] = duration;
   }
@@ -394,7 +394,7 @@ module_view target::evaluate(
     return {base, drawing};
   }
 
-  adjusted = base;
+  adjusted.copy_ports(base);
   for (const auto& group : groups) {
     group.apply(adjusted, scope, in, sink);
   }
