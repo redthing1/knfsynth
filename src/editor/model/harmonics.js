@@ -1,8 +1,10 @@
 import { math } from '../../host/wasm/module.js'
+import { shapeBand } from './harmonic_shape.js'
 import { clamp } from './patch.js'
 
 const tau = 2 * Math.PI
 const silence = -84
+const floor = 10 ** (silence / 20)
 const ceiling = 20 * Math.log10(Math.SQRT2)
 const gain = (db) => (db <= silence ? 0 : Math.pow(10, db / 20))
 const db = (level) => Math.max(silence, 20 * Math.log10(level))
@@ -109,7 +111,10 @@ export function brush(frames, index, radius = 0) {
     scope.push({ i, share, samples: frames[i].samples, wave: i === index ? active : null })
   }
   const strokes = new Map()
+  let profile
+
   function draw(axis, h, value) {
+    profile = null
     const original = binValue(active, axis, h)
     if (axis === angle) strokes.set(h, { turn: wrap(value - original) })
     else if (value <= silence) strokes.set(h, { ratio: 0 })
@@ -118,9 +123,27 @@ export function brush(frames, index, radius = 0) {
   }
 
   function move(axis, lo, hi, amount) {
+    if (axis.shape) {
+      profile = (wave, share) => shapeBand(wave, lo, hi, floor, axis, amount * share)
+      return
+    }
+    profile = null
     for (let h = lo; h <= hi; h++) {
       strokes.set(h, axis === angle ? { turn: amount } : { ratio: gain(amount) })
     }
+  }
+
+  function adjust(wave, share) {
+    if (profile) return profile(wave, share)
+    const changes = new Map()
+    for (const [h, edit] of strokes) {
+      const before = wave.level(h)
+      const after = edit.ratio == null ? before + (edit.add ?? 0) : before * edit.ratio
+      const level = before + (after - before) * share
+      const phase = wave.phase(h) + (edit.turn ?? 0) * share
+      changes.set(h, { level, phase })
+    }
+    return changes
   }
 
   // wide edits can touch half a million samples. keep the chosen frame
@@ -131,15 +154,7 @@ export function brush(frames, index, radius = 0) {
       const { i, share } = entry
       if (deferred && preview && i !== index) continue
       const wave = (entry.wave ??= spectrumOf(entry.samples))
-      const changes = new Map()
-      for (const [h, edit] of strokes) {
-        const before = wave.level(h)
-        const after = edit.ratio == null ? before + (edit.add ?? 0) : before * edit.ratio
-        const level = before + (after - before) * share
-        const phase = wave.phase(h) + (edit.turn ?? 0) * share
-        changes.set(h, { level, phase })
-      }
-      row[i].samples = replace(wave, changes)
+      row[i].samples = replace(wave, adjust(wave, share))
     }
   }
 
