@@ -78,6 +78,16 @@ struct velocity_gain {
   }
 };
 
+// half-open span of samples that the sources produce inside a host block.
+struct source_window {
+  unsigned skip, stop;
+
+  void silence_outside(dsp::sample_block& block, unsigned frames) const noexcept {
+    std::fill_n(block.begin(), skip, 0.f);
+    std::fill(block.begin() + stop, block.begin() + frames, 0.f);
+  }
+};
+
 struct part_audio {
   enum class probe { none, tap, part, group };
 
@@ -116,7 +126,7 @@ struct part_audio {
   void apply_envelope(
       const control_values&,
       const render_time&,
-      unsigned skip,
+      source_window,
       double age,
       double gate,
       double tap_gain

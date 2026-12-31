@@ -37,7 +37,7 @@ void envelope_slices() {
       audio.right.dry.fill(-.25f);
       audio.copied[0].right.fill(.5f);
       audio.right.tap.fill(-1);
-      audio.apply_envelope(amp, time, age == 0 ? 4 : 0, age, gate, .72);
+      audio.apply_envelope(amp, time, {age == 0 ? 4u : 0u, time.frames}, age, gate, .72);
 
       for (unsigned i = 0; i < time.frames; ++i) {
         const double level = reference(age + i * .125);
@@ -662,6 +662,56 @@ void playing_mode_edits() {
     CHECK(player.inspect().count == 2);
     player.note_off(11);
     CHECK(player.inspect().current->playing.gate == indefinite);
+  }
+}
+
+void resume_at_release() {
+  auto sound = fixture::simple_patch();
+  auto& part = sound.parts.front();
+  auto& osc = part.sources.front().module.base;
+  osc[param::restart] = unsigned(phase_mode::resume);
+  osc[param::unison] = 3;
+  part.amp.base[param::wait] = .5;
+  auto& filter = part.inserts.emplace_back(module_spec{module_kind::edge, 4});
+  filter.driver = 3;
+  filter.module.base[param::fm] = 10;
+  filter.module.base[param::push] = 27;
+
+  const auto play = [&](double release, unsigned chunk) {
+    part.amp.base[param::r] = release;
+    instrument player(48000);
+    player.install(program::prepare(sound));
+    player.note_on({1, 57, 112});
+    block audio;
+    for (unsigned i = 0; i < 30; ++i) {
+      audio.render(player);
+    }
+    player.note_off(1);
+    audio.render(player);
+
+    // the filter keeps ringing while its source pauses at the end of release.
+    for (unsigned i = 0; i < audio.left.size();) {
+      const unsigned n = std::min(chunk, unsigned(audio.left.size()) - i);
+      player.render(std::span(audio.left).subspan(i, n), std::span(audio.right).subspan(i, n));
+      i += n;
+    }
+    const unsigned sounding = 3840 - 24 + unsigned(std::ceil(48 * release));
+    const auto& source = player.current()->parts().front().sources.front().voices;
+    const auto clock = source.clock(0, module_kind::osc);
+    CHECK(std::abs(std::remainder(clock.phase - sounding * 220. / 48000, 1.)) < 1e-10);
+    return audio;
+  };
+
+  // close just before, on or just after a control boundary.
+  for (double release : {3.99, 4., 4.01}) {
+    const auto whole = play(release, 128);
+    for (unsigned chunk : {1, 17}) {
+      const auto split = play(release, chunk);
+      for (unsigned i = 0; i < whole.left.size(); ++i) {
+        CHECK(std::abs(whole.left[i] - split.left[i]) < 1e-7);
+        CHECK(std::abs(whole.right[i] - split.right[i]) < 1e-7);
+      }
+    }
   }
 }
 
@@ -1398,6 +1448,7 @@ void check_instrument() {
   pad_phrase();
   pad_motion();
   delayed_attacks();
+  resume_at_release();
   silent_motion();
   amp_position();
   amp_branches();

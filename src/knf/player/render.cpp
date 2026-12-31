@@ -202,13 +202,14 @@ void velocity_gain::set(double& current, double gain, const render_time& time) n
 void part_audio::apply_envelope(
     const control_values& amp,
     const render_time& time,
-    unsigned skip,
+    source_window window,
     double age,
     double gate,
     double tap_gain
 ) noexcept {
   const signal::envelope env(amp, gate);
-  const double last = age + (time.frames - 1) * 1000. / time.rate;
+  const auto skip = window.skip;
+  const double last = age + (window.stop - 1) * 1000. / time.rate;
 
   // shift backwards so a delayed onset consumes no samples before its first frame.
   const auto apply = [skip, tap_gain](dsp::source_mix& channel, unsigned i, double level) {
@@ -219,7 +220,7 @@ void part_audio::apply_envelope(
   };
   with_layout([&]<bool wide>() {
     env.segment(age, last, [&](const auto& curve) {
-      for (unsigned end = time.frames; end > skip; --end) {
+      for (unsigned end = window.stop; end > skip; --end) {
         const unsigned i = end - 1;
         const double level = curve(age + i * 1000. / time.rate) * amp_touch(i);
         for (auto& band : copies()) {
@@ -236,13 +237,18 @@ void part_audio::apply_envelope(
     });
   });
 
-  if (skip) {
-    const auto silence = [skip](dsp::source_mix& channel) {
-      channel.clear(skip);
-      std::fill_n(channel.tap.begin(), skip, 0);
+  if (skip || window.stop < time.frames) {
+    const auto silence = [&](dsp::source_mix& channel) {
+      window.silence_outside(channel.dry, time.frames);
+      if (tap_gain > 0) {
+        window.silence_outside(channel.tap, time.frames);
+      }
     };
     for (auto& band : copies()) {
-      band.clear(skip);
+      window.silence_outside(band.left, time.frames);
+      if (stereo) {
+        window.silence_outside(band.right, time.frames);
+      }
     }
     silence(left);
     if (stereo) {
@@ -332,7 +338,9 @@ activity renderer::render(
     audio.right.clear(time.frames);
   }
 
-  std::span<dsp::sample_block> active_taps;
+  // an fm driver stays connected through the entire control interval, even
+  // when a host buffer starts after the source has stopped.
+  auto active_taps = std::span(taps).first(first_age < end ? layer.taps : 0);
   using position = note_inserts::position;
   const auto process = [&](position side, unsigned frames) {
     if (audio.stereo && !timing.stereo) {
@@ -359,12 +367,25 @@ activity renderer::render(
                         : block.run(mono, chain, listen, read);
   };
 
+  // stop source clocks on the same sample that closes the envelope.
+  // the inserts after amp still render the entire block, including their tails.
+  const auto frames_until = [&](double at) {
+    if (at <= age) {
+      return 0u;
+    }
+    if (at >= until) {
+      return time.frames;
+    }
+    return unsigned(std::ceil((at - age) * time.rate * .001 - 1e-7));
+  };
+  const auto stop = frames_until(end);
+  const auto skip = stop ? frames_until(amp.wait()) : 0u;
+  const source_window window{skip, stop};
+
   const bool listen_amp = listen.probe == layer.data.amp.id;
   bool capture = false;
-  if (first_age <= end) {
-    const auto skip =
-        unsigned(std::max(0., std::ceil((amp.wait() - age) * time.rate * .001 - 1e-7)));
-    if (skip >= time.frames) {
+  if (stop) {
+    if (skip >= stop) {
       return activity::waiting;
     }
 
@@ -373,29 +394,20 @@ activity renderer::render(
         time.rate,
         signal::hz(pitch),
         elapsed,
-        time.frames - skip,
+        stop - skip,
         unsigned(time.now - time.first) + skip,
-        unsigned(time.until - time.now) - time.frames,
+        unsigned(time.until - time.now) - stop,
         duration,
         time.bpm,
         time.now + skip,
         gate - amp.wait()
     };
     const bool raw = generate(layer, note, local, listen, source_time, pitch, audio);
-    active_taps = std::span(taps).first(layer.taps);
     const bool processed = process(position::before_amp, source_time.frames);
-    if (skip) {
-      // after the amp the delayed attack is back on the note clock.
-      for (auto& tap : active_taps) {
-        std::copy_backward(
-            tap.begin(), tap.begin() + source_time.frames, tap.begin() + time.frames
-        );
-        std::fill_n(tap.begin(), skip, 0.f);
-      }
-    }
+
     capture = raw || processed;
     // both the source and its modulation outlet precede level and pan.
-    audio.apply_envelope(amp, time, skip, age, gate, raw ? .72 : double(processed));
+    audio.apply_envelope(amp, time, window, age, gate, raw ? .72 : double(processed));
     if (listen_amp && (!listen.outlet || listen.outlet == limits::input_tap)) {
       // like all pre-amp taps, the input still follows the note's envelope.
       std::copy_n(audio.left.dry.begin(), time.frames, audio.left.tap.begin());
@@ -403,6 +415,16 @@ activity renderer::render(
         std::copy_n(audio.right.dry.begin(), time.frames, audio.right.tap.begin());
       }
       capture = true;
+    }
+  }
+
+  // post-amp drivers run on the note clock, even during an effect tail.
+  if (skip || stop < time.frames) {
+    for (auto& tap : active_taps) {
+      if (skip) {
+        std::copy_backward(tap.begin(), tap.begin() + (stop - skip), tap.begin() + stop);
+      }
+      window.silence_outside(tap, time.frames);
     }
   }
 
