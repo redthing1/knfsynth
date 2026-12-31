@@ -69,7 +69,7 @@ export function isolate(samples, first, last, aligned) {
   return { blend: aligned ? 'aligned' : 'linear', rows: [{ at: 0, frames }] }
 }
 
-function replace(wave, changes) {
+export function replaceHarmonics(wave, changes) {
   const { bins, samples } = wave
   let budget = 1 - wave.energy,
     cost = 0
@@ -154,7 +154,7 @@ export function brush(frames, index, radius = 0) {
       const { i, share } = entry
       if (deferred && preview && i !== index) continue
       const wave = (entry.wave ??= spectrumOf(entry.samples))
-      row[i].samples = replace(wave, adjust(wave, share))
+      row[i].samples = replaceHarmonics(wave, adjust(wave, share))
     }
   }
 

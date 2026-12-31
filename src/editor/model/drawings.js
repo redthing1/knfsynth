@@ -5,6 +5,7 @@ import { capture, shape } from './contact_group.js'
 import { copy, field, lookup, partOf, snapshot, write } from './patch.js'
 import { axes } from './resonator.js'
 import { strokeSettings } from './selection.js'
+import { borrowWaves } from './table_borrow.js'
 
 // Fit between the first hit and the end of the last tail. Spacing moves
 // the starts alone. Stretch and part duration affect both hands equally.
@@ -41,6 +42,7 @@ function shell(source, target, option) {
 }
 
 export const drawings = {
+  table: { name: 'waves', options: ['Waves', 'Level', 'Phase'], combine: borrowWaves },
   contact: { name: 'contacts', options: ['As drawn', 'Fit time'], combine: contacts },
   body: {
     name: 'shell',

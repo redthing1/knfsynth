@@ -97,6 +97,17 @@ function insertAt(frames, cursor) {
   return -1
 }
 
+// The oscillator follows each row's blend along X and crossfades the two
+// results along Y. Rows can have different numbers and positions of frames.
+export function waveAt({ rows, blend: mode }, x, y) {
+  const [a, b, t] = framesAt(rows, y)
+  const scan = (row) => blend(row.frames, x, mode)
+  if (t === 0 || t === 1) return scan(t ? b : a)
+  const from = { at: 0, samples: scan(a) }
+  const to = { at: 1, samples: scan(b) }
+  return math.blendCycle(from, to, t, 'linear')
+}
+
 function addFrame(frames, at, samples = blend(frames, at)) {
   if (at < 0 || at > 1 || frames.length >= limits.tableFrames || frames.some((p) => p.at === at))
     throw Error('No room for a frame')
