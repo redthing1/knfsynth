@@ -147,7 +147,7 @@ function modPanel(m, large = false) {
           tempo,
           pair(m, 'phase'),
           live(pair(m, 'bend'), (field) => (field.hidden = lfoShape(m) === 'random')),
-          live(pair(m, 'seed'), (field) => (field.hidden = lfoSpan(m) === 1))
+          live(pair(m, 'seed', null, true), (field) => (field.hidden = lfoSpan(m) === 1))
         )
       )
     )
