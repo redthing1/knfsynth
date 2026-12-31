@@ -1,5 +1,6 @@
 #include "knf/player/mixer.hpp"
 #include "knf/dsp/signal.hpp"
+#include "knf/math/spectrum.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -52,7 +53,10 @@ void mixer::handover::apply(dsp::stereo& audio, unsigned frames, double rate) no
   last = {audio.left[frames - 1], audio.right[frames - 1]};
 }
 
+mixer::mixer(double rate) : rate(rate), observed(spectrum::frames(rate)) {}
+
 void mixer::reset(std::span<insert> bus) noexcept {
+  observed.clear();
   for (auto& effect : bus) {
     for (unsigned slot = 0; slot < effect.processor.size(); ++slot) {
       effect.reset(slot);
@@ -123,6 +127,11 @@ void mixer::listen(const module_spec* point, unsigned outlet, bool immediate) no
 }
 
 void mixer::begin(unsigned frames, unsigned inputs) noexcept {
+  audition.observed = observed.id() ? &observed : nullptr;
+  if (audition.observed) {
+    observed.begin(frames);
+  }
+
   input_count = inputs;
   direct_is_dry = inputs != 0;
   full.clear(frames, input_count);

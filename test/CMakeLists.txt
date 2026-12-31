@@ -26,6 +26,7 @@ endif()
 
 add_executable(knf_test
   knf/main.cpp
+  knf/spectrum.cpp
   knf/effects.cpp
   knf/compressor.cpp
   knf/lift.cpp

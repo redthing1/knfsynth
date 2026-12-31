@@ -46,7 +46,9 @@ class mixer {
 public:
   double peak{};
 
-  explicit mixer(double rate) : rate(rate) {}
+  insert_history observed;
+
+  explicit mixer(double rate);
 
   void reset(std::span<insert>) noexcept;
   void solo(node_id, std::span<insert>) noexcept;

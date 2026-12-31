@@ -4,6 +4,7 @@
 #include "knf/dsp/effects/cutoff.hpp"
 #include "knf/dsp/effects/divider.hpp"
 #include "knf/dsp/effects/resonator.hpp"
+#include "knf/player/insert_history.hpp"
 #include "knf/player/program.hpp"
 
 #include <algorithm>
@@ -19,6 +20,7 @@ struct monitor {
   unsigned outlet{};
   node_id solo{};
   bool measure = true;
+  insert_history* observed{};
 };
 
 template <unsigned Channels> class insert_renderer {
@@ -261,6 +263,12 @@ private:
       while (!steps.empty()) {
         auto [node, paths] = next_stage(steps);
         const auto& spec = node.controls.spec();
+        const bool observe =
+            listen.observed && listen.observed->id() == spec.id && listen.measure;
+        if (observe) {
+          listen.observed->capture(true, audio, offset, io.frames);
+        }
+
         const bool here = listen.probe == spec.id;
         const bool before = here && listen.outlet == limits::input_tap;
         if (before) {
@@ -289,6 +297,9 @@ private:
           } else {
             depth = mix(node, paths, audio, depth);
           }
+        }
+        if (observe) {
+          listen.observed->capture(false, audio, offset, io.frames);
         }
         if (here && !before && !probe.outlet) {
           capture(audio);

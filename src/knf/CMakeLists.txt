@@ -1,5 +1,6 @@
 add_library(knf STATIC
   math/fft.cpp
+  math/spectrum.cpp
   patch/material.cpp
   patch/module.cpp
   patch/table/capture.cpp
@@ -71,6 +72,7 @@ add_library(knf STATIC
   player/follower.cpp
   player/inspect.cpp
   player/gates.cpp
+  player/insert_history.cpp
   player/instrument.cpp
   player/keyboard.cpp
   player/mixer.cpp

@@ -168,6 +168,10 @@ public:
 
   unsigned held_audio(node_id id, std::span<float> samples) const noexcept;
 
+  insert_history& trace() noexcept {
+    return mix.observed;
+  }
+
   unsigned recent_frames() const noexcept {
     return mix.recent_frames();
   }

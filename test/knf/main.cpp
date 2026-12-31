@@ -3,6 +3,7 @@
 
 using namespace knf;
 
+void check_spectrum();
 void check_effects();
 void check_compressor();
 void check_lift();
@@ -35,6 +36,7 @@ void check_part_stack();
 void check_instrument();
 
 int main() {
+  check_spectrum();
   check_effects();
   check_compressor();
   check_lift();
