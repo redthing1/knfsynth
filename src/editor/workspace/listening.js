@@ -1,7 +1,8 @@
 import { pressed, button, short, cmd } from '../fabric/elements.js'
 import { isOscillator, effectTaps } from '../../knf/patch/catalog.js'
+import { auditionKey } from './audition.js'
 import { followPath } from './listen_path.js'
-import { pressLatch } from '../fabric/input.js'
+import { onHold, pressLatch } from '../fabric/input.js'
 import {
   get,
   part,
@@ -110,7 +111,7 @@ export function followMonitor(m, choices, next) {
   if (band !== next) listen(m.id, next)
 }
 
-function compare({ press, cancel, shift }) {
+function compare({ press, cancel, shift, strike = false }) {
   endTap?.()
   const s = editor.session
   const { monitor: old, band: oldBand } = s
@@ -136,10 +137,24 @@ function compare({ press, cancel, shift }) {
     if (s.monitor !== id || s.band !== band) monitor(id, band)
   }
   endTap = cancel ?? (() => finish(false))
-  const stop = followPath(press, hear, endTap, shift)
+
+  // a snare can die before the next row. repeat its attack on arrival,
+  // keeping one key as the cursor moves within a graph.
+  let key
+  function visit(id, band, detail) {
+    if (editor.session !== s) return
+    const attack = strike && (!key || id !== s.monitor || band !== s.band)
+    hear(id, band, detail)
+    if (attack && id) {
+      key?.release(true)
+      key = auditionKey(get(id))
+    }
+  }
+  const stop = followPath(press, visit, endTap, shift)
 
   function finish(latched) {
     endTap = null
+    key?.release(true)
     const moved = stop()
     if (editor.session !== s) return
     restore?.()
@@ -157,6 +172,15 @@ export function cancelListen() {
   if (!endTap) return false
   endTap()
   return true
+}
+
+export function listenOnHold(button) {
+  onHold(button, (currentTarget, { pointerId, shiftKey }, cancel) => {
+    const press = { currentTarget, pointerId, shiftKey }
+    const { playing, audio } = editor
+    const strike = !playing && !audio.info?.playing && !audio.info?.count
+    return compare({ press, cancel, strike })
+  })
 }
 
 function pressTap(e) {

@@ -253,7 +253,7 @@ function listen() {
       if (e.button !== 0 || e.ctrlKey) return
       if (
         e.target.closest(
-          '[data-solo],[data-tap],[data-keep],[data-insert],.add-insert,.capture-output,.spectrum-button,.spectrum-history'
+          '[data-solo],[data-tap],[data-keep],[data-insert],.path-name,.add-insert,.capture-output,.spectrum-button,.spectrum-history'
         )
       )
         return

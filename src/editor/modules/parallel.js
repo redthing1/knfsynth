@@ -14,7 +14,7 @@ import { groupInput, directInputs } from '../workspace/groups.js'
 import { level, power, toggle } from '../workspace/controls.js'
 import { shortcut, outputLevel } from '../workspace/flow.js'
 import { insertButton, insertGap, addPathButton, laneActions } from '../workspace/insert_actions.js'
-import { solo, tap } from '../workspace/listening.js'
+import { listenOnHold, solo, tap } from '../workspace/listening.js'
 import { live, motion, refresh } from '../workspace/live.js'
 import { open } from '../workspace/navigation.js'
 import { branchInput, divider, stripeControl } from './division.js'
@@ -165,6 +165,8 @@ function branch(lane, stage, tools, fader) {
   const b = part(lane.id)
   const grouped = stage.kind === 'groups'
   const label = short('Select ' + lane.name, lane.name, () => open(lane.id), 'flat path-name')
+  label.title = lane.name + ' · Hold and slide to hear · M ↑↓ branches · ← → processors'
+  listenOnHold(label)
   const line = row('return-strip', power(lane), label)
   line.dataset.lane = lane.id
   const path = div(grouped ? 'branch-row group-row' : 'branch-row', line)

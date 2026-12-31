@@ -34,19 +34,23 @@ function previewNote(candidate, alt) {
   return { id: 'audition', ...point, pad: pad?.id || '', alt, whenIdle: true }
 }
 
-// A pitch key plays the instrument as edited, including the current solo.
-// Keep it out of pattern recording and let live notes take precedence.
+// keep preview keys out of recording and let live input take precedence.
 let testKey = 0
-export function hearPitch(m) {
+export function auditionKey(m, key) {
   const { session: s, audio } = editor
   if (editor.playing || audio.info?.playing) return
   const owner = part(m.id)
-  const pad = get(owner?.pad || s.pad)
-  const target = { patch: s.p, pad, key: pad?.key ?? referenceKey, parts: owner ? [owner] : [] }
+  const pad = m.kind === 'pad' ? m : get(owner?.pad || s.pad)
+  const target = { patch: s.p, pad, key: pad?.key ?? key, parts: owner ? [owner] : [] }
   const note = previewNote(target, s.scope === 'B')
   note.id = 'tune' + ++testKey
   audio.hit(note)
-  setTimeout(() => audio.off(note.id), pad ? 172 : 420)
+  return { pad, release: (cut) => audio.off(note.id, cut) }
+}
+
+export function hearPitch(m) {
+  const key = auditionKey(m, referenceKey)
+  if (key) setTimeout(() => key.release(), key.pad ? 172 : 420)
 }
 
 export function playingPad(patch, pad = '') {
