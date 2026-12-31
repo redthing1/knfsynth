@@ -10,6 +10,7 @@ import {
   triggersContour,
   operations,
   routeModes,
+  strikeMaps,
   colors,
   isOscillator,
   impactSources,
@@ -87,6 +88,18 @@ export function routeStart(p, node, key, { scope, from, amount, sourceKind } = {
     return { amount: limits.keySpan / 2, scale: 1 }
 
   const base = patchRead(p, node, key, scope)
+  const kind = sourceKind ?? p.mods.find((m) => m.id === from)?.kind
+  if (
+    kind === 'steps' &&
+    field === defs.body.position &&
+    defs.body.strikeMap.options[patchRead(p, node, 'strikeMap', scope)] === strikeMaps.bars
+  ) {
+    // From an edge walk inwards. An interior strike can reach both ends
+    // without moving the player's original point of contact.
+    const edge = base === field.min || base === field.max
+    const travel = base === field.max ? -field.span : Math.max(base - field.min, field.max - base)
+    return { amount: amount ?? travel, scale: edge ? 0 : routeModes.convert }
+  }
   // At the centre, a first source can travel all the way from A to B.
   // From either side start at the current setting and head across.
   if (node.kind === 'combine' && key === 'mix' && !incoming(p, node.id, key).length) {
@@ -105,7 +118,6 @@ export function routeStart(p, node, key, { scope, from, amount, sourceKind } = {
   const direct =
     (node.kind === 'combine' || input) && !base && (trigger || !incoming(p, node.id, key).length)
   if (amount == null) {
-    const kind = sourceKind ?? p.mods.find((m) => m.id === from)?.kind
     amount = direct ? field.span : initialDepth(field, base, kind)
   }
   return { amount, scale: direct && input && from && bipolar(lookup(p, from)) ? 1 : 0 }

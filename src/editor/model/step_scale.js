@@ -1,6 +1,6 @@
 import { Parameter } from '../fabric/parameter.js'
 import { math } from '../../host/wasm/module.js'
-import { defs, oscillator } from '../../knf/patch/catalog.js'
+import { defs, oscillator, stepCells } from '../../knf/patch/catalog.js'
 import { interval, transfer } from './assignment.js'
 import { barPitches, barPositions } from './bar_position.js'
 import { clamp, spec } from './patch.js'
@@ -8,18 +8,17 @@ import { fitPhrase, stepRun, tuningScales } from './scales.js'
 
 // The source is shared. Express the effect of this route alone, without
 // baking in other movements or rewriting an offset when a limit clips it.
-export function stepScale(s, link) {
+export function stepScale(s, link, source) {
   const m = s.byId.get(link.to)
   const d = spec(s.p, m, link.key)
   const target = s.param(m, link.key)
   const base = target.value
-  const depth = s.param(link, 'amount')
-  const amount = depth.value
+  const amount = s.val(link, 'amount')
   if (!amount) return { idle: 'Zero depth' }
 
   // A fixed Via has a known gain. Trim before a moving Via so the steps
   // stay still under the pointer, even when the source scales itself.
-  const { minimum, maximum, signed, at } = transfer(s, link)
+  const { minimum, maximum, signed, at } = transfer(s, link, { source })
   const beforeVia =
     !!link.via && !!s.val(link, 'viaAmount') && (minimum !== maximum || link.via === link.from)
   const via = beforeVia ? 1 : maximum
@@ -60,7 +59,7 @@ export function stepScale(s, link) {
       const v = bars.parse(text, value(current))
       if (v !== undefined) return position(v - base)
     }
-    const n = absolute ? interval(d, base, target.parse(text)) : depth.parse(text)
+    const n = absolute ? interval(d, base, target.parse(text)) : s.param(link, 'amount').parse(text)
     return position(n)
   }
   function format(y, showResult = false) {
@@ -70,7 +69,7 @@ export function stepScale(s, link) {
     }
     if (absolute) return target.format(value(y))
     const n = offset(y)
-    const trim = (n > 0 ? '+' : '') + depth.format(n)
+    const trim = (n > 0 ? '+' : '') + s.param(link, 'amount').format(n)
     return showResult && base ? trim + ' → ' + target.format(value(y), true) : trim
   }
   const notes = d.unit === 'st' && height >= 2
@@ -117,6 +116,24 @@ export function stepScale(s, link) {
         ? (raw) => clamp(request(raw), low, high)
         : null,
     intervals: !!bars || notes || ratio
+  }
+}
+
+// Seed only fresh rows. A reused source keeps its drawing, even when it
+// already drives another body. Use the same ruler as the finished edit.
+export function startSteps(s, row, link) {
+  if (row.kind !== 'steps' || link.key !== 'position') return
+  const scale = stepScale(s, link, row)
+  if (!scale.stops) return
+  const stops = scale.stops.map(scale.write).sort((a, b) => a - b)
+  const hand = s.byId.get(row.triggerFrom)
+  const count = hand?.kind === 'contact' && s.val(hand, 'contacts').length
+  row.slots = count > 1 ? Math.min(count, stepCells.length) : stops.length
+  if (count) row.order = 1
+  const span = Math.min(stops.length, row.slots) - 1
+  for (let i = 0; i < row.slots; i++) {
+    const at = Math.round(((i % stops.length) * (stops.length - 1)) / span)
+    row[stepCells[i]] = clamp(stops[at], 0, 100)
   }
 }
 

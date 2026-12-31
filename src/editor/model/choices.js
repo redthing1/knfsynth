@@ -21,6 +21,7 @@ import { roomRhythm, rhythmLevels } from './tap_rhythm.js'
 import { addEffect, addWetReturn, effectName } from './effect_recipes.js'
 import { addMod, addSource, blendResponse, multiplyVia } from './compose.js'
 import { groups } from './groups.js'
+import { startSteps } from './step_scale.js'
 import { heldImprint, heldTone } from './imprint.js'
 import { driverId, filterInputs, setDriver, setTap } from './mod_path.js'
 import { upstream } from './movements.js'
@@ -237,6 +238,12 @@ export function connectionChoice(s, from, to, key) {
   }
 }
 
+export function connectMovement(s, source, to, key, p, amount) {
+  const link = s.newConnection(source, to, key, p, amount)
+  startSteps(s, source, link)
+  return link
+}
+
 export function modulationChoice(s, kind, to, key, amount) {
   return choice(
     s,
@@ -248,7 +255,7 @@ export function modulationChoice(s, kind, to, key, amount) {
         source.order = Object.keys(variationModes).indexOf('held')
         source.slots = 4
       }
-      return s.newConnection(source, to, key, p, amount)
+      return connectMovement(s, source, to, key, p, amount)
     },
     destination(s, s.byId.get(to))
   )

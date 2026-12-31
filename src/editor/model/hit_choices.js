@@ -11,7 +11,7 @@ import {
   labels,
   readsHits
 } from '../../knf/patch/catalog.js'
-import { choice, destination } from './choices.js'
+import { choice, connectMovement, destination } from './choices.js'
 import { hitRule, hitCount, alternateHits, playsGrains, writeHits } from './hit_pattern.js'
 import { addMod, addSource } from './compose.js'
 import { media } from './material.js'
@@ -81,7 +81,7 @@ export function hitResponse(s, hand, kind, to, key, amount) {
     (p) => {
       const source = hitMovement(p, kind)
       playHits(source, hand)
-      return s.newConnection(source, to, key, p, amount)
+      return connectMovement(s, source, to, key, p, amount)
     },
     destination(s, s.byId.get(to))
   )

@@ -216,8 +216,8 @@ export function sourceRange(s, m, cache = new Map()) {
   return cache.get(m)
 }
 
-export function transfer(s, link, cache) {
-  const signed = bipolar(s.byId.get(link.from))
+export function transfer(s, link, { cache, source = s.byId.get(link.from) } = {}) {
+  const signed = bipolar(source)
   const [minimum, maximum] = sourceRange(s, motionSource(s.byId.get(link.via)), cache)
   const values = {
     scale: s.val(link, 'scale'),
@@ -244,7 +244,7 @@ function amounts(s, link, cache, moving = false) {
   // inside a combined expression the same macro has a known setting.
   const full = moving && source.kind === 'macro'
   const range = full ? [0, 1] : sourceRange(s, source, cache)
-  const { minimum, maximum, at } = transfer(s, link, cache)
+  const { minimum, maximum, at } = transfer(s, link, { cache })
   const amount = s.val(link, 'amount')
   return corners(range, [minimum, maximum], (x, depth) => amount * at(x, depth))
 }
