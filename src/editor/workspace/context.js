@@ -108,7 +108,10 @@ export function compactName(m) {
   if (m.kind === 'wire')
     return compactName(get(m.from)) + ' → ' + (m.to ? compactName(get(m.to)) : '…')
   if (m.kind === 'parallel' && /^Parallel( \d+)?$/.test(m.name)) return 'Split'
-  return m.name.replace(/^Oscillator(?= |$)/, 'Osc').replace(/^Pulse train(?= |$)/, 'Pulse')
+  return m.name
+    .replace(/^Oscillator(?= |$)/, 'Osc')
+    .replace(/^Pulse train(?= |$)/, 'Pulse')
+    .replace(/^Frequency Shifter(?= |$)/, 'Shifter')
 }
 
 // routing is shared across strokes. the harmonics feeding a path can differ.
