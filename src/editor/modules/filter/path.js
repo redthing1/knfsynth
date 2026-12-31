@@ -16,7 +16,7 @@ import { highlight, open, openGroup } from '../../workspace/navigation.js'
 import { browseChain } from '../../workspace/scroll.js'
 import {
   frequencyGrid,
-  responseLine,
+  responseShape,
   responsePlot,
   responseTick,
   filterDrag,
@@ -217,7 +217,7 @@ function graph(path) {
           ? impulses.get(m)(models.get(m), grid.hz, rate)
           : math.filterStage(models.get(m), grid.hz, pitch, rate, info?.cutoff?.[m.id])
         if (m === focus.m) {
-          selected = responseLine(grid, stage.curve)
+          selected = responseShape(plot, grid, stage.curve).line
           if (moving) mark = responseTick(grid, stage.curve, x)
         }
         return stage

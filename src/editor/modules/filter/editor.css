@@ -206,13 +206,19 @@
   --grid-x: 10%;
   --grid-y: 20%;
 }
-.plot.filter-result .legend {
+/* the low end of feedback travels right through the usual readout. */
+.plot:is(.filter-result, .comb-filter) {
+  margin-bottom: 14px;
+}
+.knf .plot:is(.filter-result, .comb-filter) .legend {
+  bottom: auto;
+  top: 100%;
   max-width: 100%;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
   pointer-events: none;
-  background: color-mix(in srgb, var(--knf-panel) 88%, transparent);
+  background: none;
 }
 .plot .filter-point {
   width: 16px;

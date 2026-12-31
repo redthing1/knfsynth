@@ -40,6 +40,7 @@ test('linear, bipolar and logarithmic controls round-trip native values', () => 
   for (const config of [
     { min: 0, max: 1 },
     { min: -24, max: 24 },
+    { min: -100, max: 100, fineEnds: true },
     { min: -2000, max: 2000, centerScale: 0.5 },
     { min: -72, max: 72, centerScale: 0.25 },
     { min: 0, max: 100, centerScale: 4 },

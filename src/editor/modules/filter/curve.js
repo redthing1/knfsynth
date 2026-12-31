@@ -79,26 +79,35 @@ function denseRange(grid, values, start, span) {
   return { upper, lower }
 }
 
+// the selected filter and the finished path share a pixel limit.
+export function responseShape(plot, grid, values) {
+  if (Number.isFinite(grid.interval)) {
+    const width = Math.max(180, plot.clientWidth)
+    const span = (3 * Math.log(grid.hz.at(-1) / grid.hz[0])) / width
+    const start = grid.hz.findIndex((hz) => hz * span > grid.interval)
+    if (start > 0) {
+      const { upper, lower } = denseRange(grid, values, start, span)
+      const path = responseLine({ x: grid.x.slice(0, start) }, values, responseHeight, true)
+      return {
+        line: path + 'L' + upper.join('L'),
+        floor: path + 'L' + lower.join('L'),
+        range: 'M' + upper.join('L') + 'L' + lower.reverse().join('L') + 'Z'
+      }
+    }
+  }
+  const path = responseLine(grid, values)
+  return { line: path, floor: path, range: '' }
+}
+
 export function responsePlot(plot) {
   const shade = plot.trace('shade')
   const range = plot.trace('response-range')
   const line = plot.trace()
   return (grid, values) => {
-    const width = Math.max(180, plot.clientWidth)
-    const span = (3 * Math.log(grid.hz.at(-1) / grid.hz[0])) / width
-    const start = grid.hz.findIndex((hz) => hz * span > grid.interval)
-    if (start < 0) {
-      const path = responseLine(grid, values)
-      line(path)
-      shade(fill(path))
-      range('')
-      return
-    }
-    const { upper, lower } = denseRange(grid, values, start, span)
-    const path = responseLine({ x: grid.x.slice(0, start) }, values, responseHeight, true)
-    line(path + 'L' + upper.join('L'))
-    shade(fill(path + 'L' + lower.join('L')))
-    range('M' + upper.join('L') + 'L' + lower.reverse().join('L') + 'Z')
+    const shape = responseShape(plot, grid, values)
+    line(shape.line)
+    shade(fill(shape.floor))
+    range(shape.range)
   }
 }
 
@@ -118,7 +127,8 @@ export function ringing(plot) {
     const { cutoff, ring } = tuning
     const x = (360 * cut.fraction(ring)).toFixed(2)
     mark(ring >= cut.min && ring <= cut.max ? 'M' + x + ' 0V100' : '')
-    return freq(cutoff) + (ring ? ' · Ring ' + notes.format(ring) : '')
+    const duration = tuning.decay ? ' · ' + ms(tuning.decay) : ''
+    return freq(cutoff) + (ring ? ' · Ring ' + notes.format(ring) + duration : '')
   }
 }
 

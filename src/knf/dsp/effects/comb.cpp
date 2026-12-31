@@ -28,10 +28,42 @@ void move(double& delay, double target, double amount) noexcept {
 
 } // namespace
 
+comb_decay::comb_decay(double pitch, double feedback, double damp) noexcept
+    : period(1 / pitch) {
+  const double limit = std::exp(-attenuation_60db * period / maximum_seconds);
+  gain = std::clamp(feedback * .01, -limit, limit);
+  const double loss = damp * .01;
+  retention = 1 - .25 * loss * loss * loss * loss;
+}
+
+double comb_decay::milliseconds() const noexcept {
+  if (gain == 0) {
+    return 0;
+  }
+  return -1000 * attenuation_60db * period / std::log(std::abs(gain) * retention);
+}
+
+double comb_decay::feedback_for(double ms) const noexcept {
+  if (ms <= 0) {
+    return 0;
+  }
+  const double target = std::exp(-1000 * attenuation_60db * period / ms);
+  return std::copysign(std::min(100., 100 * target / retention), gain);
+}
+
 comb_tuning::comb_tuning(const control_values& m, double key, double rate) noexcept {
   period = comb_line::period(m, key, rate);
-  const double limit = std::exp(-attenuation_60db * period / (maximum_seconds * rate));
-  feedback = std::clamp(m.feedback() * .01, -limit, limit);
+  const double pitch = rate / period;
+  const comb_decay decay(pitch, m);
+  feedback = decay.gain;
+  double retention = decay.retention;
+  if (m.even() && pitch != m.tune()) {
+    // keep the same loss per second when a note makes more or fewer trips.
+    const double relative_period = m.tune() / pitch;
+    feedback = std::copysign(std::pow(std::abs(feedback), relative_period), feedback);
+    retention = std::pow(retention, relative_period);
+  }
+
   tap = m.tap() * .01;
   spacing = period / m.ratio();
   mix = m.mix() * .01;
@@ -41,9 +73,7 @@ comb_tuning::comb_tuning(const control_values& m, double key, double rate) noexc
   loop = period;
   if (m.damp() > 0) {
     const double omega = (feedback < 0 ? signal::pi : signal::tau) / period;
-    const double damp = m.damp() * .01;
-    const double loss = .25 * damp * damp * damp * damp;
-    const double lag = std::acos((1 - loss) * std::cos(.5 * omega)) - .5 * omega;
+    const double lag = std::acos(retention * std::cos(.5 * omega)) - .5 * omega;
     pole = std::sin(lag) / std::sin(omega + lag);
     loop -= lag / omega;
   }

@@ -567,6 +567,19 @@ class Session {
       }
     }
     if (m.kind === 'filter' && key === 'ratio') return () => scaledUnit('Hz', this.val(m, 'cut'))
+    if (!depth && m.kind === 'comb' && key === 'feedback') {
+      // enter a length at the reference key and keep the loop polarity.
+      return () => {
+        const hz = this.val(m, 'tune')
+        const damp = this.val(m, 'damp')
+        const feedback = this.val(m, 'feedback')
+        return {
+          unit: 'ms',
+          to: (v) => math.combTime(hz, v, damp),
+          from: (ms) => (ms >= 0 ? math.combFeedback(hz, feedback, damp, ms) : NaN)
+        }
+      }
+    }
     if (m.kind === 'formant' && (key === 'centre' || key === 'bandwidth'))
       return () => scaledUnit('Hz', math.hz(60))
     // the current stroke can change the oscillator's input mode.
@@ -599,7 +612,7 @@ class Session {
       ...(m.kind === 'echo' && delayTaps.some((t) => t.at === k)
         ? { ...fractionEntry, detents: () => tapGrid(this, m).stops }
         : {}),
-      ...(m.kind === 'filter' && k === 'ratio' ? { parse: ratioEntry.parse } : {}),
+      ...(['filter', 'comb'].includes(m.kind) && k === 'ratio' ? { parse: ratioEntry.parse } : {}),
       ...(def.unit === 'st' && !def.step ? intervalEntry : {}),
       alternate: this.alternateUnits(m, k, def),
       notes:

@@ -734,10 +734,13 @@ export function plots(api) {
     unisonSpacing: api.unison_spacing,
     clockTime: (seq, e, bpm = seq.bpm) => api.onset(bpm, seq.swing, e.step, e.offset),
 
+    combTime: api.comb_time,
+    combFeedback: api.comb_feedback,
     filterPitches(m, key = 60, rate = 48000) {
       const start = api.filter_pitches(set(m.kind, m), key, rate) / 8
       if (!start) throw Error('Invalid filter')
       const tuning = { cutoff: values[start], second: values[start + 1], ring: values[start + 2] }
+      if (m.kind === 'comb') tuning.decay = values[start + 4]
       if (values[start + 3]) tuning.dip = values[start + 3]
       return tuning
     },

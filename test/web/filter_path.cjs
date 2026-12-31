@@ -7,6 +7,7 @@ const { filterPath, responseOf } = require('../../src/editor/model/filter_path.j
 const { plotHandles } = require('../../src/editor/modules/handles.js')
 const { responseHeight } = require('../../src/editor/modules/filter/curve.js')
 const { build } = require('../../src/editor/model/create.js')
+const { Session } = require('../../src/editor/model/session.js')
 const { addPart } = require('../../src/editor/model/compose.js')
 const { chain, insert } = require('../../src/editor/model/chain.js')
 const { measure } = require('./support/response.cjs')
@@ -155,6 +156,23 @@ test('Comb keeps its pitch when moving the tap and its phase at a parallel join'
   m.ratio = 3
   assert.deepEqual(math.filterPitches(m, 72), { ...tuning, second: 2250 })
   verify(path.stages, [187.5, 375, 562.5, 711, 1125, 5467])
+})
+
+test('Comb accepts a time on either side of zero and can keep it across keys', () => {
+  const p = build('Mallet')
+  const m = insert(p, addPart(p), 'comb', { feedback: -90, damp: 36 })
+  const session = new Session(p)
+  const feedback = session.param(m, 'feedback')
+  const value = feedback.parse('450 ms')
+  assert.ok(value < 0)
+  m.feedback = value
+  const decay = (key) => math.filterPitches(m, key).decay
+  assert.ok(Math.abs(decay(60) - 450) < 0.001)
+  assert.ok(Math.abs(decay(72) - 225) < 0.001)
+  m.even = 1
+  assert.ok(Math.abs(decay(36) - 450) < 0.001)
+  assert.ok(Math.abs(decay(84) - 450) < 0.001)
+  assert.equal(session.param(m, 'ratio').parse('3:2'), 1.5)
 })
 
 for (const kind of ['phaser', 'comb']) {

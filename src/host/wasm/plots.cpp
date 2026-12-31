@@ -46,7 +46,7 @@ namespace knf::host::plots {
 namespace {
 
 std::array<double, limits::ports> input;
-std::array<double, 4> result;
+std::array<double, 5> result;
 waveform wave;
 std::array<drawing_data, limits::chain> materials;
 harmonic_frames frames;
@@ -260,14 +260,26 @@ double rise_limit(double cutoff, double lift) KNF_EXPORT(rise_limit) {
   return dsp::rise_limit(std::min(cutoff, dsp::frequency_limit), lift);
 }
 
+double comb_time(double pitch, double feedback, double damp) KNF_EXPORT(comb_time) {
+  return dsp::comb_decay(pitch, feedback, damp).milliseconds();
+}
+
+double comb_feedback(double pitch, double feedback, double damp, double ms) KNF_EXPORT(
+    comb_feedback
+) {
+  return dsp::comb_decay(pitch, feedback, damp).feedback_for(ms);
+}
+
 const double* filter_pitches(unsigned kind, double key, double rate) KNF_EXPORT(
     filter_pitches
 ) {
   if (kind == unsigned(module_kind::comb)) {
-    const dsp::comb_tuning t(read(module_kind::comb), key, rate);
+    const auto& m = read(module_kind::comb);
+    const dsp::comb_tuning t(m, key, rate);
     const double pitch = rate / t.period;
     const double root = rate / t.ring_period();
-    result = {pitch, rate / t.spacing, t.feedback ? root : 0, 0};
+    const double decay = dsp::comb_decay(pitch, m).milliseconds();
+    result = {pitch, rate / t.spacing, t.feedback ? root : 0, 0, decay};
     return result.data();
   }
   if (kind >= unsigned(module_kind::count) || !is_filter(module_kind(kind))) {

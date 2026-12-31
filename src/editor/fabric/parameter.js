@@ -36,6 +36,7 @@ class Parameter {
     home = initial,
     log = false,
     centerScale,
+    fineEnds = false,
     stops,
     detents,
     unit = '',
@@ -63,6 +64,7 @@ class Parameter {
       !(max > min) ||
       step < 0 ||
       (log && min <= 0) ||
+      (fineEnds && (min !== -max || step || centerScale !== undefined)) ||
       ![min, max, step, initial, home].every(Number.isFinite)
     ) {
       throw new RangeError('Invalid control range for ' + name)
@@ -92,6 +94,7 @@ class Parameter {
     this.initial = this.clamp(initial)
     this.home = this.clamp(home)
     this.#current = this.initial
+    this.fineEnds = fineEnds
     this.alternate = alternate
     this.singular = singular
     this.inputMode = notes || parse || min < 0 ? 'text' : 'decimal'
@@ -112,6 +115,11 @@ class Parameter {
   fraction(v = this.value) {
     const { min, max } = this
     const n = clip(v, min, max)
+    // give long feedback tails usable travel at both ends of a signed dial.
+    if (this.fineEnds) {
+      const edge = 0.5 * Math.sqrt(1 - Math.abs(n) / max)
+      return n < 0 ? edge : 1 - edge
+    }
     if (this.#center) {
       const { scale, low, extent } = this.#center
       return (Math.asinh(n / scale) - low) / extent
@@ -121,6 +129,10 @@ class Parameter {
 
   at(fraction) {
     const t = clip(fraction, 0, 1)
+    if (this.fineEnds) {
+      const edge = 2 * Math.min(t, 1 - t)
+      return this.clamp((t < 0.5 ? this.min : this.max) * (1 - edge * edge))
+    }
     if (this.#center) {
       const { scale, low, extent } = this.#center
       return this.clamp(scale * Math.sinh(low + t * extent))

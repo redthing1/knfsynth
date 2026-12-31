@@ -37,7 +37,7 @@ import { scoped } from '../workspace/commands.js'
 import { moduleActions } from '../workspace/actions.js'
 import { moduleMenu, exchangeItems } from '../workspace/module_items.js'
 import { frame, part, val, editor, partialSelection } from '../workspace/context.js'
-import { knob, number, choice, power, segments, pair } from '../workspace/controls.js'
+import { knob, number, choice, power, segments, pair, toggle } from '../workspace/controls.js'
 import { tap } from '../workspace/listening.js'
 import { namedStops } from '../workspace/stops.js'
 import { captureButton } from '../workspace/capture.js'
@@ -193,6 +193,8 @@ function cap(m, big, pages, homePath, compareType) {
     if (combine) n.append(combine)
   }
   if (m.kind === 'amp') n.append(choice(m, 'gate', { arrows: false }))
+  if (m.kind === 'comb' && available(editor.session, m, 'even'))
+    n.append(toggle(m, 'even', { text: 'Even decay', style: 'key mode-switch' }))
   if ((feedbackPaths[m.kind] && 'sync' in m) || defs[m.kind].sync?.timing === 'rate')
     n.append(beatMenu(m))
   if (pages && !synths.includes(m.kind)) n.append(pages.tab)

@@ -1339,7 +1339,14 @@ const defs = {
   comb: {
     on: toggle,
     ...resonatorPitch,
-    feedback: { ...percent('Feedback', 45), detents: [0], hint: 'Reverse the loop below zero' },
+    feedback: {
+      ...percent('Feedback', 45),
+      detents: [0],
+      digits: 2,
+      fineEnds: true,
+      hint: 'Reverse the loop below zero · Enter % or ms'
+    },
+    even: { ...option('Even decay'), noteOnly: true, hint: 'Keep the same ring time across keys' },
     damp: { ...range('Damp', 34), hint: 'Fade high frequencies with every repeat' },
     tap: { ...percent('Tap', 75), detents: [0], hint: 'Add or subtract a delayed copy' },
     ratio: number('Spacing', 3, 1, 8, '×', 7, {
@@ -1501,6 +1508,7 @@ const bandEdges = [
 // these ports were added within version 1. earlier documents use their catalog defaults.
 const envelopeBends = ['attackBend', 'ease', 'releaseBend']
 const optionalPorts = {
+  comb: ['even'],
   event: ['pitch', 'tie'],
   dust: ['sync'],
   chorus: ['sync'],

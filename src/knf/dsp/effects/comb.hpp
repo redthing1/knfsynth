@@ -10,6 +10,19 @@ namespace knf::dsp {
 struct effect_block;
 using comb_line = tuned_delay<module_kind::comb, 10>;
 
+// the loop gain controls duration, including the loss at the first resonance.
+struct comb_decay {
+  double period, gain, retention;
+
+  comb_decay(double pitch, double feedback, double damp) noexcept;
+
+  comb_decay(double pitch, const control_values& m) noexcept
+      : comb_decay(m.even() ? m.tune() : pitch, m.feedback(), m.damp()) {}
+
+  double milliseconds() const noexcept;
+  double feedback_for(double ms) const noexcept;
+};
+
 struct comb_tuning {
   double period{}, loop{}, pole{}, feedback{}, spacing{}, tap{}, mix{};
 

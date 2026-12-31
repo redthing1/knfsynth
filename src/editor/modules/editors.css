@@ -698,7 +698,7 @@
   width: 10px;
   height: 10px;
 }
-.knf .module-title .page-toggle[aria-pressed='true'],
+.knf .module-title :is(.page-toggle, .mode-switch)[aria-pressed='true'],
 .knf .kf-btn.key.freeze[aria-pressed='true'] {
   background: var(--knf-ink);
   color: var(--knf-panel);

@@ -76,6 +76,28 @@ void response(double rate, double feedback) {
   }
 }
 
+void decay_across_keys() {
+  auto m = defaults(module_kind::comb);
+  m[param::tune] = 200;
+  m[param::tap] = m[param::damp] = 0;
+  m[param::even] = 1;
+
+  // all five pitches divide the sample rate and complete whole cycles in 400 ms.
+  for (double sign : {1., -1.}) {
+    m[param::feedback] = comb_decay(200, sign, 0).feedback_for(800);
+    CHECK(sign * m.feedback() > 0);
+    for (double key : {36., 48., 60., 72., 84.}) {
+      const auto impulse = excite(m, key, 48000, 19201);
+      CHECK(std::abs(impulse.back() - std::sqrt(.001)) < 1e-6);
+    }
+  }
+
+  // high-frequency losses count toward the decay measured at the first peak.
+  const double feedback = comb_decay(200, -1, 35).feedback_for(800);
+  CHECK(std::abs(comb_decay(200, feedback, 35).milliseconds() - 800) < 1e-6);
+  CHECK(comb_decay(200, 0, 35).milliseconds() == 0);
+}
+
 void change_pitch() {
   auto m = defaults(module_kind::comb);
   comb_state comb;
@@ -113,5 +135,6 @@ void check_comb() {
     response(rate, 83);
     response(rate, -83);
   }
+  decay_across_keys();
   change_pitch();
 }
