@@ -87,7 +87,7 @@ function removePart(b) {
   editor.session.edit('Remove ' + b.name, (p) => remove(p, b))
 }
 
-function listenerActions(b) {
+export function listenerActions(b) {
   const p = editor.session.p
   const listeners = modules(p).filter((m) => m.listen === b.id)
   const items = listeners.map((m) => {

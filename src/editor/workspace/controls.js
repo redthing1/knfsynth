@@ -1,35 +1,24 @@
 import { hasWetTrim } from '../model/levels.js'
 import { controlUse, tracksUsage } from '../model/assignment.js'
-import { detectorEffects } from '../../knf/patch/catalog.js'
 import {
   knob as controlKnob,
   number as controlNumber,
   fader as controlFader,
   group,
-  menu,
   select,
   toggle as controlToggle
 } from '../fabric/controls.js'
-import {
-  span,
-  marker as controlMarker,
-  mark,
-  row,
-  gap,
-  short,
-  icon,
-  cmd
-} from '../fabric/elements.js'
+import { span, marker as controlMarker, mark, row, gap, short, icon } from '../fabric/elements.js'
 import { adjustable } from '../fabric/input.js'
 import { hasContext, holdMenu } from '../fabric/menu.js'
 import { plotAxis, relativeMotion } from '../fabric/adjustment.js'
 import { Parameter } from '../fabric/parameter.js'
 import { address, spec, title, targetTypes, clamp } from '../model/patch.js'
 import { assignmentMark, routeMeter } from './assignments.js'
-import { editor, color, tint, param, get, partName } from './context.js'
+import { editor, color, tint, param } from './context.js'
 import { showParam } from './readout.js'
 import { live, refresh } from './live.js'
-import { follow, selectPad, traceListener } from './navigation.js'
+import { follow, selectPad } from './navigation.js'
 
 function field(m, k, node, wrap = true) {
   const s = editor.session,
@@ -170,30 +159,6 @@ function source(m, style = 'source', name = m.name, activate) {
   b.prepend(controlMarker(color(m)))
   b.dataset.source = m.id
   return b
-}
-
-export function listenInput(m) {
-  const self = detectorEffects.includes(m.kind)
-  const selected = get(m.listen)
-  const title = self ? 'Listen to' : 'Follow'
-  const input = (id, label) => ({
-    ...cmd(label, () => {
-      if (id === m.listen) return
-      editor.session.edit(title + ' ' + label, () => {
-        if (id == null) delete m.listen
-        else m.listen = id
-      })
-    }),
-    current: id === m.listen
-  })
-  const sources = self ? [input(undefined, 'Self'), input('', 'Silence')] : []
-  const name = selected
-    ? partName(selected)
-    : sources.find((item) => item.current)?.name || 'Choose part'
-  const choices = () => [...sources, ...editor.session.p.parts.map((b) => input(b.id, partName(b)))]
-  const pick = menu(title + ' · ' + name, choices, span('', name), 'select', 'down')
-  if (!selected) return pick
-  return [pick, icon('Show output · ' + name, 'next', () => traceListener(m, selected))]
 }
 
 function pair(m, k, label, steps = false) {

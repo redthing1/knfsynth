@@ -177,6 +177,7 @@ function tapName(m, band) {
   if (m.kind === 'feed') return 'Send → ' + get(m.to).name
   if (m.kind === 'part') return m.name + ' · Part out'
   if (m.kind === 'pad') return m.name + ' · Pad out'
+  if (m.kind === 'main') return editor.session.kit ? 'All pads' : 'All parts'
   if (m.kind === 'amp') return m.name + ' output'
   return m.name
 }

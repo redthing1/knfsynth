@@ -61,7 +61,9 @@ function pointAt(target, position) {
 
   // a name follows the signal to the next stage. an explicit tap
   // can still pick a wet return or one component of a source.
-  if (m.kind === 'main') return { label, id: '', band: '' }
+  // The output name returns to the processed mix. An explicit tap on
+  // All parts listens to the sum before shared effects.
+  if (m.kind === 'main' && !tap) return { label, id: '', band: '' }
   const input = label.matches('.split-in > .signal-label')
   const output = outlet && hasBand(m) ? outlet : ''
   const detail = label.listenAt?.(position)

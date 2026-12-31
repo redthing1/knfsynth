@@ -1,7 +1,7 @@
 import { row, short, span } from '../fabric/elements.js'
 import { levelWindow } from '../model/levels.js'
 import { param } from '../workspace/context.js'
-import { listenInput } from '../workspace/controls.js'
+import { listenInput } from '../workspace/listen_input.js'
 import { tap } from '../workspace/listening.js'
 
 export function detector(m, ...tools) {

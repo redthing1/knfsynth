@@ -10,6 +10,7 @@ import { removePad } from '../model/compose.js'
 import { unique, clamp } from '../model/patch.js'
 import { copyPad } from '../model/transfer.js'
 import { browse } from '../library/browser.js'
+import { listenerActions } from '../workspace/actions.js'
 import { sendAction } from '../workspace/sends.js'
 import { outputAction } from '../workspace/groups.js'
 import { choosePad, createPad } from '../workspace/build.js'
@@ -135,6 +136,7 @@ function padActions(d) {
     cmd('Stroke 2 · ' + d.alt, () => renameStroke(d, 'alt')),
     cmd('MIDI trigger · ' + midi(d.key) + ' (' + d.key + ')', trigger),
     ...chokeActions(d),
+    ...listenerActions(d),
     cmd('Copy pad', () => {
       clipboard.pad = copyPad(s.p, d)
       say(d.name + ' copied · paste from + Pad')

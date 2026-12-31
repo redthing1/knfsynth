@@ -263,7 +263,7 @@ export function beginVisit(from, to, send) {
   const back = { ...editorPosition(), layout, from: from.id, to: to.id, send: send?.id }
   // keep the way back when crossing a return to another part.
   if (v.visit?.to === from.id && v.visit.from !== to.id) back.previous = v.visit
-  if (to.kind === 'follower') back.dock = dockPosition()
+  if (to.kind === 'follower' || to.kind === 'pad') back.dock = dockPosition()
   v.visit = back
   if (send && layout !== 'Desk') editor.redraw.context()
   return back

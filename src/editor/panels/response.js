@@ -7,7 +7,8 @@ import { clamp } from '../model/patch.js'
 import { triggerFields } from '../modules/trigger.js'
 import { inputButton } from '../workspace/assignments.js'
 import { signal, tempo, val } from '../workspace/context.js'
-import { choice, dragAxis, listenInput, number, pair, plotField } from '../workspace/controls.js'
+import { choice, dragAxis, number, pair, plotField } from '../workspace/controls.js'
+import { listenInput } from '../workspace/listen_input.js'
 import { live, motion, timed } from '../workspace/live.js'
 
 const y = (level) => 0.93 - clamp(level) * 0.86
