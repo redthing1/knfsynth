@@ -24,6 +24,7 @@
     "purl": { "category": "Bass", "style": "String bass", "first": 24, "dock": "Strip", "hold": 510 },
     "keel": { "category": "Bass", "style": "Falling bass", "first": 24, "dock": "Strip", "hold": 478 },
     "spar": { "category": "Bass", "style": "Brass bass", "first": 36, "dock": "Strip", "hold": 760 },
+    "kelp": { "category": "Bass", "style": "Drifting saw", "first": 24, "dock": "Motion", "hold": 1560 },
     "axle": { "category": "Bass", "style": "Pulse bass", "first": 36, "dock": "Strip", "hold": 710 },
     "ballast": { "category": "Bass", "style": "Driven bass", "first": 36, "dock": "Strip", "hold": 762 },
     "moor": { "category": "Bass", "style": "Filter bass", "first": 36, "dock": "Strip", "hold": 700 },
