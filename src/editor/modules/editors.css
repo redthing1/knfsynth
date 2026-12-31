@@ -1476,12 +1476,13 @@
 }
 .knf .grain-input {
   --knf-button: 19px;
-  gap: 3px;
+  --knf-select-width: 56px;
 }
-.knf .grain-input .pair {
+.knf .grain-rule {
+  flex: none;
   --knf-number-width: 30px;
 }
-.knf .grain-input .pair .kf-slot {
+.knf .grain-rule .pair .kf-slot {
   display: none;
 }
 :is(.grain-input, .contact-wave) .skipped-hits {
@@ -1529,6 +1530,18 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+@container (width < 376px) {
+  .knf .grain-input:has(.rake-strip) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 3px;
+  }
+  .knf .grain-input:has(.rake-strip) .grain-rule {
+    grid-area: 2 / 1 / 3 / -1;
+    justify-content: space-between;
+    --knf-number-width: 40px;
+  }
 }
 .knf .take .module-content:has(.take-picker .pair) {
   display: grid;

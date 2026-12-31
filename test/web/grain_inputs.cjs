@@ -9,7 +9,7 @@ const { available } = require('../../src/editor/model/assignment.js')
 const { publish } = require('../../src/editor/model/automation.js')
 const { branch } = require('../../src/editor/model/branch.js')
 const { changes } = require('../../src/editor/model/changes.js')
-const { alternateHits, exchangeChoice, grainChoice } = require('../../src/editor/model/choices.js')
+const { hitPairs, exchangeChoice, grainChoice } = require('../../src/editor/model/choices.js')
 const {
   addPad,
   addPart,
@@ -183,10 +183,10 @@ test('An alternate recording keeps the hand and PM destination on one stroke', (
   const s = new Session(p)
   s.select(pad.id, 'A')
   const one = s.byId.get(take.id)
-  assert.equal(alternateHits(s, one), undefined)
+  assert.equal(hitPairs(s, one).alternate, undefined)
   s.select(pad.id, 'B')
   const id = [...media.rows.keys()].find((asset) => asset !== one.asset.id)
-  const option = alternateHits(s, one)(id)
+  const option = hitPairs(s, one).alternate(id)
   const trial = option.hear().patch
   assert.deepEqual(s.p, p)
   const two = option.commit()
@@ -205,11 +205,48 @@ test('An alternate recording keeps the hand and PM destination on one stroke', (
   assert.equal(s.val(two, 'on'), 1)
   assert.equal(s.val(two, 'first'), 2)
   assert.equal(s.val(two, 'every'), 2)
-  assert.equal(alternateHits(s, two), undefined)
+  assert.equal(hitPairs(s, two).alternate, undefined)
   s.select(pad.id, 'A')
   assert.equal(s.val(one, 'every'), 1)
   assert.equal(s.val(send, 'on'), 0)
   assert.equal(s.val(two, 'on'), 0)
+  s.undo()
+  assert.deepEqual(s.p, p)
+})
+
+test('A return recording splits one rake on one drum stroke, in a single edit', () => {
+  const p = build('Brush', 'Drum')
+  const pad = addPad(p, 'Hand', 48)
+  const part = addPart(p, 'contact', 'Sweep', pad.id, { clock: 1, level: 0 })
+  const [hand] = part.sources
+  const take = addSource(p, part, 'take', {
+    clock: grainRead,
+    gate: hitLaunch,
+    triggerFrom: hand.id,
+    pitchSource: 1,
+    size: 62
+  })
+  const s = new Session(p)
+  s.select(pad.id, 'B')
+  const out = s.byId.get(take.id)
+  const id = [...media.rows.keys()].find((asset) => asset !== take.asset.id)
+  const option = hitPairs(s, out).returning(id)
+  const trial = option.hear()
+  assert.equal(trial.scope, 'B')
+  assert.deepEqual(s.p, p)
+  const back = option.commit()
+  assert.deepEqual(s.p, trial.patch)
+  assert.equal(s.val(out, 'direction'), 1)
+  assert.equal(s.val(back, 'direction'), 2)
+  assert.equal(back.triggerFrom, hand.id)
+  assert.equal(back.asset.id, id)
+  assert.equal(back.pitchSource, 1)
+  assert.equal(back.size, 62)
+  assert.equal(hitPairs(s, out).returning, undefined)
+  assert.equal(typeof hitPairs(s, back).alternate, 'function')
+  s.select(pad.id, 'A')
+  assert.equal(s.val(out, 'direction'), 0)
+  assert.equal(s.val(back, 'on'), 0)
   s.undo()
   assert.deepEqual(s.p, p)
 })
@@ -226,12 +263,13 @@ test('Alternating an existing subdivision only divides its own turns', () => {
   })
   const s = new Session(p)
   const one = s.byId.get(take.id)
-  const two = alternateHits(s, one)(take.asset.id).commit()
+  assert.equal(hitPairs(s, one).returning, undefined)
+  const two = hitPairs(s, one).alternate(take.asset.id).commit()
   for (let i = 1; i <= 24; ++i) {
     const count = Number(math.playsHit(i, one)) + Number(math.playsHit(i, two))
     assert.equal(count, Number(math.playsHit(i, take)))
   }
-  assert.equal(alternateHits(s, one), undefined)
+  assert.equal(hitPairs(s, one).alternate, undefined)
 })
 
 test('A stroke chooses its own launch mode while sharing the Contact link', () => {

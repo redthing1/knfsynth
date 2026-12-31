@@ -8,12 +8,14 @@ import {
 import { cmd, row, short, span } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
 import { symbol } from '../fabric/symbols.js'
-import { alternateHits, grainChoice, exchangeChoice } from '../model/choices.js'
+import { available } from '../model/assignment.js'
+import { hitPairs, grainChoice, exchangeChoice } from '../model/choices.js'
 import { grainPlayers } from '../model/patch.js'
 import { audibleItem } from '../workspace/audition.js'
 import { grainTargets, editor, get, param, part, playsHits } from '../workspace/context.js'
 import { choice, pair } from '../workspace/controls.js'
 import { listenLabel } from '../workspace/listen_path.js'
+import { compareItems, inspectSettings } from '../workspace/model_comparison.js'
 import { moduleMenu } from '../workspace/module_items.js'
 import { editInput } from '../workspace/navigation.js'
 import { contactRhythm } from './contact/rhythm.js'
@@ -52,27 +54,31 @@ function inputs(take) {
   if (owner.sources.length < limits.chain) {
     for (const kind of impactSources) items.push(connect('+ ' + labels[kind], kind, take))
   }
-  const alternate = alternateHits(editor.session, take)
-  if (alternate)
+  const pairs = hitPairs(editor.session, take)
+  function pair(name, make) {
+    if (!make) return
     items.push(
-      cmd('Alternate with…', (button) =>
+      cmd(name + '…', (button) =>
         openCommands(
           button,
-          'Alternate with',
-          recordingItems(take, alternate, (reader) => editInput(reader.id))
+          name,
+          recordingItems(take, make, (reader) => editInput(reader.id))
         )
       )
     )
+  }
+  pair('Alternate with', pairs.alternate)
+  pair('Return with', pairs.returning)
   if (from) items.push(cmd('Disconnect', () => grainChoice(editor.session, null, take).commit()))
   if (!items.length) items.push({ name: 'No hit source in this part', disabled: true })
-  return items
+  return compareItems(items)
 }
 
 export function grainDestinations(source) {
   const owner = part(source.id)
   const items = grainPlayers(owner).map((take) => connect(take.name, source, take))
   if (owner.sources.length < limits.chain) items.push(connect('+ Sample', source))
-  return items
+  return compareItems(items)
 }
 
 function chooseHits(button, take) {
@@ -118,7 +124,15 @@ export function grainInput(take) {
   )
   const strip =
     source.kind === 'contact' ? contactRhythm(source, take) : dustStrip(source, { take })
-  link.append(strip, pair(take, 'first'), pair(take, 'every'), edit)
+  const strokes =
+    available(editor.session, take, 'direction') &&
+    choice(take, 'direction', {
+      arrows: false,
+      icon: 'down',
+      inspect: inspectSettings(take, 'direction')
+    })
+  const rule = row('grain-rule', strokes, pair(take, 'first'), pair(take, 'every'))
+  link.append(strip, rule, edit)
   return link
 }
 

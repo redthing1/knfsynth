@@ -396,47 +396,51 @@ export function filterInputChoice(s, filter, source) {
   )
 }
 
-// Divide a player's current turn, even if it already takes every other hit.
-// The new reader shares the hand and destinations, with its own controls.
-export function alternateHits(s, take) {
+// A second recording shares the drawing and signal paths. Only the two
+// players decide which hits to play. Each can still be edited on its own.
+export function hitPairs(s, take) {
+  const pairs = {}
   const part = s.owners.get(take.id)
-  if (!part || part.sources.length >= limits.chain || take.kind !== 'take') return
-  if (s.val(take, 'clock') !== grainRead || s.val(take, 'gate') !== hitLaunch) return
+  if (!part || part.sources.length >= limits.chain || take.kind !== 'take') return pairs
+  if (s.val(take, 'clock') !== grainRead || s.val(take, 'gate') !== hitLaunch) return pairs
   const hand = hitSource(part, take)
-  if (!hand) return
-  const every = s.val(take, 'every')
-  const first = s.val(take, 'first') + every
-  if (first > defs.take.first.max || every * 2 > defs.take.every.max) return
-  if (
-    hand.kind === 'contact' &&
-    !s.val(hand, 'clock') &&
-    s.val(hand, 'contacts').filter((p) => p.level).length < first
-  )
-    return
+  if (!hand) return pairs
   const outputs = wiresFrom(part, take).filter(
     (w) => connected(w, take, s.byId.get(w.to)) && s.val(w, 'on')
   )
-  if (outputs.length + (part.wires?.length ?? 0) > limits.routes) return
+  if (outputs.length + (part.wires?.length ?? 0) > limits.routes) return pairs
+
   const values = (m) =>
     Object.fromEntries(Object.keys(defs[m.kind]).map((key) => [key, s.val(m, key)]))
-  return (id) =>
-    choice(s, part, 'Alternate hits', (p, owner) => {
+  const split = (name, key, value, settings) => (id) =>
+    choice(s, part, name, (p, owner) => {
       const reader = addSource(p, owner, 'take', {
         ...values(take),
         name: unique(owner.sources, media.rows.get(id).name),
         triggerFrom: hand.id,
         asset: { id },
-        first,
-        every: every * 2
+        ...settings
       })
       if (!reader.level && !outputs.length) reader.level = defs.take.level.initial
       for (const w of outputs) {
         const wire = addWire(p, owner, reader, lookup(p, w.to), values(w))
         s.localize(wire, owner.pad, p)
       }
-      write(p, lookup(p, take.id), 'every', every * 2, s.scopeFor(take))
+      write(p, lookup(p, take.id), key, value, s.scopeFor(take))
       return s.localize(reader, owner.pad, p)
     })
+
+  // Subdivide only this player's turn, including an existing subdivision.
+  const first = s.val(take, 'first') + s.val(take, 'every')
+  const every = s.val(take, 'every') * 2
+  const rake = hand.kind === 'contact' && s.val(hand, 'clock')
+  const timed = hand.kind === 'contact' && !rake
+  const enough = !timed || s.val(hand, 'contacts').filter((p) => p.level).length >= first
+  if (enough && first <= defs.take.first.max && every <= defs.take.every.max)
+    pairs.alternate = split('Alternate hits', 'every', every, { first, every })
+  if (rake && !s.val(hand, 'direction') && !s.val(take, 'direction'))
+    pairs.returning = split('Separate strokes', 'direction', 1, { direction: 2 })
+  return pairs
 }
 
 // The link is shared. An existing Sample can use a different reader on the
