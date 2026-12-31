@@ -54,6 +54,10 @@ struct phase_clock {
     wrap[i] = primary.wrap;
   }
 
+  double weight(unsigned i) const noexcept {
+    return input && !events ? input->ring[i] : 1.;
+  }
+
   double phase_offset(unsigned i) const noexcept {
     const double start = offset(i);
     return input ? input->phase[i] + start : start;
@@ -66,8 +70,7 @@ struct phase_clock {
       unsigned i, double& main, double& side, bool report, double* sub = nullptr
   ) const noexcept {
     const double turn = phase_offset(i);
-    const double ring = input && !events ? input->ring[i] : 1.;
-    const phase_sample sample{signal::fraction(main + turn), side + turn, ring};
+    const phase_sample sample{signal::fraction(main + turn), side + turn, weight(i)};
 
     // both tones follow the same linear deviation. the sub is independent.
     const double deviation = input ? input->frequency[i] : 0.;

@@ -405,22 +405,54 @@ void projected_rows(const drawing_data& drawing, control_values m, bool fixed) {
       auto* companion = split ? &group : nullptr;
       CHECK(shared.can_stream({companion}));
       const auto stream = shared.plan(companion);
+      auto* live = split ? &moved : nullptr;
+      CHECK(main.can_stream({live}));
+      CHECK(shared.can_stream({live}));
+
       for (double phase : {.03, .67}) {
         const auto result = stream.sample(frame, phase, .51, .7);
         const auto original = main.render(frame, phase, .51, .7);
-        if (!split) {
-          // a live window can follow the same projected clock as a prepared row.
-          CHECK(main.can_stream({}));
-          CHECK(main.plan(nullptr).sample(frame, phase, .51, .7).full == original.full);
-        }
         const double detail = split ? moved.render(frame, phase, .51, .7).selected : 0;
         CHECK(result.full == original.full + detail);
         CHECK(result.selected == detail);
+
+        // either scan can have a prepared row while the other follows a new note.
+        for (auto* head : {&main, &shared}) {
+          const auto direct = head->plan(live).sample(frame, phase, .51, .7);
+          CHECK(direct.full == result.full);
+          CHECK(direct.selected == result.selected);
+        }
         if (shared.plain(frame)) {
           CHECK(shared.fixed(phase) == main.render(frame, phase).full);
         }
       }
     }
+  }
+}
+
+void split_gain(const drawing_data& drawing, control_values m) {
+  m[param::group_clock] = 0;
+  m[param::group_seek] = 21;
+  const render_slice time{48000, 66, 0, quantum};
+  const auto play = [&](const source_input* input) {
+    table_heads heads;
+    oscillator_bank bank;
+    source_output out{};
+    table_reader(time, input).render(heads, bank, {m, drawing}, out, true);
+    return out;
+  };
+
+  // a modulated clock keeps the same sample gain on both outlets.
+  source_input input;
+  input.clear(quantum);
+  for (unsigned i = 0; i < quantum; ++i) {
+    input.ring[i] = i % 3 == 0 ? 0.f : i % 3 == 1 ? -.5f : .25f;
+  }
+  const auto dry = play(nullptr);
+  const auto wet = play(&input);
+  for (unsigned i = 0; i < quantum; ++i) {
+    CHECK(wet.audio[i] == dry.audio[i] * input.ring[i]);
+    CHECK(wet.detail[i] == dry.detail[i] * input.ring[i]);
   }
 }
 
@@ -451,6 +483,7 @@ void stacked_scan(double interval, bool shares_crossfade) {
   m[param::comb_step] = interval;
   projected_rows(drawing, m, false);
   projected_rows(drawing, m, true);
+  split_gain(drawing, m);
   bool paired_fade = false;
 
   // detaching the group repartitions the same scratch. each member keeps

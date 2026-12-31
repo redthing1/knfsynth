@@ -158,7 +158,9 @@ void oscillator_state::render(
         }
       };
 
-      if (!modulated && !clock_only && voice.can_stream()) {
+      // only midpoint sync and projected cycles need extra reads between ticks.
+      const bool batch = !modulated || (!doubled && !projector);
+      if (batch && !clock_only && voice.can_stream()) {
         const auto path = voice.plan();
         const auto stream = [&]<std::size_t n>() {
           // finish both clocks before the row reads. this keeps the warp
@@ -173,7 +175,10 @@ void oscillator_state::render(
             projected[i] = path.project<n>(i, sample.main, sample.side);
           }
 
-          path.render<n>(std::span(projected).first(slice.frames), n == 2 ? spread : 0., write);
+          const auto mix = [&](unsigned i, table_scan::outputs value) {
+            write(i, value, modulated ? playing.weight(i) : 1.);
+          };
+          path.render<n>(std::span(projected).first(slice.frames), n == 2 ? spread : 0., mix);
         };
 
         if (spread > 0) {

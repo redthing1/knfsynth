@@ -154,25 +154,23 @@ class table_scan {
     return here.add(here, -std::abs(odd)).add(opposite, -odd);
   }
 
-  template <bool held, bool selected = false, std::size_t n>
-#if defined(NDEBUG) && defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
+  template <bool selected> unsigned window_start(const wavetable::band& level) const noexcept {
+    const unsigned base = selected ? group_origin : origin;
+    return level.offset - base - (wavetable::guard - 1);
+  }
+
+  template <bool selected, std::size_t n>
+#if defined(NDEBUG) && __has_cpp_attribute(gnu::always_inline)
   [[gnu::always_inline]]
 #endif
-  std::array<double, n> sample(
+  cycle_windows<n> blend_window(
       const wavetable::band& level,
-      std::array<double, n> phase,
-      const point& p,
-      const float* prepared = nullptr
+      unsigned start,
+      std::array<unsigned, n> offset,
+      const point& p
   ) const noexcept {
-    const unsigned base = selected ? group_origin : origin;
-    // a shared row starts at the guard of its only period.
-    const unsigned start = prepared ? 1 : level.offset - base - (wavetable::guard - 1);
-    auto [offset, location] = addresses<n>(level, phase, start);
-
-    auto samples = held || prepared
-                       ? cycle_windows<n>::load(prepared ? prepared : direct.data, offset)
-                       : window<selected>(offset, p);
-    const float balance = held || prepared ? 0 : float(p.odd);
+    auto samples = window<selected>(offset, p);
+    const float balance = float(p.odd);
     if (balance) {
       // a half turn flips odd harmonics. the half sum keeps evens, the half
       // difference keeps odds. share the fractional delay before phase warp.
@@ -183,6 +181,37 @@ class table_scan {
       const auto other = window<selected>(offset, p);
       samples = mix_odd(samples, other, balance);
     }
+
+    return samples;
+  }
+
+  template <std::size_t n>
+  cycle_windows<n> live_range(unsigned frame, std::array<unsigned, n> offset) noexcept {
+    const auto& level = waves.storage().selected;
+    // the common offsets start at the guard of a single period.
+    const auto start = window_start<true>(level);
+    for (auto& index : offset) {
+      index += start - 1;
+    }
+    return blend_window<true>(level, start, offset, at(frame));
+  }
+
+  template <bool held, bool selected = false, std::size_t n>
+#if defined(NDEBUG) && defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
+  [[gnu::always_inline]]
+#endif
+  std::array<double, n> sample(
+      const wavetable::band& level,
+      std::array<double, n> phase,
+      const point& p,
+      const float* prepared = nullptr
+  ) const noexcept {
+    const unsigned start = prepared ? 1 : window_start<selected>(level);
+    auto [offset, location] = addresses<n>(level, phase, start);
+
+    const auto samples = held || prepared
+                             ? cycle_windows<n>::load(prepared ? prepared : direct.data, offset)
+                             : blend_window<selected>(level, start, offset, p);
 
     std::array<double, n> result;
     unsigned i = 0;
@@ -379,6 +408,7 @@ public:
 
   struct stream_plan {
     table_scan& scan;
+    table_scan* group;
     table_workspace::period full, original, moved;
     wavetable::band band, selected;
     warp_motion motion;
@@ -405,7 +435,11 @@ public:
       return phase;
     }
 
-    template <std::size_t n, std::size_t count>
+    bool live_group() const noexcept {
+      return group && (!original.data || !moved.data);
+    }
+
+    template <std::size_t n, bool live, std::size_t count>
 #if defined(NDEBUG) && defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
     // keep the row descriptors in the calling loop.
     [[gnu::always_inline]]
@@ -428,15 +462,23 @@ public:
         }
         return value;
       };
-      if (!original.data) {
+      if (!group) {
         return read_taps([&](unsigned start) {
           return outputs{mix<n>(p, spread, whole, start), 0};
         });
       }
 
       const auto [offset, location] = addresses<count>(selected, phase, 1);
-      const auto first = cycle_windows<count>::load(original.at(frame), offset);
-      const auto next = cycle_windows<count>::load(moved.at(frame), offset);
+      // a new note may only need a few windows. gather them at each scan's
+      // own position and apply the same fractional delay to both.
+      const auto range = [&](table_scan& head, table_workspace::period row) {
+        if (live && !row.data) {
+          return head.live_range(frame, offset);
+        }
+        return cycle_windows<count>::load(row.at(frame), offset);
+      };
+      const auto first = range(scan, original);
+      const auto next = range(*group, moved);
       std::array<double, count> before, after;
       for (unsigned i = 0; i < count; ++i) {
         const cycle_kernel kernel(location[i], table::reconstruction);
@@ -462,7 +504,10 @@ public:
       const auto phase = read_phases<n, shifted>(frame, p);
       const auto whole = full.data ? scan.sample<true>(band, phase, {}, full.at(frame))
                                    : scan.primary<shifted>(frame, phase);
-      return combine<n>(frame, p, spread, phase, whole);
+      if (live_group()) {
+        return combine<n, true>(frame, p, spread, phase, whole);
+      }
+      return combine<n, false>(frame, p, spread, phase, whole);
     }
 
     template <std::size_t n>
@@ -472,15 +517,7 @@ public:
       const auto frames = unsigned(projected.size());
 
       const auto run = [&]<bool shifted>() {
-        // the tap count and the available bands stay fixed for the slice.
-        // a single window can go straight from the clock to the output.
         constexpr auto count = shifted ? 2 * n : n;
-        if constexpr (count == 1) {
-          for (unsigned i = 0; i < frames; ++i) {
-            write(i, read_rows<n>(i, projected[i], spread));
-          }
-          return;
-        }
 
         // keeping the full-band and selected windows in separate loops
         // leaves room for both channels of a comb tap in registers.
@@ -499,8 +536,17 @@ public:
           }
         }
 
-        for (unsigned i = 0; i < frames; ++i) {
-          write(i, combine<n>(i, projected[i], spread, phase[i], whole[i]));
+        // choose once per slice, outside the prepared tap loop.
+        const auto finish = [&]<bool live>() {
+          for (unsigned i = 0; i < frames; ++i) {
+            write(i, combine<n, live>(i, projected[i], spread, phase[i], whole[i]));
+          }
+        };
+
+        if (live_group()) {
+          finish.template operator()<true>();
+        } else {
+          finish.template operator()<false>();
         }
       };
 
@@ -530,7 +576,7 @@ public:
     }
   };
 
-  stream_plan plan(const table_scan* group) noexcept {
+  stream_plan plan(table_scan* group) noexcept {
     auto full = single_period() ? direct : table_workspace::period{};
     const auto& band = *pitch.nominal.band;
     // shared rows start at their guard. locate it once in a held drawing too.
@@ -539,6 +585,7 @@ public:
     }
     return {
         *this,
+        group,
         full,
         group ? detail() : table_workspace::period{},
         group ? group->detail() : table_workspace::period{},
@@ -788,8 +835,7 @@ private:
   // at a different position. only pair reads entirely inside the pitch limit.
   bool shares_band(const table_scan& group) const noexcept {
     return output == table_output::remainder && !sweep && !group.sweep &&
-           pitch.nominal.group.upper == 1 && group.isolated(pitch.nominal) && detail().data &&
-           group.detail().data;
+           pitch.nominal.group.upper == 1 && group.isolated(pitch.nominal);
   }
 
   enum class lookup { full, split, prepared };
