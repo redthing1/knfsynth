@@ -529,7 +529,7 @@ void split_gain(const drawing_data& drawing, control_values m) {
   }
 }
 
-void held_outlet(const drawing_data& drawing, control_values m) {
+void held_outlet(const drawing_data& drawing, control_values m, bool driven) {
   m[param::unison] = 5;
   m[param::group_clock] = 3;
   m[param::group_seek] = 21;
@@ -547,9 +547,10 @@ void held_outlet(const drawing_data& drawing, control_values m) {
     for (unsigned i = 0; i < frames; ++i) {
       drive.phase[i] = float(.3 * std::sin(.031 * (at + i)));
     }
+    const auto* input = driven ? &drive : nullptr;
     source_output a{}, b{};
-    live.render(0, {m, drawing}, time, &drive, a, stroke::shared, outlet);
-    routed.render(0, {m, drawing}, time, &drive, b, stroke::shared, outlet, true);
+    live.render(0, {m, drawing}, time, input, a, stroke::shared, outlet);
+    routed.render(0, {m, drawing}, time, input, b, stroke::shared, outlet, true);
     for (unsigned i = 0; i < frames; ++i) {
       CHECK(a.audio[i] == b.audio[i]);
       CHECK(a.side[i] == b.side[i]);
@@ -608,7 +609,9 @@ void stacked_scan(double interval, bool shares_crossfade) {
   }
   if (interval == 2) {
     projected_chord(drawing, m);
-    held_outlet(drawing, m);
+    for (bool driven : {false, true}) {
+      held_outlet(drawing, m, driven);
+    }
   }
   split_gain(drawing, m);
   bool paired_fade = false;

@@ -63,17 +63,20 @@ struct phase_clock {
     return input ? input->phase[i] + start : start;
   }
 
+  template <bool modulated = true>
 #if defined(NDEBUG) && !defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
   [[gnu::always_inline]]
 #endif
   phase_sample tick(
       unsigned i, double& main, double& side, bool report, double* sub = nullptr
   ) const noexcept {
-    const double turn = phase_offset(i);
-    const phase_sample sample{signal::fraction(main + turn), side + turn, weight(i)};
+    const double turn = modulated ? phase_offset(i) : offset.start;
+    const phase_sample sample{
+        signal::fraction(main + turn), side + turn, modulated ? weight(i) : 1.
+    };
 
     // both tones follow the same linear deviation. the sub is independent.
-    const double deviation = input ? input->frequency[i] : 0.;
+    const double deviation = modulated && input ? input->frequency[i] : 0.;
     const double rate = step + deviation;
     const double other_rate = side_rate + deviation;
     if (report && clock) {
@@ -81,7 +84,7 @@ struct phase_clock {
       clock->step[i] = float(rate);
     }
 
-    if (middle) {
+    if (modulated && middle) {
       middle->phase[i] = {
           signal::fraction(sample.main + .5 * (rate + offset.step)),
           sample.side + .5 * (other_rate + offset.step),
@@ -92,7 +95,7 @@ struct phase_clock {
       }
     }
 
-    if (input && input->sync[i].active()) [[unlikely]] {
+    if (modulated && input && input->sync[i].active()) [[unlikely]] {
       reset(i, main, side, sub, rate, other_rate, turn);
       if (middle && input->sync[i].remaining >= .5) {
         const auto& jump = events[i];

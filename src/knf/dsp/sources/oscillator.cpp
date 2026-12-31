@@ -160,7 +160,7 @@ void oscillator_state::render(
     const bool split = shift.read == table_output::split;
     std::array<phase_sample, quantum> samples;
 
-    const auto scan = [&]<bool modulated>(const phase_clock& playing) {
+    const auto scan = [&]<bool modulated>() {
       // keep both clocks local through the scan, including resets.
       double first = phase, second = side;
       const auto write = [&](unsigned i, table_scan::outputs frame, double weight = 1.) {
@@ -183,12 +183,12 @@ void oscillator_state::render(
 #if defined(NDEBUG) && __has_cpp_attribute(clang::always_inline)
             [[clang::always_inline]]
 #endif
-            sample = playing.tick(i, first, second, report);
+            sample = clock.tick<modulated>(i, first, second, report);
             projected[i] = path.project<n>(i, sample.main, sample.side);
           }
 
           const auto mix = [&](unsigned i, table_scan::outputs value) {
-            write(i, value, modulated ? playing.weight(i) : 1.);
+            write(i, value, modulated ? clock.weight(i) : 1.);
           };
           path.render<n>(std::span(projected).first(slice.frames), n == 2 ? spread : 0., mix);
         };
@@ -203,7 +203,7 @@ void oscillator_state::render(
         [[clang::always_inline]]
 #endif
         for (unsigned i = 0; i < slice.frames; ++i) {
-          const auto sample = playing.tick(i, first, second, report);
+          const auto sample = clock.tick<modulated>(i, first, second, report);
           if (clock_only) {
             continue;
           }
@@ -232,11 +232,9 @@ void oscillator_state::render(
     // choose once per slice. a steady stack needs no input, sync or
     // projection checks per sample.
     if (input || projector || clock.offset.step) {
-      scan.template operator()<true>(clock);
+      scan.template operator()<true>();
     } else {
-      scan.template operator()<false>(
-          phase_clock{nullptr, out.wrap, shift.phase, step, side_rate, nullptr, out.clock}
-      );
+      scan.template operator()<false>();
     }
 
     if (projector && !clock_only) {

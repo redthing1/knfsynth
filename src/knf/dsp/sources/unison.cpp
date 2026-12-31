@@ -458,9 +458,11 @@ void oscillator_bank::play(
   }
 
   projected_cycle projected(slice.frames + slice.remaining);
+  const bool split = wave || read == table_output::split;
   // the peak and sync filters consume the band to maintain their histories.
-  if (group && table.read == table_output::all && !m.peak_gain() && !peak.active() &&
-      !sync.audio.active()) {
+  const bool mixed_only = group && table.read == table_output::all && !m.peak_gain() &&
+                          !peak.active() && !sync.audio.active();
+  if (mixed_only) {
     projected.keep_detail_tail(slice.frames);
   }
 
@@ -484,7 +486,7 @@ void oscillator_bank::play(
         }
       }
     }
-    projected.prepare(projection, path, band, wave || read == table_output::split);
+    projected.prepare(projection, path, band, split);
   };
   if (wave || m.kind() == module_kind::formant || m.kind() == module_kind::table) {
     predict([&](oscillator_rates rates) -> projection_band {
@@ -544,8 +546,11 @@ void oscillator_bank::play(
 
   // the read position moves without retiming sync or the divided clock.
   const bool fresh = !active;
-  const bool detail_output = wave || read == table_output::split;
   sync_events events(input, slice.frames);
+  // the scan already includes the moved group. mix its own outlet
+  // only when a listener or a filter still needs it.
+  const bool detail_output =
+      split && (!mixed_only || events.input || projected.active() || peak_band);
   formant_cache packets;
   oscillator_source source{
       .model = model,
