@@ -73,7 +73,7 @@ export function contextMenus(root) {
     root,
     `
     .preset, .capture-output, ${names}, [data-pad]:not(.pad,.key),
-    .pattern-grid .cell, .strip-card .origin, .stroke-cell .flat
+    .pattern-grid .cell, .strip-card .origin, .stroke-cell .flat, .contact-name
   `
   )
   onContext(root, (target, point) => {

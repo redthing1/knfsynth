@@ -35,14 +35,6 @@ import {
   travel
 } from './state.js'
 
-function trackMenu(m, lane, i, axis, receiver) {
-  onContext(lane, (target, pos) => {
-    const r = $('.plot', lane).getBoundingClientRect()
-    const at = ((pos?.x - r.x) / r.width) * axis.span + axis.left
-    return contactMenu(m, receiver, i, lane, pos, pos?.x >= r.x ? at : undefined)
-  })
-}
-
 function gesture(m, g, i, axis, geometry) {
   const mode = (q) => {
     if (axis.rake) return 'ridge'
@@ -157,9 +149,16 @@ function lane(m, i, axis, { receiver, preview, pitched, take }) {
   const geometry = {}
   gesture(m, g, i, axis, geometry)
   g.addEventListener('pointerdown', () => identify.focus({ preventScroll: true }))
-  const node = row('contact-lane', row('contact-label', toggle, identify), g)
+  const label = row('contact-label', toggle, identify)
+  const node = row('contact-lane', label, g)
   listenContacts(node, m, receiver, () => i)
-  trackMenu(m, node, i, axis, receiver)
+  const menu = (_, pos) => {
+    const r = g.getBoundingClientRect()
+    const at = ((pos?.x - r.x) / r.width) * axis.span + axis.left
+    return contactMenu(m, receiver, i, node, pos, pos?.x >= r.x ? at : undefined)
+  }
+  onContext(label, menu)
+  onContext(g, menu)
   return live(node, () => {
     const p = points(m)[i]
     const active = selected(m).includes(i)
