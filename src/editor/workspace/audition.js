@@ -14,7 +14,7 @@ export function endTappedAudition() {
 }
 export function auditionFrame(info) {
   current?.draw?.(info)
-  return current?.live
+  if (current?.live) return current.frame?.(info) ?? info
 }
 function ownAudition(stop, draw, { tapped, live } = {}) {
   endAudition()
@@ -61,7 +61,8 @@ export function auditionVoice(audio) {
     if (note) audio.off('audition', true)
     note = false
   }
-  function update({ patch, monitor, band, index, solo, duration }) {
+  function update({ patch, monitor, band, index, solo, duration, frame }) {
+    if (current) current.frame = frame
     audio.audition(patch, { monitor, band, index, solo, whole: !!duration })
   }
   function play(candidate, shiftKey) {

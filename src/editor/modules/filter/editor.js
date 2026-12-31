@@ -198,10 +198,12 @@ export function filterBody(m, big) {
     (point, move) => move(point)
   )
   live(g, () => paint(null))
+  let previewed = false
   activePlot(g, m, (info) => {
     const range = info?.cutoff?.[m.id]
-    if (dynamic || targets.length || val(m, 'key'))
+    if (dynamic || targets.length || val(m, 'key') || info?.preview || previewed)
       paint(info?.controls, soundingPitch(part(m.id), info), range)
+    previewed = !!info?.preview
     if (!travel) return
     if (!range || range.low >= range.high) return travel('')
     const rate = editor.audio?.sampleRate || 48000

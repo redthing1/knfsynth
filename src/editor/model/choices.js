@@ -2,6 +2,7 @@ import {
   audioLinks,
   defs,
   feedbackPaths,
+  fields,
   labels,
   modStop,
   readsHits,
@@ -591,10 +592,22 @@ export function copyImprint(source, pair) {
 // the clock, signal path and every assignment to the points in the drawing.
 export function listenSettings(s, target, settings) {
   const scope = s.scopeFor(target)
-  return previewAt(s, target, (p) => {
-    const node = lookup(p, target.id)
+  const { id, kind } = target
+  let node
+  const trial = previewAt(s, target, (p) => {
+    node = lookup(p, id)
     for (const [key, value] of Object.entries(settings)) write(p, node, key, value, scope)
   })
+
+  // meters only send moving values. fill the gaps from the audition,
+  // keeping the host frame intact and leaving actual modulation on top.
+  const ports = Object.keys(settings).map((key) => [key, fields[kind].indexOf(key)])
+  trial.frame = (info) => {
+    const values = info.controls[id]?.slice() ?? []
+    for (const [key, i] of ports) values[i] ??= read(trial.patch, node, key, info.scope)
+    return { ...info, controls: { ...info.controls, [id]: values } }
+  }
+  return trial
 }
 
 export function pin(p, node, key, value, scope) {

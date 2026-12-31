@@ -197,7 +197,10 @@ function paintMeters(m, time) {
     }
     previousStep = m.step
   }
-  if (m.preview && !auditionFrame(m)) return
+  if (m.preview) {
+    m = auditionFrame(m)
+    if (!m) return
+  }
   if (editor.audio.mode === 'Native' && m.x) {
     if (!wheel.editing) wheel.set(m.x.wheel * 127, true)
     if (!pressure.editing) pressure.set(m.x.pressure * 127, true)
