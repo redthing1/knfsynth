@@ -9,6 +9,8 @@ const {
   takeRange,
   takePart,
   takeTrials,
+  previewCapture,
+  ringPart,
   materialEdit,
   addConvolver,
   addTapDelay,
@@ -22,6 +24,7 @@ const {
 const { fieldBands } = require('../../src/editor/model/bank.js')
 const { extractTable } = require('../../src/editor/model/extract.js')
 const { media } = require('../../src/editor/model/material.js')
+const { create } = require('../../src/editor/model/create.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { grainRead, orbitRead } = require('../../src/knf/patch/catalog.js')
 
@@ -177,6 +180,22 @@ test('Printing a drum stroke shares the recording and leaves the other stroke al
 
 const tone = (rate, fn) => Float32Array.from({ length: rate / 3 }, (_, i) => fn(i / rate))
 const sine = (hz, t) => Math.sin(2 * Math.PI * hz * t)
+
+test('Hear a set of rings alone on the chosen stroke without editing the kit', () => {
+  const s = new Session(library.get('metro').open().patch)
+  s.select(s.pad, 'B')
+  const before = structuredClone(s.p)
+  const body = create('body', 'shell', 'Shell')
+  const result = previewCapture(s, (trial) => ringPart(trial, body, s.padData.note), { solo: true })
+  const [part] = result.parts
+  assert.equal(result.parts.length, 1)
+  assert.equal(part, result.patch.parts.at(-1))
+  assert.equal(result.solo, part.id)
+  assert.equal(result.scope, 'B')
+  assert.equal(part.on, 0)
+  assert.equal(result.patch.local[s.local][part.id + '.on'], 1)
+  assert.deepEqual(s.p, before)
+})
 
 test('a cut can try a layer, an impulse and a drawing on a running kit without keeping audio', () => {
   const s = new Session(library.get('metro').open().patch)

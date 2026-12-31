@@ -7,6 +7,7 @@ import { canvas, svg } from '../../fabric/plot.js'
 import { clamp } from '../../model/patch.js'
 import { notes } from '../../model/notes.js'
 import { axes, modeUnits } from '../../model/resonator.js'
+import { fromResonator } from '../../workspace/capture.js'
 import { editor, part, signal, val, soundingPitch } from '../../workspace/context.js'
 import { choice, segments } from '../../workspace/controls.js'
 import { tap } from '../../workspace/listening.js'
@@ -128,7 +129,8 @@ function context(m, plot, v, choose) {
         reset('Reset ' + label + ' · ' + v.mode, (x) => field.set(x, v.i, field.home)),
         reset('Reset all · ' + v.mode, (x) => {
           for (let i = 0; i < count; ++i) field.set(x, i, field.home)
-        })
+        }),
+        ...fromResonator(m)
       ],
       point
     )

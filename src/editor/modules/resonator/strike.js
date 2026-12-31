@@ -2,8 +2,7 @@ import { defs, limits } from '../../../knf/patch/catalog.js'
 import { div, mark, row, span } from '../../fabric/elements.js'
 import { freq } from '../../fabric/parameter.js'
 import { canvas } from '../../fabric/plot.js'
-import { incoming } from '../../model/patch.js'
-import { editor, val } from '../../workspace/context.js'
+import { pairedBody } from '../../workspace/context.js'
 import { choice, segments } from '../../workspace/controls.js'
 import { tap, followRing } from '../../workspace/listening.js'
 import { activePlot, live, refresh } from '../../workspace/live.js'
@@ -30,10 +29,7 @@ export function strike(m) {
   const label = span('touch-caption')
   const position = strikePosition(m, plot, picker)
   const taps = [tap(m, 'mode'), tap(m, 'modeB')]
-  const links = incoming(editor.session.p, m.id)
-  const routed = links.some(({ key }) => key === 'aim' || key === 'coupling')
-  const paired = () => routed || val(m, 'aim') || val(m, 'coupling') || val(m, 'pickup')
-  const partner = () => !!(paired() && picker.view.partner)
+  const partner = () => pairedBody(m) && !!picker.view.partner
   const bodies = segments('Strike profile · Body', ['A', 'B'], partner() ? 'B' : 'A', (_, side) => {
     picker.view.partner = !!side
     followRing(m, partner())
@@ -85,7 +81,7 @@ export function strike(m) {
   })
   live(plot, () => {
     const b = partner()
-    bodies.hidden = !paired()
+    bodies.hidden = !pairedBody(m)
     bodies.parameter.set(Number(b), true)
     bars.dataset.band = b ? 'modeB' : 'mode'
     taps[0].hidden = b

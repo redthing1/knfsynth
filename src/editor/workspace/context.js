@@ -174,6 +174,13 @@ export function stackSelection(m) {
 }
 
 // keep the selected ring when comparing the two strokes.
+export function pairedBody(m) {
+  if (val(m, 'coupling') || val(m, 'aim') || val(m, 'pickup')) return true
+  return editor.session.p.links.some(
+    ({ to, key }) => to === m.id && (key === 'aim' || key === 'coupling' || key === 'pickup')
+  )
+}
+
 export function modeSelection(m) {
   return (editor.view.frames[m.id + '.mode'] ??= { mode: axes[0], i: 0 })
 }

@@ -96,6 +96,22 @@ function recording({ samples, rate, title, store = media.fromSamples }, gain = 1
   return { id: store(samples, rate, title) }
 }
 
+// use the same stroke and part creation as the edit. a solo preview
+// must pick the velocity range of the new part, even on a crowded pad.
+export function previewCapture(s, create, { solo = false } = {}) {
+  let added
+  const candidate = preview(s, null, (p) => {
+    added = create({ p, pad: s.pad, kit: s.kit })
+    if (added.kind === 'part') s.localize(added, s.pad, p)
+    return added
+  })
+  if (solo) {
+    candidate.parts = [added]
+    candidate.solo = added.id
+  }
+  return candidate
+}
+
 // A trial runs the same conversion on a copy. Only an accepted recording
 // belongs in the sample list. Drawings need no recording at all.
 export function takeTrials(s) {
@@ -112,11 +128,7 @@ export function takeTrials(s) {
       return next.id
     }
     try {
-      const candidate = preview(s, null, (p) => {
-        const item = create({ p, pad: s.pad, kit: s.kit }, { ...take, store })
-        if (item.kind === 'part') s.localize(item, s.pad, p)
-        return item
-      })
+      const candidate = previewCapture(s, (trial) => create(trial, { ...take, store }))
       release()
       frame = next
       return candidate

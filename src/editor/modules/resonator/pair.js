@@ -5,6 +5,7 @@ import { freq } from '../../fabric/parameter.js'
 import { canvas } from '../../fabric/plot.js'
 import { clamp } from '../../model/patch.js'
 import { alignments, resonanceScale } from '../../model/resonator.js'
+import { fromResonator } from '../../workspace/capture.js'
 import { editor, param } from '../../workspace/context.js'
 import { choice, drag, fader, plotField } from '../../workspace/controls.js'
 import { tap } from '../../workspace/listening.js'
@@ -44,21 +45,28 @@ function tune(m, plot, model) {
   function pick(x) {
     const { scale, rows, other } = model()
     const distance = (r) => Math.abs(scale.at(r.frequency, rows[0].frequency) - x)
-    const i = other.reduce((best, r, j) => (distance(r) < distance(other[best]) ? j : best), 0)
-    return { i, targets: alignments(rows, other[i], interval.value), span: scale.span }
+    const nearest = (rings) =>
+      rings.reduce((best, r, j) => (distance(r) < distance(rings[best]) ? j : best), 0)
+    const i = nearest(other)
+    return {
+      i,
+      a: nearest(rows),
+      targets: alignments(rows, other[i], interval.value),
+      span: scale.span
+    }
   }
   const set = (v) => editor.session.update(m, 'interval', v)
   plotField(plot, m, () => 'interval')
   onContext(plot, (_, point) => {
     const box = plot.getBoundingClientRect()
-    const { i, targets } = pick(point ? (point.x - box.left) / box.width : 0)
+    const { i, a, targets } = pick(point ? (point.x - box.left) / box.width : 0)
     const choices = targets.map((t) =>
       cmd('B' + (i + 1) + ' → A' + (t.i + 1) + ' · ' + freq(t.frequency), () => set(t.interval))
     )
     return openCommands(
       plot,
       'Tune body B',
-      [...choices, cmd('Reset interval', () => set(0))],
+      [...choices, cmd('Reset interval', () => set(0)), ...fromResonator(m, { a, b: i })],
       point
     )
   })
@@ -100,10 +108,7 @@ function balance(m, key, label) {
 export function bodyPair(m) {
   const a = surface(m, 'A', 'mode')
   const b = surface(m, 'B', 'partner')
-  const plot = canvas(
-    'Drag to tune B · Right-click to match',
-    'body-pair'
-  )
+  const plot = canvas('Drag to tune B · Right-click to match', 'body-pair')
   const first = profile(plot, 'A', 0)
   const second = profile(plot, 'B', limits.modes)
   let scale, base, active

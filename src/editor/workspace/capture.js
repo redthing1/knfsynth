@@ -13,6 +13,8 @@ import {
   tablePart,
   partialPart,
   bankPart,
+  ringPart,
+  previewCapture,
   bodyPart,
   fieldPart,
   selectedCut,
@@ -22,11 +24,25 @@ import {
 } from '../model/capture.js'
 import { tableBank } from '../model/overtones.js'
 import { readPeriod } from '../model/wavetable.js'
+import { audition } from './audition.js'
 import { newPart } from './build.js'
 import { chooseTone } from './imprint_picker.js'
 import { chooseContour } from './contour_picker.js'
 import { chooseCut, cutMenu } from './take_picker.js'
-import { get, editor, clipboard, cycleSelection, tempo, val, waveSettings } from './context.js'
+import {
+  get,
+  editor,
+  clipboard,
+  cycleSelection,
+  tempo,
+  val,
+  waveSettings,
+  part,
+  soundingPitch,
+  pairedBody,
+  modeSelection,
+  partialSelection
+} from './context.js'
 import { motion } from './live.js'
 import { listen, monitorName } from './listening.js'
 import { say } from './messages.js'
@@ -43,11 +59,22 @@ export function fromCut(m) {
   return cmd('From cut…', (anchor) => useTake(anchor, m))
 }
 
-function addBank(name, make) {
-  return apply(name, null, () => {
-    const source = make()
-    newPart((s) => bankPart(s, source), { drawing: true })
-  })
+function addBank(name, create, select) {
+  const item = apply(name, null, () => newPart(create, { drawing: true, select }))
+  const hear = () => previewCapture(editor.session, create, { solo: true })
+  item.tool = audition(hear, (e) => say(e.message), name.replace(/^Add /, 'Hear ')).button
+  return item
+}
+
+export function fromResonator(m, pair) {
+  const key = soundingPitch(part(m.id))
+  function add(name, partner) {
+    const { i, mode } = pair ? { i: partner ? pair.b : pair.a, mode: 'Tune' } : modeSelection(m)
+    const select = (b) => Object.assign(partialSelection(b.sources[0], true), { i, mode })
+    return addBank(name, (s) => ringPart(s, waveSettings(m), key, partner), select)
+  }
+  if (!pair && !pairedBody(m)) return [add('Add as Partials', false)]
+  return [add('Add A as Partials', false), add('Add B as Partials', true)]
 }
 
 export function fromTable(m, single = false) {
@@ -55,7 +82,9 @@ export function fromTable(m, single = false) {
   const { rows } = val(m, 'cycles')
   const frame = single || rows[row].frames.length === 1
   const label = frame ? 'Add frame as Partials' : 'Add row as Partials'
-  const item = addBank(label, () => tableBank(waveSettings(m), row, frame ? i : undefined))
+  const item = addBank(label, (s) =>
+    bankPart(s, tableBank(waveSettings(m), row, frame ? i : undefined))
+  )
   if (rows.length > 1) item.hint = 'Row ' + (row + 1)
   if (!frame) item.help = 'X scan before Warp and Unison'
   return item

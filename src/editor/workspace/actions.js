@@ -34,7 +34,7 @@ import { insertActions } from './insert_actions.js'
 import { modTargets, targetName } from './driver.js'
 import { addPart } from './build.js'
 import { keepWave } from './cycle_picker.js'
-import { fromCut, fromTable, useIn } from './capture.js'
+import { fromCut, fromResonator, fromTable, useIn } from './capture.js'
 import { get, part, editor, strokeLabel, clipboard, offerBand } from './context.js'
 import { setSolo, soloAction, listen, tapName } from './listening.js'
 import { say } from './messages.js'
@@ -184,6 +184,7 @@ function moduleActions(m) {
   if (drawing && m.id !== editor.view.drawingId) list.push(cmd(drawing, () => openDrawing(m)))
   if (isOscillator(m)) list.push(keepWave(m))
   if (m.kind === 'table') list.push(fromTable(m))
+  if (m.kind === 'body') list.push(...fromResonator(m))
   if (m.kind === 'take') list.push(hitAction(m))
   if (synths.includes(m.kind)) {
     const dest = sourceOutputs(m, b)

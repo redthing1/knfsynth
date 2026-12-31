@@ -4,7 +4,7 @@ import { pagesFor, pageForField } from '../model/pages.js'
 import { wiresAt } from '../model/oscillators.js'
 import { linkName } from '../workspace/driver.js'
 import { wires } from './wires.js'
-import { editor, val, part } from '../workspace/context.js'
+import { editor, val, part, pairedBody } from '../workspace/context.js'
 import { knob, segments } from '../workspace/controls.js'
 import { followBand, followRing } from '../workspace/listening.js'
 import { live, refresh } from '../workspace/live.js'
@@ -89,7 +89,7 @@ export function modulePages(m) {
   if (driver && !wiresAt(part(m.id), m).length) return
   const { pages } = layout
   const state = (editor.view.together || editor.view).pages
-  const paired = m.kind === 'body' && (val(m, 'coupling') || val(m, 'aim') || val(m, 'pickup'))
+  const paired = m.kind === 'body' && pairedBody(m)
   let selection = state.get(m.id) ?? (paired ? 'pair' : '')
   if (selection === 'groupScan' && !val(m, 'cycles')?.group) selection = 'scan'
   let current = Math.max(

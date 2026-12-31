@@ -15,11 +15,12 @@ function hearAddition(pad) {
   if (s.monitor) listen('')
 }
 
-export function newPart(create, { drawing = false } = {}) {
+export function newPart(create, { drawing = false, select } = {}) {
   const s = editor.session
   const b = s.edit('Add part', () => s.localize(create(s), s.pad), {
     select: (b) => hearAddition(b.pad)
   })
+  select?.(b)
   if (drawing) openDrawing(b.sources[0])
   else open((b.fx[0] ?? b.sources[0]).id)
 }
