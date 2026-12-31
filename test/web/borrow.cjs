@@ -14,6 +14,7 @@ const { details } = require('../../src/editor/library/ingredients.js')
 const {
   audibleItem,
   audition,
+  listening,
   ownAudition,
   endTappedAudition
 } = require('../../src/editor/workspace/audition.js')
@@ -216,11 +217,7 @@ test('a running insert follows the gap and a momentary comparison returns to it'
     editor.playing = false
   })
 
-  const loop = {
-    select(trial) {
-      this.current = trial
-    }
-  }
+  const loop = listening()
   const choice = (owner) => insertChoice(s, owner, 'sweep')
   function effect(owner) {
     const trial = audition(choice(owner).hear, assert.fail)
@@ -302,10 +299,15 @@ test('a preview follows a changing drawing without another attack or release', (
     p.main.level = level
     return { patch: p, parts: p.parts }
   }, assert.fail)
+  const loop = listening()
+  preview.loop = loop
   press(preview)
+  assert.equal(loop.current, undefined)
+  assert.equal(loop.playing, preview)
   level = -6
-  preview.refresh({ sustain: true })
+  loop.playing.refresh({ sustain: true })
   preview.stop()
+  assert.equal(loop.playing, undefined)
   preview.refresh({ sustain: true })
   assert.deepEqual(messages, [0, 60, -6, 'audition', 'original'])
 })
