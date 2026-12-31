@@ -1008,6 +1008,10 @@ const float* contact_wave(
   return audio.data();
 }
 
+bool plays_hit(unsigned number, unsigned first, unsigned every) KNF_EXPORT(plays_hit) {
+  return dsp::plays_hit(number, first, every);
+}
+
 const double* dust_impacts(unsigned first, unsigned count) KNF_EXPORT(dust_impacts) {
   static std::array<double, 1 + 2 * 256> data;
   if (count > (data.size() - 1) / 2) {

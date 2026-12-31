@@ -186,6 +186,9 @@ void source_voices::render(
             sample.render(m, drawing_as<recording>(shape), slice, *orbit, out, events, outlet);
       }
   );
+  if (out.events) {
+    out.events->number_from(outputs[slot].strikes);
+  }
 }
 
 void source_mix::clear(unsigned frames) noexcept {

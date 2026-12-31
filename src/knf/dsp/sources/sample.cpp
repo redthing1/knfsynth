@@ -124,6 +124,8 @@ double sample_source::grain_player::render(
   const bool cloud = m.gate() == 0;
   const bool strike = m.gate() == 2;
   const bool hits = m.gate() == catalog::hit_launch;
+  const unsigned first = unsigned(m.first() + .5);
+  const unsigned every = unsigned(m.every() + .5);
   const auto capacity = hits ? grains.size() : trigger_limit;
   const double frames = m.size() * .001 * slice.rate;
   const double scan = strike ? 0 : m.speed() * sample.rate / slice.rate;
@@ -188,8 +190,10 @@ double sample_source::grain_player::render(
   for (unsigned i = 0; i < slice.frames; ++i) {
     while (!events.empty() && events.front().frame == i) {
       const auto& event = events.front();
-      peaks.observe(event.strength, count < capacity);
-      start(0, event.strength, 1u << event.row);
+      if (plays_hit(event.number, first, every)) {
+        peaks.observe(event.strength, count < capacity);
+        start(0, event.strength, 1u << event.row);
+      }
       events = events.subspan(1);
     }
     if (launch >= 1) {

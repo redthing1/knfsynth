@@ -1,7 +1,8 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { renderNote } = require('./setup.cjs')
+const { math, renderNote } = require('./setup.cjs')
+const { host } = require('./support/host.cjs')
 const { hitLaunch, grainRead, isImpactSource } = require('../../src/knf/patch/catalog.js')
 const { available } = require('../../src/editor/model/assignment.js')
 const { publish } = require('../../src/editor/model/automation.js')
@@ -33,6 +34,73 @@ const {
   pasteInsert,
   pasteSource
 } = require('../../src/editor/model/transfer.js')
+
+test('Grains count the hits in time order, including those before the player enters', () => {
+  const p = build('Alternating')
+  const contacts = [60, 0, 20, 80, 40, 100].map((at) => contact.make([], at))
+  const part = addPart(p, 'contact', 'Palm', '', { level: 0, contacts })
+  const [hand] = part.sources
+  const settings = {
+    triggerFrom: hand.id,
+    clock: grainRead,
+    gate: hitLaunch,
+    spray: 0,
+    size: 7,
+    seek: 11
+  }
+  const player = addSource(p, part, 'take', settings)
+  const hear = () => renderNote(p, { keys: [60], frames: 5760 })
+  const all = hear()
+  assert.ok(all.some(Boolean))
+  for (const [first, every] of [
+    [1, 2],
+    [2, 2],
+    [3, 1],
+    [2, 3],
+    [7, 8]
+  ]) {
+    Object.assign(player, { first, every })
+    const audio = hear()
+    for (let i = 0; i < 6; ++i) {
+      const played = audio.subarray(i * 960, (i + 1) * 960).some(Boolean)
+      assert.equal(played, math.playsHit(i + 1, player))
+    }
+  }
+  Object.assign(player, { first: 2, every: 2 })
+  const other = addSource(p, part, 'take', { ...settings, every: 2 })
+  assert.deepEqual(hear(), all)
+
+  player.on = other.on = 0
+  const a = host(p)
+  a.on(60)
+  a.run(50)
+  a.change(player, 'on', 1)
+  const late = a.run(70)
+  assert.ok(late.subarray(480, 960).some(Boolean))
+  assert.ok(late.subarray(1440, 1920).every((x) => !x))
+  assert.ok(late.subarray(2400, 2880).some(Boolean))
+})
+
+test('Two interleaved players preserve a scattered Dust performance exactly', () => {
+  const p = build('Handoff')
+  const part = addPart(p, 'dust', 'Stream', '', { level: 0, rate: 18, scatter: 88 })
+  const [hand] = part.sources
+  const settings = {
+    triggerFrom: hand.id,
+    clock: grainRead,
+    gate: hitLaunch,
+    spray: 0,
+    size: 6,
+    seek: 11
+  }
+  const player = addSource(p, part, 'take', settings)
+  const hear = () => renderNote(p, { keys: [60], frames: 24000 })
+  const all = hear()
+  player.every = 2
+  assert.notDeepEqual(hear(), all)
+  addSource(p, part, 'take', { ...settings, first: 2, every: 2 })
+  assert.deepEqual(hear(), all)
+})
 
 test('A stroke chooses its own launch mode while sharing the Contact link', () => {
   const p = build('Hits', 'Drum')

@@ -346,7 +346,8 @@ export const hitLaunch = grainLaunches.indexOf('Hits')
 export const grainRead = sampleReaders.indexOf('Grains')
 export const orbitRead = sampleReaders.indexOf('Orbit')
 export const grainFields = [
-  'size', 'speed', 'density', 'spray', 'spread', 'gate', 'skew', 'trigger', 'threshold', 'gap'
+  'size', 'speed', 'density', 'spray', 'spread', 'gate', 'skew', 'trigger', 'threshold', 'gap',
+  'first', 'every'
 ]
 
 const svfShapes = ['Low pass', 'Band pass', 'High pass', 'Notch', 'Low 24', 'Vowel']
@@ -670,7 +671,9 @@ const defs = {
       digits: 2,
       log: true,
       hint: 'Sample length per half cycle'
-    })
+    }),
+    first: number('First', 1, 1, 8, '', 7, { step: 1, hint: 'First hit to play' }),
+    every: number('Every', 1, 1, 8, '', 7, { step: 1, hint: 'Count incoming hits' })
   },
   noise: {
     on: toggle,

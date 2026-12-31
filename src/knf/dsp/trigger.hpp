@@ -12,7 +12,12 @@ namespace knf::dsp {
 struct trigger_event {
   std::uint16_t frame, row;
   float strength;
+  unsigned number{1};
 };
+
+inline bool plays_hit(unsigned number, unsigned first, unsigned every) noexcept {
+  return number >= first && every && (number - first) % every == 0;
+}
 
 // one voice, one render slice. keep simultaneous events distinct and stable
 // even when the player draws the rows out of time order.
@@ -24,6 +29,14 @@ class trigger_events {
 public:
   void clear() noexcept {
     count = 0;
+  }
+
+  // Count once at the source, after the slice is in time order. A player
+  // that joins halfway through a roll stays in step with the others.
+  void number_from(unsigned& total) noexcept {
+    for (auto& event : std::span(events).first(count)) {
+      event.number = ++total;
+    }
   }
 
   void add(unsigned frame, unsigned row, double strength) noexcept {
