@@ -469,19 +469,34 @@ const contourModes = {
   hits: 'Hits'
 }
 const holdClocks = ['Beat', 'Trigger', 'At strike', 'Hits']
-const stepClocks = ['Input', 'Hits']
+const stepClocks = [
+  { name: 'Input', hint: 'Pick by level' },
+  { name: 'Hits', hint: 'Contact or Dust' },
+  { name: 'Trigger', hint: 'Next on each rise' }
+]
+const hitClock = (key, options, port) => ({
+  key,
+  value: options.indexOf('Hits'),
+  trigger: options.indexOf('Trigger'),
+  port
+})
 export const hitClocks = {
-  contour: { key: 'mode', value: Object.keys(contourModes).indexOf('hits') },
-  hold: { key: 'clock', value: holdClocks.indexOf('Hits') },
-  steps: { key: 'clock', value: stepClocks.indexOf('Hits') }
+  contour: hitClock('mode', Object.values(contourModes), 'seek'),
+  hold: hitClock('clock', holdClocks, 'trigger'),
+  steps: hitClock('clock', stepClocks.map((o) => o.name), 'level')
 }
 export const readsHits = (m) => {
   const clock = hitClocks[m?.kind]
   return !!clock && m[clock.key] === clock.value
 }
+export const triggerPort = (m) => {
+  const clock = hitClocks[m?.kind]
+  if (clock && m[clock.key] === clock.trigger) return clock.port
+}
+export const clockedSteps = (m) => m.kind === 'steps' && m.clock > 0
 export const holdsStrength = (m) => m.kind === 'hold' && readsHits(m) && m.input === 1
 const scanMode = Object.keys(contourModes).indexOf('scan')
-const triggerMode = Object.keys(contourModes).indexOf('trigger')
+const triggerMode = hitClocks.contour.trigger
 const scansContour = (m) => m.kind === 'contour' && m.mode === scanMode
 const triggersContour = (m) => m.kind === 'contour' && m.mode === triggerMode
 const drivenContour = (m) =>
@@ -1412,7 +1427,8 @@ const defs = {
     order: choice('On hit', [
       { name: 'Advance', hint: 'Next step' },
       { name: 'Follow', hint: 'Mark or pulse number' }
-    ])
+    ]),
+    ...triggerControls(0)
   },
   bow: {
     on: toggle,
@@ -1732,7 +1748,7 @@ const optionalPorts = {
   contact: ['spacing', 'texture', 'clock', 'seek', 'direction'],
   hold: ['gap', ...hitFields, 'input'],
   combine: ['mix'],
-  steps: ['clock', ...hitFields, 'order'],
+  steps: ['clock', ...hitFields, 'order', 'threshold', 'gap'],
   imprint: ['morph', ...imprintBands.map((b) => b.to)],
   follower: ['type', 'window'],
   parallel: ['type', 'cut', 'window', 'every', 'spread', 'q', 'notches'],

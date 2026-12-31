@@ -201,6 +201,84 @@ test('Switching Steps back to Input restores the live gesture and rearms Hits', 
   assert.equal(pitch(run(180).info()), 6)
 })
 
+test('Trigger moves once per crossing and ignores peaks inside Gap, even when held', () => {
+  const { p, row, pitch } = keys('wheel')
+  Object.assign(row, {
+    clock: hitClocks.steps.trigger,
+    threshold: 50,
+    gap: 20,
+    order: 1,
+    slots: 3,
+    offset1: 50,
+    offset2: 100,
+    offset3: 25
+  })
+  const run = play(p)
+  const { post } = run(33)
+  function wheel(value, frames, step, fired = false) {
+    post({ type: 'wheel', value })
+    const info = run(frames).info()
+    assert.equal(info.levels[row.id].output, Number(fired))
+    assert.equal(pitch(info), step < 0 ? 0 : [6, 12, 3][step])
+    assert.equal(info.heldSteps[row.id] ?? 0, step < 0 ? 0 : 1 << step)
+  }
+  wheel(0.49, 65, -1)
+  wheel(0.5, 73, 0, true)
+  wheel(0, 171, 0)
+  wheel(1, 1013, 0)
+  wheel(0.45, 132, 0)
+  wheel(1, 231, 0)
+  wheel(0, 109, 0)
+  wheel(1, 127, 1, true)
+  post({ type: 'on', id: 'two', key: 64, v: 105 })
+  wheel(1, 1511, 1)
+  wheel(0.3, 83, 1)
+  wheel(0.6, 1100, 2, true)
+  wheel(0, 67, 2)
+  wheel(1, 300, 0, true)
+})
+
+test('a shared trigger and input can trade places without leaving a stale step', () => {
+  const { p, row, pitch } = keys('wheel')
+  const trigger = hitClocks.steps.trigger
+  Object.assign(row, { clock: trigger, slots: 2, offset1: 100, offset2: 50 })
+  const s = new Session(p)
+  const hear = listenPosition(s, s.byId.get(row.id), 'offset1')
+  assert.equal(pitch(play(hear.patch)(160).info()), 12)
+  const run = play(p)
+  const { post } = run(96)
+  const select = (value) => post({ type: 'panel', changes: [{ id: row.id, key: 'clock', value }] })
+  const check = (value) => assert.equal(pitch(run(97).info()), value)
+  post({ type: 'wheel', value: 1 })
+  check(12)
+  select(0)
+  check(6)
+  post({ type: 'wheel', value: 0 })
+  check(12)
+  select(trigger)
+  check(0)
+  post({ type: 'wheel', value: 1 })
+  check(12)
+})
+
+test('each finger can trigger the same row independently', () => {
+  const { p, row } = keys('pressure')
+  row.clock = hitClocks.steps.trigger
+  const run = play(p)
+  const { post } = run(64)
+  const finger = (id, value) => {
+    post({ type: 'keyPressure', id, value })
+    return run(103).info().heldSteps[row.id]
+  }
+  assert.equal(finger('hit', 1), 1)
+  assert.equal(finger('hit', 0), 1)
+  assert.equal(finger('hit', 1), 2)
+  post({ type: 'on', id: 'two', key: 64, v: 105 })
+  assert.equal(finger('two', 1), 3)
+  assert.equal(finger('hit', 0), 3)
+  assert.equal(finger('hit', 1), 5)
+})
+
 test('pressure picks a step in either direction and each held finger has a position', () => {
   const { p, row, pitch } = keys('pressure')
   Object.assign(row, { slots: 4, offset1: 0, offset2: 75, offset3: 25, offset4: 100 })
@@ -240,6 +318,37 @@ test('a stepped rise follows each delayed part from its own attack', () => {
   assert.equal(pitch(first, osc), 12)
   assert.equal(pitch(first, later.sources[0]), 0)
   assert.equal(pitch(run(2304).info(), later.sources[0]), 12)
+})
+
+test('a delayed part waits for its own crossing and rearms after Input', () => {
+  const { p, row, pitch } = keys('wheel')
+  const late = addPart(p, 'osc', 'Late', '', {}, { wait: 64 }).sources[0]
+  const attack = addMod(p, 'env', 'Rise', { clock: 1, a: 40, d: 50, s: 100 })
+  p.links.find((l) => l.to === row.id).from = attack.id
+  route(p, row, late, 'pitch', 12)
+  Object.assign(row, {
+    clock: hitClocks.steps.trigger,
+    threshold: 80,
+    slots: 2,
+    offset1: 50,
+    offset2: 100
+  })
+  const run = play(p)
+  const check = (frames, first, second) => {
+    const info = run(frames).info()
+    assert.equal(pitch(info), first)
+    assert.equal(info.controls[late.id][fields.osc.indexOf('pitch')], second)
+  }
+  check(3200, 6, 0)
+  check(2304, 6, 6)
+  const { post } = run(64)
+  const select = (value) => post({ type: 'panel', changes: [{ id: row.id, key: 'clock', value }] })
+  select(0)
+  check(160, 12, 12)
+  post({ type: 'panel', changes: [{ id: attack.id, key: 's', value: 0 }] })
+  check(4800, 6, 6)
+  select(hitClocks.steps.trigger)
+  check(160, 0, 0)
 })
 
 test('a pitch shape plays the named intervals through bent, negative and short routes', () => {

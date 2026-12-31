@@ -12,7 +12,8 @@ import {
   motionProcessors,
   drivenContour,
   scansContour,
-  triggersContour,
+  triggerPort,
+  clockedSteps,
   readsHits,
   holdsStrength,
   isImpactSource,
@@ -79,16 +80,16 @@ export function requires(s, m, key) {
     const has = (d) => d.controls?.includes(key)
     if (!has(splitInputs[s.val(m, 'type')])) return splitInputs.find(has)?.name
   }
+  if (hitClocks[m.kind] && ['threshold', 'gap', 'trigger'].includes(key) && !triggerPort(m))
+    return 'Trigger'
   if (m.kind === 'contour') {
-    if (key === 'seek' && !scansContour(m) && !triggersContour(m)) return 'Scan or Trigger'
-    if ((key === 'gap' || key === 'threshold') && !triggersContour(m)) return 'Trigger'
+    if (key === 'seek' && !scansContour(m) && !triggerPort(m)) return 'Scan or Trigger'
     if (key === 'time' && scansContour(m)) return 'Travel'
     if (key === 'r' && (drivenContour(m) || m.lift)) return 'Release'
   }
   if (m.kind === 'hold') {
     if (key === 'input' && !readsHits(m)) return 'Hits'
     if (key === 'level' && holdsStrength(m)) return 'Input'
-    if (['trigger', 'gap', 'threshold'].includes(key) && m.clock !== 1) return 'Trigger'
   }
   if (m.kind === 'take') {
     const clock = s.val(m, 'clock')
@@ -180,10 +181,8 @@ export function sourceRange(s, m, cache = new Map()) {
   if (m.kind === 'macro') return [m.value * 0.01, m.value * 0.01]
   if (stepSources.includes(m.kind)) {
     const offsets = stepCells.slice(0, m.slots).map((key) => m[key] * 0.01)
-    if (readsHits(m)) {
-      if (!isImpactSource(s.byId.get(m.triggerFrom))) return [0, 0]
-      offsets.push(0)
-    }
+    if (readsHits(m) && !isImpactSource(s.byId.get(m.triggerFrom))) return [0, 0]
+    if (clockedSteps(m)) offsets.push(0)
     return [Math.min(...offsets), Math.max(...offsets)]
   }
   if (scansContour(m)) {

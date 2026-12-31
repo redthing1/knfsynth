@@ -163,6 +163,13 @@ double target::sample(
     return frame.values[slot];
   }
   if (!part.ready[i]) {
+    // A local clock must rearm after a spell in Input or Scan, too.
+    if (part.state.time && memory < part.state.movements.size()) {
+      auto& history = part.state.movements[memory].history[part.state.voice];
+      if (history.clock) {
+        history = {};
+      }
+    }
     if (transform_input) {
       part.values[i] = transform(frame, &part);
     } else {
@@ -442,7 +449,7 @@ bool modulation_plan::schedule() {
     }
     const auto kind = nodes[i].spec().kind();
     if ((nodes[i].uses_part_clock || nodes[i].uses_stack) &&
-        (remembers_motion(kind) || kind == module_kind::contour)) {
+        (remembers_motion(kind) || has_hit_clock(kind))) {
       nodes[i].memory = unsigned(memories.size());
       memories.push_back(nodes[i].spec().id);
     }

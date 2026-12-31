@@ -64,7 +64,7 @@ double motion_memory::step(
   if (m.kind() == module_kind::steps) {
     // One accent moves the row once, even when several voices struck together.
     if (edge.fired == time.first) {
-      marker = m.order() ? accent.index % unsigned(m.slots()) : marker + 1;
+      marker = reads_hits(m) && m.order() ? accent.index % unsigned(m.slots()) : marker + 1;
     }
     if (marker >= m.slots()) {
       marker = 0;
@@ -140,8 +140,9 @@ bool motion::transform(
     control_values current;
     const auto input = node.read(current, stroke::shared, frame);
     auto& state = local[i] ? frame.history[i] : shared[i];
+    const bool observe = reads_trigger(m) && state.at != time.first;
     frame.custom(i) = state.step(input, time, &m);
-    if (reads_trigger(m)) {
+    if (observe) {
       const bool fired = state.edge.fired == time.first;
       const double peak =
           reads_hits(m) ? state.accent.strength : dsp::trigger::input(input.values) * .01;
@@ -209,7 +210,7 @@ void motion::sample(
         shared[i] = {};
       }
     } else {
-      if (mod.kind() == module_kind::contour) {
+      if (has_hit_clock(mod.kind())) {
         shared[i] = {};
       }
       keyed[i] = src.per_note && !node.transforms_input();

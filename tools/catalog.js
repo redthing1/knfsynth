@@ -115,6 +115,9 @@ const accessors = fields.map((key, i) => {
 })
 
 const kindTest = (names) => names.map((k) => 'k == module_kind::' + k).join(' || ')
+const clockTest = (field) => Object.entries(hitClocks)
+  .map(([kind, clock]) => `(m.kind() == module_kind::${kind} && m.${clock.key}() == ${clock[field]})`)
+  .join(' ||\n         ')
 const outlets = Object.entries(effectTaps)
   .map(([kind, taps]) => '  if (k == module_kind::' + kind + ') return outlet <= ' + taps.length + ';')
 function constants(values) {
@@ -351,9 +354,15 @@ constexpr bool is_oscillator(module_kind k) noexcept { return ${kindTest(oscilla
 constexpr bool is_impact_source(module_kind k) noexcept { return ${kindTest(impactSources)}; }
 constexpr bool has_hit_clock(module_kind k) noexcept { return ${kindTest(Object.keys(hitClocks))}; }
 inline bool reads_hits(const control_values& m) noexcept {
-  return ${Object.entries(hitClocks)
-    .map(([kind, {key, value}]) => `(m.kind() == module_kind::${kind} && m.${key}() == ${value})`)
-    .join(' ||\n         ')};
+  return ${clockTest('value')};
+}
+inline bool reads_trigger(const control_values& m) noexcept {
+  return reads_hits(m) ||\n         ${clockTest('trigger')};
+}
+constexpr param trigger_port(module_kind k) noexcept {
+${Object.entries(hitClocks).filter(([, c]) => c.port !== 'trigger')
+    .map(([kind, {port}]) => `  if (k == module_kind::${kind}) { return param::${port}; }`).join('\n')}
+  return param::trigger;
 }
 constexpr bool is_audio_driver(module_kind k) noexcept { return ${kindTest(audioDrivers)}; }
 constexpr bool has_band(module_kind k) noexcept { return ${kindTest(Object.keys(sourceBands))}; }

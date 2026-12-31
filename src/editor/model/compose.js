@@ -7,6 +7,7 @@ import {
   blendOperation,
   motionProcessors,
   scanMode,
+  triggerPort,
   triggersContour,
   operations,
   routeModes,
@@ -114,7 +115,7 @@ export function routeStart(p, node, key, { scope, from, amount, sourceKind } = {
     (motionProcessors.includes(node.kind) && key === 'level')
   // Every trigger should be able to cross the threshold on its own.
   // Other operands start at full strength only for their first input.
-  const trigger = key === 'trigger' || (key === 'seek' && triggersContour(node))
+  const trigger = key === 'trigger' || key === triggerPort(node)
   const direct =
     (node.kind === 'combine' || input) && !base && (trigger || !incoming(p, node.id, key).length)
   if (amount == null) {

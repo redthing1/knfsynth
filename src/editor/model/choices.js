@@ -6,6 +6,7 @@ import {
   labels,
   modStop,
   readsHits,
+  clockedSteps,
   variationModes,
   stepCells,
   eqBands,
@@ -675,7 +676,7 @@ export function listenPosition(s, source, key, value = source[key]) {
   const cells = stepCells.slice(0, source.slots)
   if (source.kind !== 'variation') {
     const values = Object.fromEntries(cells.map((k) => [k, value]))
-    if (readsHits(source)) values.clock = 0
+    if (clockedSteps(source)) values.clock = 0
     return listenFixed(s, source, values)
   }
   return preview(s, null, (p) => {

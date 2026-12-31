@@ -139,7 +139,7 @@ struct trigger {
   bool armed{true};
 
   static double input(const control_values& m) noexcept {
-    return m.kind() == module_kind::contour ? m.seek() : m.trigger();
+    return m[trigger_port(m.kind())];
   }
 
   bool crosses(const control_values& m, std::int64_t frame, double rate) noexcept {
