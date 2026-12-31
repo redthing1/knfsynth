@@ -185,17 +185,6 @@
   #editors[data-layout='Drawing'] .kf-btn:is(.plain, .icon) {
     min-width: 24px;
   }
-  @container (width < 395px) {
-    #editors .module-title:has(> .module-pages) {
-      flex-wrap: wrap;
-      height: auto;
-      padding-block: 3px;
-    }
-    #editors .module-title .module-pages {
-      order: 1;
-      flex-basis: 100%;
-    }
-  }
   #play .pad-title {
     justify-content: center;
     height: 24px;

@@ -115,7 +115,49 @@ function drawingLink(n, m) {
   }
 }
 
-function cap(m, big, pages, homePath, compareType) {
+function moduleParent(m, b, driver, homePath) {
+  if (driver) {
+    const back = short(
+      'Modulation from ' + driver.name,
+      span('header-name', driver.name),
+      () => open(driver.id),
+      'flat parent path-parent mod-parent'
+    )
+    back.append('Mod')
+    back.dataset.listen = driver.id
+    return back
+  }
+  if (homePath) {
+    const { stage, lane } = homePath
+    if (b && stage.kind === 'groups' && lane.fx[0] === m && !chain.isMixer(m))
+      return [groupInput(lane), span('connector', '›')]
+    const back = short(
+      'Back to ' + stage.name + ' · ' + (feedbackPaths[stage.kind] || lane.name),
+      stage === lane ? '↻' : span('header-name', lane.name),
+      () => open(lane.id),
+      'flat parent path-parent'
+    )
+    if (stage === lane) back.append(span('loop-name', lane.name))
+    else back.dataset.listen = lane.id
+    return back
+  }
+  if ((editor.layout === 'Desk' || editor.view.together) && b) {
+    const pad = editor.view.together?.multi && editor.session.padFor(m)
+    const home = short(
+      'See ' + (pad ? pad.name + ' · ' : '') + b.name + ' in Rack',
+      span('header-name', pad ? pad.name : b.name),
+      () => {
+        setView('Rack')
+        open(m.id)
+      },
+      'flat parent'
+    )
+    home.dataset.listen = (pad || b).id
+    return home
+  }
+}
+
+function moduleIdentity(m, homePath) {
   const b = part(m.id),
     title = m.name
   const driver = chain.modSource(b, m)
@@ -135,65 +177,42 @@ function cap(m, big, pages, homePath, compareType) {
   if (chain.reorderable(m)) label.dataset.insert = m.id
   if (m.kind === 'amp') label.title = 'Drag to move envelope'
   else if (title !== patchLabels[m.kind]) label.title = patchLabels[m.kind]
-  const n = head('module-title', power(m), label)
-  if (driver) {
-    const back = short(
-      'Modulation from ' + driver.name,
-      span('header-name', driver.name),
-      () => open(driver.id),
-      'flat parent path-parent mod-parent'
-    )
-    back.append('Mod')
-    back.dataset.listen = driver.id
-    n.insertBefore(back, label)
-  } else if (homePath) {
-    const { stage, lane } = homePath
-    const back = short(
-      'Back to ' + stage.name + ' · ' + (feedbackPaths[stage.kind] || lane.name),
-      stage === lane ? '↻' : span('header-name', lane.name),
-      () => open(lane.id),
-      'flat parent path-parent'
-    )
-    if (stage === lane) back.append(span('loop-name', lane.name))
-    else back.dataset.listen = lane.id
-    if (b && stage.kind === 'groups' && lane.fx[0] === m && !chain.isMixer(m)) {
-      n.insertBefore(groupInput(lane), label)
-      n.insertBefore(span('connector', '›'), label)
-    } else n.insertBefore(back, label)
-  } else if ((editor.layout === 'Desk' || editor.view.together) && b) {
-    const pad = editor.view.together?.multi && editor.session.padFor(m)
-    const home = short(
-      'See ' + (pad ? pad.name + ' · ' : '') + b.name + ' in Rack',
-      span('header-name', pad ? pad.name : b.name),
-      () => {
-        setView('Rack')
-        open(m.id)
-      },
-      'flat parent'
-    )
-    home.dataset.listen = (pad || b).id
-    n.insertBefore(home, label)
-  }
-  n.append(gap())
-  drawingLink(n, m)
+  return row('module-identity', power(m), moduleParent(m, b, driver, homePath), label)
+}
+
+function moduleSettings(m, pages, compareType) {
+  const settings = row('module-settings')
+  drawingLink(settings, m)
   if (m.kind === 'parallel' || isFilter(m)) {
     const combine = responseButton(m)
-    if (combine) n.append(combine)
+    if (combine) settings.append(combine)
   }
-  if (m.kind === 'amp') n.append(choice(m, 'gate', { arrows: false }))
+  if (m.kind === 'amp') settings.append(choice(m, 'gate', { arrows: false }))
   if (m.kind === 'comb' && available(editor.session, m, 'even'))
-    n.append(toggle(m, 'even', { text: 'Even decay', style: 'key mode-switch' }))
+    settings.append(toggle(m, 'even', { text: 'Even decay', style: 'key mode-switch' }))
   if ((feedbackPaths[m.kind] && 'sync' in m) || defs[m.kind].sync?.timing === 'rate')
-    n.append(beatMenu(m))
-  if (pages && !synths.includes(m.kind)) n.append(pages.tab)
-  if (m.kind === 'parallel') n.append(divider(m))
+    settings.append(beatMenu(m))
+  if (pages && !synths.includes(m.kind)) settings.append(pages.tab)
+  if (m.kind === 'parallel') settings.append(divider(m))
   if (['drive', 'compressor', 'chorus', 'transpose'].includes(m.kind))
-    n.append(choice(m, 'type', { arrows: false, inspect: inspectSettings(m, 'type', compareType) }))
-  if (hasWetTrim(m)) n.append(matchButton(m))
-  if (isFilter(m)) n.append(spectrumButton(m))
+    settings.append(
+      choice(m, 'type', { arrows: false, inspect: inspectSettings(m, 'type', compareType) })
+    )
+  if (hasWetTrim(m)) settings.append(matchButton(m))
+  if (isFilter(m)) settings.append(spectrumButton(m))
   if (synths.includes(m.kind))
-    n.append(toggle(m, 'invert', { style: 'icon polarity', icon: 'polarity' }))
-  if (!chain.isMixer(m)) n.append(tap(m))
+    settings.append(toggle(m, 'invert', { style: 'icon polarity', icon: 'polarity' }))
+  return settings.childElementCount ? settings : null
+}
+
+function cap(m, big, pages, homePath, compareType) {
+  const heading = row(
+    'module-heading',
+    moduleIdentity(m, homePath),
+    moduleSettings(m, pages, compareType)
+  )
+  const tools = row('module-actions')
+  if (!chain.isMixer(m)) tools.append(tap(m))
   if (!editor.view.together && (editor.layout === 'Rack' || editor.layout === 'Ranges')) {
     const more = short(
       big ? 'Compact ' + m.name : 'Expand ' + m.name,
@@ -202,10 +221,10 @@ function cap(m, big, pages, homePath, compareType) {
       'flat zoom'
     )
     more.dataset.zoom = m.id
-    n.append(more)
+    tools.append(more)
   }
-  n.append(...moduleTools(m))
-  return n
+  tools.append(...moduleTools(m))
+  return head('module-title', heading, tools)
 }
 
 function moduleTools(m) {

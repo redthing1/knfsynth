@@ -463,9 +463,6 @@
 }
 
 @container editors (height <= 470px) {
-  .knf .module.large > :is(.module-title, .motion-header) {
-    height: 25px;
-  }
   .knf .module.large > .kf-row.module-content {
     padding-block: 5px 2px;
   }
@@ -585,7 +582,8 @@
   .knf .rack-bar,
   .knf .module-title {
     --knf-button: 28px;
-    min-height: 34px;
+    --module-bar: 34px;
+    min-height: var(--module-bar);
   }
   .knf .rack-bar .kf-btn {
     min-height: 28px;

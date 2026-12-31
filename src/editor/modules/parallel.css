@@ -792,7 +792,7 @@
   width: 10px;
   height: 10px;
 }
-.knf .module-title > :is(.group-input, .input-link) {
+.knf .module-identity > :is(.group-input, .input-link) {
   max-width: 35%;
   min-width: 30px;
 }
