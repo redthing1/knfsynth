@@ -5,7 +5,8 @@ import { midi } from '../../fabric/parameter.js'
 import { strikeBar, strikeRow } from '../../model/bar_strike.js'
 import { drawingChoice } from '../../model/choices.js'
 import { melodies } from '../../model/pitch_rows.js'
-import { copy } from '../../model/patch.js'
+import { hitResponse, hitSources } from '../../model/hit_choices.js'
+import { copy, incoming } from '../../model/patch.js'
 import { barTuning, bodySettings } from '../../model/resonator.js'
 import { tuningScales } from '../../model/scales.js'
 import { input } from '../../panels/play.js'
@@ -20,6 +21,7 @@ import {
   val
 } from '../../workspace/context.js'
 import { say } from '../../workspace/messages.js'
+import { editInput } from '../../workspace/navigation.js'
 import { compareItems } from '../../workspace/model_comparison.js'
 
 const idle = () => !input.held && !editor.playing && !editor.audio.info?.playing
@@ -47,8 +49,27 @@ export function measure(m, info, pair = false, strikeMap) {
   return { rows, other, decay: model.decay, model }
 }
 
-export function tuneRow(m, plot, point) {
-  return cmd('Tune row…', () => openCommands(plot, 'Tune row', tunings(m), point))
+export function barActions(m, plot, point) {
+  const s = editor.session
+  const menu = (name, list) => cmd(name + '…', () => openCommands(plot, name, list(), point))
+  const actions = [menu('Tune row', () => tunings(m))]
+  const rows = incoming(s.p, m.id, 'position').filter((l) => s.byId.get(l.from).kind === 'steps')
+  const through = rows.length === 0
+  const choices = through ? hitSources(s, m.id) : rows
+  const name = through ? 'Step through bars' : 'Edit steps'
+  function item(choice) {
+    if (!through) return cmd(s.byId.get(choice.from).name, () => editInput(choice.id))
+    const make = () => hitResponse(s, choice, 'steps', m.id, 'position')
+    const result = audibleItem(choice.name, make, (link) => editInput(link.id))
+    if (choices.some((n) => n !== choice && n.name === choice.name))
+      result.hint = part(choice.id).name
+    return result
+  }
+  if (choices.length === 1) {
+    const single = item(choices[0])
+    actions.push({ ...single, name, hint: single.name })
+  } else if (choices.length) actions.push(menu(name, () => compareItems(choices.map(item))))
+  return actions
 }
 
 export function tunings(m) {

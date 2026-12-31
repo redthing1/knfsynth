@@ -27,7 +27,7 @@ import { pitchRuler } from '../pitch.js'
 import { ringItems, ringLabel } from '../ring.js'
 import { barNames } from './bars.js'
 import { modePicker } from './selection.js'
-import { barPlayer, measure, tuneRow, tunings } from './tuning.js'
+import { barActions, barPlayer, measure, tunings } from './tuning.js'
 
 const count = limits.modes
 const bottom = Math.log2(limits.modeShorten)
@@ -145,7 +145,7 @@ function context(m, plot, v, choose) {
           choose
         }),
         ...(v.mode === 'Tune' && strikeName(model) === strikeMaps.bars
-          ? [tuneRow(m, plot, point)]
+          ? barActions(m, plot, point)
           : []),
         reset('Reset ' + label + ' · ' + v.mode, (x) => field.set(x, v.i, field.home)),
         reset('Reset all · ' + v.mode, (x) => {
