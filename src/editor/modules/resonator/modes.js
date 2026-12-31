@@ -14,6 +14,7 @@ import { tap } from '../../workspace/listening.js'
 import { activePlot, live, refresh } from '../../workspace/live.js'
 import { read } from '../../workspace/readout.js'
 import { drawBars, drawingNumber, tuningScale } from '../drawing.js'
+import { pitchRuler } from '../pitch.js'
 import { modePicker } from './selection.js'
 
 const count = limits.modes
@@ -73,7 +74,8 @@ function indicator() {
     show(axis, ring) {
       const hz = freq(ring.frequency)
       const time = ms(ring.duration)
-      meter.classList.toggle('duration', axis === 'Ring')
+      meter.classList.toggle('duration', axis !== 'Level')
+      meter.classList.toggle('tuning', axis === 'Tune')
       if (pitch.textContent !== hz) pitch.textContent = hz
       if (length.textContent !== time) length.textContent = time
     }
@@ -140,7 +142,7 @@ function context(m, plot, v, choose) {
 export function resonator(m) {
   const data = () => val(m, 'modes')
   const plot = canvas('Drag to draw · Shift for one mode · M to listen', 'mode-bars')
-  const { view: v, choose, index } = modePicker(m, plot)
+  const { view: v, choose, index, listen } = modePicker(m, plot)
   const legend = indicator()
   const width = 360 / count
   const band = svg('rect', { width, height: 100, class: 'mode-focus' })
@@ -185,7 +187,10 @@ export function resonator(m) {
     }
   }
   const ring = (i) => (measured || measure(m)).rows[i]
-  live(plot, () => paint(null))
+  live(plot, () => {
+    ruler.hidden = v.mode !== 'Tune'
+    paint(null)
+  })
   activePlot(plot, m, paint)
   drawBars(m, plot, {
     label: 'Shape resonances',
@@ -195,5 +200,18 @@ export function resonator(m) {
     brush: (i) => ({ ...values[v.mode], initial: values[v.mode].get(data(), i) })
   })
   context(m, plot, v, choose)
-  return [plot, toolbar(m, v, index, legend.meter, ring)]
+  const ruler = pitchRuler(m, {
+    label: 'Tune mode',
+    range: values.Tune.max,
+    key: 'cents',
+    index: () => v.i,
+    measure() {
+      const { rows } = measure(m)
+      return {
+        tones: rows.map((r) => ({ frequency: r.frequency, height: Math.sqrt(clamp(r.level)) }))
+      }
+    }
+  })
+  listen(ruler)
+  return [plot, ruler, toolbar(m, v, index, legend.meter, ring)]
 }

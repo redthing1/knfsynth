@@ -37,6 +37,16 @@
 .plot.mode-bars .column.upper {
   fill: var(--knf-muted);
 }
+.plot.mode-bars + .pitch-ruler {
+  min-height: 58px;
+}
+.plot.mode-bars:has(+ .pitch-ruler:not([hidden])) {
+  min-height: 36px;
+}
+.mode-detail.tuning .pitch,
+.mode-detail.tuning .length::before {
+  display: none;
+}
 .plot.mode-bars .base-line {
   stroke-dasharray: 2 3;
 }

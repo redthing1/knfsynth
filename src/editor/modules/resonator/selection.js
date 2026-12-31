@@ -16,12 +16,13 @@ export function modePicker(m, plot) {
     refresh()
   }
   const at = (x) => Math.min(limits.modes - 1, Math.floor(limits.modes * x))
-  listenAcross(plot, m, 'mode', {
-    at,
+  const picker = {
     current: () => view.i,
     select: choose,
     order: () => Array(limits.modes).keys()
-  })
+  }
+  listenAcross(plot, m, 'mode', { ...picker, at })
+  const listen = (target) => listenAcross(target, m, 'mode', { ...picker, at: picker.current })
 
   const selected = new Parameter({
     name: 'Resonance number',
@@ -35,5 +36,5 @@ export function modePicker(m, plot) {
     if (!selected.editing) selected.set(view.i + 1, true)
   })
   index.classList.add('mode-number')
-  return { view, at, choose, index }
+  return { view, at, choose, index, listen }
 }
