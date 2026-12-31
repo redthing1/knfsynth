@@ -134,6 +134,13 @@ function apply(s, v, r) {
   if (isSource(from)) {
     v.follow = { from: f.from }
     if (typeof f.mode === 'string') v.follow.mode = f.mode
+    if (
+      from.kind === 'variation' &&
+      Number.isInteger(f.position) &&
+      f.position >= 0 &&
+      f.position < from.slots
+    )
+      v.follow.position = f.position
   } else if (
     (editors.has(f?.to) ||
       dockedTargets.has(s.byId.get(f?.to)?.kind) ||

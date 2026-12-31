@@ -49,7 +49,9 @@ export function separateSource(l) {
   return cmd('Give this route its own ' + name, () => {
     editor.session.edit('Separate ' + name, (p) => {
       const m = separate(p, get(l.from))
-      if (editor.view.follow.from === l.from) editor.view.follow = { from: m.id }
+      const { from, mode } = editor.view.follow
+      if (from === l.from && mode !== 'Voices' && mode !== 'Hits')
+        editor.view.follow = { from: m.id }
       l.from = m.id
     })
   })

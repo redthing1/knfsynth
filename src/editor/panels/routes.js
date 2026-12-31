@@ -15,6 +15,7 @@ import {
 } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
 import { symbol } from '../fabric/symbols.js'
+import { voiceLinks } from '../model/variation.js'
 import { hasMotion } from '../model/route_motion.js'
 import { available, offered, requires } from '../model/assignment.js'
 import { upstream, blockedSources } from '../model/movements.js'
@@ -42,6 +43,7 @@ import { into } from '../workspace/scroll.js'
 import { routeControls, pasteResponse, connect, quickSources, sourceChoices } from './connection.js'
 import { dampingEditor } from './damping.js'
 import { depths } from './depths.js'
+import { voiceEditor } from './voices.js'
 import { sources, sourceEditor } from './motion.js'
 import { keepButton } from './strip.js'
 import { together } from './together.js'
@@ -192,8 +194,9 @@ function inputRow(l, go, focus) {
   )
 }
 
-function routeModes(source, count) {
+function routeModes(source, count, positions) {
   if (!source || !count) return []
+  if (positions) return ['Depths', positions, 'Curves']
   const motion = hasMotion(source)
   if (count === 1) return motion ? ['Travel', 'Curve'] : []
   return motion ? ['Depths', 'Travel', 'Curves'] : ['Depths', 'Curves']
@@ -215,20 +218,25 @@ function routeTable() {
   const back = editor.view.routeBack
   if (back) top.append(icon('Return to ' + back.title, 'left', back.restore))
   if (f.from || f.to) top.append(short('Show all connections', 'All', allRoutes), symbol('right'))
-  const links = assignments()
-  const bySource = f.from && links.length
   const source = f.from && getSource(f.from)
-  const modes = routeModes(source, links.length)
+  const own = assignments()
+  const aligned = source?.kind === 'variation' ? voiceLinks(editor.session, source) : []
+  const name = editor.session.kit ? 'Hit' : 'Voice'
+  const positions = aligned.some((l) => l.from === f.from) && name + 's'
+  const modes = routeModes(source, own.length, positions)
   const mode = modes.includes(f.mode) ? f.mode : modes[0]
-  const columns = bySource && mode !== 'Curves' && depths(source, links, mode === 'Travel')
-  top.append(f.to ? destination(f) : span('where', title))
+  const voices = positions && mode === positions && voiceEditor(source, aligned, f, name)
+  const links = voices ? aligned : own
+  const columns =
+    source && links.length && mode !== 'Curves' && depths(source, links, mode === 'Travel', voices)
+  top.append(f.to ? destination(f) : voices?.title || span('where', title))
   if (columns?.factor) top.append(columns.factor)
-  if (links.length && !f.to) top.append(span('route-count', String(links.length)))
+  if (links.length && !voices && !f.to) top.append(span('route-count', String(links.length)))
   top.append(gap())
   if (modes.length) {
     top.append(
       segments('Edit assignments', modes, mode, (mode) =>
-        follow({ from: f.from, mode }, editor.view.route, back)
+        follow({ ...f, mode }, editor.view.route, back)
       )
     )
   }
@@ -290,6 +298,7 @@ function routeTable() {
       )
   }
   const out = panel('connections inset', top, list)
+  if (voices) return div('route-focus voice-focus', voices.picker, out)
   if (source?.id === 'damp') return div('route-focus', dampingEditor(source), out)
   if (modulators.includes(source?.kind)) {
     return div('route-focus', sourceEditor(source), out)

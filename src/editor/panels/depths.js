@@ -63,20 +63,22 @@ function captions(links) {
   }
 }
 
-function depths(m, links, travel) {
-  const other = partner(links[0], m.id)
-  const shared = other && links.every((l) => partner(l, m.id) === other) && getSource(other)
+function depths(m, links, travel, voices) {
+  const factorFor = (link) => (voices ? link.via : partner(link, m.id))
+  const other = factorFor(links[0])
+  const shared = other && links.every((l) => factorFor(l) === other) && getSource(other)
   const factor = shared && row('depth-factor', span('', '×'), source(shared))
 
   function column(link, target, go) {
-    const scale = link.from !== m.id
-    const multiply = !shared && getSource(partner(link, m.id))
-    const role = scale ? 'Via' : 'Depth'
-    const label = multiply ? role + ' × ' + multiply.name : role
     const header = row('depth-target', power(link), go, routeOptions(link))
+    const multiply = !shared && getSource(factorFor(link))
+    if (voices) return div('depth-column voice-column', header, voices.controls(link, multiply))
     if (travel && links.length > 1) {
       return div('depth-column travel-column', header, motionPlot(link, m))
     }
+    const scale = link.from !== m.id
+    const role = scale ? 'Via' : 'Depth'
+    const label = multiply ? role + ' × ' + multiply.name : role
     const depth = (name) =>
       dialValue(link, 'amount', name, { accent: 'var(--ink)' }, signedDepth(link))
     const base = scale ? depth('Depth') : dialValue(target, link.key, 'Base')

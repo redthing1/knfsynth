@@ -194,4 +194,4 @@ function sourceEditor(m, large = false) {
   return m.kind === 'macro' ? macros([m]) : modPanel(m, large)
 }
 
-export { sources, sourceEditor, motions }
+export { modHead, sources, sourceEditor, motions }
