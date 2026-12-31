@@ -64,6 +64,13 @@ public:
     }
   }
 
+  void resume(double from) noexcept {
+    if (initialized && value != from) {
+      target = from;
+      settle();
+    }
+  }
+
   bool moving() const noexcept {
     return left != 0;
   }
@@ -147,6 +154,7 @@ public:
 struct cutoff_state {
   filter_ramp<ramp_scale::pitch> pitch;
   std::optional<double> depth;
+  double driven{};
 };
 
 // a filter reads the driver on the note clock. oversampled models interpolate
@@ -155,12 +163,12 @@ class cutoff_motion {
   std::span<const float> input;
   double minimum, amount, slew;
   double lower{}, upper{};
-  double& depth;
-  filter_ramp<ramp_scale::pitch>& knob;
+  cutoff_state& state;
   cutoff_range* range;
 
 public:
   double base;
+  bool detached{};
 
   cutoff_motion(
       double normalized,
@@ -170,24 +178,34 @@ public:
       std::span<const float> driver,
       cutoff_range* measured
   ) noexcept
-      : input(driver), minimum(18 / rate), amount(semitones / 12),
-        depth(state.depth ? *state.depth : state.depth.emplace(amount)), knob(state.pitch),
+      : input(driver), minimum(18 / rate), amount(semitones / 12), state(state),
         range(measured) {
-    knob.set(normalized, rate);
-    retune(normalized);
-    if (input.empty()) {
-      depth = 0;
+    if (connected()) {
+      state.driven = normalized;
+      if (!state.depth) {
+        state.depth = amount;
+      }
+    } else {
+      state.depth = 0;
+      if (state.driven) {
+        // let the pitch ramp return from the last modulated cutoff.
+        state.pitch.resume(std::exchange(state.driven, 0.));
+        detached = true;
+      }
     }
-    slew = depth == amount ? 0 : 1 - std::exp(-4000 / rate);
+
+    state.pitch.set(normalized, rate);
+    retune(normalized);
+    slew = *state.depth == amount ? 0 : 1 - std::exp(-4000 / rate);
   }
 
   void sleep() noexcept {
-    knob.sleep();
+    state.pitch.sleep();
   }
 
   // update the base once per sample, before the driver at each substep.
   bool advance() noexcept {
-    const double value = knob.next();
+    const double value = state.pitch.next();
     if (value == base) {
       return false;
     }
@@ -203,10 +221,11 @@ public:
     if (!sweeps || connected()) {
       return {};
     }
-    return sweeps->prepare(knob, frames);
+    return sweeps->prepare(state.pitch, frames);
   }
 
   double next() noexcept {
+    auto& depth = *state.depth;
     const double sample = input.front();
     input = input.subspan(1);
     if (slew) {
@@ -255,6 +274,7 @@ private:
   }
 
   double record(double at) const noexcept {
+    state.driven = at;
     if (range) {
       range->include({at, at});
     }

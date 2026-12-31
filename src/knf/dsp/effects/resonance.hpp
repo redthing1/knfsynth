@@ -120,6 +120,10 @@ void resonate(
     bool gated,
     auto&& process
 ) noexcept {
+  // the converter belongs to this connection. a different source starts clean.
+  if (pitch.detached) {
+    filter.modulator = {};
+  }
   const double target = settings.mix() * .01;
   filter.mix_amount.set(target, rate);
   filter.wet_gain.set(signal::gain(settings.trim()), rate);

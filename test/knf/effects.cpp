@@ -1010,6 +1010,35 @@ void check_filter_fm(module_kind kind) {
   }
 }
 
+void check_filter_reconnect(module_kind kind) {
+  auto m = defaults(kind);
+  m[param::cut] = 1900;
+  m[param::q] = 100;
+  m[param::fm] = 24;
+  for (double rate : {44100., 96000.}) {
+    filter_state filter;
+    sample_block note{}, driver;
+    note.front() = .1f;
+    driver.fill(1);
+    filter.run(m, 60, rate, {note}, true, driver);
+
+    // unplug the driver mid-note. the return to cutoff spans the host split.
+    sample_block tail{};
+    filter.run(m, 60, rate, {std::span(tail).first(13)});
+    CHECK(filter.tuning.pitch.moving());
+    filter.run(m, 60, rate, {std::span(tail).subspan(13)});
+    CHECK(!filter.tuning.pitch.moving());
+
+    // a silent replacement must not replay the old modulation.
+    auto reconnected = filter;
+    sample_block a{}, b{};
+    driver.fill(0);
+    filter.run(m, 60, rate, {a});
+    reconnected.run(m, 60, rate, {b}, true, driver);
+    CHECK(a == b);
+  }
+}
+
 void check_filter_wake(module_kind kind) {
   constexpr double rate = 8000;
   constexpr unsigned wake = 13;
@@ -1283,6 +1312,7 @@ void check_effects() {
         module_kind::rise}) {
     check_filter_glide(kind);
     check_filter_fm(kind);
+    check_filter_reconnect(kind);
   }
   for (auto kind :
        {module_kind::transistor,
