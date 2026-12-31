@@ -263,28 +263,28 @@ void target::group::recall(modulation_sink& sink, unsigned slot) const noexcept 
   }
 }
 
-const target::group* target::duration_group() const noexcept {
-  const auto it = std::ranges::find_if(groups, [](const auto& group) {
-    return group.port->field == param::duration;
+const target::group* target::group_for(param field) const noexcept {
+  const auto it = std::ranges::find_if(groups, [field](const auto& group) {
+    return group.port->field == field;
   });
   return it == groups.end() ? nullptr : &*it;
 }
 
 void target::prepare_duration(unsigned slots) {
-  if (auto* group = duration_group()) {
+  if (auto* group = group_for(param::duration)) {
     group->held.assign(slots * group->incoming.size(), unmeasured);
   }
 }
 
 void target::inherit_duration(const target& previous) noexcept {
-  const auto* to = duration_group();
+  const auto* to = group_for(param::duration);
   if (!to) {
     return;
   }
 
   // a new route did not shape an old strike. keep that distinct from a measured zero.
   std::ranges::fill(to->held, unmeasured);
-  const auto* from = previous.duration_group();
+  const auto* from = previous.group_for(param::duration);
   if (!from) {
     return;
   }
@@ -307,12 +307,6 @@ void target::inherit_duration(const target& previous) noexcept {
 bool target::group::timing() const noexcept {
   return port->field == param::wait || port->field == param::length ||
          port->field == param::duration;
-}
-
-bool target::moves_gate() const noexcept {
-  return std::ranges::any_of(groups, [](const auto& group) {
-    return group.timing() && group.port->field != param::duration;
-  });
 }
 
 void target::group::apply(

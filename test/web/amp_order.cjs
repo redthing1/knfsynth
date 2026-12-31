@@ -36,10 +36,11 @@ function drivenNote() {
   return { p, part, drive }
 }
 
-test('Amp tremolo and pan move without repeating the sidebands at the control rate', () => {
+test('Amp modulation moves without repeating the sidebands at the control rate', () => {
   for (const [key, depth] of [
     ['level', 11],
-    ['pan', 95]
+    ['pan', 95],
+    ['s', 45]
   ]) {
     const p = build('Sway')
     const part = addPart(
@@ -48,7 +49,7 @@ test('Amp tremolo and pan move without repeating the sidebands at the control ra
       'Tone',
       '',
       { shape: 0, width: 0 },
-      { a: 1, d: 1, s: 100, level: -14 }
+      { a: 1, d: 1, s: key === 's' ? 50 : 100, level: -14 }
     )
     const lfo = addMod(p, 'lfo', 'Sway', { rate: 8 })
     route(p, lfo, part.amp, key, depth)
@@ -59,6 +60,24 @@ test('Amp tremolo and pan move without repeating the sidebands at the control ra
     const image = amplitude(left, 110 + rate / 64 - 8)
     assert.ok(side > 0.01 && image < side * 0.0002, key)
   }
+})
+
+test('Sustain can open again after silence without restarting a held note', () => {
+  const p = build('Breath')
+  const part = addPart(p, 'osc', 'Tone', '', { shape: 0 }, { a: 1, d: 8, s: 100 })
+  const continuous = host(p)
+  part.amp.s = 0
+  route(p, 'wheel', part.amp, 's', 100)
+  const breath = host(p)
+  for (const a of [continuous, breath]) a.on(49)
+  const [start] = breath.render(5713, 47)
+  assert.ok(start.some(Boolean) && !start.subarray(2000).some(Boolean))
+  breath.post({ type: 'wheel', value: 1 })
+  continuous.render(start.length)
+  const [expected] = continuous.render(4096)
+  const [heard] = breath.render(4096, 47)
+  assert.ok(expected.subarray(3000).some(Boolean))
+  assert.deepEqual(heard.subarray(3000), expected.subarray(3000))
 })
 
 test('the two velocity gains divide the touch response in dB, including at full velocity', () => {

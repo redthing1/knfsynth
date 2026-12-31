@@ -87,6 +87,7 @@ struct velocity_gain {
 // half-open span of samples that the sources produce inside a host block.
 struct source_window {
   unsigned skip, stop;
+  unsigned remaining{};
 
   void silence_outside(dsp::sample_block& block, unsigned frames) const noexcept {
     std::fill_n(block.begin(), skip, 0.f);
@@ -128,8 +129,9 @@ struct part_audio {
       const control_values&,
       const render_time&,
       source_window,
-      double age,
+      frame elapsed,
       double gate,
+      double& next_amp,
       double tap_gain
   ) noexcept;
 };

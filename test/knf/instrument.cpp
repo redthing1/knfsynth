@@ -37,7 +37,10 @@ void envelope_slices() {
       audio.right.dry.fill(-.25f);
       audio.copied[0].right.fill(.5f);
       audio.right.tap.fill(-1);
-      audio.apply_envelope(amp, time, {age == 0 ? 4u : 0u, time.frames}, age, gate, .72);
+      double next_amp = -1.;
+      audio.apply_envelope(
+          amp, time, {age == 0 ? 4u : 0u, time.frames}, frame(age * 8), gate, next_amp, .72
+      );
 
       for (unsigned i = 0; i < time.frames; ++i) {
         const double level = reference(age + i * .125);

@@ -195,6 +195,7 @@ struct part_timing {
   gain_ramp selection;
   velocity_ramp amp_touch, output_touch;
   dsp::mix_state mix;
+  double next_amp{-1.};
   double duration{};
   held_beats beats{};
   onset attack{};

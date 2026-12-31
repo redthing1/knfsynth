@@ -166,9 +166,10 @@ struct note_inserts {
   }
 };
 
-double envelope_end(const control_values& amp, double gate) noexcept {
+double envelope_end(const control_values& amp, double gate, const target& controls) noexcept {
   const double decay = amp.wait() + amp.a() + amp.d();
-  if (!amp.s() && decay <= gate) {
+  // A routed sustain can open again while a key is down. Keep the sources in phase.
+  if (!amp.s() && decay <= gate && !controls.modulates(param::s)) {
     return decay;
   }
   return gate + amp.r();
@@ -202,13 +203,20 @@ void part_audio::apply_envelope(
     const control_values& amp,
     const render_time& time,
     source_window window,
-    double age,
+    frame elapsed,
     double gate,
+    double& next_amp,
     double tap_gain
 ) noexcept {
   const signal::envelope env(amp, gate);
   const auto skip = window.skip;
-  const double last = age + (window.stop - 1) * 1000. / time.rate;
+  const auto age = [&](unsigned i) { return 1000. * (elapsed + i) / time.rate; };
+
+  // Follow the new curve from where the old one would have been on this
+  // sample. Only a change of shape needs smoothing, even on a short attack.
+  double gap = skip || next_amp < 0 ? 0 : next_amp - env(age(0));
+  const auto correction = dsp::ramp::to(gap, 0, window.stop, window.remaining);
+  next_amp = window.stop == time.frames ? signal::unit(env(age(time.frames)) + gap) : -1.;
 
   // shift backwards so a delayed onset consumes no samples before its first frame.
   const auto apply = [skip, tap_gain](dsp::source_mix& channel, unsigned i, double level) {
@@ -218,10 +226,11 @@ void part_audio::apply_envelope(
     }
   };
   with_layout([&]<bool wide>() {
-    env.segment(age, last, [&](const auto& curve) {
+    env.segment(age(skip), age(window.stop - 1), [&](const auto& curve) {
       for (unsigned end = window.stop; end > skip; --end) {
         const unsigned i = end - 1;
-        const double level = curve(age + i * 1000. / time.rate) * amp_touch(i);
+        const double shape = curve(age(i));
+        const double level = signal::unit(shape + correction(i)) * amp_touch(i);
         for (auto& band : copies()) {
           band.left[i] = float(band.left[i - skip] * level);
           if constexpr (wide) {
@@ -285,7 +294,8 @@ activity renderer::render(
   // wait for the actual key-up. a scheduled key may still change and
   // a routed onset or hold can expose a release even after key-up.
   if (timing.attack == onset::pending && gate <= settings.wait() &&
-      note.playing.gate <= time.now && !layer.amp.moves_gate()) {
+      note.playing.gate <= time.now && !layer.amp.modulates(param::wait) &&
+      !layer.amp.modulates(param::length)) {
     timing.attack = onset::missed;
   }
 
@@ -300,7 +310,7 @@ activity renderer::render(
   const double first_age = 1000. * (time.first - origin) / time.rate;
   const double age = 1000. * (time.now - origin) / time.rate;
   const double until = age + time.frames * 1000. / time.rate;
-  const double end = envelope_end(amp, gate);
+  const double end = envelope_end(amp, gate, layer.amp);
   timing.amp_closed = until >= end;
   if (first_age > end && first_age > end + tail_ms(layer.inserts_after_amp(), member)) {
     return activity::ended;
@@ -375,14 +385,16 @@ activity renderer::render(
     if (at <= age) {
       return 0u;
     }
-    if (at >= until) {
-      return time.frames;
+    const auto interval = unsigned(time.until - time.now);
+    if (at >= age + interval * 1000. / time.rate) {
+      return interval;
     }
     return unsigned(std::ceil((at - age) * time.rate * .001 - 1e-7));
   };
-  const auto stop = frames_until(end);
+  const auto span = frames_until(end);
+  const auto stop = std::min(span, time.frames);
   const auto skip = stop ? frames_until(amp.wait()) : 0u;
-  const source_window window{skip, stop};
+  const source_window window{skip, stop, span - stop};
 
   const bool listen_amp = listen.probe == layer.data.amp.id;
   bool capture = false;
@@ -409,7 +421,15 @@ activity renderer::render(
 
     capture = raw || processed;
     // both the source and its modulation outlet precede level and pan.
-    audio.apply_envelope(amp, time, window, age, gate, raw ? .72 : double(processed));
+    audio.apply_envelope(
+        amp,
+        time,
+        window,
+        time.now - origin,
+        gate,
+        timing.next_amp,
+        raw ? .72 : double(processed)
+    );
     if (listen_amp && (!listen.outlet || listen.outlet == limits::input_tap)) {
       // like all pre-amp taps, the input still follows the note's envelope.
       std::copy_n(audio.left.dry.begin(), time.frames, audio.left.tap.begin());

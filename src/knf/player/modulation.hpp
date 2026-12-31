@@ -238,7 +238,7 @@ class target {
   std::vector<group> groups;
 
   module_view evaluate(control_values&, stroke, input, modulation_sink*) const noexcept;
-  const group* duration_group() const noexcept;
+  const group* group_for(param) const noexcept;
 
 public:
   explicit target(const module_spec& spec) : module(&spec) {}
@@ -249,8 +249,11 @@ public:
 
   void prepare_duration(unsigned slots);
   void inherit_duration(const target&) noexcept;
-  bool moves_gate() const noexcept;
   bool connect(const route&, const modulation_plan&);
+
+  bool modulates(param field) const noexcept {
+    return group_for(field) != nullptr;
+  }
 
   bool varies_by_member() const noexcept {
     return uses_stack;
