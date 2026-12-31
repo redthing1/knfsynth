@@ -143,6 +143,7 @@ double sample_source::grain_player::render(
     g.gain = 2 / std::max(2., density);
     g.strength = strength;
     g.contact = contact;
+    struck |= contact;
     g.pan = random.next();
     // Symmetric windows at integer overlap can reconstruct the dry cut.
     const double peak = cloud ? .5 : grain::peak(m.size(), m.skew());
@@ -162,6 +163,7 @@ double sample_source::grain_player::render(
     gate = unsigned(m.gate());
     edge = {};
     peaks = {};
+    struck = 0;
     launch = 0;
     if (strike) {
       start(0);

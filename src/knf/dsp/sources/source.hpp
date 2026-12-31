@@ -118,6 +118,7 @@ struct sample_source {
     double launch{};
     trigger edge;
     trigger::meter peaks;
+    unsigned struck{};
     unsigned gate{};
     playback_cursor play;
 
@@ -153,6 +154,7 @@ public:
   void detach_contacts() noexcept {
     // a ringing grain survives a rewire. its row belonged to the old drawing.
     if (auto* state = active_grains()) {
+      state->struck = 0;
       for (auto& g : std::span(state->grains).first(state->count)) {
         g.contact = 0;
       }

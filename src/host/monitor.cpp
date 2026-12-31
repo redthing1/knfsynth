@@ -182,9 +182,12 @@ void monitor::levels(node_id id, double input, double output) noexcept {
   record(report::levels, id, input, output);
 }
 
-void monitor::grains(node_id id, std::span<const dsp::sample_source::grain> grains) noexcept {
-  if (begin(report::grains, id, 1 + 2 * unsigned(grains.size()))) {
+void monitor::grains(
+    node_id id, std::span<const dsp::sample_source::grain> grains, unsigned struck
+) noexcept {
+  if (begin(report::grains, id, 2 + 2 * unsigned(grains.size()))) {
     data[end++] = grains.size();
+    data[end++] = struck;
     for (const auto& g : grains) {
       data[end++] = g.cursor;
       data[end++] = g.window_phase();

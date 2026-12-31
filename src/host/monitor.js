@@ -132,6 +132,7 @@ function monitor(nodeIds, announce) {
     const parts = [],
       cursor = {},
       grains = {},
+      grainHits = {},
       scan = {},
       passband = {},
       launch = {},
@@ -250,6 +251,7 @@ function monitor(nodeIds, announce) {
           wetEnergy: numbers[i++]
         }
       else if (type === report.grains) {
+        grainHits[key] = numbers[i++]
         grains[key] = numbers.slice(i, i + value * 2)
         i += value * 2
       } else if (type === report.imprint) {
@@ -283,6 +285,7 @@ function monitor(nodeIds, announce) {
       accents,
       cursor,
       grains,
+      grainHits,
       scan,
       passband,
       launch,

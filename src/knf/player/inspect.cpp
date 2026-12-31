@@ -186,8 +186,13 @@ void show_layer(
       sink.cursor(m.id, cursor);
       if (m.kind() == module_kind::take) {
         if (auto* player = source.voices.sample(member.slot).active_grains()) {
-          if (player->count) {
-            sink.grains(m.id, std::span(player->grains).first(player->count));
+          // A short grain may already have ended since the last screen update.
+          if (player->count || player->struck) {
+            sink.grains(
+                m.id,
+                std::span(player->grains).first(player->count),
+                std::exchange(player->struck, 0u)
+            );
           }
           if (player->gate == 1 || player->gate == catalog::hit_launch) {
             const auto meter = std::exchange(player->peaks, {});

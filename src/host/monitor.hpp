@@ -20,7 +20,7 @@ class monitor : public player::note_listener, private player::meter_sink {
   static constexpr auto launch_words = (limits::unison + ticks_per_word - 1) / ticks_per_word;
   static constexpr auto table_words = 2 * 5 + 3 + 6 + 3 + launch_words + 4;
   static constexpr auto grain_words =
-      10 + 2 * std::tuple_size_v<decltype(dsp::sample_source::grain_player::grains)>;
+      11 + 2 * std::tuple_size_v<decltype(dsp::sample_source::grain_player::grains)>;
   // The soundboard publishes its input/output, two rows of wires and the mic position.
   static constexpr auto board_words = 4 + 3 + dsp::soundboard::readings + 3;
   static constexpr auto per_source =
@@ -57,7 +57,9 @@ class monitor : public player::note_listener, private player::meter_sink {
   void tuning(node_id, double phase, double hz) noexcept override;
   void cursor(node_id, double) noexcept override;
   void frozen(node_id, std::array<unsigned, 2>) noexcept override;
-  void grains(node_id, std::span<const dsp::sample_source::grain>) noexcept override;
+  void grains(
+      node_id, std::span<const dsp::sample_source::grain>, unsigned struck
+  ) noexcept override;
   void variation(node_id, unsigned step, unsigned held) noexcept override;
   void excursion(node_id, double low, double high) noexcept override;
   void captured(node_id, dsp::receive_tape::window) noexcept override;

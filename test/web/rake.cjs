@@ -80,6 +80,40 @@ test('a silent Rake can launch grains without a clock or an audible driver', () 
   assert.equal(peak(run(12000).samples), 0)
 })
 
+test('Two players alternate in crossing order, including the return trip', () => {
+  const { p, part, hand } = surface(0)
+  hand.level = 0
+  const players = [1, 2].map((first) =>
+    addSource(p, part, 'take', {
+      clock: grainRead,
+      gate: hitLaunch,
+      triggerFrom: hand.id,
+      size: 5,
+      first,
+      every: 2
+    })
+  )
+  const run = play(p)
+  const { post } = run(4096)
+  // The drawing is stored left, right, middle. Once each grain has ended
+  // its player still reports which ridges it crossed since the last frame.
+  for (const [position, odd, even] of [
+    [1, 3, 4],
+    [0, 4, 3],
+    [0.4, 1, 0],
+    [0, 0, 1]
+  ]) {
+    post(wheel(position))
+    const { grainHits, grains } = run(4096).info()
+    assert.deepEqual(
+      players.map((m) => grainHits[m.id] ?? 0),
+      [odd, even]
+    )
+    for (const m of players) assert.equal(grains[m.id]?.length ?? 0, 0)
+    assert.deepEqual(run(128).info().grainHits, {})
+  }
+})
+
 test('Ridgeline plays the same outward stroke, then returns on steel or wood', () => {
   const { patch, other } = library.get('ridgeline').open()
   const loop = (p) => {
