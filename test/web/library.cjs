@@ -5,7 +5,7 @@ const path = require('node:path')
 const { readFileSync } = require('node:fs')
 const { pack } = require('../../tools/library.js')
 const { defaultPresets, library } = require('./setup.cjs')
-const { describe, initialSound } = require('../../src/editor/model/library.js')
+const { describe, initialSound, installLibrary } = require('../../src/editor/model/library.js')
 const { media } = require('../../src/editor/model/material.js')
 const {
   collection,
@@ -29,6 +29,8 @@ test('The offline library is the packaged form of the editable documents', () =>
 })
 
 test('factory search needs no player document and both sides match after opening', (t) => {
+  // start cold even if a previous suite opened the full bank.
+  installLibrary({ ...pack(), recordings: [] })
   const reads = t.mock.method(media, 'open')
   const entries = collection(new Map(), null, 'Voice')
   assert.ok(matching(entries, { query: 'carrier' }).length)
