@@ -1373,7 +1373,11 @@ const defs = {
     level: range('Input'),
     ...stepRow(5, 'Step', 0, (i) => Math.min(i * 25, 100)),
     clock: choice('Advance', stepClocks),
-    ...hitPattern
+    ...hitPattern,
+    order: choice('On hit', [
+      { name: 'Advance', hint: 'Next step' },
+      { name: 'Follow', hint: 'Mark or pulse number' }
+    ])
   },
   bow: {
     on: toggle,
@@ -1691,7 +1695,7 @@ const optionalPorts = {
   receive: ['clock', 'size', 'wait', 'root', 'track'],
   contact: ['spacing', 'texture', 'clock', 'seek', 'direction'],
   hold: ['gap', ...hitFields, 'input'],
-  steps: ['clock', ...hitFields],
+  steps: ['clock', ...hitFields, 'order'],
   imprint: ['morph', ...imprintBands.map((b) => b.to)],
   follower: ['type', 'window'],
   parallel: ['type', 'cut', 'window', 'every', 'spread', 'q', 'notches'],

@@ -37,6 +37,19 @@ struct envelope_time {
   double sample(module_view shape) const noexcept;
 };
 
+// Keep a simultaneous accent and its address together. The lower index
+// wins ties so the result is independent of stack and render order.
+struct motion_hit {
+  float strength{};
+  unsigned index{};
+
+  void include(motion_hit other) noexcept {
+    if (other.strength > strength || (other.strength == strength && other.index < index)) {
+      *this = other;
+    }
+  }
+};
+
 // A movement with memory advances once per control interval. Host block
 // boundaries and the number of notes listening to it do not change its time.
 struct motion_memory {
@@ -45,19 +58,21 @@ struct motion_memory {
   double value{}, marker{-1};
   std::uint8_t clock{};
   dsp::hit_pattern pattern;
-  float pending{};
+  motion_hit accent, pending;
 
-  void hear(std::span<const dsp::trigger_event> events) noexcept {
-    // Simultaneous strokes give one accent, independent of stack and block order.
+  void hear(module_kind hand, std::span<const dsp::trigger_event> events) noexcept {
     for (const auto& hit : events) {
       if (pattern(hit)) {
-        pending = std::max(pending, hit.strength);
+        // A mark keeps its place on a return stroke. A stream has no
+        // drawing, so count every pulse, including the ones we skipped.
+        const unsigned index = hand == module_kind::contact ? hit.row : hit.number - 1;
+        pending.include({hit.strength, index});
       }
     }
   }
 
   double step(
-      module_view, const render_time&, const control_values* base = nullptr, float hit = 0
+      module_view, const render_time&, const control_values* base = nullptr, motion_hit hit = {}
   ) noexcept;
 };
 

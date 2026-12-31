@@ -32,7 +32,7 @@ function tapped(times) {
     offset2: 100,
     offset3: 25
   })
-  return { p, row, pitch }
+  return { p, row, hand, pitch }
 }
 
 test('A new pitch row opens an octave, including from either end of a hit connection', () => {
@@ -68,6 +68,49 @@ test('Steps waits for its first picked hit and keeps counting across the hand rh
     assert.equal(info.heldSteps[row.id] ?? 0, step < 0 ? 0 : 1 << step)
     if (step >= 0) assert.equal(info.steps[row.id], step)
   }
+})
+
+test('Follow plays the same mark in either direction, even after the ridges move', () => {
+  const { p, row, hand, pitch } = tapped([0, 10, 20])
+  hand.clock = 1
+  hand.contacts.forEach((c, i) => (c.place = [45, 76, 22][i]))
+  row.order = 1
+  route(p, 'wheel', hand, 'seek', 100)
+  const run = play(p)
+  const { post } = run(128)
+  const move = (value) => {
+    post({ type: 'wheel', value })
+    return pitch(run(512).info())
+  }
+  assert.deepEqual([0.34, 0.6, 1, 0.6, 0.34, 0].map(move), [3, 6, 12, 12, 6, 3])
+})
+
+test('Follow keeps the strongest contact and resolves a tie in drawing order', () => {
+  const { p, row, hand, pitch } = tapped([12, 0, 0])
+  row.order = 1
+  hand.contacts[2].level = 89
+  const run = play(p)
+  assert.equal(pitch(run(160).info()), 3)
+  assert.equal(pitch(run(600).info()), 6)
+  hand.contacts[1].level = 89
+  assert.equal(pitch(play(p)(160).info()), 12)
+})
+
+test('Following Dust keeps unplayed pulses in the count', () => {
+  const { p, row, pitch } = keys('pressure')
+  const [dust] = addPart(p, 'dust', 'Stream', '', { rate: 100, scatter: 0, level: 0 }).sources
+  Object.assign(row, {
+    clock: hitClocks.steps.value,
+    triggerFrom: dust.id,
+    every: 2,
+    order: 1,
+    slots: 3,
+    offset1: 50,
+    offset2: 100,
+    offset3: 25
+  })
+  const run = play(p)
+  for (const expected of [6, 6, 3, 3, 12, 12, 6]) assert.equal(pitch(run(480).info()), expected)
 })
 
 test('Hearing one step plays it immediately without moving the hand or its row', () => {

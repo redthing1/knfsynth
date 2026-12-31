@@ -32,7 +32,7 @@ double capture(voice& note, unsigned slot, const module_spec& mod) noexcept {
 } // namespace
 
 double motion_memory::step(
-    module_view source, const render_time& time, const control_values* base, float hit
+    module_view source, const render_time& time, const control_values* base, motion_hit hit
 ) noexcept {
   if (at == time.first) {
     return value;
@@ -51,11 +51,12 @@ double motion_memory::step(
   // A stroke belongs to this key. All parts see it together on the next
   // control tick, even if the host split the preceding tick into buffers.
   if (reads_hits(m)) {
-    edge.strength = std::max(hit, pending);
-    if (edge.strength > 0) {
+    accent = pending;
+    accent.include(hit);
+    pending = {};
+    if (accent.strength > 0) {
       edge.fired = time.first;
     }
-    pending = 0;
     pattern = dsp::hit_pattern(m);
   } else if (reads_trigger(m)) {
     edge.crosses(m, time.first, time.rate);
@@ -63,7 +64,7 @@ double motion_memory::step(
   if (m.kind() == module_kind::steps) {
     // One accent moves the row once, even when several voices struck together.
     if (edge.fired == time.first) {
-      ++marker;
+      marker = m.order() ? accent.index % unsigned(m.slots()) : marker + 1;
     }
     if (marker >= m.slots()) {
       marker = 0;
@@ -88,7 +89,7 @@ double motion_memory::step(
     return value;
   }
   const bool strength = reads_hits(m) && m.input();
-  const double input = strength ? signal::unit(edge.strength) : m.level() * .01;
+  const double input = strength ? signal::unit(accent.strength) : m.level() * .01;
   if (fresh && base) {
     value = strength ? 0 : base->level() * .01;
   }
@@ -143,7 +144,7 @@ bool motion::transform(
     if (reads_trigger(m)) {
       const bool fired = state.edge.fired == time.first;
       const double peak =
-          reads_hits(m) ? state.edge.strength : dsp::trigger::input(input.values) * .01;
+          reads_hits(m) ? state.accent.strength : dsp::trigger::input(input.values) * .01;
       triggers[i].observe(peak, fired);
     }
     if (!local[i]) {

@@ -108,7 +108,7 @@ bool renderer::generate(
     if (!node.hit_clocks.empty()) {
       const auto events = buffer.events->read();
       for (const auto index : node.hit_clocks) {
-        key.movements[index].hear(events);
+        key.movements[index].hear(model.kind(), events);
       }
     }
     const bool pan = model.values.on() && model.values.pan() != 0;
