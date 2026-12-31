@@ -3,6 +3,7 @@ import {
   audioDrivers,
   canDrive,
   isAudioDriver,
+  isImpactSource,
   isOscillator,
   labels,
   limits,
@@ -135,12 +136,17 @@ function pitchPairs(part, dormant = false) {
   return pairs
 }
 
-// waveforms only need the live pitch chain. a portable sound also owns
-// its grain timing and the links restored by a model exchange.
-export function sourcePairs(part) {
-  const pairs = pitchPairs(part, true)
+export function hitSource(part, take) {
+  const source = take.triggerFrom && part.sources.find((m) => m.id === take.triggerFrom)
+  if (isImpactSource(source)) return source
+}
+
+// A portable sound keeps the links restored by a model exchange.
+// The scope only needs the live pitch references and grain triggers.
+export function sourcePairs(part, dormant = true) {
+  const pairs = pitchPairs(part, dormant)
   for (const m of part.sources) {
-    const input = m.triggerFrom || m.variants?.take?.triggerFrom
+    const input = dormant ? m.triggerFrom || m.variants?.take?.triggerFrom : hitSource(part, m)?.id
     if (input) pairs.push([m.id, input])
   }
   return pairs
@@ -200,7 +206,7 @@ export function oscillatorInputs(part, root) {
   const playing = part.sources.filter((m) => sources.has(m))
   const inputs = playing.filter((m) => m !== root)
   const links = graph.edges.filter(({ to }) => sources.has(to)).map(({ wire }) => wire)
-  const pairs = pitchPairs(part)
+  const pairs = sourcePairs(part, false)
   const follows = pairs.some(([a, b]) => a === root.id || b === root.id)
   return {
     coupled: !!(inputs.length || follows || graph.outputs(root).length),

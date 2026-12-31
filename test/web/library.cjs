@@ -166,10 +166,19 @@ test('the browser groups inputs with their carrier and filters on the whole bran
   const target = library.get('init').open().patch.parts[0]
   const driver = target.sources[0]
   const mix = sourceCandidates(entries, target)
-  const fm = sourceCandidates(entries, target, driver)
+  const { audioLinks, limits } = require('../../src/knf/patch/catalog.js')
+  const inputs = (id) =>
+    sourceCandidates(
+      entries,
+      target,
+      driver,
+      audioLinks.findIndex((m) => m.id === id)
+    )
+  const fm = inputs('frequency')
 
   assert.equal(matching(mix, { query: 'Cross stick Sample' })[0].key, 'hold')
-  assert.deepEqual(matching(fm, { query: 'Cross stick Sample' }), [])
+  assert.equal(matching(fm, { query: 'Cross stick Sample' })[0].key, 'hold')
+  assert.deepEqual(matching(inputs('sync'), { query: 'Cross stick Sample' }), [])
   const [ghost] = matching(mix, { query: 'Latch Ghost' })
   assert.equal(ghost.rows[0][suggestedModule(ghost.rows[0], 'latch ghost')].name, 'Stick noise')
   const rows = fm.find((e) => e.current).rows[0]
@@ -178,16 +187,16 @@ test('the browser groups inputs with their carrier and filters on the whole bran
     [
       ['Stem', 0],
       ['Edge', 1],
-      ['Lip', 1]
+      ['Lip', 1],
+      ['Overtones', 0]
     ]
   )
 
-  const { limits } = require('../../src/knf/patch/catalog.js')
   const crowded = { sources: Array(limits.chain - 1).fill(driver) }
   const fit = sourceCandidates(entries, crowded, driver).find((e) => e.current)
   assert.deepEqual(
     fit.rows[0].map((row) => row.name),
-    ['Edge', 'Lip']
+    ['Edge', 'Lip', 'Overtones']
   )
 })
 

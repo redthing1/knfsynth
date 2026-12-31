@@ -177,3 +177,18 @@ drawing_data drawing(reader& r, module_kind kind, value data, assets& media) {
 }
 
 } // namespace knf::document::detail
+
+namespace knf::document {
+
+drawing_data read_drawing(module_kind kind, std::string_view data, const recordings& media) {
+  detail::json input(data);
+  detail::assets files{media, {}};
+  detail::reader r;
+  auto shape = detail::drawing(r, kind, input.root(), files);
+  if (r.error) {
+    return {};
+  }
+  return shape;
+}
+
+} // namespace knf::document

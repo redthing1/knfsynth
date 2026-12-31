@@ -11,6 +11,7 @@ import {
   defs,
   followScan,
   kinds,
+  shapes,
   contactPoint
 } from '../../knf/patch/catalog.js'
 
@@ -123,7 +124,43 @@ export function plots(api) {
     return mix === 0 ? [a] : mix === 1 ? [b] : [a, b]
   }
 
+  // Sample IDs refer to immutable audio. Drawings can be edited in place,
+  // so reuse a decoded copy only while its actual points match.
+  const materials = new Map()
+  const encode = new TextEncoder()
+  let retained = 0
+  function waveMaterial(m) {
+    const audio = m.recording
+    const key = audio ?? JSON.stringify(m[shapes[m.kind].key])
+    if (materials.has(key)) return materials.get(key)
+    const data = audio ? audio.samples : encode.encode(key)
+    if (materials.size === limits.chain || retained + data.byteLength > limits.fileBytes) {
+      api.wave_clear()
+      materials.clear()
+      retained = 0
+    }
+    const slot = materials.size
+    if (audio) {
+      const ptr = api.wave_recording(slot, audio.rate, data.length)
+      bind()
+      if (!ptr) throw Error('Invalid sample input')
+      new Float32Array(buffer, ptr, data.length).set(data)
+    } else {
+      const ptr = api.bytes(data.length)
+      bind()
+      if (!ptr) throw Error('Drawing too large')
+      new Uint8Array(buffer, ptr, data.length).set(data)
+      const ok = api.wave_drawing(slot, kinds.indexOf(m.kind), ptr, data.length)
+      bind()
+      if (!ok) throw Error('Invalid input drawing')
+    }
+    retained += data.byteLength
+    materials.set(key, slot)
+    return slot
+  }
+
   function waveData(m) {
+    if (m.kind === 'bank' || m.kind === 'field' || m.kind === 'take') return waveMaterial(m)
     if (m.kind === 'contact') return writeContacts(m.contacts)
     if (m.kind === 'wave') drawing(m)
     if (m.kind !== 'table') return 0
@@ -199,7 +236,8 @@ export function plots(api) {
         ref(source.follows),
         set(source.kind, source),
         waveData(source),
-        nodeNumber(source.id)
+        nodeNumber(source.id),
+        ref(source.triggerFrom)
       )
       bind()
       if (!ok) throw Error('Invalid oscillator input')

@@ -3,7 +3,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { replace } = require('../../src/editor/model/exchange.js')
 const { engine, math, renderNote } = require('./setup.cjs')
-const { audioLinks, fields } = require('../../src/knf/patch/catalog.js')
+const { audioLinks, fields, grainRead, hitLaunch } = require('../../src/knf/patch/catalog.js')
 const { build } = require('../../src/editor/model/create.js')
 const {
   addMod,
@@ -15,7 +15,12 @@ const {
   route
 } = require('../../src/editor/model/compose.js')
 const { extensionChoice, feedChoice } = require('../../src/editor/model/choices.js')
-const { addWire, canFeed, quickWire } = require('../../src/editor/model/oscillators.js')
+const {
+  addWire,
+  canFeed,
+  oscillatorInputs,
+  quickWire
+} = require('../../src/editor/model/oscillators.js')
 const { copy, incoming } = require('../../src/editor/model/patch.js')
 const { media, validate } = require('../../src/editor/model/material.js')
 const { available } = require('../../src/editor/model/assignment.js')
@@ -84,6 +89,74 @@ test('a silent contact moves just the attack in the player and the scope', () =>
   assert.deepEqual(late.slice(0, 2400), dry.slice(0, 2400))
   assert.notDeepEqual(late.slice(2400), dry.slice(2400))
   assert.deepEqual(late.slice(2880), dry.slice(2880))
+})
+
+test('editing the driver drawing in place updates both the scope and the played oscillator', () => {
+  for (const kind of ['field', 'bank']) {
+    const p = build('Colour')
+    const part = addPart(p)
+    const [tone] = part.sources
+    const source = addSource(p, part, kind, { level: 0 })
+    const wire = addWire(p, part, source, tone, { link: 1, depth: 36 })
+    const sound = () => [
+      math.waveform(tone, 48000, [source, wire], 60).samples.slice(),
+      renderNote(p, { keys: [60], frames: 2048 })
+    ]
+    wire.on = 0
+    const dry = sound()
+    wire.on = 1
+    sound().forEach((samples, i) => assert.notDeepEqual(samples, dry[i]))
+    for (const row of source.partials?.points ?? source.points) (row.levels ?? row.bands).fill(0)
+    assert.deepEqual(sound(), dry)
+  }
+})
+
+test('a silent hit launches a Sample into PM on the same frame in the scope and the player', () => {
+  const p = build('Impression')
+  const part = addPart(p, 'osc', 'Tine', '', { shape: 0 }, { a: 0.1 })
+  const [tone] = part.sources
+  const clip = Float32Array.from({ length: 3600 }, (_, i) => Math.cos(i * 0.135) * 0.75)
+  const take = addSource(p, part, 'take', {
+    level: 0,
+    asset: { id: media.fromSamples(clip, 48000, 'Film') },
+    clock: grainRead,
+    gate: hitLaunch,
+    size: 9,
+    spray: 0,
+    spread: 0
+  })
+  const pick = addSource(p, part, 'contact', { level: 0 })
+  take.triggerFrom = pick.id
+  const wire = addWire(p, part, take, tone, { depth: 53 })
+  const { inputs } = oscillatorInputs(part, tone)
+  assert.deepEqual(inputs, [take, pick, wire])
+  const sources = [{ ...take, recording: media.frames.get(take.asset.id) }, pick, wire]
+  const sound = () => [
+    math.waveform(tone, 48000, sources, 60, 100, 10).samples.slice(),
+    renderNote(p, { keys: [60], frames: 4096 })
+  ]
+  wire.on = 0
+  const dry = sound()
+  wire.on = 1
+  const onset = () => sound().map((samples, i) => samples.findIndex((v, j) => v !== dry[i][j]))
+  const first = onset()
+  assert.ok(first[0] >= 0 && first[0] === first[1])
+  pick.contacts[0].at = 15
+  assert.deepEqual(
+    onset(),
+    first.map((i) => i + 720)
+  )
+  pick.on = 0
+  assert.deepEqual(sound(), dry)
+  pick.on = 1
+  const held = sound()[1]
+  const note = () => renderNote(p, { keys: [60], frames: 4096 })
+  replace(p, take, 'osc')
+  assert.deepEqual(media.active(p), [])
+  assert.deepEqual(note(), dry[1])
+  assert.deepEqual(media.open(media.pack(p)).patch, p)
+  replace(p, take, 'take')
+  assert.deepEqual(note(), held)
 })
 
 test('exchanging an oscillator parks its outlet until an explicit connection', () => {

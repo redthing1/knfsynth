@@ -18,7 +18,7 @@ struct channel {
 
 } // namespace
 
-bool waveform::input(unsigned index, node_id follows, module_spec source) {
+bool waveform::input(unsigned index, node_id follows, node_id trigger, module_spec source) {
   if (!index) {
     effect_count = 0;
     sources.clear();
@@ -32,7 +32,7 @@ bool waveform::input(unsigned index, node_id follows, module_spec source) {
 
   // id 1 is the carrier, zero is a pitch reference with no sound in the trace.
   source.id = index + 2;
-  sources.emplace_back(std::move(source), 0, follows);
+  sources.emplace_back(std::move(source), 0, follows).trigger_from = trigger;
   return true;
 }
 

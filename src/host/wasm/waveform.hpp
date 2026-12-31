@@ -24,7 +24,7 @@ public:
   std::vector<float> captured;
   double frequency{};
 
-  bool input(unsigned index, node_id follows, module_spec);
+  bool input(unsigned index, node_id follows, node_id trigger, module_spec);
   bool effect(module_spec);
   bool connect(node_id from, node_id to, int stop, control_values);
   const float* render(

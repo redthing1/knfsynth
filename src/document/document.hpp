@@ -70,6 +70,7 @@ const char* validate(
     std::string_view file, recordings* collected = nullptr, std::string* converted = nullptr
 );
 const char* collect(std::string_view list, recordings&);
+drawing_data read_drawing(module_kind, std::string_view, const recordings& = {});
 
 // before independent curves, key-up followed the decay up to a fixed ceiling.
 double inherited_release(double decay) noexcept;

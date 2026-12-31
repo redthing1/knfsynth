@@ -1,3 +1,4 @@
+#include "document/document.hpp"
 #include "host/wasm/export.hpp"
 #include "host/wasm/waveform.hpp"
 #include "knf/dsp/contour.hpp"
@@ -46,6 +47,7 @@ namespace {
 std::array<double, limits::ports> input;
 std::array<double, 4> result;
 waveform wave;
+std::array<drawing_data, limits::chain> materials;
 harmonic_frames frames;
 mode_shape modes;
 // each unison member can sample two positions, each between two rows
@@ -100,6 +102,10 @@ contact_pattern read_contacts(unsigned count);
 module_spec wave_source(module_kind kind, node_id id, unsigned count) {
   module_spec node(kind);
   node.base = read(kind);
+  if ((kind == module_kind::bank || kind == module_kind::field || kind == module_kind::take) &&
+      count < materials.size()) {
+    node.drawing = materials[count];
+  }
   if (kind == module_kind::contact && count && count <= limits::contacts) {
     node.drawing = make_drawing(read_contacts(count));
   }
@@ -1236,13 +1242,42 @@ const float* blend_cycle(unsigned mode, double t) KNF_EXPORT(blend_cycle) {
   return first.data();
 }
 
+// These drawings can span many frames. The editor sends only changed material
+// and refers to the same immutable copy in each view of a connection.
+void wave_clear() KNF_EXPORT(wave_clear) {
+  materials = {};
+}
+
+bool wave_drawing(unsigned slot, unsigned model, const char* data, unsigned size) KNF_EXPORT(
+    wave_drawing
+) {
+  const auto kind = module_kind(model);
+  if (slot >= materials.size() || (kind != module_kind::bank && kind != module_kind::field)) {
+    return false;
+  }
+  materials[slot] = document::read_drawing(kind, {data, size});
+  return valid_drawing(kind, materials[slot]);
+}
+
+float* wave_recording(unsigned slot, double rate, unsigned count) KNF_EXPORT(wave_recording) {
+  if (slot >= materials.size() || !(rate >= limits::min_rate && rate <= limits::max_rate) ||
+      count < 2 || count > limits::recording_seconds * rate) {
+    return nullptr;
+  }
+  auto item = std::make_shared<recording>();
+  item->rate = rate;
+  item->audio.resize(count);
+  materials[slot] = item;
+  return item->audio.data();
+}
+
 bool wave_input(
-    unsigned index, node_id follows, unsigned kind, unsigned rows, node_id id
+    unsigned index, node_id follows, unsigned kind, unsigned shape, node_id id, node_id trigger
 ) KNF_EXPORT(wave_input) {
   if (kind >= unsigned(module_kind::count) || index >= limits::chain - 1) {
     return false;
   }
-  return wave.input(index, follows, wave_source(module_kind(kind), id, rows));
+  return wave.input(index, follows, trigger, wave_source(module_kind(kind), id, shape));
 }
 
 bool wave_effect(unsigned kind) KNF_EXPORT(wave_effect) {

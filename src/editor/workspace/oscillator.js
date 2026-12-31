@@ -1,4 +1,5 @@
-import { oscillatorInputs } from '../model/oscillators.js'
+import { media } from '../model/material.js'
+import { hitSource, oscillatorInputs } from '../model/oscillators.js'
 import { editor, signal, soundingPitch, waveSettings } from './context.js'
 
 export function oscillatorView(owner, m) {
@@ -7,6 +8,10 @@ export function oscillatorView(owner, m) {
   function read(nodes, info) {
     return nodes.map((node) => {
       const input = waveSettings(node, info)
+      if (node.kind === 'take') {
+        input.recording = media.frames.get(input.asset.id)
+        input.triggerFrom = hitSource(owner, node)?.id
+      }
       if (node.modFx?.length) input.modFx = node.modFx.map((fx) => waveSettings(fx, info))
       return input
     })

@@ -1389,7 +1389,8 @@ const oscillators = ['osc', 'table', 'wave', 'pulse', 'formant']
 // These sources supply a signal without a pitch reference or cycle clock.
 export const impactSources = ['contact', 'dust']
 export const isImpactSource = (m) => impactSources.includes(m?.kind)
-const audioDrivers = [...impactSources, 'noise', 'bow']
+const audioDrivers = ['bow', 'noise', 'field', ...impactSources, 'take', 'bank']
+const synths = [...oscillators, ...audioDrivers]
 const peakBand = ['Rest', 'Peak']
 export const sourceBands = {
   wave: ['Low', 'High'],
@@ -1601,7 +1602,6 @@ const shapes = {
   contact: { key: 'contacts', name: 'Contact', editor: 'Edit contacts' },
   body: { key: 'modes', name: 'Modes' }
 }
-const synths = [...oscillators, 'bow', 'noise', 'field', 'contact', 'dust', 'take', 'bank']
 for (const kind of oscillators) optionalPorts[kind].push('offsetHz', ...stackTunes)
 for (const kind of synths) optionalPorts[kind] = [...(optionalPorts[kind] ?? []), 'pan']
 const voiceEffects = [...filterEngines, 'body', 'string', 'snare', 'drive', 'eq', 'phaser', 'shifter']

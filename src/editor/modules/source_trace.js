@@ -1,4 +1,5 @@
 import { math } from '../../host/wasm/module.js'
+import { shapes } from '../../knf/patch/catalog.js'
 import { curve } from '../fabric/plot.js'
 import { clamp } from '../model/patch.js'
 
@@ -21,7 +22,7 @@ export function fit(gain, samples) {
 
 function unchanged(node, previous, edited) {
   // drawing strokes change the grid in place.
-  if (edited && (node.cycles || node.frames || node.modes)) return false
+  if (edited && shapes[node.kind]) return false
   if (node.modFx?.length !== previous.modFx?.length) return false
   if (node.modFx?.some((fx, i) => !unchanged(fx, previous.modFx[i], edited))) return false
   for (const key in node) if (key !== 'modFx' && node[key] !== previous[key]) return false
