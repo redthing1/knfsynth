@@ -204,15 +204,18 @@ export function timeChoices(s, m, bpm, keys = timingPath(m)) {
   const current = synced && noteName(time)
   const match = choices.findIndex((c) => c.name === current)
   const selected = synced ? Math.max(1, match) : 0
+  const settings = (i) => {
+    const { time, sync } = choices[i]
+    const value = s.param(m, keys.time).clamp(rate ? reciprocal(time) : time)
+    return { [keys.sync]: sync, [keys.time]: value }
+  }
   const apply = (i) => {
     if (i === selected) return
-    const next = choices[i]
-    s.edit(m.name + ' · ' + next.name, () => {
-      s.update(m, keys.sync, next.sync)
-      s.update(m, keys.time, rate ? reciprocal(next.time) : next.time)
+    s.edit(m.name + ' · ' + choices[i].name, () => {
+      for (const [key, value] of Object.entries(settings(i))) s.update(m, key, value)
     })
   }
-  return { choices, selected, apply }
+  return { choices, selected, settings, apply }
 }
 
 export function scaledTime(session, m, key, bpm = session.p.seq.bpm) {

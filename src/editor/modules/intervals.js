@@ -1,47 +1,19 @@
 import { ratioStops } from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
 import { cmd } from '../fabric/elements.js'
-import { openMenu } from '../fabric/menu.js'
-import { listenSettings } from '../model/choices.js'
 import { keyIntervals, ratioEntry } from '../model/intervals.js'
 import { notes } from '../model/notes.js'
-import { audition, endAudition, listening } from '../workspace/audition.js'
 import { editor, part, referenceKey, soundingPitch } from '../workspace/context.js'
-import { say } from '../workspace/messages.js'
-import { inspectCandidates } from '../workspace/model_comparison.js'
+import { settingsMenu } from '../workspace/settings_menu.js'
 
 function intervalMenu(anchor, node, title, tuning, hint) {
-  const s = editor.session
   const { ratios, selected, settings, set } = tuning
-  const original = ratios[selected] ?? 'original'
-  const hear = (r) => listenSettings(s, node, r === original ? {} : settings(r))
-  const inspect = inspectCandidates(ratios, hear, undefined, {
-    original: () => original,
-    sustain: !s.kit,
-    live: true
-  })
-  const loop = listening()
-  const items = ratios.map((r) => {
-    const name = ratioEntry.format(r)
-    const trial = audition(
-      () => hear(r),
-      (error) => say(error.message),
-      'Hear ' + name
-    )
-    trial.loop = loop
-    trial.live = true
-    return { name, hint: hint(r), tool: trial.button, trial, inspect }
-  })
-  const apply = (i) => {
-    endAudition()
-    set(ratios[i])
-  }
-  const focus = selected < 0 ? Math.max(0, ratios.indexOf(1)) : selected
-  openMenu(anchor, title, items, selected, apply, {
-    columns: 2,
-    focus,
-    compact: true,
-    avoid: anchor.closest('.module')
+  const entries = ratios.map((r) => ({ name: ratioEntry.format(r), hint: hint(r) }))
+  settingsMenu(anchor, node, title, entries, {
+    selected,
+    focus: selected < 0 ? Math.max(0, ratios.indexOf(1)) : selected,
+    settings: (i) => settings(ratios[i]),
+    apply: (i) => set(ratios[i])
   })
 }
 

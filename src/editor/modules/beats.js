@@ -1,11 +1,12 @@
 import { defs, feedbackPaths, referenceBpm } from '../../knf/patch/catalog.js'
+import { holdSelect } from '../fabric/choice_hold.js'
 import { span, button } from '../fabric/elements.js'
-import { openMenu } from '../fabric/menu.js'
 import { freq, ms } from '../fabric/parameter.js'
 import { noteName, periodMs, timeChoices, timingPath } from '../model/timing.js'
 import { editor, val, tempo } from '../workspace/context.js'
 import { field } from '../workspace/controls.js'
 import { live } from '../workspace/live.js'
+import { settingsMenu } from '../workspace/settings_menu.js'
 
 export function beatMenu(m, caption, keys = timingPath(m)) {
   const s = editor.session
@@ -14,10 +15,10 @@ export function beatMenu(m, caption, keys = timingPath(m)) {
   const menu = button(name, { style: 'select' })
   menu.setAttribute('aria-haspopup', 'listbox')
   menu.setAttribute('aria-expanded', 'false')
-  menu.addEventListener('click', () => {
+  function open() {
     const bpm = tempo()
-    const { choices, selected, apply } = timeChoices(s, m, bpm, keys)
-    const entries = choices.map(({ name, sync, time }) => {
+    const timing = timeChoices(s, m, bpm, keys)
+    const entries = timing.choices.map(({ name, sync, time }) => {
       const duration = sync ? (time * referenceBpm) / bpm : time
       if (rate) return { name, hint: freq(1000 / duration) }
       const { min, max } = defs[m.kind][keys.time]
@@ -27,8 +28,10 @@ export function beatMenu(m, caption, keys = timingPath(m)) {
       }
       return { name, hint: ms(duration) }
     })
-    openMenu(menu, name, entries, selected, apply, { columns: entries.length > 10 ? 2 : 1 })
-  })
+    return settingsMenu(menu, m, name, entries, timing)
+  }
+  menu.addEventListener('click', open)
+  holdSelect(menu, open)
   const view = span('kf-select beat-menu', menu)
   const control = field(m, keys.sync, view, s.applies(m))
   return live(control, () => {

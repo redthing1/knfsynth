@@ -11,6 +11,7 @@ const { groups } = require('../../src/editor/model/groups.js')
 const { isolate } = require('../../src/editor/model/harmonics.js')
 const { addWire } = require('../../src/editor/model/oscillators.js')
 const { validate } = require('../../src/editor/model/material.js')
+const { listenSettings } = require('../../src/editor/model/choices.js')
 const { copyScan } = require('../../src/editor/model/scans.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { scaledTime, timeChoices } = require('../../src/editor/model/timing.js')
@@ -185,6 +186,25 @@ test('copying a scan shares the gestures, with independent depths and beat timin
   const after = s.byId.get(m.id)
   assert.equal(after.groupTime, time)
   assert.equal(after.groupClock, after.clock)
+})
+
+test('changing a beat in headphones keeps the same harmonics until the choice is made', () => {
+  const s = new Session(library.get('rill').open().patch)
+  const source = s.group[0].sources[0]
+  const before = copy(s.p)
+  s.setMonitor(source.id, 'band')
+  const menu = timeChoices(s, source, 91, groupPath)
+  const eighth = menu.choices.findIndex((c) => c.name === '1/8T')
+  const trial = listenSettings(s, source, menu.settings(eighth))
+  assert.equal(trial.monitor, source.id)
+  assert.equal(trial.band, 'band')
+  assert.deepEqual(s.p, before)
+  assert.notEqual(trial.patch.parts[0].sources[0].groupTime, source.groupTime)
+
+  menu.apply(eighth)
+  assert.deepEqual(s.p, trial.patch)
+  s.undo()
+  assert.deepEqual(s.p, before)
 })
 
 test('the group reports its own playhead when the rest stays still', () => {
