@@ -61,32 +61,24 @@
   }
 }
 @container (max-width:370px) {
-  .mode-detail {
-    display: none;
-  }
   .knf .mode-controls {
-    justify-content: space-between;
     gap: 2px;
     --knf-select-width: 54px;
-  }
-}
-@container (max-width:322px) {
-  .knf .mode-controls {
-    --knf-number-width: 52px;
+    --knf-number-width: 54px;
   }
   .knf .mode-controls .segment {
     min-width: 24px;
-    padding-inline: 4px;
+    padding-inline: 3px;
   }
   .knf .mode-controls .mode-number {
     --knf-number-width: 22px;
   }
 }
 
-@container (width < 314px) {
+@container (width < 330px) {
   .knf .mode-controls {
     display: grid;
-    grid-template-columns: 1fr auto auto auto;
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
     column-gap: 4px;
   }
   .knf .mode-controls .kf-group {
