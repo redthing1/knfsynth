@@ -1618,6 +1618,60 @@
 .knf .grain-rule .pair .kf-slot {
   display: none;
 }
+.knf .kf-btn.hit-picker {
+  gap: 2px;
+  padding-inline: 3px;
+  font: inherit;
+}
+.hit-summary {
+  display: flex;
+  width: 34px;
+  height: 11px;
+  align-items: end;
+  gap: 1px;
+}
+.hit-summary > span {
+  flex: 1;
+  height: 3px;
+  background: var(--knf-muted);
+}
+.hit-summary > .on {
+  height: 100%;
+  background: var(--knf-lit);
+}
+.hit-picks {
+  width: min(354px, 88vw);
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--knf-grid);
+}
+.knf .hit-picks .preview-depth {
+  --knf-number-width: 42px;
+  padding: 7px 9px 0;
+  gap: 5px;
+  border: 0;
+}
+.hit-cells {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  padding: 9px 9px 0;
+  gap: 4px;
+  touch-action: none;
+}
+.knf .hit-cells .kf-btn {
+  --knf-button: 38px;
+  min-width: 0;
+  padding-inline: 0;
+  touch-action: none;
+}
+.knf .hit-picks .kf-btn[aria-pressed='true'] {
+  color: var(--knf-panel);
+  background: var(--knf-ink);
+}
+.knf .hit-picks > .kf-btn {
+  --knf-button: 30px;
+  margin: 8px 9px 0;
+  max-width: calc(100% - 18px);
+}
 :is(.grain-input, .contact-wave) .skipped-hits {
   stroke: var(--knf-muted);
   stroke-width: 1.5;

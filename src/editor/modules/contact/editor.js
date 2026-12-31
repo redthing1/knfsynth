@@ -15,6 +15,7 @@ import { listen, tap } from '../../workspace/listening.js'
 import { live, refresh } from '../../workspace/live.js'
 import { inspectSettings } from '../../workspace/model_comparison.js'
 import { drawingNumber } from '../drawing.js'
+import { hitControls } from '../hit_picker.js'
 import {
   contactDials,
   contactShapes,
@@ -179,7 +180,7 @@ export function contactEditor(m) {
     knob(m, 'level', picker ? 'Direct' : undefined)
   )
   const settings = take
-    ? div('contact-grain', pair(take, 'first'), pair(take, 'every'))
+    ? div('contact-grain', ...hitControls(take))
     : div('contact-grain', pair(m, 'texture'), pair(m, 'seed'))
   const surface = raking(m) ? rakeStrip(m, take) : overview(m, axis, take)
   surface.classList.add('contact-wave')

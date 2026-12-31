@@ -15,7 +15,7 @@ import { hitPairs, hitChoice, hitSources } from '../model/hit_choices.js'
 import { grainPlayers, paths } from '../model/patch.js'
 import { audibleItem } from '../workspace/audition.js'
 import { editor, get, hitTargets, param, part, playsHits, val } from '../workspace/context.js'
-import { choice, pair } from '../workspace/controls.js'
+import { choice } from '../workspace/controls.js'
 import { listenLabel } from '../workspace/listen_path.js'
 import { live } from '../workspace/live.js'
 import { compareItems, inspectSettings } from '../workspace/model_comparison.js'
@@ -23,6 +23,7 @@ import { moduleMenu } from '../workspace/module_items.js'
 import { editInput } from '../workspace/navigation.js'
 import { contactRhythm } from './contact/rhythm.js'
 import { dustStrip } from './dust.js'
+import { hitControls } from './hit_picker.js'
 import { recordingItems } from './recording.js'
 import { triggerMeter } from './trigger.js'
 
@@ -173,7 +174,7 @@ export function hitInput(m) {
       icon: sample ? 'down' : null,
       inspect: inspectSettings(m, 'direction')
     })
-  link.append(row('grain-rule', strokes, pair(m, 'first'), pair(m, 'every')), edit)
+  link.append(row('grain-rule', strokes, ...hitControls(m)), edit)
   return link
 }
 
