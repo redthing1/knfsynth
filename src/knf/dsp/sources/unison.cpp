@@ -15,17 +15,6 @@ namespace {
 
 constexpr double spacing_steps = 50;
 
-// each voice eases between a different pair of pitches. staggering the
-// turns keeps a chord from slowing down and changing direction in unison.
-double drift(unsigned slot, double position) noexcept {
-  const double time = position + signal::fraction(slot * .3819660112501051);
-  const auto i = std::uint32_t(time) + 0x9e3779b1u * slot;
-  const double t = signal::fraction(time);
-  const double blend = signal::smoothstep(t);
-  const double a = signal::dice(i), b = signal::dice(i + 1);
-  return 2 * (a + blend * (b - a)) - 1;
-}
-
 double overlap(double cents, double scatter, double wander) noexcept {
   // identical copies add in amplitude. separated oscillators add closer
   // to power. ease between the two so closing detune never boosts a note.
@@ -119,7 +108,7 @@ unison_layout::position unison_layout::placement(unsigned slot) const noexcept {
     // a retiring pair keeps its interval until its fade is over.
     return {.tune = offset_for(slot)};
   }
-  const double offset = wander ? wander * drift(slot, position_in_walk) : 0;
+  const double offset = wander ? wander * wander_at(slot, position_in_walk) : 0;
   if (!slot) {
     return {offset, 0, 0, 0, weights[0]};
   }
@@ -165,10 +154,7 @@ void oscillator_bank::reset(phase_mode mode, unsigned seed) noexcept {
     resumed = mode == phase_mode::resume ? active : 0;
     next_frame = -1;
   }
-  walk.first = quantum;
-  if (!resumed) {
-    walk.position = signal::dice(seed ^ 0x91ca1a7bu) * 65536.;
-  }
+  walk.reset(resumed != 0, seed);
   active = 0;
   launch_first = launch_count = 0;
   filters = {};
@@ -257,21 +243,6 @@ std::span<const phase_motion> oscillator_bank::modulation_history::measure(
     slope = delta;
   }
   return moving ? motion : std::span<const phase_motion>{};
-}
-
-double oscillator_bank::drift_clock::advance(const render_slice& slice, double speed) noexcept {
-  const double increment = speed / slice.rate;
-  if (slice.elapsed <= first || increment != step) {
-    first = slice.elapsed;
-    start = position;
-    step = increment;
-  }
-
-  // sample the midpoint once for the whole interval. only commit the time
-  // already rendered, since another gate can end the interval at any sample.
-  const unsigned played = slice.elapsed - first + slice.frames;
-  position = start + played * step;
-  return start + .5 * (played + slice.remaining) * step;
 }
 
 void oscillator_audition::select(
@@ -383,11 +354,16 @@ void oscillator_bank::play(
   const auto& m = model.values;
   auto& centre = members.front();
   auto base = slice;
-  const double cursor = m.wander() ? walk.advance(slice, m.wander_rate()) : -1;
-  if (m.wander()) {
-    base.hz *= std::exp2(m.wander() * drift(0, cursor) / 1200.);
-  } else {
-    walk.first = quantum;
+  oscillator_rest rest;
+  if (free_running()) {
+    rest.frames = double(std::max<std::int64_t>(0, slice.frame - next_frame));
+    rest.members = std::max(active, resumed);
+    next_frame = slice.frame + slice.frames;
+  }
+
+  const double cursor = walk.advance(slice, m, rest);
+  if (cursor >= 0) {
+    base.hz *= std::exp2(m.wander() * wander_at(0, cursor) / 1200.);
   }
 
   std::array<phase_motion, quantum> speeds;
@@ -487,12 +463,6 @@ void oscillator_bank::play(
     predict([&](oscillator_rates rates) { return pulse->range(rates); });
   }
 
-  double idle_frames = 0;
-  if (free_running()) {
-    idle_frames = double(std::max<std::int64_t>(0, slice.frame - next_frame));
-    next_frame = slice.frame + slice.frames;
-  }
-
   const bool fresh = !active;
   const bool detail_output = wave || read == table_output::split;
   sync_events events(input, slice.frames);
@@ -506,7 +476,7 @@ void oscillator_bank::play(
       events.input ? &events : nullptr,
       pulse ? &*pulse : nullptr,
       table_motion{m.kind() == module_kind::table ? speed : std::span<const phase_motion>{}},
-      idle_frames,
+      rest.frames ? &rest : nullptr,
       fresh ? launch_ticks.data() : nullptr,
       projected.active() ? &projected : nullptr,
       &packets

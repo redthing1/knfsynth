@@ -100,6 +100,69 @@ void wander_time() {
   CHECK(std::abs(split.wander_cursor() - initial - distance) < 2.e-11);
 }
 
+void wander_across_rests() {
+  auto m = defaults(module_kind::osc);
+  m[param::wander] = 8;
+  m[param::wander_rate] = 2.5;
+  m[param::unison] = 5;
+  m[param::detune] = 22;
+  m[param::width] = 37;
+  m[param::offset_hz] = -2.75;
+  m[param::sub] = 32;
+
+  oscillator_bank held, rested;
+  held.reset(phase_mode::free, 71);
+  rested.reset(phase_mode::free, 71);
+  const auto initial = held.wander_cursor();
+  render_slice slice{48000, 440, 0, quantum};
+  source_output a{}, b{};
+
+  // enter late, then rest half a second across several independent turns.
+  while (slice.frame < 256 + 24000) {
+    held.render({m, {}}, slice, nullptr, a);
+    if (slice.frame == 256 - quantum) {
+      rested.render({m, {}}, slice, nullptr, b);
+      CHECK(std::abs(held.wander_cursor() - rested.wander_cursor()) < 1e-9);
+    }
+    slice.frame += quantum;
+  }
+
+  auto paused = rested;
+  paused.reset(phase_mode::resume);
+  held.reset(phase_mode::resume);
+  rested.reset(phase_mode::free, 92);
+  slice.hz = 523;
+  m[param::wander_rate] = .96;
+  m[param::wander] = 2.3;
+  m[param::offset_hz] = 5;
+  m[param::width] = 51;
+  held.render({m, {}}, slice, nullptr, a);
+  paused.render({m, {}}, slice, nullptr, b);
+  const double played = (256 * 2.5 + quantum * .96) / slice.rate;
+  CHECK(std::abs(paused.wander_cursor() - initial - played) < 1e-9);
+
+  // edits apply on attack, even when the callback splits that attack.
+  while (slice.elapsed < quantum) {
+    slice.frames = std::min(17u, quantum - slice.elapsed);
+    slice.remaining = quantum - slice.elapsed - slice.frames;
+    rested.render({m, {}}, slice, nullptr, b);
+    for (unsigned i = 0; i < slice.frames; ++i) {
+      CHECK(std::abs(a.audio[slice.elapsed + i] - b.audio[i]) < 1e-6);
+      CHECK(std::abs(a.side[slice.elapsed + i] - b.side[i]) < 1e-6);
+    }
+    slice.elapsed += slice.frames;
+    slice.frame += slice.frames;
+  }
+  CHECK(std::ranges::equal(held.launch(), rested.launch()));
+  CHECK(std::abs(held.wander_cursor() - rested.wander_cursor()) < 1e-9);
+  CHECK(std::abs(held.clock().step - rested.clock().step) < 1e-12);
+  CHECK(std::abs(std::remainder(held.clock().phase - rested.clock().phase, 1.)) < 1e-7);
+
+  rested.reset(phase_mode::reset, 71);
+  CHECK(rested.clock().phase == 0);
+  CHECK(rested.wander_cursor() == initial);
+}
+
 void coincident() {
   const render_slice slice{48000, 547, 0, quantum};
   auto m = defaults(module_kind::osc);
@@ -347,6 +410,7 @@ void check_unison() {
   paired_cycles();
   launch_phases();
   wander_time();
+  wander_across_rests();
   coincident();
   member_bands();
   spread_shapes();

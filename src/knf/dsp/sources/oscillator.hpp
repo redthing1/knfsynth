@@ -11,6 +11,7 @@
 #include "knf/dsp/sources/table_pull.hpp"
 #include "knf/dsp/sources/table_warp.hpp"
 #include "knf/dsp/sources/trajectory.hpp"
+#include "knf/dsp/sources/wander.hpp"
 #include "knf/patch/module.hpp"
 
 #include <algorithm>
@@ -31,10 +32,12 @@ struct table_workspace;
 double tuned_hz(const control_values&, double reference) noexcept;
 
 struct oscillator_rates {
+  static constexpr double min_hz = .001;
+  static constexpr double max_step = .466;
   double step, spread, side_rate;
 
   oscillator_rates(const control_values& m, double hz, double rate) noexcept
-      : step(std::clamp(hz / rate, 0., .466)), spread(m.width() * .01),
+      : step(std::clamp(hz / rate, 0., max_step)), spread(m.width() * .01),
         side_rate(step * (1 + spread * .0148)) {}
 
   oscillator_rates(const control_values& m, const render_slice& slice) noexcept
@@ -135,7 +138,7 @@ struct oscillator_source {
   sync_events* events{};
   const pulse_wave* pulse{};
   table_motion trace{};
-  double idle_frames{};
+  const oscillator_rest* rest{};
   std::uint8_t* launch{};
   projected_cycle* projector{};
   formant_cache* packets{};
@@ -212,12 +215,7 @@ class oscillator_bank {
   std::uint8_t launch_first{}, launch_count{};
   std::int64_t next_frame{-1};
 
-  struct drift_clock {
-    double position{}, start{}, step{};
-    unsigned first{quantum};
-
-    double advance(const render_slice&, double speed) noexcept;
-  } walk;
+  wander_clock walk;
 
   classic_state classic{};
   pulse_state contour{};
@@ -274,7 +272,7 @@ public:
   }
 
   double wander_cursor() const noexcept {
-    return walk.position;
+    return walk.cursor();
   }
 
   oscillator_clock clock() const noexcept {

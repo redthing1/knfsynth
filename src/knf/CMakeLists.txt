@@ -53,6 +53,7 @@ add_library(knf STATIC
   dsp/sources/sync_kernel.cpp
   dsp/sources/trajectory.cpp
   dsp/sources/unison.cpp
+  dsp/sources/wander.cpp
   dsp/sources/contact.cpp
   dsp/sources/noise.cpp
   dsp/sources/field.cpp

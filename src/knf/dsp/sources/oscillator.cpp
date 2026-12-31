@@ -61,7 +61,7 @@ void classic_run(
 double tuned_hz(const control_values& m, double reference) noexcept {
   const double base = reference * m.ratio() * std::exp2((m.pitch() + m.cents() * .01) / 12);
   // the next oscillator can use this result as its own pitch reference.
-  return std::max(.001, base + m.offset_hz());
+  return std::max(oscillator_rates::min_hz, base + m.offset_hz());
 }
 
 void oscillator_state::render(
@@ -71,7 +71,7 @@ void oscillator_state::render(
     member_shift shift,
     member_mode mode
 ) noexcept {
-  const auto& [model, wave, classic, input, table, changes, pulse, trace, idle_frames, launch, projector, packets] =
+  const auto& [model, wave, classic, input, table, changes, pulse, trace, rest, launch, projector, packets] =
       source;
   const bool clock_only = mode == member_mode::clock;
   const bool report = mode != member_mode::pair;
@@ -82,8 +82,10 @@ void oscillator_state::render(
 
   // coast at the last natural pitch, without inventing modulation or sync
   // during silence. a new clock runs from frame zero at its first pitch.
-  if (idle_frames) {
-    const double cycles = idle_frames * (last_step ? last_step : step);
+  if (rest) {
+    const auto pitch = last_step ? last_step : step;
+    const auto idle_frames = rest->equivalent_frames(shift.slot, pitch, slice.rate);
+    const double cycles = idle_frames * pitch;
     phase = fraction(phase + cycles);
     side = fraction(side + idle_frames * (last_side_rate ? last_side_rate : side_rate));
     sub = fraction(sub + cycles * .5);
