@@ -179,7 +179,12 @@ void contact_source::strike(
     taps[i] = {pattern.points[i]};
   }
   raking = m.clock() == 1;
-  if (raking) {
+  if (pressed) {
+    // play the picked ridges together, preserving their row and noise seed.
+    for (auto& tap : std::span(taps).first(size)) {
+      tap.point.at = 0;
+    }
+  } else if (raking) {
     hand = m.seek();
     for (unsigned i = 0; i < size; ++i) {
       auto& ridge = ridges[i];
@@ -397,7 +402,7 @@ double contact_source::render(
     interval = step;
   }
 
-  if (raking) {
+  if (raking && !pressed) {
     cross(m, pattern, controls, slice, out, mask);
     frames += slice.frames;
     return hand * .01;
@@ -410,7 +415,9 @@ double contact_source::render(
   }
 
   for (unsigned i = 0; i < size; ++i) {
-    render_tap(taps[i], i, controls, slice, out, mask & (1u << i));
+    if (!pressed || (pressed & (1u << i))) {
+      render_tap(taps[i], i, controls, slice, out, mask & (1u << i));
+    }
   }
   frames += slice.frames;
   return position();

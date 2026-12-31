@@ -138,6 +138,40 @@ test('a key arms Rake, movement strikes and stopping lets the last contact finis
   }
 })
 
+test('an idle preview taps one ridge without moving the rake or retriggering a held key', () => {
+  const { p, hand, part } = surface(2)
+  const index = 1
+  hand.contacts[index].hz = 2700
+  const listen = { type: 'listen', id: hand.id, band: 'contact', index }
+  const audition = { whenIdle: true }
+  const hear = (point) => {
+    const h = host(p)
+    h.post(point)
+    h.on(48, 'preview', 109, audition)
+    return h.run(15)
+  }
+
+  const raw = hear(listen)
+  const ringing = hear({ type: 'listen', id: part.id, strike: { id: hand.id, index } })
+  assert.ok(peak(raw) > 0.01 && peak(ringing) > 0.01)
+  assert.notDeepEqual(raw, hear({ ...listen, index: 0 }))
+
+  const live = host(p)
+  live.on()
+  live.post(listen)
+  live.on(48, 'preview', 109, audition)
+  assert.equal(peak(live.run(50)), 0)
+  live.post(wheel(1))
+  assert.equal(peak(live.run(50)), 0)
+  live.post(wheel(0))
+  assert.ok(peak(live.run(50)) > 0.01)
+
+  // the preview preserves the row's noise, gain and contact envelope.
+  hand.clock = 0
+  hand.contacts[index].at = 0
+  assert.deepEqual(raw, play(p, hand, 'contact', index)(raw.length).samples)
+})
+
 test('a silent Rake can launch grains without a clock or an audible driver', () => {
   const { p, part, hand } = surface(2)
   hand.level = 0

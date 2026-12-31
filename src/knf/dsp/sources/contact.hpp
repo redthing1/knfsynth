@@ -60,6 +60,7 @@ class contact_source {
   std::array<ridge, limits::contacts> ridges{};
   double hand{};
   bool raking{};
+  unsigned pressed{};
   unsigned size{};
   std::uint32_t address{};
   double fraction{};
@@ -94,6 +95,11 @@ class contact_source {
 public:
   void reset(phase_mode, unsigned) noexcept {
     expected = -1;
+    pressed = 0;
+  }
+
+  void press(unsigned rows) noexcept {
+    pressed = rows;
   }
 
   double render(

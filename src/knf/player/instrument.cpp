@@ -2,6 +2,7 @@
 #include "knf/dsp/signal.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <utility>
 
 namespace knf::player {
@@ -102,6 +103,45 @@ void instrument::initialize(voice* fresh, const step* event) noexcept {
   }
   fresh->controls.input(ids::random) =
       signal::dice(fresh->seed() + first * 0x21f0aaadu) * 2 - 1;
+
+  if (fresh->playing.owner == key_owner::audition) {
+    audition_contact(*fresh);
+  }
+}
+
+// capture the ridge with the preview key. moving the headphones must
+// never change an existing attack.
+void instrument::audition_contact(const voice& note) noexcept {
+  const auto& heard = mix.listening();
+  auto tap = heard.strike;
+  if (!tap.hand) {
+    const auto* target = heard.outlet ? loaded->find(heard.probe) : nullptr;
+    if (!target) {
+      return;
+    }
+    tap.hand = target->kind() == module_kind::take ? target->trigger_from : target->id;
+    tap.mask = heard.outlet;
+  }
+
+  const auto it = loaded->index.find(tap.hand);
+  if (it == loaded->index.end()) {
+    return;
+  }
+  const auto& hand = it->second;
+  if (!hand.generator || hand.module->kind() != module_kind::contact ||
+      hand.owner->origin() != note.playing.origin()) {
+    return;
+  }
+
+  // a timed hit through the instrument keeps its place in the phrase.
+  // hear a single raw hit as soon as the player points.
+  const bool bare = heard.probe == tap.hand && !heard.strike.hand;
+  if (!hand.module->values(note.scope).clock() && !(bare && std::has_single_bit(tap.mask))) {
+    return;
+  }
+  hand.owner->each_member(note, [&](part_voice member) {
+    hand.generator->voices.tap_contact(member.slot, tap.mask);
+  });
 }
 
 void instrument::end_auditions() noexcept {

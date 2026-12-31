@@ -94,6 +94,7 @@ class instrument {
   void end_auditions() noexcept;
   void initialize(voice*, const step*) noexcept;
   bool receive(note) noexcept;
+  void audition_contact(const voice&) noexcept;
   void audition_repeat(note, unsigned step) noexcept;
   void replay(
       const key_state&, const repeat_rule* = nullptr, unsigned repeat_step = 0

@@ -324,6 +324,10 @@ public:
     return {bank.age, bank.selected_age};
   }
 
+  void tap_contact(unsigned slot, unsigned rows) noexcept {
+    engines.get<contact_source>(slot).press(rows);
+  }
+
   sample_source& sample(unsigned slot) noexcept {
     return engines.get<sample_source>(slot);
   }
