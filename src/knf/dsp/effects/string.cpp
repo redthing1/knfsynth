@@ -1,9 +1,7 @@
 #include "knf/dsp/effects/string.hpp"
-#include "knf/dsp/block.hpp"
-#include "knf/dsp/effects/lagrange.hpp"
+#include "knf/dsp/effects/loop_limiter.hpp"
 #include "knf/dsp/signal.hpp"
 
-#include <bit>
 #include <complex>
 #include <numbers>
 #include <utility>
@@ -12,110 +10,21 @@ namespace knf::dsp {
 namespace {
 
 constexpr double attenuation_60db = 3 * std::numbers::ln10;
-constexpr double minimum_hz = port(module_kind::string, "tune")->minimum;
-constexpr unsigned loop_width = 14;
 constexpr unsigned sections = dispersion_filter::sections;
 
 double dispersion_room(const string_tuning& p) noexcept {
   // even a flat allpass costs one sample. leave a full interpolation window.
-  return std::max(0., 1 - p.phase - (.5 * loop_width + sections) / p.period);
+  return std::max(0., 1 - p.phase - (.5 * string_line::width + sections) / p.period);
 }
 
 double dispersion_delay(const string_tuning& p) noexcept {
   return p.dispersive() ? sections + p.period * p.dispersion : 0;
 }
 
-constexpr unsigned capacity(double rate) noexcept {
-  return std::bit_ceil(unsigned(rate / minimum_hz) + loop_width / 2 + 1);
-}
-
-struct history {
-  const float* mono;
-  const float* own;
-  unsigned head, filled, separate, mask;
-
-  double read(unsigned delay) const noexcept {
-    if (delay > filled) {
-      return 0.;
-    }
-    const auto* data = delay > separate ? mono : own;
-    return data[(head - delay) & mask];
-  }
-};
-
-template <unsigned N> struct tap : lagrange_tap<N> {
-  using lagrange_tap<N>::first;
-  using lagrange_tap<N>::weight;
-
-  using complex = std::complex<double>;
-
-  // polynomial in z^-1 and its first moment, without the integer delay
-  std::pair<complex, complex> response(complex z) const noexcept {
-    complex value = weight.back(), moment{};
-    for (unsigned i = N - 1; i > 0; --i) {
-      moment = (moment + value) * z;
-      value = value * z + weight[i - 1];
-    }
-    return {value, moment};
-  }
-
-  double read(const history& tape) const noexcept {
-    if (first > tape.filled) {
-      return 0.;
-    }
-    const auto i = (tape.head - first - N + 1) & tape.mask;
-    double result = 0;
-    if (first + N - 1 <= std::min(tape.filled, tape.separate) && i + N - 1 <= tape.mask) {
-      const auto* data = tape.own + i;
-      for (unsigned j = 0; j < N; ++j) {
-        result += weight[j] * data[N - 1 - j];
-      }
-    } else {
-      for (unsigned j = 0; j < N; ++j) {
-        result += weight[j] * tape.read(first + j);
-      }
-    }
-    return result;
-  }
-};
-
-// an impulsive pluck should stay proportional to force. a sustained driver
-// can otherwise build up for thousands of periods at exactly the note pitch.
-struct energy_limit {
-  double step, notch, memory;
-
-  explicit energy_limit(double period) noexcept {
-    step = 3.5 / (period + 1.75);
-    const double ratio = step / (2 * signal::sine(1 / period));
-    notch = ratio * ratio;
-    memory = notch / (1 - step);
-  }
-
-  double apply(double wave, std::array<double, 4>& state) const noexcept {
-    auto& [a, b, c, d] = state;
-    a += step * (wave * wave - a);
-    b += step * (a - b);
-
-    // a sinusoid's power ripples at twice its frequency. cancel that
-    // component in the envelope so the limiter won't modulate the tone.
-    const double power = d + notch * (b - c) + memory * (d - c);
-    c += step * (b - c);
-    d += step * (c - d);
-
-    // the smooth gain approaches unity at low energy, and 1/peak for a loud tone.
-    const double limited = wave / std::sqrt(std::sqrt(1 + 4 * power * power));
-    const double excess = std::abs(limited) - 1.35;
-    if (excess <= 0) {
-      return limited;
-    }
-    return std::copysign(1.35 + excess / std::sqrt(1 + 4 * excess * excess), limited);
-  }
-};
-
 struct bridge {
-  tap<loop_width> loop;
-  tap<8> forward, backward;
-  energy_limit limit;
+  delay_tap<string_line::width> loop;
+  delay_tap<8> forward, backward;
+  loop_limiter limit;
   dispersion_filter scatter;
   double delay, pole, input;
   double motion_gain{1};
@@ -123,7 +32,7 @@ struct bridge {
 
   void set_loop(const string_tuning& p) noexcept {
     // even during a fast slide, every tap in the feedback path must be in the past.
-    delay = std::max(.5 * loop_width, p.period * (1 - p.phase) - dispersion_delay(p));
+    delay = std::max(.5 * string_line::width, p.period * (1 - p.phase) - dispersion_delay(p));
     loop.place(delay);
 
     // evaluate sin(theta + omega) as an increment of sin(theta) for long
@@ -137,7 +46,7 @@ struct bridge {
                              : dispersion_filter{};
   }
 
-  double read(const history& tape, dispersion_filter::memory& state) const noexcept {
+  double read(const delay_history& tape, dispersion_filter::memory& state) const noexcept {
     const double wave = loop.read(tape);
     if (!scatter.active()) {
       return wave;
@@ -176,7 +85,7 @@ struct bridge {
     const bool retune = now.period != target.period;
     if (retune) {
       slide(now.period, target.period, .45);
-      limit = energy_limit(now.period);
+      limit = loop_limiter(now.period);
     }
     prime = false;
     motion_gain = 1;
@@ -230,8 +139,7 @@ double bandlimit(double input, std::array<double, 4>& state) noexcept {
 } // namespace
 
 string_tuning::string_tuning(const control_values& m, double key, double rate) noexcept {
-  const double hz = m.tune() * std::exp2((key - 60) * m.key() / 1200);
-  period = rate / std::clamp(hz, minimum_hz, std::min(18000., rate / 8));
+  period = string_line::period(m, key, rate);
   pick = m.position() * .01;
   mix = m.mix() * .01;
 
@@ -308,12 +216,8 @@ string_partial string_tuning::partial(unsigned number, double rate) const noexce
   return {};
 }
 
-string_state::string_state()
-    : line(std::make_unique_for_overwrite<float[]>(2 * capacity(maximum_rate))) {}
-
 void string_state::reset() noexcept {
-  // valid ages restart at zero. stale samples are never read.
-  head = filled = separate = 0;
+  line.reset();
   sides = {};
   tail_ms = 0;
 }
@@ -325,22 +229,15 @@ void string_state::run(
     std::span<float> left,
     std::span<float> right
 ) noexcept {
-  // reserve at preparation, but only touch the pages needed at the host rate.
-  const auto length = capacity(rate);
-  if (length != size) {
-    reset();
-    size = length;
-  }
-
   const string_tuning target(m, key, rate);
-  if (!filled) {
+  if (line.start(rate)) {
+    sides = {};
     current = target;
   }
   tail_ms = m.decay();
 
   const bool stereo = !right.empty();
-  if (stereo && !separate) {
-    // both channels read the same older samples until their own histories fill.
+  if (stereo && line.shared()) {
     sides[1] = sides[0];
   }
 
@@ -348,14 +245,13 @@ void string_state::run(
   bridge connection(current);
   const auto process = [&](unsigned side, double input) {
     auto& c = sides[side];
-    auto* data = line.get() + side * size;
-    const history tape{line.get(), data, head, filled, side ? separate : filled, size - 1};
+    const auto tape = line.channel(side);
     const double delayed = connection.read(tape, c.scatter);
     c.low = connection.pole * c.low + connection.input * delayed;
 
     const double incident = bandlimit(input, c.band) + c.low;
     const double wave = connection.limit.apply(incident, c.power);
-    data[head] = std::abs(wave) < 1e-30 ? 0.f : float(wave);
+    tape.write(wave);
 
     const double pickup = .5 * (connection.forward.read(tape) - connection.backward.read(tape));
     return float((1 - current.mix) * input + current.mix * pickup);
@@ -369,9 +265,7 @@ void string_state::run(
     if (stereo) {
       right[i] = process(1, right[i]);
     }
-    head = (head + 1) & (size - 1);
-    filled = std::min(size - 1, filled + 1);
-    separate = stereo ? std::min(size - 1, separate + 1) : 0;
+    line.advance(stereo);
   }
 
   // a bus can stay alive long after the last note.

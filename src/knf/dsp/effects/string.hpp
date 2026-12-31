@@ -1,13 +1,14 @@
 #pragma once
 
 #include "knf/dsp/effects/dispersion.hpp"
-#include "knf/patch/catalog.hpp"
+#include "knf/dsp/effects/tuned_delay.hpp"
 
 #include <array>
-#include <memory>
 #include <span>
 
 namespace knf::dsp {
+
+using string_line = tuned_delay<module_kind::string, 14>;
 
 struct string_partial {
   double frequency{}, strength{}, decay_ms{};
@@ -38,13 +39,11 @@ class string_state {
   };
 
   std::array<channel, 2> sides{};
-  std::unique_ptr<float[]> line;
-  unsigned size{}, head{}, filled{}, separate{};
+  string_line line;
   string_tuning current;
 
 public:
   double tail_ms{};
-  string_state();
   void reset() noexcept;
   void run(
       const control_values&,
