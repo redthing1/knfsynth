@@ -8,7 +8,7 @@ const { addPart, addSource, addPad, addMod, route } = require('../../src/editor/
 const { addWire } = require('../../src/editor/model/oscillators.js')
 const { media } = require('../../src/editor/model/material.js')
 const { Session } = require('../../src/editor/model/session.js')
-const { dustTaps, keepDust } = require('../../src/editor/model/dust.js')
+const { dustRun, dustTaps, keepDust } = require('../../src/editor/model/dust.js')
 const { read, write } = require('../../src/editor/model/patch.js')
 const {
   grainRead,
@@ -39,6 +39,10 @@ test('A run of Dust keeps the original gaps and strengths even when it starts pa
   const slow = dustTaps(dust, 120)
   assert.equal(slow.length, 2)
   assert.equal(slow[1].at, 2000)
+  // A player can keep counting beyond the two-second Contact drawing.
+  const roll = dustRun(dust, 120, 0, 16)
+  assert.equal(roll[1].at, slow[1].at)
+  assert.equal(roll[15].at, 30000)
   dust.rate = 640
   assert.equal(dustTaps(dust, 120).length, limits.contacts)
 })

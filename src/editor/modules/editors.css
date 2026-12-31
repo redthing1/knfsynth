@@ -1667,6 +1667,9 @@
   color: var(--knf-panel);
   background: var(--knf-ink);
 }
+.knf .hit-cells .kf-btn.now {
+  box-shadow: inset 0 -4px var(--knf-playing);
+}
 .knf .hit-picks > .kf-btn {
   --knf-button: 30px;
   margin: 8px 9px 0;

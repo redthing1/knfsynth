@@ -22,16 +22,25 @@ function pulse(size) {
 }
 
 // Keep starts at full precision even when the ruler rounds them for display.
-export function dustTaps(model, bpm, first = 0, count = limits.contacts) {
-  const { impacts } = math.dustImpacts(model, first, limits.contacts)
+export function dustRun(model, bpm, first, count) {
+  const { impacts } = math.dustImpacts(model, first, count)
   const period = 1000 / dustRate(model, bpm)
+  const rows = []
+  let at = 0
+  for (let i = 0; i < impacts.length; i += 2) {
+    rows.push({ at, level: impacts[i] })
+    at += period * impacts[i + 1]
+  }
+  return rows
+}
+
+export function dustTaps(model, bpm, first = 0, count = limits.contacts) {
+  const rows = dustRun(model, bpm, first, Math.min(count, limits.contacts))
   const tap = pulse(model.size)
   const contacts = []
-  let at = 0
-  for (let i = 0; i < Math.min(count, limits.contacts); ++i) {
+  for (const { at, level } of rows) {
     if (at > contactPoint.at.max) break
-    contacts.push({ ...contact.make(contacts), ...tap, at, level: 100 * impacts[2 * i] })
-    at += period * impacts[2 * i + 1]
+    contacts.push({ ...contact.make(contacts), ...tap, at, level: 100 * level })
   }
   return contacts
 }

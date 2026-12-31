@@ -3,15 +3,16 @@ import { number } from '../fabric/controls.js'
 import { div, gap, pressed, row, short, span, textButton } from '../fabric/elements.js'
 import { captureDrag } from '../fabric/input.js'
 import { positionPopup } from '../fabric/menu.js'
-import { Parameter } from '../fabric/parameter.js'
+import { Parameter, ms } from '../fabric/parameter.js'
 import { symbol } from '../fabric/symbols.js'
 import { allHits, chooseHits, hitCount, hitGrid, hitRule } from '../model/hit_pattern.js'
 import { audibleItem } from '../workspace/audition.js'
-import { editor, get, grainTargets, val } from '../workspace/context.js'
+import { editor, get, grainTargets, part, val } from '../workspace/context.js'
 import { pair } from '../workspace/controls.js'
-import { live } from '../workspace/live.js'
+import { activePlot, live, triggerAge } from '../workspace/live.js'
 import { compareItems } from '../workspace/model_comparison.js'
 import { entries, pickerButton, showPicker } from '../workspace/module_picker.js'
+import { strikes } from './hit_rows.js'
 
 const columns = 8
 
@@ -33,10 +34,61 @@ export function hitControls(m) {
   return [pair(m, 'first'), pair(m, 'every', button)]
 }
 
+function sweep(cells, draw) {
+  let stroke
+  const over = (e) => {
+    const cell = document.elementFromPoint(e.clientX, e.clientY)
+    return [...cells.children].indexOf(cell)
+  }
+  cells.onpointerdown = (e) => {
+    if (e.button || !e.isPrimary) return
+    const i = over(e)
+    if (i < 0) return
+    captureDrag(cells, e)
+    stroke = { i, add: draw(1 << i) }
+  }
+  cells.onpointermove = (e) => {
+    if (!stroke || !cells.hasPointerCapture(e.pointerId)) return
+    const i = over(e)
+    if (i < 0 || i === stroke.i) return
+    // Fill skipped cells on a fast swipe. Crossing rows starts at the new finger position.
+    const sameRow = Math.floor(i / columns) === Math.floor(stroke.i / columns)
+    const bits = sameRow
+      ? allHits(Math.max(i, stroke.i) + 1) ^ allHits(Math.min(i, stroke.i))
+      : 1 << i
+    stroke.i = i
+    draw(bits, stroke.add)
+  }
+  cells.onlostpointercapture = () => {
+    stroke = null
+  }
+}
+
+function followHits(cells, hand, rows, first) {
+  const owner = part(hand.id)
+  const wait = val(owner.amp, 'wait')
+  let lit
+  activePlot(cells, hand, (info) => {
+    const elapsed = triggerAge(info, owner) - wait
+    const hit =
+      hand.kind === 'dust'
+        ? Math.floor(info?.cursor?.[hand.id] ?? -1)
+        : rows.findLastIndex((row) => row.at <= elapsed)
+    const step = hit - first + 1
+    const next = step >= 0 && cells.children[step % cells.childElementCount]
+    if (lit === next) return
+    if (lit) lit.classList.remove('now')
+    if (next) next.classList.add('now')
+    lit = next
+  })
+}
+
 function pick(anchor, m) {
   const s = editor.session
   const hand = get(m.triggerFrom)
   const start = hitGrid(hitRule(s, m), hitCount(s, hand))
+  const rake = hand.kind === 'contact' && val(hand, 'clock')
+  const rows = strikes(m, start.first - 1 + limits.contacts)
   const length = new Parameter({
     name: 'Cycle',
     min: 1,
@@ -53,13 +105,16 @@ function pick(anchor, m) {
     const every = length.value
     const hitMask = mask & allHits(every)
     const changed = every !== start.every || hitMask !== start.hitMask
-    return chooseHits(
-      s,
-      m,
-      changed || answer ? { first: start.first, every, hitMask } : null,
-      answer
-    )
+    const picked = changed || answer ? { first: start.first, every, hitMask } : null
+    const choice = chooseHits(s, m, picked, answer)
+    const last = rows[Math.min(rows.length, start.first - 1 + every) - 1]
+    if (rake || !last) return choice
+    const listenMs = Math.max(1000, val(part(hand.id).amp, 'wait') + last.at + 350)
+    return { ...choice, hear: () => ({ ...choice.hear(), listenMs }) }
   })
+  item.trial.live = true
+
+  if (!rake) followHits(cells, hand, rows, start.first)
 
   function paint(bits) {
     mask = bits
@@ -71,9 +126,12 @@ function pick(anchor, m) {
     const n = length.value
     const buttons = Array.from({ length: n }, (_, i) => {
       const index = start.first + i
-      return short('Hit ' + index, String(index), (e) => {
+      const cell = short('Hit ' + index, String(index), (e) => {
         if (!e.detail) paint(mask ^ (1 << i))
       })
+      const row = rows[index - 1]
+      if (row && !rake) cell.title = [row.name, ms(row.at)].filter(Boolean).join(' · ')
+      return cell
     })
     cells.style.setProperty('--columns', Math.min(n, columns))
     cells.replaceChildren(...buttons)
@@ -83,34 +141,10 @@ function pick(anchor, m) {
   length.onValue(build)
   build()
 
-  let stroke
-  const over = (e) => {
-    const cell = document.elementFromPoint(e.clientX, e.clientY)
-    return [...cells.children].indexOf(cell)
-  }
-  cells.onpointerdown = (e) => {
-    if (e.button || !e.isPrimary) return
-    const i = over(e)
-    if (i < 0) return
-    captureDrag(cells, e)
-    stroke = { i, add: !(mask & (1 << i)) }
-    paint(mask ^ (1 << i))
-  }
-  cells.onpointermove = (e) => {
-    if (!stroke || !cells.hasPointerCapture(e.pointerId)) return
-    const i = over(e)
-    if (i < 0 || i === stroke.i) return
-    // Fill skipped cells on a fast swipe. Crossing rows starts at the new finger position.
-    const sameRow = Math.floor(i / columns) === Math.floor(stroke.i / columns)
-    const bits = sameRow
-      ? allHits(Math.max(i, stroke.i) + 1) ^ allHits(Math.min(i, stroke.i))
-      : 1 << i
-    stroke.i = i
-    paint(stroke.add ? mask | bits : mask & ~bits)
-  }
-  cells.onlostpointercapture = () => {
-    stroke = null
-  }
+  sweep(cells, (bits, add = !(mask & bits)) => {
+    paint(add ? mask | bits : mask & ~bits)
+    return add
+  })
 
   const tools = row(
     'preview-depth',
