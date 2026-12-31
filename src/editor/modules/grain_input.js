@@ -8,7 +8,7 @@ import {
 import { cmd, row, short, span } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
 import { symbol } from '../fabric/symbols.js'
-import { grainChoice, exchangeChoice } from '../model/choices.js'
+import { alternateHits, grainChoice, exchangeChoice } from '../model/choices.js'
 import { grainPlayers } from '../model/patch.js'
 import { audibleItem } from '../workspace/audition.js'
 import { grainTargets, editor, get, param, part, playsHits } from '../workspace/context.js'
@@ -18,6 +18,7 @@ import { moduleMenu } from '../workspace/module_items.js'
 import { editInput } from '../workspace/navigation.js'
 import { contactRhythm } from './contact/rhythm.js'
 import { dustStrip } from './dust.js'
+import { recordingItems } from './recording.js'
 
 function connect(name, source, take) {
   if (source.id && take?.triggerFrom === source.id && playsHits(take))
@@ -51,6 +52,17 @@ function inputs(take) {
   if (owner.sources.length < limits.chain) {
     for (const kind of impactSources) items.push(connect('+ ' + labels[kind], kind, take))
   }
+  const alternate = alternateHits(editor.session, take)
+  if (alternate)
+    items.push(
+      cmd('Alternate with…', (button) =>
+        openCommands(
+          button,
+          'Alternate with',
+          recordingItems(take, alternate, (reader) => editInput(reader.id))
+        )
+      )
+    )
   if (from) items.push(cmd('Disconnect', () => grainChoice(editor.session, null, take).commit()))
   if (!items.length) items.push({ name: 'No hit source in this part', disabled: true })
   return items

@@ -9,7 +9,7 @@ import {
 import { $ } from '../fabric/elements.js'
 import { chain } from '../model/chain.js'
 import { address, paths, targetTypes } from '../model/patch.js'
-import { get, part, targetPad, editor, playsHits } from './context.js'
+import { get, grainTargets, part, targetPad, editor, playsHits } from './context.js'
 import { toggleMap, revealPart, reveal, selected } from './focus.js'
 import { linkMode, modPath, receiving } from './driver.js'
 import { listen } from './listening.js'
@@ -68,9 +68,14 @@ export function inputPair(receiver) {
   if (plug.triggerFrom) {
     if (!isImpactSource(source)) return
     const timing = source.kind === 'contact' ? 'stretch' : 'rate'
+    const active = playsHits(target)
+    const readers = active ? grainTargets(source) : [target]
     return {
-      title: labels[source.kind] + (playsHits(target) ? ' → Grains' : ' · Inactive'),
-      paths: [address(source, timing), address(target, 'seek')],
+      title: labels[source.kind] + (active ? ' → Grains' : ' · Inactive'),
+      paths:
+        readers.length > 1
+          ? [...readers.map((m) => address(m, 'first')), address(source, timing)]
+          : [address(source, timing), address(target, 'seek')],
       source,
       target
     }
@@ -98,6 +103,7 @@ export function editInput(receiver) {
   const { together, focus } = editor.view
   if (together?.receiver === receiver) return open(focus === target.id ? source.id : target.id)
   openGroup(title, paths, { receiver })
+  if (target.triggerFrom && paths.length > 2) open(target.id)
 }
 
 function openGroup(title, paths, { response = false, receiver } = {}) {

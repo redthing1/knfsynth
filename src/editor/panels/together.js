@@ -203,9 +203,12 @@ function board() {
       sizeBoard(n, width, group.ids.length + span)
       return
     }
-    const across = group.ids.length === 3 && n.parentNode.clientWidth >= 1038
-    sizeBoard(n, across ? 3 : Math.min(cols, group.ids.length), group.ids.length)
-    if (across) n.style.maxHeight = '510px'
+    const count = group.ids.length
+    const width = n.parentNode.clientWidth
+    const compact = Math.floor(width / 346)
+    const columns = count <= 3 ? Math.max(cols, compact) : cols
+    sizeBoard(n, Math.min(columns, count), count)
+    if (count === 3 && columns >= 3) n.style.maxHeight = '510px'
   }
   return n
 }

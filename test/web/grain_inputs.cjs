@@ -8,7 +8,7 @@ const { available } = require('../../src/editor/model/assignment.js')
 const { publish } = require('../../src/editor/model/automation.js')
 const { branch } = require('../../src/editor/model/branch.js')
 const { changes } = require('../../src/editor/model/changes.js')
-const { grainChoice } = require('../../src/editor/model/choices.js')
+const { alternateHits, grainChoice } = require('../../src/editor/model/choices.js')
 const {
   addPad,
   addPart,
@@ -22,7 +22,7 @@ const { contact } = require('../../src/editor/model/contact.js')
 const { contactEdit } = require('../../src/editor/model/contact_edit.js')
 const { build } = require('../../src/editor/model/create.js')
 const { media, validate } = require('../../src/editor/model/material.js')
-const { sourceTree } = require('../../src/editor/model/oscillators.js')
+const { addWire, sourceTree } = require('../../src/editor/model/oscillators.js')
 const { copy, grainPlayers, incoming, read, write } = require('../../src/editor/model/patch.js')
 const { forStroke } = require('../../src/editor/model/selection.js')
 const { Session } = require('../../src/editor/model/session.js')
@@ -100,6 +100,77 @@ test('Two interleaved players preserve a scattered Dust performance exactly', ()
   assert.notDeepEqual(hear(), all)
   addSource(p, part, 'take', { ...settings, first: 2, every: 2 })
   assert.deepEqual(hear(), all)
+})
+
+test('An alternate recording keeps the hand and PM destination on one stroke', () => {
+  const p = build('Two skins', 'Drum')
+  const pad = addPad(p, 'Hand', 48)
+  const part = addPart(p, 'contact', 'Body', pad.id, { level: 0 })
+  const [hand] = part.sources
+  const take = addSource(p, part, 'take', {
+    clock: grainRead,
+    gate: hitLaunch,
+    triggerFrom: hand.id,
+    level: 0
+  })
+  const tone = addSource(p, part, 'osc')
+  const wire = addWire(p, part, take, tone, { depth: 19 })
+  const b = pad.id + 'B'
+  write(p, hand, 'contacts', [contact.make(), contact.make(hand.contacts, 42)], b)
+  write(p, wire, 'depth', 27, b)
+  write(p, take, 'seek', 13, b)
+  const s = new Session(p)
+  s.select(pad.id, 'A')
+  const one = s.byId.get(take.id)
+  assert.equal(alternateHits(s, one), undefined)
+  s.select(pad.id, 'B')
+  const id = [...media.rows.keys()].find((asset) => asset !== one.asset.id)
+  const option = alternateHits(s, one)(id)
+  const trial = option.hear().patch
+  assert.deepEqual(s.p, p)
+  const two = option.commit()
+  assert.deepEqual(s.p, trial)
+  assert.equal(s.group[0].sources.length, 4)
+  assert.equal(two.triggerFrom, hand.id)
+  assert.equal(two.asset.id, id)
+  assert.equal(two.name, media.rows.get(id).name)
+  assert.equal(two.seek, 13)
+  assert.equal(two.level, 0)
+  const send = s.group[0].wires.find((w) => w.from === two.id)
+  assert.equal(send.to, tone.id)
+  assert.equal(s.val(send, 'depth'), 27)
+  assert.equal(s.val(send, 'on'), 1)
+  assert.equal(s.val(one, 'every'), 2)
+  assert.equal(s.val(two, 'on'), 1)
+  assert.equal(s.val(two, 'first'), 2)
+  assert.equal(s.val(two, 'every'), 2)
+  assert.equal(alternateHits(s, two), undefined)
+  s.select(pad.id, 'A')
+  assert.equal(s.val(one, 'every'), 1)
+  assert.equal(s.val(send, 'on'), 0)
+  assert.equal(s.val(two, 'on'), 0)
+  s.undo()
+  assert.deepEqual(s.p, p)
+})
+
+test('Alternating an existing subdivision only divides its own turns', () => {
+  const p = build('Roll')
+  const part = addPart(p, 'dust', 'Palm', '', { level: 0 })
+  const take = addSource(p, part, 'take', {
+    clock: grainRead,
+    gate: hitLaunch,
+    triggerFrom: part.sources[0].id,
+    first: 2,
+    every: 3
+  })
+  const s = new Session(p)
+  const one = s.byId.get(take.id)
+  const two = alternateHits(s, one)(take.asset.id).commit()
+  for (let i = 1; i <= 24; ++i) {
+    const count = Number(math.playsHit(i, one)) + Number(math.playsHit(i, two))
+    assert.equal(count, Number(math.playsHit(i, take)))
+  }
+  assert.equal(alternateHits(s, one), undefined)
 })
 
 test('A stroke chooses its own launch mode while sharing the Contact link', () => {

@@ -3,6 +3,7 @@ import {
   hitLaunch,
   isImpactSource,
   impactSources,
+  limits,
   defs,
   grainRead,
   labels,
@@ -40,13 +41,15 @@ import {
   acceptsDriver,
   addWire,
   canFeed,
+  connected,
+  hitSource,
   matchesOutlet,
   canFollow,
   inputSettings,
   wireBetween,
   wiresFrom
 } from './oscillators.js'
-import { validate } from './material.js'
+import { media, validate } from './material.js'
 import { variationRows } from './variation.js'
 import { addTone, copyInsert, pasteSource } from './transfer.js'
 
@@ -341,6 +344,45 @@ export function filterInputChoice(s, filter, source) {
     },
     destination(s, filter)
   )
+}
+
+// Divide a player's current turn, even if it already takes every other hit.
+// The new reader shares the hand and destinations, with its own controls.
+export function alternateHits(s, take) {
+  const part = s.owners.get(take.id)
+  if (!part || part.sources.length >= limits.chain || take.kind !== 'take') return
+  if (s.val(take, 'clock') !== grainRead || s.val(take, 'gate') !== hitLaunch) return
+  const hand = hitSource(part, take)
+  if (!hand) return
+  const every = s.val(take, 'every')
+  const first = s.val(take, 'first') + every
+  if (first > defs.take.first.max || every * 2 > defs.take.every.max) return
+  if (hand.kind === 'contact' && s.val(hand, 'contacts').filter((p) => p.level).length < first)
+    return
+  const outputs = wiresFrom(part, take).filter(
+    (w) => connected(w, take, s.byId.get(w.to)) && s.val(w, 'on')
+  )
+  if (outputs.length + (part.wires?.length ?? 0) > limits.routes) return
+  const values = (m) =>
+    Object.fromEntries(Object.keys(defs[m.kind]).map((key) => [key, s.val(m, key)]))
+  return (id) =>
+    choice(s, part, 'Alternate hits', (p, owner) => {
+      const reader = addSource(p, owner, 'take', {
+        ...values(take),
+        name: unique(owner.sources, media.rows.get(id).name),
+        triggerFrom: hand.id,
+        asset: { id },
+        first,
+        every: every * 2
+      })
+      if (!reader.level && !outputs.length) reader.level = defs.take.level.initial
+      for (const w of outputs) {
+        const wire = addWire(p, owner, reader, lookup(p, w.to), values(w))
+        s.localize(wire, owner.pad, p)
+      }
+      write(p, lookup(p, take.id), 'every', every * 2, s.scopeFor(take))
+      return s.localize(reader, owner.pad, p)
+    })
 }
 
 // The link is shared. An existing Sample can use a different reader on the
