@@ -5,6 +5,7 @@ const { math, library } = require('./setup.cjs')
 const { limits } = require('../../src/knf/patch/catalog.js')
 const { filterPath, responseOf } = require('../../src/editor/model/filter_path.js')
 const { plotHandles } = require('../../src/editor/modules/handles.js')
+const { meshPoints } = require('../../src/editor/modules/filter/mesh.js')
 const { responseHeight } = require('../../src/editor/modules/filter/curve.js')
 const { build } = require('../../src/editor/model/create.js')
 const { Session } = require('../../src/editor/model/session.js')
@@ -175,7 +176,52 @@ test('Comb accepts a time on either side of zero and can keep it across keys', (
   assert.equal(session.param(m, 'ratio').parse('3:2'), 1.5)
 })
 
-for (const kind of ['phaser', 'comb']) {
+test('Mesh plots the coupled peaks between open pitches, including when transposed', () => {
+  const p = build('Metal')
+  const m = insert(p, addPart(p), 'mesh', { tune: 240, decay: 900, coupling: 65 })
+  const key = 67,
+    rate = 48000
+  const tuning = math.filterPitches(m, key, rate)
+  const samples = meshPoints(tuning, m, rate, key).map((p) => p.cutoff)
+  function peaks(grid) {
+    const { curve } = math.filterStage(m, grid, key, rate)
+    return grid.map((hz, i) => [hz, Math.hypot(curve[2 * i], curve[2 * i + 1])])
+  }
+  const plotted = peaks(samples)
+  const sweep = peaks(Array.from({ length: 14001 }, (_, i) => 200 + i / 10))
+  const loud = sweep.filter(([, v], i) => v > 4 && v > sweep[i - 1]?.[1] && v > sweep[i + 1]?.[1])
+  assert.ok(loud.length >= 4)
+  for (const [f, peak] of loud)
+    assert.ok(
+      plotted.some(([hz, v]) => Math.abs(hz - f) < 2 && v > peak * 0.95),
+      f + ' Hz'
+    )
+})
+
+test('Mesh tracks all four pitches together and returns the coupled phase to a split', () => {
+  const p = build('Metal')
+  const split = insert(p, addPart(p), 'parallel')
+  const m = insert(p, split.lanes[0], 'mesh', {
+    tune: 220,
+    ratioB: 1.5,
+    ratioC: 2,
+    ratioD: 3,
+    coupling: 73,
+    decay: 88
+  })
+  const path = filterPath(p, m)
+  assert.deepEqual(path.fields, [m.id + '.tune'])
+  const session = new Session(p)
+  assert.equal(session.param(m, 'ratioB').parse('3:2'), 1.5)
+  assert.equal(session.param(m, 'ratioC').parse('A4'), 2)
+  assert.equal(session.param(m, 'ratioD').parse('660 Hz'), 3)
+  const { cutoff, lines } = math.filterPitches(m, 72)
+  assert.equal(cutoff, lines[0])
+  assert.deepEqual(lines.map(Math.round), [440, 660, 880, 1320])
+  verify(path.stages, [122, 220, 334.2, 441, 680, 2915])
+})
+
+for (const kind of ['phaser', 'comb', 'mesh']) {
   test(kind + ' headphones keep the wet signal at zero Mix on a part or a shared return', () => {
     for (const shared of [false, true]) {
       const p = build('Headphones')

@@ -27,6 +27,7 @@ import { plotHandles } from '../handles.js'
 import { selectedBand } from '../eq.js'
 import { phaserPoints } from '../phaser.js'
 import { combPoints } from './comb.js'
+import { meshPoints } from './mesh.js'
 import { recordingFor } from '../recording.js'
 
 function topology({ stages, splits }) {
@@ -89,9 +90,9 @@ function makeControl(m, plot, index) {
   // One number per processor. An EQ exposes the point selected on its card.
   const control = { m, handle, button }
   function bind() {
-    if (m.kind === 'comb') {
+    if (m.kind === 'comb' || m.kind === 'mesh') {
       control.cut = param(m, 'tune')
-      control.q = param(m, 'feedback')
+      control.q = param(m, m.kind === 'mesh' ? 'decay' : 'feedback')
       return
     }
     const band = m.kind === 'eq' && selectedBand(m)
@@ -197,6 +198,7 @@ function graph(path) {
         const tuning = math.filterPitches(model, pitch, rate)
         tunings.set(m, tuning)
         if (m.kind === 'comb') points.push(...combPoints(tuning, model, rate))
+        else if (m.kind === 'mesh') points.push(...meshPoints(tuning, model, rate, pitch))
         else points.push(tuning)
       }
     }

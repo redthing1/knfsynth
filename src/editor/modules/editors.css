@@ -668,7 +668,7 @@
 .plot.eq-curve .shade {
   opacity: 0.18;
 }
-.plot:is(.eq-curve, .delay-taps, .comb-filter) .node.played {
+.plot:is(.eq-curve, .delay-taps, .comb-filter, .mesh-filter) .node.played {
   background: var(--knf-blue);
 }
 .plot:is(.eq-curve, .delay-taps) .filter-point {

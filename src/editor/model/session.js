@@ -535,7 +535,7 @@ class Session {
     p?.set(value, true)
     return true
   }
-  alternateUnits(m, key, { unit, step }) {
+  alternateUnits(m, key, { unit, step, ratioBase }) {
     const depth = m.kind === 'route' && key === 'amount'
     if (depth && m.from === 'key' && spec(this.p, this.byId.get(m.to), m.key).logPitch) {
       return () => {
@@ -566,7 +566,7 @@ class Session {
         return span ? scaledUnit('ms', (tick * span) / 100, depth ? 0 : tick * start) : null
       }
     }
-    if (m.kind === 'filter' && key === 'ratio') return () => scaledUnit('Hz', this.val(m, 'cut'))
+    if (ratioBase) return () => scaledUnit('Hz', this.val(m, ratioBase))
     if (!depth && m.kind === 'comb' && key === 'feedback') {
       // enter a length at the reference key and keep the loop polarity.
       return () => {
@@ -612,11 +612,11 @@ class Session {
       ...(m.kind === 'echo' && delayTaps.some((t) => t.at === k)
         ? { ...fractionEntry, detents: () => tapGrid(this, m).stops }
         : {}),
-      ...(['filter', 'comb'].includes(m.kind) && k === 'ratio' ? { parse: ratioEntry.parse } : {}),
+      ...(def.ratioBase ? { parse: ratioEntry.parse } : {}),
       ...(def.unit === 'st' && !def.step ? intervalEntry : {}),
       alternate: this.alternateUnits(m, k, def),
       notes:
-        (def.logPitch && def.unit === 'Hz') || (m.kind === 'formant' && k === 'centre')
+        (def.logPitch && def.unit === 'Hz') || def.ratioBase || (m.kind === 'formant' && k === 'centre')
           ? notes
           : undefined
     }

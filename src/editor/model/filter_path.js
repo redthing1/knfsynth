@@ -2,7 +2,13 @@ import { fields, filterEngines, splitInputs } from '../../knf/patch/catalog.js'
 import { chain } from './chain.js'
 import { chainNodes } from './patch.js'
 
-const responseControl = { eq: 'depth', phaser: 'cut', comb: 'tune', convolve: 'pitch' }
+const responseControl = {
+  eq: 'depth',
+  phaser: 'cut',
+  comb: 'tune',
+  mesh: 'tune',
+  convolve: 'pitch'
+}
 export const isFilter = (m) =>
   filterEngines.includes(m.kind) || Object.hasOwn(responseControl, m.kind)
 

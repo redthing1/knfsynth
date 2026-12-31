@@ -235,6 +235,10 @@
   z-index: 1;
   background: var(--knf-panel);
 }
+.plot.mesh-filter:not([data-active]) .filter-point {
+  pointer-events: auto;
+  cursor: ew-resize;
+}
 .plot.filter-result:not([data-active]) .filter-point {
   pointer-events: auto;
   cursor: grab;

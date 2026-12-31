@@ -14,6 +14,7 @@
 #include "knf/dsp/effects/eq.hpp"
 #include "knf/dsp/effects/filter.hpp"
 #include "knf/dsp/effects/imprint.hpp"
+#include "knf/dsp/effects/mesh.hpp"
 #include "knf/dsp/effects/phase_match.hpp"
 #include "knf/dsp/effects/phaser.hpp"
 #include "knf/dsp/effects/resonator.hpp"
@@ -273,6 +274,13 @@ double comb_feedback(double pitch, double feedback, double damp, double ms) KNF_
 const double* filter_pitches(unsigned kind, double key, double rate) KNF_EXPORT(
     filter_pitches
 ) {
+  if (kind == unsigned(module_kind::mesh)) {
+    const dsp::mesh_filter mesh(read(module_kind::mesh), key, rate);
+    for (unsigned i = 0; i < dsp::mesh_delay::lines; ++i) {
+      result[i] = mesh.frequency(i, rate);
+    }
+    return result.data();
+  }
   if (kind == unsigned(module_kind::comb)) {
     const auto& m = read(module_kind::comb);
     const dsp::comb_tuning t(m, key, rate);
@@ -486,18 +494,28 @@ const float* convolver_curve(double rate, unsigned count, double input_rate) KNF
   return out;
 }
 
-const float* comb_response(double rate, unsigned count, double key) KNF_EXPORT(comb_response) {
+const float* loop_response(unsigned kind, double rate, unsigned count, double key) KNF_EXPORT(
+    loop_response
+) {
   if (count > wave.buffer.size() / 3 || rate < dsp::minimum_rate || rate > dsp::maximum_rate) {
     return nullptr;
   }
-  const dsp::comb_filter filter({read(module_kind::comb), key, rate});
-  auto* out = wave.buffer.data() + count;
-  for (unsigned i = 0; i < count; ++i) {
-    const auto value = filter.response(wave.buffer[i] / rate);
-    out[i * 2] = float(value.real());
-    out[i * 2 + 1] = float(value.imag());
+  const auto draw = [&](const auto& filter) {
+    auto* out = wave.buffer.data() + count;
+    for (unsigned i = 0; i < count; ++i) {
+      const auto value = filter.response(wave.buffer[i] / rate);
+      out[i * 2] = float(value.real());
+      out[i * 2 + 1] = float(value.imag());
+    }
+    return out;
+  };
+  if (kind == unsigned(module_kind::mesh)) {
+    return draw(dsp::mesh_filter(read(module_kind::mesh), key, rate));
   }
-  return out;
+  if (kind == unsigned(module_kind::comb)) {
+    return draw(dsp::comb_filter({read(module_kind::comb), key, rate}));
+  }
+  return nullptr;
 }
 
 const float* phaser_curve(double rate, unsigned count, bool split) KNF_EXPORT(phaser_curve) {

@@ -370,7 +370,7 @@ export function plots(api) {
     if (kind === 'convolve') writeCut(m.recording.samples, 1)
     bind()
     const split = kind === 'phaser' && m.kind === 'parallel'
-    set(split ? m.kind : kind, m)
+    const type = set(split ? m.kind : kind, m)
     const curve = new Float32Array(2 * frequencies.length)
     const delay = kind === 'phaser' ? new Float32Array(frequencies.length) : null
     const step = Math.floor(waveLimit / (delay ? 4 : 3))
@@ -381,7 +381,7 @@ export function plots(api) {
       let at
       if (kind === 'phaser') at = api.phaser_curve(rate, n, split)
       else if (kind === 'convolve') at = api.convolver_curve(rate, n, m.recording.rate)
-      else if (kind === 'comb') at = api.comb_response(rate, n, key)
+      else if (kind === 'comb' || kind === 'mesh') at = api.loop_response(type, rate, n, key)
       else at = api.eq_curve(rate, n, band)
       if (!at) throw Error('Invalid filter preview')
       curve.set(new Float32Array(buffer, at, 2 * n), 2 * i)
@@ -399,7 +399,7 @@ export function plots(api) {
   }
 
   function filterStage(m, frequencies, key, rate, played) {
-    if (m.kind === 'convolve' || m.kind === 'comb')
+    if (m.kind === 'convolve' || m.kind === 'comb' || m.kind === 'mesh')
       return { ...responseGrid(m.kind, m, frequencies, rate, { key }), depth: 0 }
     if (m.kind === 'eq') return { curve: eqCurve(m, frequencies, rate), depth: 0 }
     if (m.kind === 'phaser' || (m.kind === 'parallel' && splitInputs[m.type]?.id === 'stripes'))
@@ -745,6 +745,8 @@ export function plots(api) {
     filterPitches(m, key = 60, rate = 48000) {
       const start = api.filter_pitches(set(m.kind, m), key, rate) / 8
       if (!start) throw Error('Invalid filter')
+      if (m.kind === 'mesh')
+        return { cutoff: values[start], lines: Array.from(values.subarray(start, start + 4)) }
       const tuning = { cutoff: values[start], second: values[start + 1], ring: values[start + 2] }
       if (m.kind === 'comb') tuning.decay = values[start + 4]
       if (values[start + 3]) tuning.dip = values[start + 3]
