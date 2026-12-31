@@ -1,4 +1,10 @@
-import { clockedSteps, readsHits, stepCells, variationModes } from '../../knf/patch/catalog.js'
+import {
+  clockedSteps,
+  readsBeat,
+  readsHits,
+  stepCells,
+  variationModes
+} from '../../knf/patch/catalog.js'
 import { menu, number as readout } from '../fabric/controls.js'
 import { cmd, row, short, span } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
@@ -152,11 +158,18 @@ function advance(m, input) {
     inspect: inspectSettings(m, 'order')
   })
   const hits = row('step-order', pick, span('pair-name', 'Steps'))
-  live(hits, () => {
-    level.hidden = readsHits(m)
-    hits.hidden = !level.hidden
+  const division = choice(m, 'division', {
+    arrows: false,
+    icon: 'down',
+    inspect: inspectSettings(m, 'division')
   })
-  return [level, hits]
+  const period = row('step-order', division, span('pair-name', '×'))
+  live(hits, () => {
+    level.hidden = readsHits(m) || readsBeat(m)
+    hits.hidden = !readsHits(m)
+    period.hidden = !readsBeat(m)
+  })
+  return [level, hits, period]
 }
 
 function shiftField(m, played) {

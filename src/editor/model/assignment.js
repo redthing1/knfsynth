@@ -14,6 +14,7 @@ import {
   scansContour,
   triggerPort,
   clockedSteps,
+  readsBeat,
   readsHits,
   holdsStrength,
   isImpactSource,
@@ -108,8 +109,9 @@ export function requires(s, m, key) {
     if (key === 'fade' && clock === orbitRead) return 'Playback'
   }
   if (m.kind === 'steps') {
-    if (key === 'shift' && !m.clock) return 'Hits or Trigger'
-    if (key === 'level' && readsHits(m)) return 'Input'
+    if (key === 'shift' && !clockedSteps(m)) return 'Hits, Trigger or Beat'
+    if (key === 'level' && (readsHits(m) || readsBeat(m))) return 'Input'
+    if (key === 'division' && !readsBeat(m)) return 'Beat'
     if (key === 'order' && !readsHits(m)) return 'Hits'
   }
   if (hitFields.includes(key) && (m.kind === 'take' || hitClocks[m.kind])) {
@@ -184,7 +186,7 @@ export function sourceRange(s, m, cache = new Map()) {
   if (stepSources.includes(m.kind)) {
     const offsets = stepCells.slice(0, m.slots).map((key) => m[key] * 0.01)
     if (readsHits(m) && !isImpactSource(s.byId.get(m.triggerFrom))) return [0, 0]
-    if (clockedSteps(m)) offsets.push(0)
+    if (clockedSteps(m) && !readsBeat(m)) offsets.push(0)
     return [Math.min(...offsets), Math.max(...offsets)]
   }
   if (scansContour(m)) {

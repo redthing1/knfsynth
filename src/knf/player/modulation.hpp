@@ -64,6 +64,8 @@ struct motion_memory {
     }
   }
 
+  void advance(unsigned index, const control_values&) noexcept;
+  void follow_beat(double beat, const control_values&) noexcept;
   double step(
       module_view, const render_time&, const control_values* base = nullptr, motion_hit hit = {}
   ) noexcept;

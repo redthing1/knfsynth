@@ -332,6 +332,30 @@ test('Five sixteenths follow song time across count-in, tempo changes and seeks'
   step(10, 2)
 })
 
+test('Beat marks the passing step through rests without lighting a held note', () => {
+  const { p, row } = keys('wheel')
+  Object.assign(row, { clock: hitClocks.steps.beat, slots: 5, shift: 1 })
+  const a = host(p)
+  const seek = (beat, playing = true) => a.post({ type: 'transport', beat, bpm: 120, playing })
+  const mark = (i) => {
+    a.run(5)
+    const { steps, count, heldSteps } = a.info()
+    assert.equal(count, 0)
+    assert.equal(steps[row.id], i)
+    assert.equal(heldSteps[row.id] ?? 0, 0)
+  }
+  seek(0)
+  mark(4)
+  a.on()
+  a.run(10)
+  a.off()
+  a.run(1000)
+  seek(0.75)
+  mark(2)
+  seek(0, false)
+  mark(undefined)
+})
+
 test('Trigger moves once per crossing and ignores peaks inside Gap, even when held', () => {
   const { p, row, pitch } = keys('wheel')
   Object.assign(row, {
@@ -531,6 +555,17 @@ test('a hand plays its own timing through the last hit of a borrowed row', () =>
   assert.deepEqual(patch.mods, [{ ...row, offset3: 67 }])
   assert.deepEqual(patch.parts, s.p.parts)
   assert.equal(target.offset3, 25)
+})
+
+test('a beat row previews a cycle at the playing tempo without adding a second clock', () => {
+  const { p, row } = keys('wheel')
+  Object.assign(row, { clock: hitClocks.steps.beat, slots: 5, division: 1 })
+  const s = new Session(p)
+  const { choice } = drawingChoice(s, s.byId.get(row.id), 'Paste shape', { offset3: 67 })
+  const { patch, listenMs } = hearSteps(s, choice.hear(), row.id, 100)
+  assert.equal(listenMs, 1500)
+  assert.deepEqual(patch.mods, [{ ...row, offset3: 67 }])
+  assert.deepEqual(patch.links, p.links)
 })
 
 test('a stopped preview visits every step without replacing the player or adding automation', () => {

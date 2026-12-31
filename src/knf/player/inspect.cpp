@@ -287,6 +287,19 @@ snapshot instrument::read_meters(meter_sink& sink, node_id pad) noexcept {
     const auto* frame = status.current ? &status.current->controls : global.last;
     for (unsigned i = 0; i < loaded->movements.nodes.size(); ++i) {
       const auto& mod = loaded->movements.nodes[i].spec();
+      if (!status.current && mod.kind() == module_kind::steps && mod.base.on() &&
+          reads_beat(mod.base) && (clock.running || project.playing())) {
+        // The last note still drives shared returns. Before the first note,
+        // show where the song would enter the row with its saved Shift.
+        motion_memory idle;
+        if (!frame) {
+          idle.follow_beat(sampled_beat, mod.base);
+        }
+        const auto& position = frame ? frame->history[i] : idle;
+        if (position.marker >= 0) {
+          sink.variation(mod.id, unsigned(position.marker), 0);
+        }
+      }
       if (!reads_trigger(mod.base)) {
         continue;
       }

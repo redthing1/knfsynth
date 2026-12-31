@@ -5,8 +5,8 @@
 namespace knf::player {
 namespace {
 
-double beat_step(const render_time& time, const control_values& m) noexcept {
-  return std::floor(time.beat / tempo::period_beats(m));
+double beat_step(double beat, const control_values& m) noexcept {
+  return std::floor(beat / tempo::period_beats(m));
 }
 
 double global_cycle(
@@ -34,6 +34,22 @@ double capture(voice& note, unsigned slot, const module_spec& mod) noexcept {
 }
 
 } // namespace
+
+void motion_memory::advance(unsigned index, const control_values& m) noexcept {
+  next_step = std::uint8_t(index + 1);
+  const int shift = int(std::floor(m.shift() + .5));
+  marker = dsp::shifted_step(index, unsigned(m.slots()), shift);
+}
+
+void motion_memory::follow_beat(double beat, const control_values& m) noexcept {
+  // Follow the song through seeks and count-ins. Latch Shift at each boundary.
+  const unsigned count = unsigned(m.slots());
+  const double tick = std::fmod(beat_step(beat, m), count);
+  const auto index = unsigned(tick < 0 ? tick + count : tick);
+  if (next_step != index + 1 || marker >= count) {
+    advance(index, m);
+  }
+}
 
 double motion_memory::step(
     module_view source, const render_time& time, const control_values* base, motion_hit hit
@@ -67,22 +83,12 @@ double motion_memory::step(
   }
   if (m.kind() == module_kind::steps) {
     const unsigned count = unsigned(m.slots());
-    const auto advance = [&](unsigned index) {
-      next_step = std::uint8_t(index + 1);
-      const int shift = int(std::floor(m.shift() + .5));
-      marker = dsp::shifted_step(index, count, shift);
-    };
     if (reads_beat(m)) {
-      // Follow the song through seeks and count-ins. Latch Shift at each boundary.
-      const double tick = std::fmod(beat_step(time, m), count);
-      const auto index = unsigned(tick < 0 ? tick + count : tick);
-      if (next_step != index + 1 || marker >= count) {
-        advance(index);
-      }
+      follow_beat(time.beat, m);
     } else if (edge.fired == time.first) {
       // Simultaneous hits share one advance.
       const unsigned next = next_step < count ? next_step : 0;
-      advance(reads_hits(m) && m.order() ? accent.index % count : next);
+      advance(reads_hits(m) && m.order() ? accent.index % count : next, m);
     } else if (marker >= count) {
       marker = 0;
       next_step = 1;
@@ -115,7 +121,7 @@ double motion_memory::step(
     const double ms = input > value ? m.a() : m.r();
     signal::smooth(value, input, signal::response_step(time.rate / elapsed, ms));
   } else if (reads_beat(m)) {
-    const double beat = beat_step(time, m);
+    const double beat = beat_step(time.beat, m);
     if (fresh || beat != marker) {
       value = input;
     }

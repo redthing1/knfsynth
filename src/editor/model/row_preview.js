@@ -1,6 +1,8 @@
 import {
   defs,
+  lfoRates,
   limits,
+  readsBeat,
   readsHits,
   repeatRates,
   routeModes,
@@ -45,7 +47,10 @@ export function hearSteps(s, trial, id, bpm) {
   const item = lookup(patch, id)
   const m = item.kind === 'route' ? lookup(patch, item.from) : item
   const keys = stepCells.slice(0, m.slots)
-  if (readsHits(m)) {
+  if (readsBeat(m)) {
+    const period = (Object.values(lfoRates)[m.division] * 60000) / bpm
+    trial.listenMs = Math.min(4000, period * m.slots)
+  } else if (readsHits(m)) {
     // A hand already plays the row in its own rhythm and direction.
     const hand = s.byId.get(m.triggerFrom)
     if (hand?.kind === 'contact') hearToEnd(s, trial, hand)
