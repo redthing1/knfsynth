@@ -132,11 +132,11 @@ struct controller_order {
     }
   }
 
-  void apply(motion_history& history) const noexcept {
+  template <typename T> void apply(std::array<T, limits::modulators>& history) const noexcept {
     const auto prior = history;
     for (unsigned i = 0; i < count; ++i) {
       const auto j = old[i];
-      history[i] = j == limits::modulators ? motion_memory{} : prior[j];
+      history[i] = j == limits::modulators ? T{} : prior[j];
     }
   }
 
@@ -156,6 +156,7 @@ struct controller_order {
 
   void apply(voice& note) const noexcept {
     apply(note.controls);
+    apply(note.restarted);
     const auto captured = note.captured;
     const auto locks = note.locks;
     const auto cycles = note.cycles;
@@ -490,6 +491,7 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
 
   const controller_order order(loaded->sound, next.sound);
   order.apply(controllers.shared);
+  order.apply(controllers.running);
   controllers.triggers = {};
   if (have_tail) {
     order.apply(tail);

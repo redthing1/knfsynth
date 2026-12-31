@@ -119,6 +119,7 @@ struct voice {
   modulation_frame controls;
   std::bitset<limits::modulators> captured;
   std::array<double, limits::modulators> locks{}, cycles{};
+  lfo_history restarted;
   std::bitset<limits::parts> active;
 
   unsigned seed() const noexcept {

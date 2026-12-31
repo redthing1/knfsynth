@@ -5,14 +5,16 @@
 namespace knf::player {
 namespace {
 
-double global_cycle(const control_values& m, const render_time& time) noexcept {
+double global_cycle(
+    const control_values& m, const render_time& time, lfo_time& running
+) noexcept {
   switch (lfo_clock(m.clock())) {
   case lfo_clock::beat:
     return time.beat / tempo::period_beats(m);
   case lfo_clock::song:
     return time.song_seconds * m.rate();
   default:
-    return time.midpoint() * m.rate() / time.rate;
+    return time.midpoint() * m.rate() / time.rate + running.correction(m.rate(), time);
   }
 }
 
@@ -177,7 +179,7 @@ void motion::sample(
       src.per_note = clock == lfo_clock::restart || clock == lfo_clock::strike ||
                      clock == lfo_clock::voice;
       if (clock == lfo_clock::voice || !src.per_note) {
-        src.phase = global_cycle(m, time);
+        src.phase = global_cycle(m, time, running[i]);
       }
       if (!src.per_note) {
         src.value = signal::lfo(m, src.phase);
@@ -289,8 +291,11 @@ void motion::apply(
       // a free clock for each finger. spread the repeating shapes around
       // a turn and put random walks on distant parts of the same sequence.
       constexpr double stride = 65536.61803398875;
-      v.cycles[i] = lfo_clock(m.clock()) == lfo_clock::voice ? src.phase + stride * v.held_slot
-                                                             : age * m.rate();
+      if (lfo_clock(m.clock()) == lfo_clock::voice) {
+        v.cycles[i] = src.phase + stride * v.held_slot;
+      } else {
+        v.cycles[i] = age * m.rate() + v.restarted[i].correction(m.rate(), time, v.start);
+      }
       value = signal::lfo(m, v.cycles[i]);
     }
   }

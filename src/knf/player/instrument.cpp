@@ -241,6 +241,7 @@ void instrument::reset() noexcept {
   // unlike a live panic, its reset restarts every free clock and random sequence.
   panic();
   now = control_start = control_end = 0;
+  controllers.running = {};
   live = {};
   project = {};
   notes.reset_sequence();

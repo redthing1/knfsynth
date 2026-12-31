@@ -31,6 +31,7 @@ class motion {
 public:
   std::array<dsp::trigger::meter, limits::modulators> triggers{};
   motion_history shared;
+  lfo_history running;
   void sample(const program&, const render_time&, channel_controls) noexcept;
   void apply(voice&, const program&, const render_time&, double pitch) noexcept;
   void apply(

@@ -111,3 +111,35 @@ test('a negative pre-roll and a held strike point at the actual part of the path
     close(value(), math.lfo(m, position()))
   }
 })
+
+test('changing speed keeps the current turn across notes, host blocks and a reordered graph', () => {
+  for (const clock of ['free', 'restart', 'voice']) {
+    function change(block) {
+      const { patch, m, audio, position, value } = tone(clock)
+      audio.on(48)
+      audio.render(48000, block)
+      audio.on(52, 'second')
+      audio.render(67710, block)
+      const start = position()
+      m.rate = 2.75
+      audio.change(m, 'rate', m.rate)
+      audio.render(96, block)
+      close(position(), start + m.rate * 0.002, 0.004)
+
+      const shape = addMod(patch, 'lfo', 'New')
+      patch.mods.reverse()
+      audio.post({ type: 'program', patch })
+      audio.render(24000, block)
+      close(position(), start + m.rate * 0.502, 0.005)
+      close(value(), math.lfo(m, position()))
+      close(audio.info().x[shape.id], math.lfo(shape, audio.info().cursor[shape.id]))
+
+      audio.post({ type: 'program', patch, restart: true })
+      audio.on(48)
+      audio.render(4800, block)
+      close(position(), 0.1 * m.rate, 0.003)
+      return start
+    }
+    close(change(128), change(67))
+  }
+})

@@ -83,6 +83,24 @@ struct render_time {
   }
 };
 
+// keep the current position when speed changes. at constant speed the
+// clock still reads absolute sample time, independent of host block size.
+struct lfo_time {
+  double rate{}, offset{};
+
+  double correction(double speed, const render_time& time, frame start = 0) noexcept {
+    if (rate != speed) {
+      if (rate) {
+        offset += (time.now - start) * (rate - speed) / time.rate;
+      }
+      rate = speed;
+    }
+    return offset;
+  }
+};
+
+using lfo_history = std::array<lfo_time, limits::modulators>;
+
 // distance since a note or part began, stopping at its own gate.
 // project locators can wrap independently of a held note.
 struct held_beats {
