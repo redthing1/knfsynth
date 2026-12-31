@@ -85,13 +85,19 @@ export function stepScale(s, link, source) {
   }
 
   function runs(count, phrases = []) {
+    const raw = (step) => clamp(write(position(step)), start, 100)
+    if (bars)
+      return bars.runs(count, phrases).map(({ name, steps, positions }) => ({
+        name,
+        steps,
+        raw: positions.map((v) => raw(v - base))
+      }))
     const rows = []
     if (!notes && !d.logPitch) return rows
     function add(name, steps) {
       if (!steps || steps.every((step) => step === steps[0])) return
       if (rows.some((row) => String(steps) === String(row.steps))) return
-      const raw = steps.map((step) => clamp(write(position(step)), start, 100))
-      rows.push({ name, steps, raw })
+      rows.push({ name, steps, raw: steps.map(raw) })
     }
     const bounds = Array(count).fill([low, high])
     for (const { name, pitches } of phrases) add(name, fitPhrase(pitches, bounds))
@@ -109,6 +115,7 @@ export function stepScale(s, link, source) {
     beforeVia,
     snap,
     runs,
+    bars: bars ? m : undefined,
     stops: bars && bars.stops.length > 1 ? bars.stops.map((v) => position(v - base)) : undefined,
     semitones: bars
       ? (raw) => bars.pitch(base + request(raw))

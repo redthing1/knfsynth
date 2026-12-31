@@ -71,6 +71,40 @@ test('bipolar travel stops at reachable bars and leaves a single bar continuous'
   assert.equal(fine.snap(45), 45)
 })
 
+test('a hand can borrow an order without changing the tuning or inventing a missing pitch', () => {
+  const { s, link, hand, body } = instrument()
+  const before = structuredClone(body.modes)
+  const lane = stepScale(s, link)
+  const phrases = [
+    { name: 'Leap', pitches: [0, -5, -2] },
+    { name: 'Unreachable', pitches: [0, 6, 3] },
+    { name: 'Same notes', pitches: [12, 7, 10] }
+  ]
+  const rows = lane.runs(hand.slots, phrases)
+  assert.deepEqual(
+    rows.map((r) => r.name),
+    ['Leap', 'Low to high', 'High to low']
+  )
+  assert.deepEqual(rows[0].steps, ['C5', 'G4', 'A#4', 'C5'])
+  assert.deepEqual(rows[1].steps, ['C4', 'D#4', 'G4', 'A#4'])
+  assert.deepEqual(rows[2].steps, ['G5', 'D#5', 'D5', 'C5'])
+  for (const { steps, raw } of rows) {
+    assert.deepEqual(
+      raw.map((v) => lane.format(lane.read(v))),
+      steps
+    )
+    assert.ok(raw.every((v) => v >= 0 && v <= 100))
+  }
+  s.update(link, 'amount', 25)
+  assert.equal(
+    stepScale(s, link)
+      .runs(4, phrases)
+      .some((r) => r.name === 'Leap'),
+    false
+  )
+  assert.deepEqual(body.modes, before)
+})
+
 test('written notes follow the pad, the part and the tuning of the struck body', () => {
   const p = build('Chimes', 'Drum')
   const pad = addPad(p, 'Top', 36)

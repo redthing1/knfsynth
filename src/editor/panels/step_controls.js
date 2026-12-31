@@ -48,8 +48,9 @@ function shapes(m, scale) {
   const offset = (v) => (scale ? scale.write(v) : v)
   const low = !scale && m.kind === 'steps' ? 0 : -100
   const snap = (value) => offset(scale ? scale.snap(value) : value)
-  const runs = scale?.runs(keys.length, melodies(editor.session, m, editor.view))
-  const tune = cmd('Tune row…', (anchor) => {
+  const runs = scale?.runs(keys.length, melodies(editor.session, m, editor.view, scale.bars))
+  const title = scale?.bars ? 'Play on bars' : 'Tune row'
+  const tune = cmd(title + '…', (anchor) => {
     const items = runs.map(({ name, steps, raw }) => {
       const offsets = Object.fromEntries(keys.map((k, i) => [k, raw[i]]))
       const make = () => drawingChoice(editor.session, m, name, offsets).choice
@@ -58,7 +59,7 @@ function shapes(m, scale) {
       item.hint = steps.join(' ')
       return item
     })
-    openCommands(anchor, 'Tune row', compareItems(items))
+    openCommands(anchor, title, compareItems(items))
   })
   const fill = (name, value) =>
     cmd(name, () => {

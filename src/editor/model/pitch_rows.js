@@ -7,7 +7,7 @@ import { soundingTaps } from './tap_pitch.js'
 
 // Start at the picked note and wrap with the pattern. The key of a drum
 // only selects a pad. Its pitch lane carries the actual line.
-export function melodies(s, except, { event, noteLane } = {}) {
+export function melodies(s, except, { event, noteLane } = {}, instrument) {
   const selected = s.byId.get(event)
   const voices = !s.kit && (noteLane === 'high' || noteLane === 'low')
   const phrases = []
@@ -24,11 +24,11 @@ export function melodies(s, except, { event, noteLane } = {}) {
     const pitches = line.map((e) => writtenPitch(e) - root)
     if (pitches.some(Boolean)) phrases.push({ name: s.kit ? name : 'Melody', pitches })
   }
-  return [...phrases, ...pitchRows(s, except)]
+  return [...phrases, ...pitchRows(s, except, instrument)]
 }
 
 // Borrow written intervals, independent of the held key or a moving Via.
-export function pitchRows(s, except) {
+export function pitchRows(s, except, instrument) {
   const rows = []
   function add(m, values, target) {
     const pitches = values.map((n) => Number(n.toFixed(2)))
@@ -39,7 +39,7 @@ export function pitchRows(s, except) {
     rows.push({ name, pitches, target })
   }
   for (const m of s.byId.values()) {
-    if (m === except) continue
+    if (m === except || m === instrument) continue
     if (m.kind === 'body') {
       const keys = barPitches(s, m)
       if (!keys) continue
