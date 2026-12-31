@@ -224,7 +224,7 @@ comb_filter::comb_filter(const comb_tuning& t) noexcept : current(t) {
 }
 
 comb_sample comb_filter::process(
-    memory& side, comb_line& line, unsigned channel, double input, unsigned
+    memory& side, comb_line& line, unsigned channel, double input, unsigned outlet
 ) const noexcept {
   const auto tape = line.channel(channel);
   auto& state = side[0];
@@ -246,7 +246,8 @@ comb_sample comb_filter::process(
   const double copy =
       !scatter.active() && current.loop == current.spacing ? delayed : early.read(tape);
   tape.write(wave);
-  return {(wave + current.tap * copy) / (1 + std::abs(current.tap))};
+  const double wet = (wave + current.tap * copy) / (1 + std::abs(current.tap));
+  return {wet, outlet == 2 ? wave : wet};
 }
 
 std::pair<comb_path::complex, comb_path::complex> comb_path::response(

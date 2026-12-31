@@ -181,6 +181,11 @@
   stroke-width: 1;
 }
 .plot .node.lift-end,
+.plot.comb-filter .node.selected {
+  box-shadow:
+    0 0 0 2px var(--knf-panel),
+    0 0 0 3px var(--knf-gold);
+}
 .plot .node.ladder-dip,
 .plot .node.comb-tap {
   background: var(--knf-gold);

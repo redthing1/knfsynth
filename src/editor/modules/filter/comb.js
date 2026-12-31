@@ -1,15 +1,15 @@
 import { math } from '../../../host/wasm/module.js'
-import { defs, fields } from '../../../knf/patch/catalog.js'
+import { defs, effectTaps } from '../../../knf/patch/catalog.js'
 import { plotAxis } from '../../fabric/adjustment.js'
 import { resetGesture } from '../../fabric/input.js'
 import { freq, Parameter } from '../../fabric/parameter.js'
 import { canvas, plotPoint } from '../../fabric/plot.js'
-import { param, part, soundingPitch } from '../../workspace/context.js'
+import { param } from '../../workspace/context.js'
 import { drag, plotField } from '../../workspace/controls.js'
-import { live, activePlot, plotChanges } from '../../workspace/live.js'
 import { showParam } from '../../workspace/readout.js'
 import { plotHandles } from '../handles.js'
 import { filterDrag, frequencyGrid, probe, responsePlot, ringing } from './curve.js'
+import { pickupPlot } from './pickups.js'
 
 export function combPoints(tuning, model, rate, key) {
   const points = [tuning]
@@ -70,25 +70,27 @@ function overtones(plot, axis, stretch) {
 
 export function comb(m) {
   const plot = canvas(
-    'Pitch ↔ · Feedback ↕ · Square for tap · Drag ticks to stretch',
+    'Dot for loop · Square adds tap · Drag ticks to stretch · M to compare',
     'filter comb-filter'
   )
   const axis = new Parameter(defs.filter.cut)
   const label = ringing(plot)
   const draw = responsePlot(plot)
   const motion = plot.trace('control-travel')
-  const owner = part(m.id)
+  const [wet, beforeTap] = effectTaps.comb
 
-  function grip(x, y, style) {
+  function grip(index, outlet, x, y, style) {
     return {
+      index,
+      outlet,
       handle: plot.handle('', style),
       actual: plot.handle('', style + ' played'),
       across: param(m, x),
       up: param(m, y)
     }
   }
-  const loop = grip('tune', 'feedback', 'node')
-  const tap = grip('ratio', 'tap', 'node comb-tap')
+  const loop = grip(0, beforeTap, 'tune', 'feedback', 'node')
+  const tap = grip(1, wet, 'ratio', 'tap', 'node comb-tap')
   const stretch = param(m, 'stretch')
   const teeth = overtones(plot, axis, stretch)
   const controls = [loop, tap]
@@ -115,7 +117,8 @@ export function comb(m) {
           : across.name + ' ↔ ' + across.format() + ' · ' + up.name + ' ↕ ' + up.format()
     }
   })
-  const paint = plotChanges(m, fields.comb, (model, rate, key) => {
+  pickupPlot(plot, m, handles, controls, (values, rate, key, heard) => {
+    const model = heard === loop ? { ...values, tap: 0 } : values
     const tuning = math.filterPitches(model, key, rate)
     const points = combPoints(tuning, model, rate, key)
     const grid = frequencyGrid(axis, points, rate, 416)
@@ -129,7 +132,7 @@ export function comb(m) {
     let trails = ''
     for (const control of controls) {
       const x = axis.fraction(control === loop ? tuning.cutoff : tuning.second)
-      const y = height(control, model[control.up.key])
+      const y = height(control, values[control.up.key])
       const base = axis.fraction(baseHz(control))
       control.actual(x, y)
       const still = Math.abs(x - base) < 0.009 && Math.abs(y - height(control)) < 0.04
@@ -139,15 +142,6 @@ export function comb(m) {
     motion(trails)
   })
 
-  let playing
-  live(plot, () => {
-    handles.position()
-    paint(playing, soundingPitch(owner, playing))
-  })
-  activePlot(plot, m, (info) => {
-    playing = info
-    paint(info, soundingPitch(owner, info))
-  })
   plotField(plot, m, (p) => (hit(p) || loop).across.key)
   resetGesture(plot, (e) => plot.fieldAt({ x: e.clientX, y: e.clientY }))
   return drag(

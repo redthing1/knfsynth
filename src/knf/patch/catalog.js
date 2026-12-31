@@ -1818,7 +1818,7 @@ export const detectorEffects = stereoEffects.filter((kind) => stereoTaps[kind].i
 export const roomReturns = ['early', 'late']
 export const menuTaps = {
   ...stereoTaps,
-  comb: ['wet'],
+  comb: ['wet', 'before tap'],
   mesh: ['wet', ...meshLines.map(({ tap }) => tap)],
   room: [...stereoTaps.room, ...roomReturns],
   phaser: ['wet'],

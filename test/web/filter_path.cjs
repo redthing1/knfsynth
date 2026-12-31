@@ -397,6 +397,28 @@ test('a muted Mesh line can still be heard on either side of the voice sum', () 
   }
 })
 
+test('the dot in Comb hears the full ring before the tap or Mix', () => {
+  for (const shared of [false, true]) {
+    const p = build('Tube')
+    const part = addPart(p)
+    const m = insert(p, shared ? null : part, 'comb', {
+      tune: 315,
+      feedback: -91,
+      stretch: 45,
+      loopDrive: 3,
+      tap: 92,
+      ratio: 3,
+      mix: 0
+    })
+    const hear = (band) => play(p, m, band)(6000).samples
+    const loop = hear('before tap')
+    assert.ok(difference(loop, hear('input')) > 0.01)
+    assert.ok(difference(loop, hear('wet')) > 0.01)
+    m.tap = 0
+    assert.deepEqual(loop, hear('wet'))
+  }
+})
+
 test('loop drive reads the strongest return on a note or a bus', () => {
   for (const kind of ['comb', 'mesh']) {
     for (const shared of [false, true]) {

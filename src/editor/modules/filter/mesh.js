@@ -1,18 +1,18 @@
 import { math } from '../../../host/wasm/module.js'
-import { defs, fields, meshLines } from '../../../knf/patch/catalog.js'
+import { defs, meshLines } from '../../../knf/patch/catalog.js'
 import { plotAxis } from '../../fabric/adjustment.js'
 import { row } from '../../fabric/elements.js'
 import { resetGesture } from '../../fabric/input.js'
 import { freq, Parameter } from '../../fabric/parameter.js'
 import { canvas, plotPoint } from '../../fabric/plot.js'
 import { notes } from '../../model/notes.js'
-import { editor, param, part, soundingPitch } from '../../workspace/context.js'
+import { param } from '../../workspace/context.js'
 import { drag, number, plotField } from '../../workspace/controls.js'
-import { live, activePlot, plotChanges } from '../../workspace/live.js'
 import { tap } from '../../workspace/listening.js'
 import { showParam } from '../../workspace/readout.js'
 import { plotHandles } from '../handles.js'
 import { frequencyGrid, probe, responsePlot } from './curve.js'
+import { pickupPlot } from './pickups.js'
 
 // near a narrow peak the complex response is close to a pole plus
 // a constant background. dividing its first difference by its second
@@ -72,12 +72,11 @@ export function meshFields(m) {
 // keep all four delays in the calculation, including the silent ones.
 function isolated(model, heard) {
   if (!heard) return model
-  const solo = { ...model, mix: 100 }
+  const solo = { ...model }
   for (const { pickup } of meshLines) solo[pickup] = pickup === heard.pickup ? 100 : 0
   return solo
 }
 
-const taps = meshLines.map((line) => line.tap)
 const height = (line, value) => 0.86 - 0.72 * line.level.fraction(value)
 
 export function mesh(m) {
@@ -86,15 +85,15 @@ export function mesh(m) {
     'filter mesh-filter'
   )
   const axis = new Parameter(defs.filter.cut)
-  const owner = part(m.id)
   const draw = responsePlot(plot)
   const guides = plot.trace('gate-line')
   const trails = plot.trace('control-travel')
-  const lines = meshLines.map(({ name, pitch, pickup }, index) => {
+  const lines = meshLines.map(({ name, pitch, pickup, tap: outlet }, index) => {
     const handle = plot.handle('', 'node filter-point')
     handle.element.textContent = name
     return {
       index,
+      outlet,
       name,
       pickup,
       handle,
@@ -108,12 +107,6 @@ export function mesh(m) {
   const base = (line) => ({ x: axis.fraction(baseHz(line)), y: height(line) })
   const handles = plotHandles(plot, lines, base)
   const closest = (p) => handles.closest(root, p)
-  const hearing = () => {
-    const { monitor, band } = editor.session
-    return monitor === m.id ? lines[taps.indexOf(band)] : undefined
-  }
-  const selected = () => hearing() ?? root
-  handles.listen(m, taps, selected)
   const inspect = probe(plot, m, {
     pitches: () => lines.map((line) => line.control),
     handle: {
@@ -139,48 +132,37 @@ export function mesh(m) {
     }
   })
 
-  const paint = plotChanges(m, fields.mesh, (values, rate, { key, heard }) => {
-    const model = isolated(values, heard)
-    const tuning = math.filterPitches(model, key, rate)
-    const grid = frequencyGrid(axis, meshPoints(tuning, model, rate, key), rate, 416)
-    const { curve } = math.filterStage(model, grid.hz, key, rate)
-    let marks = '',
-      travel = ''
-    for (const [i, line] of lines.entries()) {
-      const { x, y } = base(line)
-      line.hz = tuning.lines[i]
-      const at = axis.fraction(line.hz)
-      const up = height(line, values[line.pickup])
-      const point = line.handle.element
-      point.classList.toggle('selected', heard === line)
-      point.classList.toggle('off', !values[line.pickup] && heard !== line)
-      marks += plotPoint(at, 1, true) + plotPoint(at, up, false)
-      line.played(at, up)
-      line.played.element.hidden = Math.abs(at - x) < 0.009 && Math.abs(up - y) < 0.04
-      if (!line.played.element.hidden) travel += plotPoint(x, y, true) + plotPoint(at, up, false)
-    }
-    guides(marks)
-    trails(travel)
-    draw(grid, curve)
-    inspect(grid, curve)
-  })
-
-  let playing, view
-  function update(info) {
-    const key = soundingPitch(owner, info)
-    const heard = editor.view.spectrum === m.id ? undefined : hearing()
-    if (!view || view.key !== key || view.heard !== heard) view = { key, heard }
-    paint(info, view)
-  }
-
-  live(plot, () => {
-    handles.position(18)
-    update(playing)
-  })
-  activePlot(plot, m, (info) => {
-    playing = info
-    update(info)
-  })
+  pickupPlot(
+    plot,
+    m,
+    handles,
+    lines,
+    (values, rate, key, heard) => {
+      const model = isolated(values, heard)
+      const tuning = math.filterPitches(model, key, rate)
+      const grid = frequencyGrid(axis, meshPoints(tuning, model, rate, key), rate, 416)
+      const { curve } = math.filterStage(model, grid.hz, key, rate)
+      let marks = '',
+        travel = ''
+      for (const [i, line] of lines.entries()) {
+        const { x, y } = base(line)
+        line.hz = tuning.lines[i]
+        const at = axis.fraction(line.hz)
+        const up = height(line, values[line.pickup])
+        const point = line.handle.element
+        point.classList.toggle('off', !values[line.pickup] && heard !== line)
+        marks += plotPoint(at, 1, true) + plotPoint(at, up, false)
+        line.played(at, up)
+        line.played.element.hidden = Math.abs(at - x) < 0.009 && Math.abs(up - y) < 0.04
+        if (!line.played.element.hidden) travel += plotPoint(x, y, true) + plotPoint(at, up, false)
+      }
+      guides(marks)
+      trails(travel)
+      draw(grid, curve)
+      inspect(grid, curve)
+    },
+    18
+  )
   plotField(plot, m, (p) => closest(p).control.key)
   resetGesture(plot, (e) => plot.fieldAt({ x: e.clientX, y: e.clientY }))
   return drag(
