@@ -3,7 +3,7 @@ import { captureDrag, holdTime } from '../fabric/input.js'
 import { symbol } from '../fabric/symbols.js'
 import { clamp, partEnabled, read } from '../model/patch.js'
 import { say } from './messages.js'
-import { editor } from './context.js'
+import { editor, get, part, referenceKey } from './context.js'
 
 let current
 const endAudition = () => current?.stop()
@@ -48,6 +48,21 @@ function previewNote({ patch, pad, parts, key = pad?.key ?? editor.view.note }, 
     if (!distance) break
   }
   return note
+}
+
+// A pitch key plays the instrument as edited, including the current solo.
+// Keep it out of pattern recording and let live notes take precedence.
+let testKey = 0
+export function hearPitch(m) {
+  const { session: s, audio } = editor
+  if (editor.playing || audio.info?.playing) return
+  const owner = part(m.id)
+  const pad = get(owner?.pad || s.pad)
+  const target = { patch: s.p, pad, key: pad?.key ?? referenceKey, parts: owner ? [owner] : [] }
+  const note = previewNote(target, s.scope === 'B')
+  note.id = 'tune' + ++testKey
+  audio.hit(note)
+  setTimeout(() => audio.off(note.id), pad ? 172 : 420)
 }
 
 // an audition can borrow a loop or held keys. the optional extra

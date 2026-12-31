@@ -109,7 +109,6 @@ function travel(m) {
   )
   const { mode } = state(m)
   if (mode === 'Group') return div('bank-time', airPlot(m), footer)
-  if (mode === 'Tune') return div('bank-time', pitchPlot(m), footer)
   const image = mode === 'Ring' ? spectrumPlot(m, true) : n > 1 ? fieldTime(m) : preview(m)
   if (n > 1 && mode !== 'Ring') staggerHandles(image, m)
   return div('bank-time', image, footer)
@@ -162,6 +161,7 @@ export function bankEditor(m) {
     header,
     band && regionControls(m),
     v.mode === 'Group' ? div('partial-group', plot, stereo(m)) : plot,
+    v.mode === 'Tune' && pitchPlot(m),
     inspect
   )
   const controls = scanDials(m)

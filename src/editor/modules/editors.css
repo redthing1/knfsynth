@@ -543,6 +543,55 @@
   stroke: none;
   opacity: 0.078;
 }
+.plot.pitch-ruler {
+  background-image: linear-gradient(var(--knf-grid), var(--knf-grid));
+  background-size: 1px 50%;
+  background-position: 50% 45%;
+  background-repeat: no-repeat;
+  cursor: ew-resize;
+}
+.plot.pitch-ruler.assigned {
+  --ink: var(--knf-green);
+}
+.plot.pitch-ruler .legend {
+  top: 3px;
+  bottom: auto;
+  left: 6px;
+  color: var(--ink);
+}
+.plot .pitch-neighbours {
+  stroke: var(--knf-quiet);
+  opacity: 0.65;
+}
+.pitch-keys {
+  container-type: inline-size;
+  position: absolute;
+  inset: auto 0 0;
+}
+.pitch-keys span {
+  position: absolute;
+  height: 100%;
+  box-sizing: border-box;
+  border-inline-end: 1px solid var(--knf-well);
+  transform: translateX(-50%);
+  background: var(--knf-grid);
+  display: grid;
+  place-items: center;
+  font-size: 9px;
+}
+.pitch-keys .sharp {
+  background: var(--knf-canvas);
+}
+.pitch-keys .chosen {
+  color: var(--knf-well);
+  background: var(--ink);
+}
+@container (width < 325px) {
+  .pitch-keys span:not(:empty) {
+    font-size: 0;
+    box-shadow: inset 0 2px var(--ink);
+  }
+}
 .plot .base-line {
   stroke-dasharray: 3.5 3.5;
   stroke-width: 1.15;

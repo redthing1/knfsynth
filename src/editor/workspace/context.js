@@ -87,12 +87,14 @@ function val(m, k) {
 }
 const param = (m, k) => editor.session.param(m, k)
 
+export const referenceKey = 60
+
 export function soundingPitch(b, info) {
-  if (!b) return 60
+  if (!b) return referenceKey
   // The playing voice already includes transposition, part tuning and motion.
   const played = info?.timing?.[b.id]?.pitch
   if (played !== undefined) return played
-  const root = b.pad ? get(b.pad).note : 60
+  const root = b.pad ? get(b.pad).note : referenceKey
   return root + editor.session.p.main.tune + val(b.amp, 'pitch')
 }
 
