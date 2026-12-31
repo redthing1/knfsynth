@@ -50,9 +50,13 @@ function macroTargets(s, m) {
     const target = s.byId.get(end.to)
     keys.add(target.kind === 'combine' ? target.name : spec(s.p, target, end.key).name)
     const path = title(s.p, target, end.key)
-    names.push(link.via === m.id ? motionSource(s.byId.get(link.from)).name + ' → ' + path : path)
+    const input = link.via === m.id && motionSource(s.byId.get(link.from))
+    names.push(input ? input.name + ' → ' + path : path)
   }
-  const fields = [...keys].join(' · ')
+  // Distinguish a macro scaling a gesture from the position it moves.
+  const from = routes[0]?.from
+  const depth = keys.size === 1 && routes.every((l) => l.via === m.id && l.from === from)
+  const fields = depth ? motionSource(s.byId.get(from)).name + ' depth' : [...keys].join(' · ')
   const count = keys.size > 2 || (keys.size === 2 && fields.length > 15)
   const caption = count ? routes.length + ' routes' : fields || 'Unassigned'
   return { caption, hint: names.join('\n') }

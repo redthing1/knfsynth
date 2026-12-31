@@ -52,6 +52,12 @@ test('strip captions follow the parameters a macro moves, including indirect pat
   assert.equal(target('Bite').caption, 'Cutoff · Warp')
   assert.match(target('Bite').hint, /Strike → Tines · Hood · Cutoff/)
 
+  const strings = new Session(library.get('ridgeline').open().patch)
+  const caption = (name) =>
+    S.macroTargets(strings, strings.p.mods.find((m) => m.name === name)).caption
+  assert.equal(caption('Auto'), 'Stroke depth')
+  assert.equal(caption('Hand'), 'Position')
+
   const drum = new Session(library.get('rebound').open().patch)
   const felt = drum.p.mods.find((m) => m.name === 'Felt')
   assert.deepEqual(S.macroTargets(drum, felt), { caption: 'Damper', hint: 'Damper · A' })
