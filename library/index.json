@@ -146,6 +146,7 @@
     "cork": { "category": "Plucks & bells", "style": "Stopped tube", "first": 48, "dock": "Strip", "hold": 1160 },
     "afterimage": { "category": "Plucks & bells", "style": "Harp run", "first": 48, "dock": "Strip", "hold": 3000 },
     "ridgeline": { "category": "Plucks & bells", "style": "Raked strings", "first": 36, "dock": "Strip", "hold": 3000 },
+    "rungs": { "category": "Plucks & bells", "style": "Wooden bars", "first": 48, "dock": "Strip", "hold": 1900 },
     "frost": { "category": "Textures", "style": "Noise shimmer", "first": 36, "hold": 900 },
     "rain": {
       "title": "Rain",
