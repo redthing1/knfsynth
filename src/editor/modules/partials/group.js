@@ -1,7 +1,5 @@
 import { limits } from '../../../knf/patch/catalog.js'
-import { menu } from '../../fabric/controls.js'
-import { row, span, short, cmd } from '../../fabric/elements.js'
-import { symbol } from '../../fabric/symbols.js'
+import { row, short } from '../../fabric/elements.js'
 import { bank } from '../../model/bank.js'
 import { part, editor } from '../../workspace/context.js'
 import { bandRoute } from '../../workspace/groups.js'
@@ -10,6 +8,7 @@ import { listen, tap } from '../../workspace/listening.js'
 import { live } from '../../workspace/live.js'
 import { say } from '../../workspace/messages.js'
 import { open } from '../../workspace/navigation.js'
+import { toneGroup } from '../tone_group.js'
 import { regionToggle } from './region.js'
 import { data, index } from './state.js'
 
@@ -17,26 +16,7 @@ export function group(m) {
   const s = editor.session,
     b = part(m.id)
   const fx = bandEffect(m, 'partial group')
-  const select = menu(
-    'Choose partial group',
-    () => {
-      const i = index(m),
-        n = i + 1
-      return [
-        ['All'],
-        ['None'],
-        ['Invert'],
-        ['Odd'],
-        ['Even'],
-        ['One', 'Only ' + n],
-        ['Above', n + ' and above'],
-        ['Below', n + ' and below'],
-        ['Multiples', 'Multiples of ' + n]
-      ].map(([key, label]) => cmd(label || key, () => s.reshape(m, (x) => bank.mask(x, key, i))))
-    },
-    span('group-size')
-  )
-  select.append(symbol('down'))
+  const select = toneGroup(m, 'Choose partial group', () => index(m))
   const split = short('Move group to a new source', 'To source', () => {
     try {
       const phases = {}
@@ -61,6 +41,5 @@ export function group(m) {
     n.disabled = !!why
     n.title = why || n.getAttribute('aria-label')
   })
-  live(select.querySelector('.group-size'), (el) => (el.textContent = bank.groupName(data(m))))
   return row('bank-group', select, regionToggle(m), tap(m, 'band'), bandRoute(m), fx, split)
 }

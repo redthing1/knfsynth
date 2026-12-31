@@ -2,6 +2,7 @@ import { div, cmd } from '../../fabric/elements.js'
 import { onContext, openCommands } from '../../fabric/menu.js'
 import { fmt } from '../../fabric/parameter.js'
 import { canvas, svg } from '../../fabric/plot.js'
+import { toggleRange } from '../../model/tone_group.js'
 import { bank } from '../../model/bank.js'
 import { clamp } from '../../model/patch.js'
 import { val, editor } from '../../workspace/context.js'
@@ -151,10 +152,7 @@ export function barGraph(m) {
     inspect: hover,
     brush(i) {
       const field = values[v.mode]
-      if (!field) {
-        const target = 1 - data(m).group[i]
-        return { mask: true, value: () => target, set: (x, j, value) => (x.group[j] = value) }
-      }
+      if (!field) return toggleRange(data(m), i)
       const frame = fieldIndex(m)
       return {
         ...field,

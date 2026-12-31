@@ -1,3 +1,4 @@
+import { mask, groupName } from './tone_group.js'
 import { notes } from './notes.js'
 import { fitRing } from './ring.js'
 import { divideOutputs } from './outlets.js'
@@ -109,41 +110,6 @@ function insert(points, i, position) {
     f.phases.push(Math.atan2(imag, real) / (2 * Math.PI))
   }
   points.splice(i + 1, 0, f)
-}
-
-const odd = (i) => 1 - (i % 2)
-const even = (i) => i % 2
-const multiple = (i, divisor) => +((i + 1) % divisor === 0)
-
-function groupName({ group }) {
-  const count = group.reduce((n, on) => n + on, 0)
-  if (!count) return 'None'
-  if (count === group.length) return 'All'
-
-  const first = group.indexOf(1) + 1
-  const last = group.lastIndexOf(1) + 1
-  if (count === 1) return 'Only ' + first
-  if (last - first + 1 === count) return first + '–' + last
-  if (group.every((on, i) => on === even(i))) return 'Even'
-  if (group.every((on, i) => on === odd(i))) return 'Odd'
-  if (group.every((on, i) => on === multiple(i, first))) return '×' + first
-  return count + ' of ' + group.length
-}
-
-function mask(x, mode, index, end = index) {
-  const selected = {
-    All: () => 1,
-    None: () => 0,
-    Invert: (i) => 1 - x.group[i],
-    Odd: odd,
-    Even: even,
-    Above: (i) => +(i >= index),
-    Below: (i) => +(i <= index),
-    One: (i) => +(i === index),
-    Range: (i) => +(i >= Math.min(index, end) && i <= Math.max(index, end)),
-    Multiples: (i) => multiple(i, index + 1)
-  }[mode]
-  x.group = x.group.map((_, i) => selected(i))
 }
 
 const canSplit = (x) => x.group.includes(0) && x.group.includes(1)
