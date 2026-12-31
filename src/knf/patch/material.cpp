@@ -116,8 +116,10 @@ bool valid(const repeat_grid& grid) noexcept {
     }
 
     constexpr int shift = limits::repeat_shift;
-    return item.pitch >= -shift && item.pitch <= shift && item.gate >= 1 && item.gate <= 100 &&
-           item.accent >= 1 && item.accent <= 127 && item.action <= articulation::tie;
+    constexpr int offset = limits::repeat_offset;
+    return item.pitch >= -shift && item.pitch <= shift && item.offset >= -offset &&
+           item.offset <= offset && item.gate >= 1 && item.gate <= 100 && item.accent >= 1 &&
+           item.accent <= 127 && item.action <= articulation::tie;
   });
 }
 

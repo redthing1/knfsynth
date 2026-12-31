@@ -45,6 +45,8 @@ struct repeat_step {
 
   // empty follows the running order. ranks count from the bottom (+) or top (−).
   std::variant<std::monostate, key_order, int> pick{};
+  int offset{};
+
   static bool valid_rank(double) noexcept;
 };
 

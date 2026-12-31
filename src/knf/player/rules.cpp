@@ -101,7 +101,7 @@ void instrument::end_cycle(repeat_rule& rule, std::optional<beat_span> at) noexc
   }
 
   // a key-up or host loop can arrive on the wrap before the next tick.
-  const bool complete = at && rule.cycle.wrap_due(rule.settings.base, *at);
+  const bool complete = at && rule.cycle.wrap_due(rule.settings, *at);
   played.cycle(rule.settings.id, now, complete ? cycle_phase::finish : cycle_phase::cancel);
   rule.pass_open = false;
 }
@@ -133,7 +133,7 @@ void instrument::align_rules(beat_span previous) noexcept {
         release_rule(rule.settings.id);
       }
       end_cycle(rule, previous);
-      rule.cycle.seek(rule.settings.base, beats());
+      rule.cycle.seek(rule.settings, beats());
       control_end = now;
     }
   }

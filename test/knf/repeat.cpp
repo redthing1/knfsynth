@@ -106,7 +106,7 @@ void rounded_input() {
   CHECK(cycle.position().step == 0);
   CHECK(cycle.available(at(onset), 10000) == sample(20.175) - onset);
 
-  cycle.seek(spec.base, at(onset));
+  cycle.seek(spec, at(onset));
   CHECK(!cycle.tick(spec, at(onset)).hit);
   cycle = {};
   CHECK(!cycle.tick(spec, at(onset + 1)).hit);
@@ -149,9 +149,39 @@ void join_the_grid() {
   CHECK(cycle.position().step == 3);
   CHECK(cycle.available(straight, 9000) == 6960);
 
-  cycle.seek(spec.base, {.05, straight.step, 0});
+  cycle.seek(spec, {.05, straight.step, 0});
   CHECK(!cycle.tick(spec, straight).hit);
   CHECK(cycle.available(straight, 9000) == 3600);
+}
+
+void shifted_clock() {
+  auto spec = figure();
+  spec.base[param::length] = 3;
+  spec.base[param::swing] = 20;
+  spec.base[param::clock] = double(repeat_start::beat);
+  repeat_grid grid{};
+  grid[0].gate = grid[1].gate = 100;
+  grid[0].offset = grid[2].offset = 25;
+  grid[1].offset = -25;
+  spec.drawing = make_drawing(grid);
+
+  // the edges around beat zero have moved to -.15, .075 and .225.
+  repeat_cycle cycle;
+  CHECK(!cycle.tick(spec, {-.25, straight.step}).hit);
+  CHECK(cycle.available(straight, 6000) == 2400);
+  cycle.advance(straight.elapsed(2400));
+  CHECK(cycle.tick(spec, straight).hit && cycle.current() == -1);
+  cycle.seek(spec, straight);
+  CHECK(!cycle.tick(spec, straight).hit);
+  CHECK(cycle.available(straight, 6000) == 1800);
+
+  spec.base[param::clock] = double(repeat_start::join);
+  for (int early : {1, 0}) {
+    cycle = {};
+    CHECK(cycle.tick(spec, {.15 - early * straight.step, straight.step}).hit);
+    CHECK(cycle.current() == (early ? 0 : 1));
+    CHECK(cycle.available(straight, 12000) == (early ? 1801 : 10200));
+  }
 }
 
 void held_order() {
@@ -396,6 +426,68 @@ void fractional_edges() {
       CHECK(heard.ends[i].sample == std::llround(i * 5512.5 + 1102.5));
     }
   }
+}
+
+void shifted_edges() {
+  auto sound = split();
+  auto& rule = sound.modulators.front();
+  rule.base[param::length] = 3;
+  rule.base[param::swing] = 20;
+  repeat_grid grid{};
+  grid[0].offset = 25;
+  grid[1] = {.gate = 50, .action = articulation::tie, .offset = -25};
+  grid[2] = {.action = articulation::rest, .offset = 25};
+  rule.drawing = make_drawing(grid);
+
+  // press starts immediately. an odd loop flips the swing on every pass.
+  // the tie releases halfway to the moved rest.
+  for (unsigned width : {1u, 127u}) {
+    trace heard;
+    instrument player(44100, &heard);
+    player.install(program::prepare(sound, performance()));
+    player.note_on({1, 60});
+    audio(player, 66150, width);
+    CHECK(heard.starts.size() == 4 && heard.ends.size() == 4);
+    for (unsigned i = 0; i < 4; ++i) {
+      const double onset = 3 * i + (i % 2 ? .1 : 0.);
+      CHECK(heard.starts[i].sample == std::llround(onset * 5512.5));
+      CHECK(heard.ends[i].sample == std::llround((3 * i + 1.3) * 5512.5));
+    }
+  }
+}
+
+void live_offsets() {
+  auto sound = split();
+  auto& rule = sound.modulators.front();
+  repeat_grid grid{};
+  grid[0].gate = grid[1].gate = 50;
+  rule.drawing = make_drawing(grid);
+
+  trace heard;
+  instrument player(rate, &heard);
+  player.install(program::prepare(sound, performance()));
+  player.note_on({1, 60});
+  const auto move = [&](int offset) {
+    grid[1].offset = offset;
+    auto edit = make_drawing(grid);
+    CHECK(player.replace_drawing(rule.id, stroke::shared, edit));
+  };
+
+  audio(player, 500);
+  move(40);
+  audio(player, 4300);
+  CHECK(heard.ends.size() == 1 && heard.ends[0].sample == 4200);
+
+  // pull the pending hit behind the playhead, then push it forward again.
+  // the late hit plays once and the third stays on the grid.
+  move(-40);
+  audio(player, 200);
+  move(40);
+  audio(player, 7001);
+  CHECK(heard.hits.size() == 3 && heard.hits[2].time == 12000);
+  const auto late = heard.hits[1].time;
+  CHECK(late >= 4800 && late < 4800 + dsp::quantum);
+  CHECK(heard.ends.size() == 2 && heard.ends[1].sample == std::llround((late + 12000) * .5));
 }
 
 void cycle_edges() {
@@ -940,6 +1032,14 @@ void assignments() {
     mod.drawing = make_drawing(grid);
     CHECK(!program::validate(sound, {}));
   }
+  for (int sign : {-1, 1}) {
+    grid[0] = {.offset = sign * int(limits::repeat_offset)};
+    mod.drawing = make_drawing(grid);
+    CHECK(program::validate(sound, {}));
+    grid[0].offset += sign;
+    mod.drawing = make_drawing(grid);
+    CHECK(!program::validate(sound, {}));
+  }
   grid[0] = {};
   grid[22].accent = 0;
   mod.drawing = make_drawing(grid);
@@ -954,11 +1054,14 @@ void check_repeat() {
   downbeat();
   rounded_input();
   join_the_grid();
+  shifted_clock();
   held_order();
   pitched_pad();
   moving_chord();
   picked_strokes();
   fractional_edges();
+  shifted_edges();
+  live_offsets();
   cycle_edges();
   cycle_edits();
   mixed_input();

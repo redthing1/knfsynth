@@ -22,6 +22,15 @@ double width(const control_values& m, frame step) noexcept {
   return period(m) * (1 + swing(m, step + 1) - swing(m, step));
 }
 
+// both ends move against the same swung span, so adjacent edges cannot cross.
+double displacement(const control_values& m, frame step, int offset) noexcept {
+  return offset * .01 * width(m, offset < 0 ? step - 1 : step);
+}
+
+double interval(const control_values& m, frame step, int here, int next) noexcept {
+  return width(m, step) + displacement(m, step + 1, next) - displacement(m, step, here);
+}
+
 unsigned pick_keys(
     std::span<key_state> keys, const repeat_step& hit, const control_values& m, frame cursor
 ) noexcept {
@@ -55,9 +64,13 @@ unsigned pick_keys(
 }
 } // namespace
 
-void repeat_cycle::start(const control_values& m, beat_span time, repeat_start mode) noexcept {
+void repeat_cycle::start(const module_spec& rule, beat_span time, repeat_start mode) noexcept {
+  const auto& m = rule.base;
+  const auto& grid = drawing_as<repeat_grid>(rule.drawing);
+  const auto length = unsigned(m.length());
   started = true;
   if (mode == repeat_start::press) {
+    pending_offset = grid.front().offset;
     return;
   }
 
@@ -68,8 +81,13 @@ void repeat_cycle::start(const control_values& m, beat_span time, repeat_start m
   const double late = .5 * time.step + time.input_rounding + time.tolerance();
   index = frame(std::floor(phase)) - 1;
   for (unsigned n = 0; n < 4; ++n, ++index) {
-    remaining = (index + swing(m, index) - phase) * span;
-    const bool nearest = remaining > -.5 * width(m, index) + time.tolerance();
+    const auto i = wrap(index, length);
+    pending_offset = grid[i].offset;
+    remaining =
+        (index + swing(m, index) - phase) * span + displacement(m, index, pending_offset);
+    const auto next = grid[(i + 1) % length].offset;
+    const auto gap = interval(m, index, pending_offset, next);
+    const bool nearest = remaining > -.5 * gap + time.tolerance();
     const bool ahead = remaining >= -late;
     if (mode == repeat_start::join ? nearest : ahead) {
       break;
@@ -77,13 +95,29 @@ void repeat_cycle::start(const control_values& m, beat_span time, repeat_start m
   }
 }
 
-void repeat_cycle::seek(const control_values& m, beat_span time) noexcept {
+void repeat_cycle::seek(const module_spec& rule, beat_span time) noexcept {
   if (started) {
     // a transport jump under a held chord is not a fresh press.
     *this = {};
     time.input_rounding = 0;
-    start(m, time, repeat_start::beat);
+    start(rule, time, repeat_start::beat);
   }
+}
+
+double repeat_cycle::adjustment(const control_values& m, int offset) const noexcept {
+  return displacement(m, index, offset) - displacement(m, index, pending_offset);
+}
+
+bool repeat_cycle::wrap_due(const module_spec& rule, beat_span time) const noexcept {
+  if (visible.step + 1 != rule.base.length()) {
+    return false;
+  }
+  const auto& first = drawing_as<repeat_grid>(rule.drawing).front();
+  return time.due(remaining + adjustment(rule.base, first.offset));
+}
+
+double repeat_cycle::next_event() const noexcept {
+  return gate ? remaining - duration * (100 - *gate) * .01 : remaining;
 }
 
 beat_action repeat_cycle::tick(const module_spec& rule, beat_span time, bool gates) noexcept {
@@ -91,41 +125,53 @@ beat_action repeat_cycle::tick(const module_spec& rule, beat_span time, bool gat
   const auto mode = repeat_start(unsigned(m.clock()));
   const bool join = !started && mode == repeat_start::join;
   if (!started) {
-    start(m, time, mode);
-  }
-
-  beat_action change;
-  if (gate_lead && time.due(remaining - *gate_lead)) {
-    change.release = true;
-    gate_lead.reset();
-  }
-  if (!join && !time.due(remaining)) {
-    return change;
+    start(rule, time, mode);
   }
 
   const auto& grid = drawing_as<repeat_grid>(rule.drawing);
   const auto length = unsigned(m.length());
   const auto i = wrap(index, length);
-  const auto j = wrap(index, m.accent_length() ? unsigned(m.accent_length()) : length);
   const auto& step = grid[i];
+
+  // move only the pending edge. dragging it past the playhead must neither
+  // skip it nor replay a step we've already heard.
+  const bool moved = step.offset != pending_offset;
+  if (moved) {
+    const double delta = adjustment(m, step.offset);
+    remaining += delta;
+    duration += delta;
+    pending_offset = step.offset;
+  }
+
+  beat_action change;
+  if (gate && time.due(next_event())) {
+    change.release = true;
+    gate.reset();
+  }
+  if (!join && !time.due(remaining)) {
+    return change;
+  }
+
+  const auto j = wrap(index, m.accent_length() ? unsigned(m.accent_length()) : length);
   visible = {int(i), int(j), grid[j].accent / 127.};
 
   change.release |= step.action != articulation::tie;
   change.hit = step.action == articulation::hit;
   change.first_step = i == 0;
 
-  double duration = width(m, index);
-  if (join) {
-    // only the first interval stretches or shrinks. its gate keeps the same proportion.
+  const auto& next = grid[(i + 1) % length];
+  duration = interval(m, index, step.offset, next.offset);
+  if (join || (moved && remaining < 0)) {
+    // a late hit gets a proportional gate up to the next grid edge.
     duration += remaining;
     remaining = 0;
   }
 
-  const bool tied = grid[(i + 1) % length].action == articulation::tie;
-  gate_lead.reset();
-  if (gates && step.action != articulation::rest && !tied) {
-    gate_lead = duration * (100 - step.gate) * .01;
+  gate.reset();
+  if (gates && step.action != articulation::rest && next.action != articulation::tie) {
+    gate = step.gate;
   }
+  pending_offset = next.offset;
   remaining += duration;
   ++index;
   return change;
@@ -149,8 +195,7 @@ unsigned repeat_cycle::available(beat_span time, unsigned frames) const noexcept
   if (!started) {
     return frames;
   }
-  const double next = remaining - gate_lead.value_or(0.);
-  return std::max(1u, time.before(next, frames));
+  return std::max(1u, time.before(next_event(), frames));
 }
 
 void repeat_cycle::advance(double beats) noexcept {

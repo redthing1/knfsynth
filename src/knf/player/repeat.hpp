@@ -17,23 +17,23 @@ struct beat_action {
 // end, and a new render block never restarts the figure.
 class repeat_cycle {
   bool started{};
+  int pending_offset{};
   frame index{};
-  double remaining{}, correction{};
-  std::optional<double> gate_lead;
+  double remaining{}, correction{}, duration{};
+  std::optional<unsigned> gate;
   repeat_position visible;
 
-  void start(const control_values&, beat_span, repeat_start) noexcept;
+  void start(const module_spec&, beat_span, repeat_start) noexcept;
+  double adjustment(const control_values&, int offset) const noexcept;
+  double next_event() const noexcept;
 
 public:
-  void seek(const control_values&, beat_span) noexcept;
+  void seek(const module_spec&, beat_span) noexcept;
   beat_action tick(const module_spec&, beat_span, bool gates = true) noexcept;
   void follow(const module_spec&, beat_span, unsigned frames) noexcept;
   unsigned available(beat_span, unsigned frames) const noexcept;
   void advance(double beats) noexcept;
-
-  bool wrap_due(const control_values& settings, beat_span time) const noexcept {
-    return visible.step + 1 == settings.length() && time.due(remaining);
-  }
+  bool wrap_due(const module_spec&, beat_span) const noexcept;
 
   const repeat_position& position() const noexcept {
     return visible;

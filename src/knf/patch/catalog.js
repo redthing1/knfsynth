@@ -1708,6 +1708,7 @@ const limits = {
   strands: 8,
   repeatSteps,
   repeatShift: strikePitch.max,
+  repeatOffset: defs.event.offset.max,
   fileBytes: 64_000_000,
   name: 80,
   views: 64,

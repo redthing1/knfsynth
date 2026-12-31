@@ -45,11 +45,13 @@ repeat_grid rhythm(reader& r, value data) {
       }
     }
 
-    const double pitch = r.number(get(entry, "pitch"), reason);
-    if (r.check(
-            std::trunc(pitch) == pitch && std::abs(pitch) <= limits::repeat_shift, reason
-        )) {
-      step.pitch = int(pitch);
+    const auto signed_step = [&](value field, unsigned limit) {
+      const double n = r.number(field, reason);
+      return r.check(std::trunc(n) == n && std::abs(n) <= limit, reason) ? int(n) : 0;
+    };
+    step.pitch = signed_step(get(entry, "pitch"), limits::repeat_shift);
+    if (const auto offset = get(entry, "offset")) {
+      step.offset = signed_step(offset, limits::repeat_offset);
     }
     step.gate = r.integer(get(entry, "gate"), 100, reason);
     step.accent = r.integer(get(entry, "accent"), 127, reason);
