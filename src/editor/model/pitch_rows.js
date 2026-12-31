@@ -3,7 +3,7 @@ import { barPitches } from './bar_position.js'
 import { patternLines } from './pattern_lane.js'
 import { writtenPitch } from './scales.js'
 import { stepScale } from './step_scale.js'
-import { soundingTaps } from './tap_pitch.js'
+import { soundingTaps } from './tap_rows.js'
 
 // Start at the picked note and wrap with the pattern. The key of a drum
 // only selects a pad. Its pitch lane carries the actual line.

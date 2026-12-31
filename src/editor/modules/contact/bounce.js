@@ -7,6 +7,7 @@ import { div, el, gap, head, row, span, textButton } from '../../fabric/elements
 import { Parameter } from '../../fabric/parameter.js'
 import { canvas, plotPoint, wavePath } from '../../fabric/plot.js'
 import { bounce, bounceRoom, moveStrike, strikes } from '../../model/contact_bounce.js'
+import { tightening } from '../../model/strike_timing.js'
 import { audition } from '../../workspace/audition.js'
 import { editor } from '../../workspace/context.js'
 import { dialog, say } from '../../workspace/messages.js'
@@ -137,15 +138,7 @@ function controls(room, draw) {
     initial: Math.min((count - 1) * 25, room.span),
     log: true
   })
-  const tighten = new Parameter({
-    name: 'Tighten',
-    unit: '%',
-    min: -100,
-    max: 100,
-    initial: 36,
-    home: 0,
-    digits: 0
-  })
+  const tighten = new Parameter({ ...tightening, initial: 36 })
   const end = new Parameter({
     name: 'Last',
     unit: '%',

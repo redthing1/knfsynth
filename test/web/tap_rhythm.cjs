@@ -14,7 +14,7 @@ const {
   strikeRhythms
 } = require('../../src/editor/model/tap_rhythm.js')
 const { pitchRows } = require('../../src/editor/model/pitch_rows.js')
-const { soundingTaps, tapTunes } = require('../../src/editor/model/tap_pitch.js')
+const { soundingTaps, tapTiming, tapTunes } = require('../../src/editor/model/tap_rows.js')
 const { echoClock } = require('../../src/editor/model/timing.js')
 
 const note = (step, v, offset = 0) => ({ step, v, offset })
@@ -39,6 +39,35 @@ test('Delay reads the destination pitches of Steps and the intervals of independ
   assert.equal(row('Chimes'), undefined)
   const tone = new Session(library.get('slink').open().patch)
   assert.deepEqual(pitchRows(tone), [])
+})
+
+test('Tap timing keeps dry and End, includes level modulation and leaves silent taps alone', () => {
+  const p = library.get('metro').open().patch
+  const echo = insert(p, null, 'echo', {
+    tapAt1: 75,
+    tapLevel1: 80,
+    tapTune1: -5,
+    tapAt2: 25,
+    tapLevel2: 25,
+    tapAt3: 25,
+    tapLevel8: 0
+  })
+  route(p, 'wheel', echo, 'tapLevel3', 60)
+  const s = new Session(p)
+  const m = s.byId.get(echo.id)
+  const row = tapTiming(soundingTaps(s, m))
+  const values = row.values(row.move({ swing: 40 }))
+  assert.deepEqual(values, { tapAt2: 45, tapAt3: 45 })
+  const edit = drawingChoice(s, m, 'Time taps', values)
+  const before = copy(s.p)
+  const expected = copy(before)
+  Object.assign(lookup(expected, m.id), values)
+  assert.deepEqual(edit.choice.hear().patch, expected)
+  assert.deepEqual(s.p, before)
+  edit.choice.commit()
+  assert.deepEqual(s.p, expected)
+  s.undo()
+  assert.deepEqual(s.p, before)
 })
 
 test('tuning follows audible arrivals without moving taps, automation or a silent End', () => {

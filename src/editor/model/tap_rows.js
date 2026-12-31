@@ -1,4 +1,5 @@
 import { defs, delayTaps } from '../../knf/patch/catalog.js'
+import { strikeTiming } from './strike_timing.js'
 import { hasLevel } from './assignment.js'
 import { noteSets, stepRun } from './scales.js'
 
@@ -14,8 +15,25 @@ export function tapInterval(st) {
 export function soundingTaps(s, m) {
   return delayTaps
     .filter((p) => hasLevel(s, m, p.level))
-    .map(({ at, tune }) => ({ at: at ? s.val(m, at) : 100, key: tune }))
+    .map(({ at, level, tune }) => ({
+      at: at ? s.val(m, at) : 100,
+      key: tune,
+      time: at,
+      level: s.val(m, level)
+    }))
     .sort((a, b) => a.at - b.at)
+}
+
+// The dry hit and the end of the delay line are the boundaries of one trip.
+export function tapTiming(taps) {
+  const row = strikeTiming([{ at: 0, level: 100 }, ...taps, { at: 100, level: 0 }])
+  if (!row) return
+  function values(changes) {
+    const result = {}
+    for (const { at, time } of taps) if (time && changes.has(at)) result[time] = changes.get(at)
+    return result
+  }
+  return { ...row, values }
 }
 
 export function tapTunes(taps, sources, scales = noteSets()) {

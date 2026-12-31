@@ -1,6 +1,7 @@
 import { contactPoint, limits } from '../../knf/patch/catalog.js'
 import { contact } from './contact.js'
 import { contactEdit } from './contact_edit.js'
+import { warp } from './strike_timing.js'
 import { clamp } from './patch.js'
 
 export function bounceRoom(points, indices) {
@@ -28,9 +29,6 @@ function sample(profile, t) {
     gain: a.gain + (x - i) * (b.gain - a.gain)
   }
 }
-
-// this time warp stays monotone and inverts by reversing the control.
-const warp = (t, amount) => t / (t + (1 - t) * 2 ** (-amount / 40))
 
 export function strikes({ hits, span, tighten, end }, profile = straight) {
   return Array.from({ length: hits }, (_, i) => {

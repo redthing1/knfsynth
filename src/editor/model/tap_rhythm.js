@@ -3,7 +3,7 @@ import { defs, delayTaps } from '../../knf/patch/catalog.js'
 import { cycleSteps, meterOf, signature } from './meter.js'
 import { patternLines } from './pattern_lane.js'
 import { writtenPitch } from './scales.js'
-import { tapInterval } from './tap_pitch.js'
+import { tapInterval } from './tap_rows.js'
 
 function balance(points) {
   const norm = Math.hypot(...points.map((p) => p.level))

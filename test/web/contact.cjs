@@ -5,7 +5,12 @@ const { math, library } = require('./setup.cjs')
 const { contactMask, contactPoint, limits } = require('../../src/knf/patch/catalog.js')
 const { addPad, addPart } = require('../../src/editor/model/compose.js')
 const { contact } = require('../../src/editor/model/contact.js')
-const { copyContacts, pasteContacts } = require('../../src/editor/model/contact_edit.js')
+const { strikeTiming, pullTime, warp } = require('../../src/editor/model/strike_timing.js')
+const {
+  contactTiming,
+  copyContacts,
+  pasteContacts
+} = require('../../src/editor/model/contact_edit.js')
 const {
   bounce,
   bounceRoom,
@@ -318,6 +323,69 @@ test('A grace note preserves a sparse strike and stops at the last complete copy
   assert.deepEqual(s.p, p)
   plan.commit()
   validate(s.p)
+})
+
+test('A roll bends around its outer strikes and swings pairs in time order', () => {
+  const rows = [410, 110, 210, 110, 10, 310].map((at, i) => ({ at, level: i === 3 ? -0.7 : 0.3 }))
+  assert.equal(strikeTiming(rows.slice(0, 2)), undefined)
+  const row = strikeTiming(rows)
+  assert.equal(row.points[1].level, 0.7)
+  assert.equal(row.move({}).size, 0)
+  assert.deepEqual(
+    [...row.move({ swing: 33 })],
+    [
+      [110, 143],
+      [310, 343]
+    ]
+  )
+  const later = row.move({ tighten: 40 })
+  assert.ok(Math.abs(later.get(210) - (10 + (400 * 2) / 3)) < 1e-10)
+  for (const tighten of [-100, -45, 0, 53, 100]) {
+    for (const swing of [-48, 0, 48]) {
+      const map = row.move({ tighten, swing })
+      const times = row.points.map(({ at }) => map.get(at) ?? at)
+      assert.equal(times[0], 10)
+      assert.equal(times.at(-1), 410)
+      assert.ok(times.slice(1).every((t, i) => t > times[i]))
+      assert.ok(Math.abs(pullTime(0.25, warp(0.25, tighten)) - tighten) < 1e-10)
+    }
+  }
+})
+
+test('A local stroke can bend its roll without moving a neighbour or unstacking a hit', () => {
+  const s = new Session(library.get('palm').open().patch)
+  s.select(s.pad, 'B')
+  const m = s.group[0].sources.find((x) => x.kind === 'contact')
+  const hit = m.contacts[0]
+  delete s.p.local[s.local][m.id + '.contacts']
+  m.contacts = [230, 72, 72, 12, 72, 98].map((at, i) => ({ ...hit, at, level: 0.1 * i }))
+  const expected = structuredClone(m.contacts)
+  const pick = [0, 1, 2, 3]
+  const row = contactTiming(s, m, pick)
+  const edit = row.edit(row.move({ even: true }))
+  const heard = edit.hear()
+  expected[1].at = expected[2].at = 121
+  assert.deepEqual(edit.drawing, expected)
+  assert.deepEqual(heard.patch.local[s.local][m.id + '.contacts'], expected)
+  assert.equal(s.val(m, 'contacts')[1].at, 72)
+  edit.commit()
+  assert.deepEqual(s.p, heard.patch)
+  s.undo()
+  assert.equal(s.val(s.byId.get(m.id), 'contacts')[1].at, 72)
+})
+
+test('Rake bends the spacing of its ridges without touching the timed drawing', () => {
+  const s = new Session(library.get('palm').open().patch)
+  const m = s.group[0].sources.find((x) => x.kind === 'contact')
+  m.clock = 1
+  m.contacts = [17, 55, 30].map((at) => ({ ...m.contacts[0], at, place: 0 }))
+  const row = contactTiming(s, m, [2])
+  const plan = row.edit(row.move({ tighten: 30 }))
+  const { drawing } = plan
+  assert.deepEqual(drawing.map((p) => p.at), [17, 55, 30])
+  assert.equal(drawing[0].place, 0)
+  assert.equal(drawing[1].place, 0)
+  assert.ok(drawing[2].place > row.points[1].at && drawing[2].place < row.points[2].at)
 })
 
 test('A bounce audition leaves no edits. Accept writes one stroke and one undo step', () => {

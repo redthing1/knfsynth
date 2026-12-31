@@ -1,4 +1,5 @@
 import { preview } from './preview.js'
+import { strikeTiming } from './strike_timing.js'
 import { contact } from './contact.js'
 import { anchor, placeGroup, positions } from './contact_surface.js'
 import { copy, lookup, write } from './patch.js'
@@ -81,6 +82,23 @@ export function contactEdit(s, m, title, drawing, selection) {
     },
     commit: (select) => s.edit(title, apply, { select })
   }
+}
+
+export function contactTiming(s, m, indices) {
+  const drawing = s.val(m, 'contacts')
+  const selection = indices.length === 1 ? [...drawing.keys()] : indices
+  const rake = s.val(m, 'clock')
+  const at = rake ? positions(drawing) : drawing.map((p) => p.at)
+  const row = strikeTiming(selection.map((i) => ({ at: at[i], level: drawing[i].level })))
+  if (!row) return
+  function edit(changes) {
+    const next = [...drawing]
+    for (const i of selection)
+      if (changes.has(at[i]))
+        next[i] = { ...drawing[i], [rake ? 'place' : 'at']: changes.get(at[i]) }
+    return contactEdit(s, m, rake ? 'Space ridges' : 'Time contacts', next, selection)
+  }
+  return { ...row, edit }
 }
 
 export function copyContacts(points, indices, rake = false) {
