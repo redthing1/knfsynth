@@ -174,10 +174,26 @@ struct sine_table {
     return phase >= 0 && phase < 1 ? wrapped(phase) : 0;
   }
 
-  // a wrapped phase has one fractional index for both sine and cosine.
+  template <std::size_t n> struct values {
+    std::array<double, n> sine, cosine;
+  };
+
+  // the two maps of each phase share one fractional index.
+  template <std::size_t n>
+  values<n> quadrature(const std::array<double, n>& phase, double multiple) const noexcept {
+    const auto points = split_indices(phase, multiple * period);
+    values<n> result;
+    for (unsigned k = 0; k < n; ++k) {
+      const auto [i, t] = points[k];
+      result.sine[k] = sample(i % period, t);
+      result.cosine[k] = sample((i + period / 4) % period, t);
+    }
+    return result;
+  }
+
   std::array<double, 2> quadrature(double phase) const noexcept {
-    const auto [i, t] = split_index(phase * period);
-    return {sample(i % period, t), sample((i + period / 4) % period, t)};
+    const auto pair = quadrature(std::array{phase}, 1);
+    return {pair.sine[0], pair.cosine[0]};
   }
 };
 

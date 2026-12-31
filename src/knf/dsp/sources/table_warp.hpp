@@ -3,6 +3,8 @@
 #include "knf/dsp/signal.hpp"
 #include "knf/dsp/sources/slice.hpp"
 
+#include <array>
+
 namespace knf::dsp {
 
 struct table_warp {
@@ -26,40 +28,51 @@ struct table_warp {
       return result;
     }
 
-    // both phases interpolate the same two periodic maps. a fractional
-    // frequency would leave a jump at the seam.
+    if (bends == 1 && !focus) {
+      for (unsigned i = 0; i < n; ++i) {
+        auto& phase = i ? result.side : result.main;
+        auto& gain = i ? result.side_gain : result.gain;
+        const auto [sine, cosine] = signal::sine.quadrature(phase);
+        phase += amount * sine * (1. / signal::tau);
+        gain = 1 + amount * cosine;
+      }
+      return result;
+    }
+
+    // keep both clocks together through each pair of sine and cosine reads.
+    // a fractional frequency would leave a jump at the seam.
     const double lower = std::floor(bends);
     const double mix = signal::smoothstep(bends - lower);
-    const bool plain = bends == 1 && !focus;
 
     // share the phase displacement weights between both clocks.
     const double lower_scale = amount * (1 - mix) / lower * (1. / signal::tau);
     const double upper_scale = amount * mix / (lower + 1) * (1. / signal::tau);
 
+    const std::array phase{main, side};
+    std::array<double, n> base;
     for (unsigned i = 0; i < n; ++i) {
-      auto& phase = i ? result.side : result.main;
-      auto& gain = i ? result.side_gain : result.gain;
-      if (plain) {
-        const auto [sine, cosine] = signal::sine.quadrature(phase);
-        phase += amount * sine * (1. / signal::tau);
-        gain = 1 + amount * cosine;
-        continue;
-      }
+      base[i] = signal::fraction(phase[i] - focus);
+    }
 
-      const double base = signal::fraction(phase - focus);
-      const auto [sine, cosine] = signal::sine.quadrature(lower * base);
-      double offset = lower_scale * sine;
-      double slope = cosine;
-      if (mix) {
-        const auto [other, gradient] = signal::sine.quadrature((lower + 1) * base);
-        offset += upper_scale * other;
-        slope += mix * (gradient - slope);
+    auto [offset, slope] = signal::sine.quadrature(base, lower);
+    for (auto& value : offset) {
+      value *= lower_scale;
+    }
+    if (mix) {
+      const auto [other, gradient] = signal::sine.quadrature(base, lower + 1);
+      for (unsigned i = 0; i < n; ++i) {
+        offset[i] += upper_scale * other[i];
+        slope[i] += mix * (gradient[i] - slope[i]);
       }
+    }
 
-      // the derivative compensates for time spent in each part of the wave.
-      // even an asymmetric drawing keeps its mean.
-      phase = signal::fraction(phase + offset);
-      gain = 1 + amount * slope;
+    // the derivative compensates for time spent in each part of the wave.
+    // even an asymmetric drawing keeps its mean.
+    for (unsigned i = 0; i < n; ++i) {
+      auto& output = i ? result.side : result.main;
+      auto& derivative = i ? result.side_gain : result.gain;
+      output = signal::fraction(phase[i] + offset[i]);
+      derivative = 1 + amount * slope[i];
     }
     return result;
   }

@@ -137,9 +137,9 @@ class table_scan {
 
     addresses(
         const wavetable::band& level, const std::array<double, n>& phase, unsigned start
-    ) noexcept {
+    ) noexcept
+        : location(cycle_kernel::locate(phase, level.length)) {
       for (unsigned i = 0; i < n; ++i) {
-        location[i] = cycle_kernel::locate(phase[i], level.length);
         const auto index = location[i].sample();
         const auto wrapped = index < level.length ? index : 0;
         offset[i] = start + wrapped;

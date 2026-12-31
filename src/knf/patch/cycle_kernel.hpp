@@ -178,9 +178,20 @@ public:
     }
   };
 
+  template <std::size_t n>
+  static std::array<location, n> locate(
+      const std::array<double, n>& phase, unsigned length
+  ) noexcept {
+    const auto points = split_indices(phase, length * steps);
+    std::array<location, n> result;
+    for (unsigned i = 0; i < n; ++i) {
+      result[i] = {points[i].index, float(points[i].fraction)};
+    }
+    return result;
+  }
+
   static location locate(double position, unsigned length = 1) noexcept {
-    const auto [index, blend] = split_index(position * (length * steps));
-    return {index, float(blend)};
+    return locate(std::array{position}, length).front();
   }
 
   explicit cycle_kernel(double position, const bank& kernels = cycle_kernel::kernels) noexcept
