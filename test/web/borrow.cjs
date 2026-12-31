@@ -173,6 +173,36 @@ test('Starting to play ends a tapped preview while keeping a held comparison', (
   tap.stop()
 })
 
+test('A touch that unlocks audio gets one preview. Later holds and slides out stop on lift', () => {
+  const s = new Session(patch('luma'))
+  const events = []
+  editor.current = { s, v: { note: 48, rangeVel: 100 } }
+  editor.audio = {
+    running: false,
+    audition: () => {},
+    hit: () => events.push('on'),
+    off: () => events.push('off')
+  }
+  const trial = audition(() => ({ patch: s.p, parts: s.p.parts }), assert.fail)
+  const { button } = trial
+  button.contains = (target) => target === button
+  const pointer = { button: 0, isPrimary: true, pointerType: 'touch' }
+  function hold(over) {
+    document.elementFromPoint = () => over
+    button.onpointerdown({ ...pointer, type: 'pointerdown', timeStamp: 0 })
+    button.onpointerup({ ...pointer, type: 'pointerup', timeStamp: 520 })
+    button.onlostpointercapture()
+    delete document.elementFromPoint
+    return events.splice(0)
+  }
+  assert.deepEqual(hold(null), ['on', 'off'])
+  assert.deepEqual(hold(button), ['on'])
+  endTappedAudition()
+  assert.deepEqual(events.splice(0), ['off'])
+  editor.audio.running = true
+  assert.deepEqual(hold(button), ['on', 'off'])
+})
+
 test('a held audition changes candidates directly and lets go when the key leaves the list', () => {
   const s = new Session(patch('lilt'))
   const events = []

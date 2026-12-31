@@ -219,11 +219,14 @@ function audition(prepare, report, label) {
   }
 
   function end(e) {
+    // A browser can keep audio suspended until the first finger lifts.
+    // Give that key its one-shot preview when the engine starts.
+    const waking = e?.pointerType === 'touch' && voice.note() && !audio.running
     const inside =
-      !trial.loop ||
+      (!trial.loop && !waking) ||
       e?.type !== 'pointerup' ||
       button.contains(document.elementFromPoint(e.clientX, e.clientY))
-    const tap = !e || (inside && e.timeStamp - pressedAt < holdTime)
+    const tap = !e || (inside && (waking || e.timeStamp - pressedAt < holdTime))
     const old = previous
     previous = undefined
     pressedAt = undefined
