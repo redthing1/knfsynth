@@ -25,6 +25,7 @@
     "axle": { "category": "Bass", "style": "Pulse bass", "first": 36, "dock": "Strip", "hold": 710 },
     "ballast": { "category": "Bass", "style": "Driven bass", "first": 36, "dock": "Strip", "hold": 762 },
     "moor": { "category": "Bass", "style": "Filter bass", "first": 36, "dock": "Strip", "hold": 700 },
+    "soot": { "category": "Bass", "style": "Sine bass", "first": 36, "dock": "Strip", "hold": 1250 },
     "pincer": { "category": "Bass", "style": "Filter bass", "first": 36, "dock": "Strip", "hold": 702 },
     "relay": { "category": "Bass", "style": "Bass arp", "first": 24, "dock": "Strip", "zoom": 2000, "hold": 2130 },
     "undertow": { "category": "Bass", "style": "Reed bass", "first": 24 },
