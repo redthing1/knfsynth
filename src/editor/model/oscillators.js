@@ -2,6 +2,7 @@ import {
   audioLinks,
   audioDrivers,
   canDrive,
+  defs,
   isAudioDriver,
   isImpactSource,
   isOscillator,
@@ -29,6 +30,10 @@ export function setOutlet(wire, source) {
 
 export function matchesOutlet(wire, source) {
   return wire.outlet === 'audio' ? isAudioDriver(source) : isOscillator(source)
+}
+
+export function freeOutput(part, source) {
+  return part.wires?.find((w) => w.from === source.id && !w.to && matchesOutlet(w, source))
 }
 
 export function connected(wire, from, to) {
@@ -221,6 +226,8 @@ export function inputUnits(index) {
   return mode.range ? scaledUnit(mode.unit, mode.range / 100) : null
 }
 
+export const inputDepth = (mode) => (audioLinks[mode].clock ? 100 : defs.wire.depth.initial)
+
 const newClock = { kind: 'osc', name: 'Clock' }
 
 // a silent clock supplies only crossings. the choice of a waveform
@@ -233,10 +240,10 @@ export function inputOptions(mode, kinds) {
 
 // new drivers follow the played key at a clean octave, without doubling.
 // the sync master runs below the key to leave room between resets.
-export function inputSettings(kind, mode, input = false) {
+export function inputSettings(kind, mode, { input, depth } = {}) {
   const role = audioLinks[mode]
   if (!canDrive({ kind }, mode) || !role) throw Error('Choose a compatible input')
-  const wire = { link: mode }
+  const wire = { link: mode, depth: depth ?? inputDepth(mode) }
   if (isAudioDriver({ kind })) return { source: {}, wire }
   const source = { ratio: role.clock ? 0.5 : 2, width: 0 }
   if (kind === 'osc') source.shape = 0
@@ -244,7 +251,6 @@ export function inputSettings(kind, mode, input = false) {
 
   // the window makes a new clock audible at a pure octave. when adding
   // a receiver, start a soft lock near its edge and a hard reset midway.
-  wire.depth = 100
   if (input) {
     wire.window = 50
     source.name = newClock.name

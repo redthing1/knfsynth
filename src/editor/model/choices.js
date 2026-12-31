@@ -44,6 +44,7 @@ import {
   addWire,
   canFeed,
   connected,
+  freeOutput,
   hitSource,
   matchesOutlet,
   canFollow,
@@ -284,8 +285,8 @@ function addingSource(s, part, target, title, make) {
   })
 }
 
-export function sourceChoice(s, part, kind, target = null, mode = 0) {
-  if (target) return extensionChoice(s, part, target, kind, true, mode)
+export function sourceChoice(s, part, kind, { target, mode = 0, depth } = {}) {
+  if (target) return extensionChoice(s, part, target, kind, { input: true, mode, depth })
   return addingSource(s, part, null, 'Add ' + labels[kind], (p, owner) => {
     const node = addSource(p, owner, kind)
     return { node, sources: [node] }
@@ -294,15 +295,15 @@ export function sourceChoice(s, part, kind, target = null, mode = 0) {
 
 // adding an input starts it silent at the mixer. adding a receiver leaves
 // the existing oscillator's direct level alone. moving an end keeps its controls.
-export function extensionChoice(s, part, pivot, kind, input, mode, selected) {
-  const settings = inputSettings(kind, mode, input)
+export function extensionChoice(s, part, pivot, kind, { input, mode, move, depth }) {
+  const settings = inputSettings(kind, mode, { input, depth })
   return addingSource(s, part, pivot, 'Add ' + labels[kind], (p, owner, fixed) => {
     const start = input ? { ...settings.source, level: 0 } : { ...settings.target }
     if (start.name) start.name = unique(owner.sources, start.name)
     const node = addSource(p, owner, kind, start)
     const [from, to] = input ? [node, fixed] : [fixed, node]
-    if (selected) {
-      const wire = owner.wires.find((w) => w.id === selected.id)
+    if (move) {
+      const wire = owner.wires.find((w) => w.id === move.id)
       if (!acceptsDriver(p, from, wire)) throw Error('Choose an input for both strokes')
       setDriver(wire, from)
       wire.to = to.id
@@ -345,13 +346,19 @@ export function modTapChoice(s, plug, tap) {
   )
 }
 
-const firstFilterDepth = 12
+export function filterDepth(s, fx) {
+  if (fx) {
+    const value = s.val(fx, 'fm')
+    if (fx.driver || value || s.targets.has(fx.id + '.fm')) return value
+  }
+  return 12
+}
 
-export function addFilterTarget(s, source) {
+export function addFilterTarget(s, source, depth = filterDepth(s)) {
   const part = s.owners.get(source.id)
   if (!part?.sources.includes(source)) throw Error('Choose a source in this part')
   return processorChoice(s, part, 'Add filter FM', {}, (p, owner) => {
-    const fx = insert(p, owner, 'filter', { fm: firstFilterDepth })
+    const fx = insert(p, owner, 'filter', { fm: depth })
     setDriver(fx, source)
     return fx
   })
@@ -359,7 +366,7 @@ export function addFilterTarget(s, source) {
 
 // a filter reads a source before its level. one source can colour several
 // filters and still supply a pitch reference or another oscillator's input.
-export function filterInputChoice(s, filter, source) {
+export function filterInputChoice(s, filter, source, depth = filterDepth(s, filter)) {
   const part = s.owners.get(filter.id)
   if (!part || !filterInputs(part).includes(filter))
     throw Error('Filter FM needs the main signal path')
@@ -387,8 +394,7 @@ export function filterInputChoice(s, filter, source) {
           })
         : lookup(p, source.id)
       const scope = s.scopeFor(filter)
-      if (!fx.driver && !read(p, fx, 'fm', scope) && !s.targets.has(fx.id + '.fm'))
-        write(p, fx, 'fm', firstFilterDepth, scope)
+      if (read(p, fx, 'fm', scope) !== depth) write(p, fx, 'fm', depth, scope)
       setDriver(fx, node)
       return node
     },
@@ -487,16 +493,21 @@ export function tuningChoice(s, source, reference) {
   })
 }
 
-export function pasteSourceChoice(s, part, bundle, target, mode) {
+export function pasteSourceChoice(s, part, bundle, { target, mode, depth } = {}) {
   const name = bundle.sources[bundle.root].name
-  return addingSource(s, part, target, 'Paste ' + name, (p, owner, receiver) =>
-    pasteSource(p, bundle, owner, receiver, mode)
-  )
+  return addingSource(s, part, target, 'Paste ' + name, (p, owner, receiver) => {
+    const added = pasteSource(p, bundle, owner, receiver, mode)
+    if (receiver && depth != null) {
+      const wire = wireBetween(owner, added.node, receiver)
+      write(p, wire, 'depth', depth, s.scopeFor(receiver))
+    }
+    return added
+  })
 }
 
 // wiring belongs to the part. each stroke may play the same connection
 // differently, so an existing wire needs only a parameter change.
-export function feedChoice(s, source, target, mode, selected) {
+export function feedChoice(s, source, target, { mode, move, depth } = {}) {
   const part = s.owners.get(source.id)
   if (
     !part?.sources.includes(source) ||
@@ -505,12 +516,13 @@ export function feedChoice(s, source, target, mode, selected) {
     throw Error('Choose an independent oscillator in this part')
   if (mode != null && !audioLinks[mode]) throw Error('Choose an input type')
 
-  const outputs = wiresFrom(part, source)
   const existing = target && wireBetween(part, source, target)
-  const free = target
-    ? outputs.find((w) => !w.to && matchesOutlet(w, source))
-    : outputs.length === 1 && outputs[0]
-  const wire = selected || existing || free
+  let wire = move || existing
+  if (!wire && target) wire = freeOutput(part, source)
+  if (!wire && !target) {
+    const outputs = wiresFrom(part, source)
+    if (outputs.length === 1) wire = outputs[0]
+  }
   if ((wire && !part.wires?.includes(wire)) || (!target && !wire))
     throw Error('Choose a connection')
   if (existing && existing !== wire) throw Error('Already connected')
@@ -524,7 +536,7 @@ export function feedChoice(s, source, target, mode, selected) {
     if (!wire) {
       const from = owner.sources.find((m) => m.id === source.id)
       const receiver = owner.sources.find((m) => m.id === to)
-      const options = inputSettings(source.kind, mode ?? 0).wire
+      const options = inputSettings(source.kind, mode ?? 0, { depth }).wire
       return s.localize(addWire(p, owner, from, receiver, options), owner.pad, p)
     }
     const current = owner.wires.find((w) => w.id === wire.id)
@@ -532,9 +544,11 @@ export function feedChoice(s, source, target, mode, selected) {
     current.to = to
     if (mode != null && read(p, current, 'link', scope) !== mode)
       write(p, current, 'link', mode, scope)
+    if (depth != null && !move && read(p, current, 'depth', scope) !== depth)
+      write(p, current, 'depth', depth, scope)
     return current
   })
-  if (wire?.from === source.id && wire.to === to && matchesOutlet(wire, source)) {
+  if (depth == null && wire?.from === source.id && wire.to === to && matchesOutlet(wire, source)) {
     result.commit = () => {
       if (mode != null) s.update(wire, 'link', mode)
       return wire

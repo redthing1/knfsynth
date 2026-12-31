@@ -281,7 +281,7 @@ test('each offered input opens at the same tuning and survives one edit and a ro
       const restore = copy(s.p)
       const part = s.group[0]
       const target = part.sources[0]
-      const choice = sourceChoice(s, part, kind, target, mode)
+      const choice = sourceChoice(s, part, kind, { target, mode })
       const trial = choice.hear()
       assert.deepEqual(s.p, restore)
       assert.equal(s.state.past.length, 0)
@@ -299,6 +299,26 @@ test('each offered input opens at the same tuning and survives one edit and a ro
       s.undo(true)
       assert.deepEqual(s.p, trial.patch)
     }
+  }
+})
+
+test('an input keeps the amount heard before accepting it, including a silent starting point', () => {
+  for (const [mode] of audioLinks.entries()) {
+    const s = sound('init')
+    const before = copy(s.p)
+    const part = s.group[0]
+    const target = part.sources[0]
+    const choose = (depth) => sourceChoice(s, part, 'osc', { target, mode, depth })
+    const silent = choose(0).hear().patch
+    assert.equal(silent.parts[0].wires[0].depth, 0)
+    const edit = choose(7.25)
+    const preview = edit.hear().patch
+    assert.deepEqual(s.p, before)
+    const driver = edit.commit()
+    assert.equal(wireBetween(part, driver, target).depth, 7.25)
+    assert.deepEqual(s.p, preview)
+    s.undo()
+    assert.deepEqual(s.p, before)
   }
 })
 
@@ -355,7 +375,7 @@ test('a source audition can change during a held note without resetting it or it
   }
   const first = block()
   for (const [index, kind] of ['table', 'pulse', null].entries()) {
-    const change = kind && sourceChoice(s, part, kind, part.sources[0], 1)
+    const change = kind && sourceChoice(s, part, kind, { target: part.sources[0], mode: 1 })
     audio.audition(change?.hear().patch ?? null)
     const tick = block()
     assert.equal(tick.count, 1)
@@ -446,7 +466,7 @@ test('one exchange reports only the connections that it would park', () => {
   const s = sound('lilt')
   const part = s.group[0]
   const carrier = part.sources[0]
-  const driver = sourceChoice(s, part, 'table', carrier, 1).commit()
+  const driver = sourceChoice(s, part, 'table', { target: carrier, mode: 1 }).commit()
   const wire = wireBetween(part, driver, carrier)
   const before = copy(s.p)
   const change = exchangeChoice(s, carrier, 'noise')
@@ -1061,7 +1081,7 @@ test('A new oscillator can recover modulation, audio and pitch connections from 
   const s = sound('init')
   const part = s.group[0]
   const target = part.sources[0]
-  const driver = sourceChoice(s, part, 'table', target, 1).commit()
+  const driver = sourceChoice(s, part, 'table', { target, mode: 1 }).commit()
   const wire = wireBetween(part, driver, target)
   driver.follows = target.id
   wire.depth = 78

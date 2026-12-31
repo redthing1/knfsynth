@@ -163,9 +163,13 @@ test('repurposing a mixed branch as FM leaves its direct assignments available b
   const part = s.group[0],
     target = part.sources[0]
   const before = render(s.p)
-  const driver = pasteSourceChoice(s, part, original, target, 1).commit()
+  const choice = pasteSourceChoice(s, part, original, { target, mode: 1, depth: 13 })
+  const preview = choice.hear().patch
+  const driver = choice.commit()
+  assert.deepEqual(s.p, preview)
   const wire = wireBetween(part, driver, target)
   assert.equal(wire.link, 1)
+  assert.equal(wire.depth, 13)
   assert.ok(rms(before, render(s.p)) > 1e-4)
   for (const op of part.sources.slice(1)) assert.equal(op.level, 0)
   const links = incoming(s.p, part.sources.at(-1).id, 'level')

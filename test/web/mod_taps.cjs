@@ -163,14 +163,14 @@ test('Repatching the receiver keeps its tap. A different driver starts at the en
   const [root, source, next] = b.sources
   const [plug] = b.wires
   const [input] = b.fx
-  feedChoice(s, source, null, undefined, plug).commit()
+  feedChoice(s, source, null, { move: plug }).commit()
   assert.equal(plug.modTap, drive.id)
-  feedChoice(s, source, next, 1, plug).commit()
+  feedChoice(s, source, next, { mode: 1, move: plug }).commit()
   assert.equal(plug.modTap, drive.id)
-  feedChoice(s, root, next, 1, plug).commit()
+  feedChoice(s, root, next, { mode: 1, move: plug }).commit()
   assert.equal(plug.modTap, undefined)
   modTapChoice(s, plug, '').commit()
-  extensionChoice(s, b, next, 'osc', true, 1, plug).commit()
+  extensionChoice(s, b, next, 'osc', { input: true, mode: 1, move: plug }).commit()
   assert.equal(plug.modTap, undefined)
   filterInputChoice(s, input, source).commit()
   assert.equal(input.modTap, drive.id)

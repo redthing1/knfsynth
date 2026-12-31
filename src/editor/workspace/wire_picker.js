@@ -1,23 +1,24 @@
 import { audioLinks, canDrive, isImpactSource, limits } from '../../knf/patch/catalog.js'
-import { cmd, div, row, span } from '../fabric/elements.js'
+import { cmd, row, span } from '../fabric/elements.js'
 import { extensionChoice, feedChoice } from '../model/choices.js'
 import {
   acceptsDriver,
   canFeed,
+  freeOutput,
   inputOptions,
   matchesOutlet,
   wireBetween
 } from '../model/oscillators.js'
 import { filterDestinations } from '../modules/filter/input.js'
 import { grainDestinations } from '../modules/grain_input.js'
-import { audibleItem, endAudition } from './audition.js'
+import { audibleItem } from './audition.js'
 import { editor, get, part, val } from './context.js'
 import { scoped } from './commands.js'
 import { segments } from './controls.js'
-import { compareItems } from './model_comparison.js'
+import { inputList, wireAmount } from './input_list.js'
 import { editInput, open, openField } from './navigation.js'
 import { say } from './messages.js'
-import { entries, pickerButton, showPicker } from './module_picker.js'
+import { pickerButton, showPicker } from './module_picker.js'
 
 // keep the clock choices together without changing saved link numbers.
 const linksByMode = audioLinks.map(({ name, short }, index) => ({ name, text: short, index }))
@@ -37,7 +38,7 @@ export function wirePicker(anchor, pivot, input, move) {
   const owner = part(pivot.id)
   const s = editor.session
   const name = (input ? 'Input to ' : 'Target of ') + pivot.name
-  const list = div('')
+  const inputs = inputList(name)
 
   function reveal(item) {
     const wire =
@@ -55,7 +56,7 @@ export function wirePicker(anchor, pivot, input, move) {
     openField(wire.id, 'depth', false, pivot.id)
   }
 
-  function endpoints(index) {
+  function endpoints(index, depth) {
     const existing = []
     for (const m of owner.sources) {
       const [from, to] = input ? [m, pivot] : [pivot, m]
@@ -63,8 +64,12 @@ export function wirePicker(anchor, pivot, input, move) {
       const current = wireBetween(owner, from, to)
       if (current && (current !== move || matchesOutlet(current, from))) continue
       if (move && !acceptsDriver(s.p, from, move)) continue
-      const choice = () => feedChoice(s, from, to, move ? undefined : index, move)
-      existing.push(audibleItem(current ? 'Use ' + m.name : m.name, choice, reveal))
+      const saved = !move && freeOutput(owner, from)
+      const amount = saved ? wireAmount(index, s.val(saved, 'depth')) : depth
+      const choice = () =>
+        feedChoice(s, from, to, move ? { move } : { mode: index, depth: amount.value })
+      const item = audibleItem(current ? 'Use ' + m.name : m.name, choice, reveal)
+      existing.push({ ...item, endpoint: m.id, depth: amount })
     }
     const options = scoped(existing, !move)
     const endpoint = move && get(input ? move.from : move.to)
@@ -73,13 +78,11 @@ export function wirePicker(anchor, pivot, input, move) {
       const kinds = inputOptions(input ? index : null).filter(
         (item) => !input || !move || acceptsDriver(s.p, item, move)
       )
-      const add = kinds.map(({ kind, name }) =>
-        audibleItem(
-          '+ ' + name,
-          () => extensionChoice(s, owner, pivot, kind, input, index, move),
-          reveal
-        )
-      )
+      const add = kinds.map(({ kind, name }) => {
+        const make = () =>
+          extensionChoice(s, owner, pivot, kind, { input, move, mode: index, depth: depth?.value })
+        return { ...audibleItem('+ ' + name, make, reveal), endpoint: kind }
+      })
       if (add.length) add[0].separate = true
       options.push(...scoped(add, !move))
     }
@@ -92,14 +95,17 @@ export function wirePicker(anchor, pivot, input, move) {
   }
 
   const links = move ? [linksByMode[val(move, 'link')]] : input ? modes : modesFor(pivot)
-  const tabs = links.map((mode) => ({ ...mode, items: endpoints(mode.index) }))
+  const tabs = links.map((mode) => {
+    const depth = move ? null : inputs.amount(mode.index)
+    return { ...mode, depth, items: endpoints(mode.index, depth) }
+  })
   if (!input && !move && isImpactSource(pivot))
     tabs.push({ name: 'Hits', items: grainDestinations(pivot) })
   const choices = tabs.filter((tab) => tab.items.length)
   if (!choices.length) return say('No available connections')
   function show(i) {
-    endAudition()
-    entries(list, name, compareItems(choices[i].items))
+    const { items, depth } = choices[i]
+    inputs.show(items, depth)
   }
   const first = choices[0]
   const type =
@@ -108,5 +114,5 @@ export function wirePicker(anchor, pivot, input, move) {
       : segments('Connection', choices, first.name, (_, i) => show(i))
   const header = row('add-as routing-head', span('from', name), type)
   show(0)
-  showPicker(anchor, name, header, list)
+  showPicker(anchor, name, header, inputs.list)
 }

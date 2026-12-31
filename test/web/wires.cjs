@@ -215,7 +215,7 @@ test('exchanging an oscillator parks its outlet until an explicit connection', (
   const saved = copy(s.p)
   const hear = (patch) => renderNote(patch, { keys: [60], frames: 2048 })
   const dry = hear(s.p)
-  feedChoice(s, noise, receiver, undefined, current).commit()
+  feedChoice(s, noise, receiver, { move: current }).commit()
   const live = media.open(media.pack(s.p)).patch
   assert.notDeepEqual(hear(live), dry)
   assert.deepEqual(live.parts[0].wires, [{ ...wire, outlet: 'audio' }])
@@ -243,7 +243,7 @@ test('a shared input must supply the mode on both strokes', () => {
   s.update(link, 'link', 2)
   s.select(pad.id, 'A')
   const [tone, , bow] = s.group[0].sources
-  assert.throws(() => feedChoice(s, bow, tone, undefined, link), /both strokes/)
+  assert.throws(() => feedChoice(s, bow, tone, { move: link }), /both strokes/)
   assert.throws(() => addWire(p, part, part.sources[2], clock, { link: 4 }))
 })
 
@@ -259,12 +259,16 @@ test('move either end while keeping an assignment and its host slot', () => {
   const s = new Session(p)
   const [a, b, c] = s.group[0].sources
   const connection = s.byId.get(wire.id)
-  const swap = feedChoice(s, c, b, undefined, connection)
+  const swap = feedChoice(s, c, b, { move: connection })
   const preview = swap.hear().patch
   assert.equal(connection.from, a.id)
   swap.commit()
   assert.deepEqual(s.p, preview)
-  const moved = extensionChoice(s, s.group[0], c, 'osc', false, 4, connection).commit()
+  const moved = extensionChoice(s, s.group[0], c, 'osc', {
+    input: false,
+    mode: 4,
+    move: connection
+  }).commit()
   const saved = media.open(media.pack(s.p)).patch
   assert.deepEqual(saved.parts[0].wires, [{ ...wire, from: c.id, to: moved.id }])
   assert.deepEqual(saved.automation, [wire.id + '.depth'])
@@ -273,6 +277,29 @@ test('move either end while keeping an assignment and its host slot', () => {
   assert.equal(saved.automation, undefined)
   assert.equal(saved.links.length, 0)
   validate(saved)
+})
+
+test('a disconnected input recovers its amount unless a new one was auditioned', () => {
+  const p = build('Parked')
+  const part = addPart(p)
+  const from = addSource(p, part, 'osc', { level: 0 })
+  const link = addWire(p, part, from, part.sources[0], { depth: 43 })
+  const wheel = route(p, 'wheel', link, 'depth', -12)
+  const s = new Session(p)
+  const [to, source] = s.group[0].sources
+  feedChoice(s, source, null).commit()
+  const before = copy(s.p)
+  assert.equal(feedChoice(s, source, to).hear().patch.parts[0].wires[0].depth, 43)
+  const connect = feedChoice(s, source, to, { mode: 1, depth: 10.5 })
+  const preview = connect.hear().patch
+  assert.deepEqual(s.p, before)
+  const wire = connect.commit()
+  assert.equal(wire.depth, 10.5)
+  assert.equal(wire.id, link.id)
+  assert.deepEqual(incoming(s.p, wire.id, 'depth'), [wheel])
+  assert.deepEqual(s.p, preview)
+  s.undo()
+  assert.deepEqual(s.p, before)
 })
 
 test('a connection added to one stroke starts silent on the other', () => {
@@ -285,10 +312,11 @@ test('a connection added to one stroke starts silent on the other', () => {
   const [tone, driver] = s.group[0].sources
   const hit = (alt) => renderNote(s.p, { frames: 2048, keys: [48], pad: pad.id, alt })
   const before = hit(true)
-  const op = feedChoice(s, driver, tone, 0)
+  const op = feedChoice(s, driver, tone, { mode: 0, depth: 8.75 })
   const preview = op.hear().patch
   const original = copy(s.p)
   const wire = op.commit()
+  assert.equal(wire.depth, 8.75)
   assert.deepEqual(s.p, preview)
   assert.equal(wire.on, 0)
   assert.equal(s.val(wire, 'on'), 1)
@@ -305,7 +333,7 @@ test('a sync clock opens two turns at its tuned rate and leaves the receiver alo
   const part = s.group[0]
   const [tone] = part.sources
   const sync = audioLinks.findIndex((mode) => mode.clock)
-  const clock = extensionChoice(s, part, tone, 'osc', true, sync).commit()
+  const clock = extensionChoice(s, part, tone, 'osc', { input: true, mode: sync }).commit()
   const [wire] = part.wires
   assert.equal(clock.level, 0)
   assert.equal(tone.ratio, 2.38)
@@ -357,7 +385,7 @@ test('A soft sync target starts close enough to lock and can slip without retuni
   const part = s.group[0]
   const [clock] = part.sources
   const link = audioLinks.findIndex((mode) => mode.id === 'pull')
-  const tone = extensionChoice(s, part, clock, 'osc', false, link).commit()
+  const tone = extensionChoice(s, part, clock, 'osc', { input: false, mode: link }).commit()
   const [wire] = part.wires
   const view = () =>
     math.waveform({

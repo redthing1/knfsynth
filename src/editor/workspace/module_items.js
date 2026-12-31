@@ -11,7 +11,7 @@ import {
 } from '../model/choices.js'
 import { chain } from '../model/chain.js'
 import { effectName } from '../model/effect_recipes.js'
-import { inputTree, sourceReferences } from '../model/oscillators.js'
+import { freeOutput, inputTree, sourceReferences } from '../model/oscillators.js'
 import { forStroke } from '../model/selection.js'
 import { copyInsert, copySource } from '../model/transfer.js'
 import { spec, title } from '../model/patch.js'
@@ -19,6 +19,7 @@ import { compareItems, inspectModels } from './model_comparison.js'
 import { acceptChoice, audibleItem } from './audition.js'
 import { clipboard, editor, getSource, strokeLabel, val } from './context.js'
 import { linkMode } from './driver.js'
+import { wireAmount } from './input_list.js'
 import { say } from './messages.js'
 import { open, openField } from './navigation.js'
 import { portName } from './ports.js'
@@ -129,17 +130,20 @@ export function pasteEffects(place, part, room) {
   return items.map((item, i) => ({ ...item, effect: 'paste-' + i }))
 }
 
-export function pasteSources(part, target, mode) {
+export function pasteSources(part, input) {
   const bundle = clipboard.source
   if (!bundle || !chain.fitsSources(part, bundle.sources)) return []
-  if (target && !canDrive(bundle.sources[bundle.root], mode)) return []
-  return pasteOptions(part, bundle, (name, data) =>
-    audibleItem(
-      name,
-      () => pasteSourceChoice(editor.session, part, data, target?.selected(), mode),
-      (node) => open(node.id, true)
-    )
-  )
+  if (input && !canDrive(bundle.sources[bundle.root], input().mode)) return []
+  return pasteOptions(part, bundle, (name, data) => {
+    const saved = input && freeOutput(data, data.sources[data.root])
+    const depth = saved && wireAmount(input().mode, saved.depth)
+    const make = () => {
+      const settings = input?.()
+      if (depth) settings.depth = depth.value
+      return pasteSourceChoice(editor.session, part, data, settings)
+    }
+    return { ...audibleItem(name, make, (node) => open(node.id, true)), depth }
+  })
 }
 
 function connections(m, routes, { wires, hits, followers, band, driver }, follows) {

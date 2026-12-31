@@ -34,7 +34,7 @@ export function moduleTarget(intent, receiver) {
           : source.name + ' → Mix',
       entries: (entries) => sourceCandidates(entries, part, target, mode),
       capture: (patch, source) => copySource(patch, partOf(patch, source.id), source),
-      choose: (data) => pasteSourceChoice(s, part, data, target, mode)
+      choose: (data) => pasteSourceChoice(s, part, data, receiver)
     }
   }
   if (intent === 'fx') {

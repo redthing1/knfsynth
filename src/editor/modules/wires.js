@@ -28,7 +28,7 @@ function type(wire, from, to) {
   const list = () => {
     const amount = s.param(wire, 'depth')
     const items = modesFor(from).map(({ name, index: i }) => {
-      const item = audibleItem(name, () => feedChoice(s, from, to, i, wire))
+      const item = audibleItem(name, () => feedChoice(s, from, to, { mode: i, move: wire }))
       item.current = val(wire, 'link') === i
       item.hint = amount.secondary(amount.value, inputUnits(i)) || amount.format()
       return item
@@ -63,7 +63,7 @@ function commands(wire, from, to) {
     list.push(cmd('Change input…', (anchor) => wirePicker(anchor, to, true, wire)))
   if (canDrive(from))
     list.push(cmd('Change target…', (anchor) => wirePicker(anchor, from, false, wire)))
-  if (to) list.push(cmd('Disconnect', () => feedChoice(s, from, null, undefined, wire).commit()))
+  if (to) list.push(cmd('Disconnect', () => feedChoice(s, from, null, { move: wire }).commit()))
   list.push(cmd('Remove connection', () => s.edit('Remove connection', (p) => remove(p, wire))))
   return list
 }
@@ -121,7 +121,7 @@ function resume(wire, from, to) {
   return short(
     'Use ' + from.name,
     'Connect',
-    () => feedChoice(s, from, to, undefined, wire).commit(),
+    () => feedChoice(s, from, to, { move: wire }).commit(),
     'key'
   )
 }

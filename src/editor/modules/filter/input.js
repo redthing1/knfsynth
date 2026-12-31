@@ -1,9 +1,10 @@
-import { limits } from '../../../knf/patch/catalog.js'
+import { defs, limits } from '../../../knf/patch/catalog.js'
 import { menu } from '../../fabric/controls.js'
 import { cmd, row, short } from '../../fabric/elements.js'
+import { Parameter } from '../../fabric/parameter.js'
 import { symbol } from '../../fabric/symbols.js'
 import { chain } from '../../model/chain.js'
-import { addFilterTarget, filterInputChoice } from '../../model/choices.js'
+import { addFilterTarget, filterDepth, filterInputChoice } from '../../model/choices.js'
 import { filterInputs } from '../../model/mod_path.js'
 import { signalControl } from '../../workspace/controls.js'
 import { editor, get, part } from '../../workspace/context.js'
@@ -22,10 +23,11 @@ export function filterLink(source, fx, caption = 'FM →', style = 'flat audio-l
   return signalControl(button, fx, 'fm')
 }
 
-function connect(name, fx, source) {
-  const input = () => filterInputChoice(editor.session, fx, source)
+function connect(name, fx, source, depth) {
+  const input = () => filterInputChoice(editor.session, fx, source, depth?.value)
   const item = audibleItem(name, input, source ? () => editInput(fx.id) : () => open(fx.id))
   if (fx.driver && source?.id === fx.driver) item.current = true
+  item.depth = depth
   return item
 }
 
@@ -51,17 +53,16 @@ export function filterInput(fx) {
 
 export function filterDestinations(source) {
   const owner = part(source.id)
+  const initial = (fx) =>
+    new Parameter({ ...defs.filter.fm, initial: filterDepth(editor.session, fx) })
   const items = filterInputs(owner)
     .filter((fx) => !fx.driver)
-    .map((fx) => connect(fx.name, fx, source))
-  if (chain.freeSlots(editor.session.p, owner) > 0)
-    items.push(
-      audibleItem(
-        '+ Filter',
-        () => addFilterTarget(editor.session, source),
-        (fx) => editInput(fx.id)
-      )
-    )
+    .map((fx) => connect(fx.name, fx, source, initial(fx)))
+  if (chain.freeSlots(editor.session.p, owner) > 0) {
+    const depth = initial()
+    const add = () => addFilterTarget(editor.session, source, depth.value)
+    items.push({ ...audibleItem('+ Filter', add, (fx) => editInput(fx.id)), depth })
+  }
   for (const item of items) item.hint = 'Cutoff'
   return items
 }

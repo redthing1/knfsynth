@@ -39,12 +39,13 @@ function start(kind = 'transistor', before = false) {
 
 test('One filter can borrow a silent source. Preview, commit, reopen and undo agree', () => {
   const { s, p, fx } = start()
-  const choice = filterInputChoice(s, fx, 'new')
+  const choice = filterInputChoice(s, fx, 'new', -8.5)
   const original = play(p)()
   const trial = choice.hear()
   assert.equal(fx.driver, undefined)
   const op = choice.commit()
   assert.equal(fx.driver, op.id)
+  assert.equal(fx.fm, -8.5)
   assert.equal(op.level, 0)
   assert.deepEqual(s.p, trial.patch)
   assert.deepEqual(media.open(media.pack(s.p)).patch, s.p)

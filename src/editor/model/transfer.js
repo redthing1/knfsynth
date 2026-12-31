@@ -15,7 +15,14 @@ import { chain } from './chain.js'
 import { choke } from './choke.js'
 import { addPad } from './compose.js'
 import { create } from './create.js'
-import { addWire, inputTree, matchesOutlet, sourceReferences, wiresFrom } from './oscillators.js'
+import {
+  addWire,
+  freeOutput,
+  inputDepth,
+  inputTree,
+  sourceReferences,
+  wiresFrom
+} from './oscillators.js'
 import {
   address,
   chainNodes,
@@ -154,12 +161,12 @@ function pasteSource(p, bundle, part, target, mode) {
     part.sources.push(m)
   }
   if (target) {
-    const wire = wires.find((w) => w.from === node.id && !w.to && matchesOutlet(w, node))
+    const wire = freeOutput(part, node)
     if (wire) {
       wire.to = target.id
       wire.link = mode
       for (const fields of Object.values(p.local)) delete fields[address(wire, 'link')]
-    } else wires.push(addWire(p, part, node, target, { link: mode }))
+    } else wires.push(addWire(p, part, node, target, { link: mode, depth: inputDepth(mode) }))
     if (!bundle.driver) quietDirect(p, sources)
   } else if (bundle.driver && !node.level && !incoming(p, node.id, 'level').length) {
     node.level = defs[node.kind].level.initial
