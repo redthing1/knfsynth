@@ -99,7 +99,8 @@ test('Save a comparison with both drum kits, alternate strokes, parked takes, on
 test('A comparison restores intent and the prior selection without window coordinates or a running gesture', () => {
   const s = new Session(library.get('crowded').open().patch),
     v = state(s),
-    paths = s.p.views[0].fields
+    delay = [...s.byId.values()].find((m) => m.kind === 'echo'),
+    paths = [...s.p.views[0].fields.slice(1), delay.id + '.tapLevel1']
   const old = s.group.at(-1).amp.id
   v.kept = [old]
   v.slots = [v.focus, old]

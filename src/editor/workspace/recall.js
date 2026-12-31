@@ -82,7 +82,7 @@ function capture(s, v, layout) {
 
 const array = (a) => (Array.isArray(a) ? a : [])
 const paths = (a) =>
-  array(a).filter((x) => typeof x === 'string' && /^(n[1-9]\d*|main)\.[a-zA-Z]+$/.test(x))
+  array(a).filter((x) => typeof x === 'string' && /^(n[1-9]\d*|main)\.[a-zA-Z]+\d*$/.test(x))
 // Treat display preferences as hints. Unknown controls or a stale
 // selection must never prevent two valid patches from opening.
 function apply(s, v, r) {
