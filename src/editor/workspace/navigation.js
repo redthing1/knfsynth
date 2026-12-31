@@ -424,6 +424,45 @@ function open(target, detail = false) {
   reveal(id)
 }
 
+// A value on a strip or in a stroke comparison may live outside a module panel.
+export function openControl(m, key) {
+  if (m.kind === 'route') {
+    const mode = key === 'amount' || key === 'on' ? '' : 'Details'
+    follow({ to: m.to, key: m.key, mode }, m.id)
+    return focusField($('#lower'), m, key)
+  }
+  if (m.kind === 'part' && key === 'on') {
+    openPart(m)
+    if (!$('#map').offsetWidth) toggleMap(true)
+    return $('#map button[data-control="' + address(m, key) + '"]')?.focus()
+  }
+  if (m.kind === 'part' && key === 'stack') return openField(m.amp.id, 'stackDetune', false)
+  if (m.kind === 'part' || (m.kind === 'pad' && key === 'altMax')) {
+    editor.view.rangeKey = key.startsWith('key')
+    const b = m.kind === 'part' ? m : editor.session.group[0]
+    editor.view.focus = editor.session.editorFor(b)
+    if (editor.layout === 'Ranges' && !editor.view.drawingId && !editor.view.together)
+      editor.redraw.editors()
+    else setView('Ranges')
+    return focusField($(m.kind === 'part' ? '#editors' : '#context'), m, key)
+  }
+  const shape = shapes[m.kind]
+  if (shape?.editor && shape.key === key) return openDrawing(m)
+  if (editor.layout === 'Time' && m.kind === 'amp') {
+    const field = $('#editors [data-control="' + address(m, key) + '"]')
+    if (!field) setView('Desk')
+  }
+  openField(m.id, key)
+}
+
+function focusField(area, m, key) {
+  const field = area.querySelector('[data-control="' + address(m, key) + '"]')
+  const selector = '.kf-edit,button:not([tabindex="-1"])'
+  const control = field?.matches(selector) ? field : field?.querySelector(selector)
+  control?.focus({ preventScroll: true })
+  return field
+}
+
 function openField(id, key, detail = true, panel) {
   // a connection can be edited on either oscillator. keep that oscillator focused.
   const node = get(id)
@@ -436,10 +475,8 @@ function openField(id, key, detail = true, panel) {
   // opening a drawing replaces the card and its controls.
   const drawing = editor.view.drawingId === panel
   const area = drawing ? $('#editors') : card.querySelector('[data-wire="' + id + '"]') || card
-  const field = area.querySelector('[data-control="' + address(node, key) + '"]')
-  const control = field?.matches('.kf-edit') ? field : field?.querySelector('.kf-edit')
+  const field = focusField(area, node, key)
   if (drawing && field) into(field, area)
-  control?.focus({ preventScroll: true })
 }
 
 function highlight(id, heldPaths) {

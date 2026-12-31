@@ -3,6 +3,7 @@ import { cmd } from '../fabric/elements.js'
 import { valueMenu } from '../fabric/input.js'
 import { holdForMenu, onContext, openCommands } from '../fabric/menu.js'
 import { address, incoming, spec, targetTypes } from '../model/patch.js'
+import { strokeCommands } from '../model/stroke_compare.js'
 import { intervalAction } from '../modules/tuning.js'
 import { routeActions } from '../panels/connection.js'
 import { padActions, strokeActions } from '../panels/performance.js'
@@ -50,13 +51,7 @@ function parameterActions(p) {
   if (keep) actions.push(keep)
   const host = hostAction(m, key)
   if (host) actions.push(host)
-  if (s.local && s.applies(m) && s.has(m, key)) {
-    actions.push({
-      name: 'Return to shared',
-      hint: p.format(m[key]),
-      action: () => s.clearLocal(m, key)
-    })
-  }
+  if (s.local && s.applies(m)) actions.push(...strokeCommands(s, m, key, s.local))
   if (m.kind === 'route') actions.push(...routeActions(m))
   return actions
 }
@@ -77,7 +72,8 @@ export function contextMenus(root) {
   holdForMenu(
     root,
     `
-    .preset, .capture-output, ${names}, [data-pad]:not(.pad,.key), .pattern-grid .cell, .strip-card .origin
+    .preset, .capture-output, ${names}, [data-pad]:not(.pad,.key),
+    .pattern-grid .cell, .strip-card .origin, .stroke-cell .flat
   `
   )
   onContext(root, (target, point) => {

@@ -215,6 +215,24 @@
     font-size: 11px;
   }
 
+  @media (width < 720px) {
+    #context .scopes .segment,
+    #context .scopes ~ .builders .kf-btn.key {
+      padding-inline: 3px;
+    }
+    #context .scopes :is(.strike, .compare-strokes) {
+      padding-inline: 3px;
+      min-width: 24px;
+    }
+    #context .scopes .pad-name {
+      max-width: 16vw;
+      padding-inline: 0;
+    }
+    #context .scopes + .desk-owner:has(+ .desk-nav) {
+      display: none;
+    }
+  }
+
   @media (height > 500px), (width < 520px) {
     #top {
       grid-template-columns: auto 66px minmax(0, 1fr) 34px 42px;
@@ -285,23 +303,11 @@
     #context .scopes .kf-group {
       grid-template-columns: repeat(var(--kf-cols), auto);
     }
-    #context .scopes .segment,
     .builders .kf-btn.key {
       padding-inline: 4px;
     }
-    #context .scopes .strike {
-      padding-inline: 3px;
-      min-width: 22px;
-    }
     #context:has(.desk-nav) .scopes {
-      flex: 1 1 164px;
-    }
-    #context .scopes .pad-name {
-      min-width: 0;
-      padding-inline: 2px;
-    }
-    #context .scopes + .desk-owner:has(+ .desk-nav) {
-      display: none;
+      flex: auto;
     }
     #context .desk-nav {
       order: 4;

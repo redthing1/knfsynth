@@ -20,7 +20,8 @@ import { bankEditor } from '../modules/partials/editor.js'
 import { tableEditor } from '../modules/table/editor.js'
 import { busPanel, modulePanel, fullEditor, drawingLink } from '../modules/panel.js'
 import { lower } from '../panels/modulation.js'
-import { hasOverrides, newPad, padActions, restoreStroke } from '../panels/performance.js'
+import { newPad, padActions } from '../panels/performance.js'
+import { compareButton } from '../panels/stroke_compare.js'
 import { padTarget, strike, strokeTabs } from '../panels/play.js'
 import { rangeBadge, rangeToolbar, rangeView } from '../panels/ranges.js'
 import { ruleButton } from '../panels/repeat.js'
@@ -306,15 +307,7 @@ function scopes() {
     () => strike(pad, s.scope === 'B'),
     'key strike'
   )
-  let reset = null
-  if (s.scope)
-    reset = live(
-      icon('Restore shared values', 'links', () => restoreStroke(s.local)),
-      (n) => {
-        n.disabled = !hasOverrides(s.local)
-      }
-    )
-  return row('scopes', padTarget(span('pad-name', pad.name), pad), scope, play, reset)
+  return row('scopes', padTarget(span('pad-name', pad.name), pad), scope, play, compareButton(pad))
 }
 
 function context() {

@@ -230,7 +230,7 @@ function holdForMenu(root, selector) {
     cancel()
     if (e.pointerType !== 'touch' || !e.isPrimary) return
     const target = e.target.closest(selector)
-    if (!target || target.closest('dialog')) return
+    if (!target || (target.closest('dialog') && !hasContext(target))) return
     start = e
     timer = holdMenu(target, null, e)
   })

@@ -32,6 +32,7 @@ import { ask, say } from '../workspace/messages.js'
 import { selectPad } from '../workspace/navigation.js'
 import { showDamping } from './damping.js'
 import { strike } from './play.js'
+import { canCompare, compareStrokes, hasOverrides, restoreStroke } from './stroke_compare.js'
 
 function newPad() {
   const list = synths.map((k) => cmd('New · ' + labels[k], () => createPad(k)))
@@ -79,21 +80,15 @@ function renameStroke(d, field) {
   })
 }
 
-export function hasOverrides(key) {
-  return Object.keys(editor.session.p.local[key] || {}).length > 0
-}
-
-export function restoreStroke(key) {
-  editor.session.edit('Restore shared settings', (p) => delete p.local[key])
-}
-
 export function strokeActions(d, scope) {
   const field = scope === 'B' ? 'alt' : 'main'
   const key = d.id + scope
   const list = []
   if (editor.session.local !== key) list.push(cmd('Edit ' + d[field], () => selectPad(d.id, scope)))
+  if (canCompare(d)) list.push(cmd('Compare strokes…', (anchor) => compareStrokes(anchor, d)))
   list.push(cmd('Rename ' + d[field] + '…', () => renameStroke(d, field)))
-  if (hasOverrides(key)) list.push(cmd('Restore shared values', () => restoreStroke(key)))
+  if (hasOverrides(key))
+    list.push(cmd('Restore shared values on ' + d[field], () => restoreStroke(key)))
   return list
 }
 

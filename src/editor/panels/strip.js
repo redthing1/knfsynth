@@ -9,7 +9,7 @@ import { get, getSource, tint, editor, compactName } from '../workspace/context.
 import { dialValue } from '../workspace/controls.js'
 import { live } from '../workspace/live.js'
 import { say, ask } from '../workspace/messages.js'
-import { openField, setView, follow } from '../workspace/navigation.js'
+import { openControl } from '../workspace/navigation.js'
 import { read, scopeMark } from '../workspace/readout.js'
 import { rememberScroll } from '../workspace/scroll.js'
 import {
@@ -48,18 +48,6 @@ function addMenu() {
         keep(c.path)
       )
     )
-}
-
-function show(c) {
-  if (c.m.kind === 'route') follow({ to: c.m.to, key: c.m.key })
-  else if (c.m.kind === 'part' && c.key === 'stack') openField(c.m.amp.id, 'stackDetune', false)
-  else if (c.m.kind === 'part' || (c.m.kind === 'pad' && c.key === 'altMax')) {
-    editor.view.rangeKey = c.key.startsWith('key')
-    const b = c.m.kind === 'part' ? c.m : editor.session.group[0]
-    editor.view.focus = editor.session.editorFor(b)
-    if (editor.layout === 'Ranges') editor.redraw.editors()
-    else setView('Ranges')
-  } else openField(c.m.id, c.key)
 }
 
 function recall(view) {
@@ -106,7 +94,7 @@ function gather(c, link) {
 
 function actions(c) {
   const w = stripState()
-  const a = [cmd('Open ' + c.m.name, () => show(c))]
+  const a = [cmd('Open ' + c.m.name, () => openControl(c.m, c.key))]
   const group = S.matching(editor.session, c)
   if (group.length > 1) {
     const name = group.length + ' × ' + c.d.name
@@ -168,7 +156,7 @@ function origins(fields) {
       const other = constituents(owner).some((n) => n !== target && n.kind === target.kind)
       if (!other) label = owner.name
     }
-    return short('Go to ' + cap, label, () => show(c), 'flat origin')
+    return short('Go to ' + cap, label, () => openControl(m, c.key), 'flat origin')
   }
 }
 

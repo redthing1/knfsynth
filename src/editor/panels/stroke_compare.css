@@ -1,0 +1,85 @@
+.knf .kf-btn.key.compare-strokes {
+  padding-inline: 5px;
+  gap: 3px;
+}
+@media (width <= 1050px) {
+  .knf .kf-btn.key.compare-strokes {
+    padding-inline: 2px;
+  }
+  .compare-strokes span {
+    display: none;
+  }
+}
+.knf .kf-popup:has(> .stroke-compare) {
+  width: min(382px, 100vw - 16px);
+  max-width: none;
+  max-height: min(80dvh, 590px);
+  overflow-x: hidden;
+  scroll-padding-top: 58px;
+}
+.stroke-compare {
+  --knf-button: 24px;
+  font-size: var(--knf-title);
+  font-variant-numeric: tabular-nums;
+}
+.stroke-compare span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stroke-compare .stroke-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 3px;
+}
+.stroke-compare .stroke-row > span {
+  padding-left: 7px;
+}
+.stroke-section .stroke-row:hover {
+  background: var(--knf-hover);
+}
+.stroke-compare .stroke-hear {
+  position: sticky;
+  top: -3px;
+  z-index: 2;
+  padding: 3px 0;
+  background: var(--knf-well);
+}
+.stroke-compare .stroke-reset {
+  border-top: 1px solid var(--knf-edge);
+  margin-top: 3px;
+  padding-top: 3px;
+}
+.knf .stroke-section .stroke-owner {
+  position: sticky;
+  top: calc(var(--knf-button) + 3px);
+  height: 22px;
+  font-size: var(--knf-type);
+}
+.knf .stroke-compare .stroke-cell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--knf-button);
+  gap: 0;
+  min-width: 0;
+  height: calc(var(--knf-button) + 1px);
+}
+.knf .stroke-cell .flat {
+  min-width: 0;
+  padding-inline: 4px;
+  color: var(--knf-quiet);
+  justify-content: flex-end;
+}
+.knf .stroke-cell.own .flat {
+  color: var(--knf-ink);
+  background: var(--knf-key);
+}
+.knf .stroke-cell .flat:hover {
+  color: var(--knf-ink);
+  background: var(--knf-pressed);
+}
+@media (pointer: coarse) {
+  .stroke-compare {
+    --knf-button: 32px;
+  }
+}
