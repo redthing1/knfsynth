@@ -20,9 +20,9 @@ import { remove, publish } from '../model/compose.js'
 import { companions } from '../modules/tuning.js'
 import { wirePicker } from './wire_picker.js'
 import { available, hasEarly } from '../model/assignment.js'
-import { copyMovement, pasteMovement, separate } from '../model/movements.js'
+import { pasteMovement, separate } from '../model/movements.js'
 import { hostPath } from '../model/automation.js'
-import { copy, modules, partEnabled } from '../model/patch.js'
+import { modules, partEnabled } from '../model/patch.js'
 import { forStroke } from '../model/selection.js'
 import { copyParts, localParts } from '../model/transfer.js'
 import { browse, drawingCommand } from '../library/browser.js'
@@ -36,6 +36,7 @@ import { modTargets, targetName } from './driver.js'
 import { addPart } from './build.js'
 import { keepWave } from './cycle_picker.js'
 import { fromCut, fromResonator, fromTable, useIn } from './capture.js'
+import { motionClipboard } from './motion_clipboard.js'
 import { get, part, editor, strokeLabel, clipboard, offerBand } from './context.js'
 import { setSolo, soloAction, listen, tapName } from './listening.js'
 import { say } from './messages.js'
@@ -335,25 +336,6 @@ function movementActions(m) {
     )
   }
   return actions
-}
-
-export function motionClipboard(m) {
-  const items = [
-    cmd('Copy ' + m.name, () => {
-      clipboard.motion = copyMovement(editor.session.p, m.id)
-      say('Copied ' + m.name)
-    })
-  ]
-  const curve = clipboard.motion?.source
-  const replace = m.kind === 'contour' && useIn(m)
-  if (replace) items.push(replace)
-  if (m.kind === 'contour' && curve?.kind === 'contour')
-    items.push(
-      cmd('Paste curve · ' + curve.name, () =>
-        editor.session.reshape(m, (line) => Object.assign(line, copy(curve.line)))
-      )
-    )
-  return items
 }
 
 function modActions(m) {

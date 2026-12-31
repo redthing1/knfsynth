@@ -9,7 +9,7 @@ import { soundingTaps, tapTiming, tapTunes } from '../model/tap_rows.js'
 import { drawingChoice } from '../model/choices.js'
 import { tapRhythms, rhythmLevels, roomRhythm, strikeRhythms } from '../model/tap_rhythm.js'
 import { handStrikes } from '../modules/hit_rows.js'
-import { editor, hitTargets, param } from './context.js'
+import { clipboard, editor, hitTargets, param } from './context.js'
 import { segments } from './controls.js'
 import { endAudition } from './audition.js'
 import { moduleItem } from './module_items.js'
@@ -135,7 +135,7 @@ export function chooseTaps(anchor, delay) {
       }
     }
     if (!tuning) return items
-    items.push(...pitchRows(s, delay))
+    items.push(...pitchRows(s, delay, { shape: clipboard.motion?.shape }))
     const sets = tuningScales(s, delay)
     return tapTunes(taps, items, sets).map(({ name, values, steps }) =>
       item(name, values, steps.map((n) => fmt(n)).join(' '))

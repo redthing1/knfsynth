@@ -11,8 +11,9 @@ import { melodies } from '../model/pitch_rows.js'
 import { launchControl } from '../modules/hit_input.js'
 import { inputButton } from '../workspace/assignments.js'
 import { audibleItem } from '../workspace/audition.js'
-import { editor, get, getSource, param, stepLinks } from '../workspace/context.js'
+import { clipboard, editor, get, getSource, param, stepLinks } from '../workspace/context.js'
 import { choice, number } from '../workspace/controls.js'
+import { motionClipboard } from '../workspace/motion_clipboard.js'
 import { live } from '../workspace/live.js'
 import { compareItems, inspectSettings } from '../workspace/model_comparison.js'
 import { input } from './play.js'
@@ -73,7 +74,13 @@ function shapes(m, scale) {
   const offset = (v) => (scale ? scale.write(v) : v)
   const low = !scale && m.kind === 'steps' ? 0 : -100
   const snap = (value) => offset(scale ? scale.snap(value) : value)
-  const runs = scale?.runs(keys.length, melodies(editor.session, m, editor.view, scale.bars))
+  const runs = scale?.runs(
+    keys.length,
+    melodies(editor.session, m, editor.view, {
+      instrument: scale.bars,
+      shape: clipboard.motion?.shape
+    })
+  )
   const title = scale?.bars ? 'Play on bars' : 'Tune row'
   const tune = cmd(title + '…', (anchor) => {
     const items = runs.map(({ name, steps, raw }) => {
@@ -100,7 +107,8 @@ function shapes(m, scale) {
     fill('Scatter', () => snap(Math.round(low + (100 - low) * Math.random()))),
     ...(runs?.length ? [tune] : []),
     fill('Reverse', (i) => values.at(-i - 1)),
-    fill('Rotate right', (i) => values.at(i - 1))
+    fill('Rotate right', (i) => values.at(i - 1)),
+    ...motionClipboard(m, { scale })
   ]
 }
 

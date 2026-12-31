@@ -1,4 +1,4 @@
-import { stepCells } from '../../knf/patch/catalog.js'
+import { stepCells, stepSources } from '../../knf/patch/catalog.js'
 import { barPitches } from './bar_position.js'
 import { patternLines } from './pattern_lane.js'
 import { writtenPitch } from './scales.js'
@@ -7,7 +7,7 @@ import { soundingTaps } from './tap_rows.js'
 
 // Start at the picked note and wrap with the pattern. The key of a drum
 // only selects a pad. Its pitch lane carries the actual line.
-export function melodies(s, except, { event, noteLane } = {}, instrument) {
+export function melodies(s, except, { event, noteLane } = {}, options) {
   const selected = s.byId.get(event)
   const voices = !s.kit && (noteLane === 'high' || noteLane === 'low')
   const phrases = []
@@ -24,7 +24,7 @@ export function melodies(s, except, { event, noteLane } = {}, instrument) {
     const pitches = line.map((e) => writtenPitch(e) - root)
     if (pitches.some(Boolean)) phrases.push({ name: s.kit ? name : 'Melody', pitches })
   }
-  return [...phrases, ...pitchRows(s, except, instrument)]
+  return [...phrases, ...pitchRows(s, except, options)]
 }
 
 export function stepPitches(s, row, link) {
@@ -34,16 +34,17 @@ export function stepPitches(s, row, link) {
 }
 
 // Borrow written intervals, independent of the held key or a moving Via.
-export function pitchRows(s, except, instrument) {
+export function pitchRows(s, except, { instrument, shape } = {}) {
   const rows = []
   function add(m, values, target) {
     const pitches = values.map((n) => Number(n.toFixed(2)))
     if (pitches.length < 2 || pitches.every((p) => p === pitches[0])) return
     if (rows.some((row) => String(row.pitches) === String(pitches))) return
-    const pad = s.padFor(m)
+    const pad = m.id && s.padFor(m)
     const name = pad && pad.name !== m.name ? pad.name + ' · ' + m.name : m.name
     rows.push({ name, pitches, target })
   }
+  if (shape?.pitches) add(shape, shape.pitches)
   for (const m of s.byId.values()) {
     if (m === except || m === instrument) continue
     if (m.kind === 'body') {
@@ -58,7 +59,7 @@ export function pitchRows(s, except, instrument) {
   }
   for (const link of s.p.links) {
     const row = s.byId.get(link.from)
-    if (row === except || (row.kind !== 'steps' && row.kind !== 'variation')) continue
+    if (row === except || !stepSources.includes(row.kind)) continue
     const pitches = stepPitches(s, row, link)
     if (pitches) add(row, pitches, s.byId.get(link.to).name)
   }

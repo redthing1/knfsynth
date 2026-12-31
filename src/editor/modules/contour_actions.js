@@ -6,7 +6,7 @@ import { contourTarget } from '../model/route_motion.js'
 import { clamp } from '../model/patch.js'
 import { beatUnits } from '../model/timing.js'
 import { editor } from '../workspace/context.js'
-import { motionClipboard } from '../workspace/actions.js'
+import { motionClipboard } from '../workspace/motion_clipboard.js'
 import { ask, say } from '../workspace/messages.js'
 import { read } from '../workspace/readout.js'
 

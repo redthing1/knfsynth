@@ -12,6 +12,7 @@ import { tuningScales } from '../../model/scales.js'
 import { input } from '../../panels/play.js'
 import { audibleItem, audition } from '../../workspace/audition.js'
 import {
+  clipboard,
   editor,
   part,
   referenceKey,
@@ -99,7 +100,8 @@ export function tunings(m) {
     item.hint = row.keys.map((key) => midi(Math.round(key))).join(' ')
     items.push(item)
   }
-  for (const { name, pitches } of melodies(s, m, editor.view)) add(name, phrase(pitches))
+  for (const { name, pitches } of melodies(s, m, editor.view, { shape: clipboard.motion?.shape }))
+    add(name, phrase(pitches))
   for (const [name, intervals] of tuningScales(s, m)) add(name, run(intervals))
   return compareItems(items)
 }

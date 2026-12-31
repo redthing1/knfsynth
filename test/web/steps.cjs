@@ -8,8 +8,9 @@ const { contact } = require('../../src/editor/model/contact.js')
 const { hitResponse } = require('../../src/editor/model/hit_choices.js')
 const { followedContacts } = require('../../src/editor/model/hit_pattern.js')
 const { strikeContacts } = require('../../src/editor/model/contact_edit.js')
-const { listenPosition } = require('../../src/editor/model/choices.js')
-const { stepScale } = require('../../src/editor/model/step_scale.js')
+const { drawingChoice, listenPosition } = require('../../src/editor/model/choices.js')
+const { stepScale, stepShape, fitShape } = require('../../src/editor/model/step_scale.js')
+const { pitchRows } = require('../../src/editor/model/pitch_rows.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { play } = require('./support/stereo.cjs')
 
@@ -349,6 +350,62 @@ test('a delayed part waits for its own crossing and rearms after Input', () => {
   check(4800, 6, 6)
   select(hitClocks.steps.trigger)
   check(160, 0, 0)
+})
+
+test('a copied step shape keeps its direction across bent ranges and leaves the new player in charge', () => {
+  const { p, row, change } = keys('wheel')
+  Object.assign(change, { amount: -12, curve: 50 })
+  const source = new Session(p)
+  const copy = stepShape(row, stepScale(source, source.byId.get(change.id)))
+  assert.equal(copy.heights[0], 100)
+  assert.equal(copy.heights.at(-1), -100)
+  assert.equal(copy.pitches.at(-1), -12)
+  row.offset5 = 0
+  const other = build('Movement')
+  const part = addPart(other)
+  const movement = addMod(other, 'variation', 'Accent', { order: 1, offset8: 32 })
+  const link = route(other, movement, part.amp, 'pan', 46, 'pressure', {
+    curve: -31,
+    viaAmount: 73
+  })
+  const s = new Session(other)
+  assert.deepEqual(pitchRows(s, null, { shape: copy }), [
+    { name: copy.name, pitches: copy.pitches.map((v) => Number(v.toFixed(2))) }
+  ])
+  const target = s.byId.get(movement.id)
+  const scale = stepScale(s, s.byId.get(link.id))
+  const values = fitShape(target.kind, copy, scale)
+  const before = structuredClone(s.p)
+  const edit = drawingChoice(s, target, 'Paste shape', values)
+  const trial = edit.choice.hear()
+  assert.deepEqual(s.p, before)
+  edit.choice.commit()
+  assert.deepEqual(s.p, trial.patch)
+  const after = s.byId.get(target.id)
+  assert.equal(after.slots, 5)
+  assert.equal(after.offset8, 32)
+  assert.equal(after.order, 1)
+  assert.deepEqual(s.p.links, before.links)
+  for (const [i, y] of stepShape(after, scale).heights.entries())
+    assert.ok(Math.abs(y - copy.heights[i]) < 1e-5)
+  s.undo()
+  assert.deepEqual(s.p, before)
+})
+
+test('a free Variation becomes Steps in source units or snaps to the pitch ruler', () => {
+  const { p, change } = keys('velocity')
+  const source = addMod(p, 'variation', 'Tilt', {
+    slots: 3,
+    offset1: -100,
+    offset2: -15,
+    offset3: 100
+  })
+  const shape = stepShape(source)
+  const s = new Session(p)
+  assert.deepEqual(fitShape('steps', shape), { slots: 3, offset1: 0, offset2: 42.5, offset3: 100 })
+  const scale = stepScale(s, s.byId.get(change.id))
+  const values = fitShape('steps', shape, scale)
+  assert.ok(Math.abs(scale.semitones(values.offset2) - 5) < 1e-6)
 })
 
 test('a pitch shape plays the named intervals through bent, negative and short routes', () => {
