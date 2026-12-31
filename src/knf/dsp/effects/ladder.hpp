@@ -85,6 +85,17 @@ inline std::complex<double> ladder_transfer(
   return output / (1. + feedback * fourth);
 }
 
+struct cell_ladder_state : oversampled_filter {
+  std::array<ladder_channel<4>, 2> sides{};
+  ladder_motion motion;
+  filter_ramp<ramp_scale::linear> cells;
+
+  void sleep() noexcept {
+    motion.sleep();
+    cells.sleep();
+  }
+};
+
 struct ladder_state : oversampled_filter {
   std::array<ladder_channel<4>, 2> sides{};
   ladder_motion motion;

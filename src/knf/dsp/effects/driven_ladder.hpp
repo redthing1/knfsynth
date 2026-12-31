@@ -201,4 +201,53 @@ std::array<double, 2> solve(
 }
 #endif
 
+template <class Circuit>
+void run_cells(
+    cell_ladder_state& memory,
+    const control_values& m,
+    cutoff_motion pitch,
+    filter_audio audio,
+    filter_peaks& peaks,
+    double rate,
+    bool gated
+) noexcept {
+  auto& sides = memory.sides;
+  auto& motion = memory.motion;
+  auto& cells = memory.cells;
+  constexpr double onset = Circuit::onset;
+  Circuit filter(m);
+  motion.set(m, filter.feedback, rate);
+  cells.set(filter.junctions.cells, rate);
+  filter.tune(pitch.base);
+
+  const auto step = [&](const auto& points, std::optional<double> at) {
+    if (at) {
+      filter.tune(*at);
+    }
+    return filter.bass.apply(sides, solve<4>(filter, sides, points));
+  };
+  const input_gain level(m, rate);
+  const auto process = [&](const auto& input, filter_mix balance) {
+    const auto control = motion.next(balance.gain);
+    const bool cells_changed = filter.junctions.set(cells.next());
+    balance.gain = control.gain;
+    filter.bass.set(control.balance);
+    filter.output = {control.tap, control.loop, onset};
+    if (control.loop != filter.feedback || (cells_changed && control.loop > onset)) {
+      filter.set_feedback(control.loop);
+      if (!pitch.connected()) {
+        filter.tune(pitch.base);
+      }
+    }
+
+    for (unsigned i = 0; i < input.size(); ++i) {
+      level.approach(sides[i], filter.feedback > onset);
+    }
+    return oversample(memory, input, pitch, balance, step);
+  };
+
+  resonate(memory, audio, pitch, m, rate, gated, process);
+  peaks.include(filter.junctions.peaks());
+}
+
 } // namespace knf::dsp::driven_ladder

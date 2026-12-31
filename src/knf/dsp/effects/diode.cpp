@@ -6,11 +6,6 @@
 namespace knf::dsp {
 namespace {
 
-// the first capacitor is half the size of the other three. working
-// back from the last junction gives 1 + 8s + 10s² + 4s³ + s⁴/2,
-// which reaches -17 at s = j√2.
-constexpr double onset = 17;
-
 double diode_clock(double cutoff) noexcept {
   return std::tan(signal::pi * cutoff * .25) / std::numbers::sqrt2;
 }
@@ -51,6 +46,9 @@ std::array<current<Value>, 3> solve_load(
 }
 
 struct ladder {
+  // the first capacitor is half the size of the others. the denominator
+  // 1 + 8s + 10s² + 4s³ + s⁴/2 reaches -17 at s = j√2.
+  static constexpr double onset = 17;
   driven_ladder::junctions junctions;
   ladder_output output;
   ladder_bass bass;
@@ -154,44 +152,13 @@ void diode_state::run(
     double rate,
     bool gated
 ) noexcept {
-  ladder filter(m);
-  motion.set(m, filter.feedback, rate);
-  cells.set(filter.junctions.cells, rate);
-  filter.tune(pitch.base);
-
-  const auto step = [&](const auto& points, std::optional<double> at) {
-    if (at) {
-      filter.tune(*at);
-    }
-    return filter.bass.apply(sides, driven_ladder::solve<4>(filter, sides, points));
-  };
-  const driven_ladder::input_gain level(m, rate);
-  const auto process = [&](const auto& input, filter_mix balance) {
-    const auto control = motion.next(balance.gain);
-    const bool cells_changed = filter.junctions.set(cells.next());
-    balance.gain = control.gain;
-    filter.bass.set(control.balance);
-    filter.output = {control.tap, control.loop, onset};
-    if (control.loop != filter.feedback || (cells_changed && control.loop > onset)) {
-      filter.set_feedback(control.loop);
-      if (!pitch.connected()) {
-        filter.tune(pitch.base);
-      }
-    }
-
-    for (unsigned i = 0; i < input.size(); ++i) {
-      level.approach(sides[i], filter.feedback > onset);
-    }
-    return oversample(*this, input, pitch, balance, step);
-  };
-
-  resonate(*this, audio, pitch, m, rate, gated, process);
-  peaks.include(filter.junctions.peaks());
+  driven_ladder::run_cells<ladder>(*this, m, pitch, audio, peaks, rate, gated);
 }
 
 std::complex<double> diode_response(
     const control_values& m, double frequency, double cutoff
 ) noexcept {
+  constexpr double onset = ladder::onset;
   const double feedback = ladder_feedback(m, onset);
   const double loop = feedback < onset ? feedback : onset - .001;
   const double g = diode_clock(cutoff);
