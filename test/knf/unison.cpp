@@ -335,8 +335,7 @@ void tuned_pair(module_kind kind, const drawing_data& drawing = {}) {
     input.clear(quantum);
     if (n > 1) {
       input.synced = true;
-      input.sync[27] = .83f;
-      input.remaining[27] = .3125;
+      input.sync[27] = {.hard = .83f, .pull = 0, .remaining = .3125};
     }
     m[param::unison] = 1;
     play(low, hz / 2);
@@ -468,7 +467,7 @@ void centre_clock(module_kind kind) {
   for (unsigned i = 0; i < quantum; ++i) {
     input.phase[i] = float(i * .023);
     input.frequency[i] = float(std::sin(i * .15) * .035);
-    input.sync[i] = i == 28 ? .72f : 0;
+    input.sync[i].hard = i == 28 ? .72f : 0;
   }
   oscillator_bank stereo, mono, clock;
   harmonic_state h1, h2, h3;

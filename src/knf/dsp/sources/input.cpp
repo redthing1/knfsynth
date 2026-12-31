@@ -57,8 +57,7 @@ void source_input::clear(unsigned n) noexcept {
   synced = false;
   window_count = 0;
   events = {};
-  std::fill_n(sync.begin(), n, 0);
-  std::fill_n(remaining.begin(), n, 0);
+  std::fill_n(sync.begin(), n, sync_impulse{});
 }
 
 void source_input::add(
@@ -76,7 +75,7 @@ void source_input::add(
     return;
   }
   const auto depth = motion.depth.move(wire.depth() * .01, slice);
-  if (link != mode::sync) {
+  if (link != mode::sync && link != mode::pull) {
     motion.window = {};
     motion.division = {};
     if (depth.silent()) {
@@ -104,7 +103,8 @@ void source_input::add(
     break;
   }
   case mode::sync:
-    add_clock(source, wire, slice, motion, depth, crossings);
+  case mode::pull:
+    add_clock(source, wire, slice, motion, depth, link == mode::pull, crossings);
     break;
   case mode::ring:
     for (unsigned i = 0; i < slice.frames; ++i) {
@@ -114,12 +114,23 @@ void source_input::add(
   }
 }
 
+void sync_impulse::add(double at, double amount, bool soft) noexcept {
+  if (amount <= 0) {
+    return;
+  }
+  const double sum = double(hard) + pull + amount;
+  remaining += (1. - at - remaining) * amount / sum;
+  auto& strength = soft ? pull : hard;
+  strength = float(strength + amount);
+}
+
 void source_input::add_clock(
     const source_output& source,
     const control_values& wire,
     const render_slice& slice,
     wire_motion& motion,
     wire_curve depth,
+    bool soft,
     std::span<float> crossings
 ) noexcept {
   auto& cycle = motion.division;
@@ -153,15 +164,7 @@ void source_input::add_clock(
       crossings[i] = float(reset ? at : -at);
     }
     if (active && reset) {
-      // clock inputs in the same sample add their depths and share
-      // a crossing at their depth-weighted position.
-      const double pull = depth(i + at);
-      if (pull <= 0) {
-        continue;
-      }
-      const double total = sync[i] + pull;
-      remaining[i] += (1. - at - remaining[i]) * pull / total;
-      sync[i] = float(total);
+      sync[i].add(at, depth(i + at), soft);
     }
   }
 }

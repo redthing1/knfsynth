@@ -34,13 +34,13 @@ struct phase_clock {
   ) const noexcept {
     // width adds a second clock. a reset pulls both towards their note
     // origins, even when the detuned voice is temporarily inaudible.
-    const double depth = input->sync[i], remaining = input->remaining[i];
-    const phase_reset primary(main, rate, depth, remaining);
-    const phase_reset pair(side, other_rate, depth, remaining, .13);
-    const auto bass = sub ? phase_reset(*sub, sub_rate, depth, remaining) : phase_reset{};
+    const auto& impulse = input->sync[i];
+    const phase_reset primary(main, rate, impulse);
+    const phase_reset pair(side, other_rate, impulse, .13);
+    const auto bass = sub ? phase_reset(*sub, sub_rate, impulse) : phase_reset{};
     if (events) {
       // the phase control and scatter continue across each crossing.
-      const double at = turn + (1 - remaining) * offset.step;
+      const double at = turn + (1 - impulse.remaining) * offset.step;
       const double scale = middle ? .5 : 1.;
       events[i] = {
           primary,
@@ -89,9 +89,9 @@ struct phase_clock {
       }
     }
 
-    if (input && input->sync[i] > 0) [[unlikely]] {
+    if (input && input->sync[i].active()) [[unlikely]] {
       reset(i, main, side, sub, rate, other_rate, turn);
-      if (middle && input->remaining[i] >= .5) {
+      if (middle && input->sync[i].remaining >= .5) {
         const auto& jump = events[i];
         auto& point = middle->phase[i];
         point.main = signal::fraction(point.main + jump.main.after - jump.main.before);

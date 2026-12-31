@@ -53,7 +53,15 @@ const audioLinks = [
   { id: 'frequency', name: 'Linear FM', short: 'FM', samples: true, range: 1650, unit: 'Hz' },
   { id: 'sync', name: 'Hard sync', short: 'Sync', clock: true },
   { id: 'ring', name: 'Ring mod', short: 'Ring', samples: true },
-  { id: 'indexed', name: 'Indexed FM', short: 'FM×', range: 8, unit: '×' }
+  { id: 'indexed', name: 'Indexed FM', short: 'FM×', range: 8, unit: '×' },
+  {
+    id: 'pull',
+    name: 'Soft sync',
+    short: 'Pull',
+    clock: true,
+    range: 1 / (2 * Math.PI),
+    unit: 'cycles'
+  }
 ]
 
 // a missing tap follows the end. a pinned final stage stays put on append.

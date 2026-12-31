@@ -73,8 +73,9 @@ probes cycle_difference(
 } // namespace
 
 phase_reset::phase_reset(
-    double& phase, double step, double amount, double remaining, double origin
+    double& phase, double step, const sync_impulse& impulse, double origin
 ) noexcept {
+  const double remaining = impulse.remaining;
   const double start = phase;
   const auto first = advance_phase(phase, step * (1 - remaining));
   before = phase;
@@ -85,7 +86,14 @@ phase_reset::phase_reset(
   const double direction = step < 0 ? -1 : 1;
   const double relative = fraction(direction * (before - origin));
   const bool aligned = relative < close || relative > 1 - close;
-  const double restored = aligned ? 0 : (1 - std::min(1., amount)) * relative;
+  // the sine response moves early and late cycles in opposite directions.
+  // at full depth the slope at the origin reaches zero without overshoot.
+  double pulled = relative;
+  if (impulse.pull) {
+    pulled -= std::min(1.f, impulse.pull) * oscillator_input::pull_range *
+              signal::sine.wrapped(relative);
+  }
+  const double restored = aligned ? 0 : (1. - std::min(1.f, impulse.hard)) * pulled;
   phase = fraction(origin + direction * restored);
   after = phase;
 
@@ -144,7 +152,7 @@ sync_events::sync_events(const source_input* mod, unsigned frames) noexcept
   }
   // only reset samples own a correction. don't clear a full block of probes.
   for (unsigned i = 0; i < frames; ++i) {
-    if (input->sync[i] > 0) {
+    if (input->sync[i].active()) {
       offsets[count] = i;
       for (auto* band : {&audio, &side, &detail, &detail_side}) {
         band->changes[count] = {};
@@ -156,7 +164,9 @@ sync_events::sync_events(const source_input* mod, unsigned frames) noexcept
 
 void sync_events::add(unsigned index, const sync_delta& delta, ramp level, ramp pan) noexcept {
   const auto i = offsets[index];
-  const auto at = [&](ramp value) { return value(i) + value.step * (1 - input->remaining[i]); };
+  const auto at = [&](ramp value) {
+    return value(i) + value.step * (1 - input->sync[i].remaining);
+  };
   const auto mix = [&](channel& full, channel& band, double gain) {
     for (unsigned k = 0; k < delta.full.size(); ++k) {
       full.changes[index][k] += gain * delta.full[k];
@@ -228,7 +238,7 @@ void shape_cycle(
 
   for (unsigned n = 0; n < events.count; ++n) {
     const auto i = events.offsets[n];
-    const double crossing = 1 - input.remaining[i];
+    const double crossing = 1 - input.sync[i].remaining;
     for (unsigned k = 0; k < events.audio.changes[n].size(); ++k) {
       const double time = (double(k) - sync_filter::radius) * sync_filter::spacing * .5;
       const double scale = envelope(i, crossing + time);
@@ -282,7 +292,7 @@ void sync_outputs::render(
     for (unsigned n = 0; n < events.count; ++n) {
       const auto i = events.offsets[n];
       emit(i + 1);
-      filter.insert(input->remaining[i], channel.changes[n], input->window_count != 0);
+      filter.insert(input->sync[i].remaining, channel.changes[n], input->window_count != 0);
     }
     emit(slice.frames);
   };

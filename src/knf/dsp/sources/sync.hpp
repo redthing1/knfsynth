@@ -24,11 +24,13 @@ inline double advance_phase(double& phase, double cycles) noexcept {
   return 0;
 }
 
+struct sync_impulse;
+
 struct phase_reset {
   double before, after, wrap;
   phase_reset() = default;
   phase_reset(
-      double& phase, double step, double amount, double remaining, double origin = 0
+      double& phase, double step, const sync_impulse& impulse, double origin = 0
   ) noexcept;
 };
 

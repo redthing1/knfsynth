@@ -45,12 +45,22 @@ struct wire_motion {
   sync_divider division{};
 };
 
-struct source_input {
-  sample_block phase, frequency, ring, sync;
+// crossings in the same sample share an instant. keep their strengths
+// apart so the order of wires cannot pick the response.
+struct sync_impulse {
+  float hard, pull;
+  double remaining;
 
-  // fraction of each sample left after its reset. a link stays active
-  // between resets, even in a block with no events.
-  std::array<double, quantum> remaining;
+  bool active() const noexcept {
+    return hard > 0 || pull > 0;
+  }
+
+  void add(double at, double amount, bool soft) noexcept;
+};
+
+struct source_input {
+  sample_block phase, frequency, ring;
+  std::array<sync_impulse, quantum> sync;
 
   struct window {
     const sync_clock* clock;
@@ -89,6 +99,7 @@ private:
       const render_slice&,
       wire_motion&,
       wire_curve depth,
+      bool soft,
       std::span<float> crossings
   ) noexcept;
 };

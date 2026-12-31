@@ -291,7 +291,7 @@ test('each offered input opens at the same tuning and survives one edit and a ro
       assert.equal(source.level, 0)
       assert.equal(wire.link, mode)
       assert.equal(source.pitch, 0)
-      assert.equal(source.ratio, link.id === 'sync' ? 0.5 : 2)
+      assert.equal(source.ratio, link.clock ? 0.5 : 2)
       assert.deepEqual(trial.patch, s.p)
       assert.deepEqual(media.open(media.pack(s.p)).patch, s.p)
       s.undo()

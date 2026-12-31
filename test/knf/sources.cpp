@@ -303,9 +303,9 @@ void check_divided_sync() {
         const auto gain = .5 - .5 * signal::sine(centre + .25);
         CHECK(std::abs(input.windows[0].gain(i, .5, 1) - gain) < 1e-6);
         const auto at = advance_phase(slow, step);
-        CHECK(input.sync[i] == (at ? 1 : 0));
+        CHECK(input.sync[i].hard == (at ? 1 : 0));
         if (at) {
-          CHECK(std::abs(input.remaining[i] - (1 - at)) < 1e-9);
+          CHECK(std::abs(input.sync[i].remaining - (1 - at)) < 1e-9);
         }
       }
     }
@@ -320,7 +320,37 @@ void check_divided_sync() {
   }
 }
 
-void check_hard_sync() {
+void check_sync_pull() {
+  // one impulse per period. the lock holds on either side of the octave
+  // until the drift per turn exceeds the strongest correction.
+  const auto slips = [](double drift, float depth) {
+    sync_impulse impulse{0, depth, 0};
+    double phase = 0;
+    double advance = 0;
+    for (unsigned turn = 0; turn < 100; ++turn) {
+      const phase_reset hit(phase, drift, impulse);
+      if (turn >= 50) {
+        advance += drift + hit.after - hit.before;
+      }
+    }
+    return advance;
+  };
+  for (double sign : {-1., 1.}) {
+    CHECK(std::abs(slips(sign * .15, 1)) < 1.e-6);
+    CHECK(sign * slips(sign * .17, 1) > 1.);
+    CHECK(sign * slips(sign * .15, .5f) > 3.);
+  }
+
+  sync_impulse both{};
+  both.add(.25, .75, true);
+  both.add(.75, .25, false);
+  CHECK(both.remaining == .625);
+  double phase = .25;
+  const phase_reset hit(phase, 0., both);
+  CHECK(std::abs(hit.after - .75 * (.25 - .75 / signal::tau)) < 1.e-7);
+}
+
+void check_sync_spectrum() {
   constexpr unsigned size = 2048;
   constexpr double rate = 48000;
   unsigned periods = 65;
@@ -399,6 +429,15 @@ void check_hard_sync() {
     CHECK(ac - harmonic < ac * 1e-7);
   };
 
+  carrier[param::ratio] = 2.11;
+  wire[param::link] = unsigned(oscillator_input::mode::pull);
+  const auto pulled = render(quantum);
+  check_spectrum(pulled);
+  CHECK(pulled == render(13));
+  wire[param::link] = unsigned(oscillator_input::mode::sync);
+  CHECK(pulled != render(quantum));
+
+  carrier[param::ratio] = 2.37;
   const auto locked = render(quantum);
   check_spectrum(locked);
   wire[param::window] = 100;
@@ -1452,8 +1491,7 @@ void check_double_fm() {
   CHECK(std::abs(state.sub - rates.step * .5 * quantum) < 1e-12);
 
   // a reset inside the last sample leaves a fraction of that same deviation.
-  input.sync.back() = 1;
-  input.remaining.back() = .25;
+  input.sync.back() = {.hard = 1, .pull = 0, .remaining = .25};
   input.synced = true;
   state.render({tone, nullptr, &wave, &input}, t, out);
   CHECK(std::abs(state.phase - signal::fraction(.25 * rate)) < 1e-12);
@@ -1479,7 +1517,7 @@ void check_harmonic_blocks() {
     input.phase[i] = float(.02 * i);
     input.frequency[i] = i % 3 ? .014f : -.025f;
     input.ring[i] = float(1 - .025 * i);
-    input.sync[i] = i % 11 ? 0 : .75f;
+    input.sync[i].hard = i % 11 ? 0 : .75f;
   }
   oscillator_state block, individual;
   harmonic_state combined, separate;
@@ -1521,7 +1559,8 @@ void check_sources() {
   check_stepped_table();
   check_wire_motion();
   check_divided_sync();
-  check_hard_sync();
+  check_sync_pull();
+  check_sync_spectrum();
   check_pulse_spectrum();
   check_driven_edges();
   check_double_fm();

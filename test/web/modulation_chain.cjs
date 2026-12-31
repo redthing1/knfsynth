@@ -25,7 +25,7 @@ test('A processed table drives the heard and drawn carrier while sync follows th
   wire.on = 0
   const plain = play()
   wire.on = 1
-  for (const [index, { id }] of audioLinks.entries()) {
+  for (const [index, { id, clock }] of audioLinks.entries()) {
     wire.link = index
     delete driver.modFx
     const raw = play()
@@ -34,7 +34,7 @@ test('A processed table drives the heard and drawn carrier while sync follows th
     assert.deepEqual(play(), raw)
     drive.on = filter.on = 1
     const { trace, sound } = play()
-    if (id === 'sync') {
+    if (clock) {
       assert.deepEqual({ trace, sound }, raw)
       continue
     }
