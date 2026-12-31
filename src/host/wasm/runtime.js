@@ -84,7 +84,7 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
         if (!api.holds(c.target)) throw Error('Invalid strike modulation')
       } else if (c.drawing) {
         const ok = c.listen
-          ? api.listen_cycle(c.target, drawing)
+          ? api.listen_cycle(c.target, drawing, c.hand ?? 0, c.mask ?? 0)
           : api.draw(c.target, c.local, drawing)
         if (!ok) throw Error('Invalid drawing')
         ++drawing
@@ -204,7 +204,7 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
         panel(m.changes)
         break
       case 'listen':
-        api.listen(m.id, m.outlet, m.frequency ?? 0)
+        api.listen(m.id, m.outlet, m.frequency ?? 0, m.hand ?? 0, m.mask ?? 0)
         break
       case 'solo':
         api.solo(m.id)

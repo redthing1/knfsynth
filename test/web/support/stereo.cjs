@@ -6,12 +6,12 @@ const { copy } = require('../../../src/editor/model/patch.js')
 const { groups } = require('../../../src/editor/model/groups.js')
 const { insert } = require('../../../src/editor/model/compose.js')
 
-function play(patch, probe, band = '', index = 0) {
+function play(patch, probe, band = '', index = 0, strike) {
   validate(patch)
   const audio = engine(48000)
   const post = audio.message
   post({ type: 'program', patch, restart: true })
-  if (probe) post({ type: 'listen', id: probe.id, band, index })
+  if (probe) post({ type: 'listen', id: probe.id, band, index, strike })
   post({ type: 'on', key: 48, v: 109, id: 'hit' })
   return (frames = 18000) => {
     const samples = new Float32Array(frames)

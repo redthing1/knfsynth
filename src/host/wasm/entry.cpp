@@ -193,8 +193,11 @@ bool draw(node_id id, unsigned scope, unsigned index) KNF_EXPORT(draw) {
          audio->synth.replace_drawing(id, stroke(scope), edits.entries[index]);
 }
 
-bool listen_cycle(node_id id, unsigned index) KNF_EXPORT(listen_cycle) {
-  return index < edits.entries.size() && audio->synth.listen_cycle(id, edits.entries[index]);
+bool listen_cycle(node_id id, unsigned index, node_id hand, unsigned mask) KNF_EXPORT(
+    listen_cycle
+) {
+  return index < edits.entries.size() &&
+         audio->synth.listen_cycle(id, edits.entries[index], {hand, mask});
 }
 
 void end_edits() KNF_EXPORT(end_edits) {
@@ -253,8 +256,10 @@ void freeze(node_id id, bool down) KNF_EXPORT(freeze) {
   audio->synth.freeze(id, down);
 }
 
-void listen(node_id id, unsigned outlet, double frequency) KNF_EXPORT(listen) {
-  audio->synth.listen(id, outlet, frequency);
+void listen(
+    node_id id, unsigned outlet, double frequency, node_id hand, unsigned mask
+) KNF_EXPORT(listen) {
+  audio->synth.listen(id, outlet, frequency, {hand, mask});
 }
 
 void observe(node_id first, node_id last) KNF_EXPORT(observe) {

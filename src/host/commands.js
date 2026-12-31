@@ -40,6 +40,39 @@ function commands() {
     return index < 0 ? null : { target, local, index, value }
   }
 
+  const contacts = (index) => contactMask(Array.isArray(index) ? index : [index ?? 0])
+
+  function outlet({ id, band, index = 0 }) {
+    if (band === 'input' || band === 'frequencyIn') return limits.inputTap
+    if (band === 'frequency') return 0
+    const taps = effectTaps[types.get(id)]
+    if (taps) return 1 + taps.indexOf(band)
+    if (band === 'modeB') return limits.modes + 3 + index
+    if (band === 'bodyA' || band === 'bodyB') return limits.modes + (band === 'bodyA' ? 1 : 2)
+    if (band === 'band' || band === 'rest' || band === 'divided') return sourceTaps[band]
+    if (band === 'harmonic' || band === 'member') return sourceTaps[band] + index
+    if (band === 'peak')
+      return sourceTaps.peak + Math.max(1, Math.round(index * sourceTaps.peakSteps))
+    if (band === 'partial') return 2 + index
+    if (band === 'contact') return contacts(index)
+    return ['frame', 'mode', 'stack', 'step'].includes(band) ? 1 + index : 0
+  }
+
+  function listen(m) {
+    // a hit can reach the whole instrument or a particular tap along its path.
+    const through = m.band === 'strike'
+    const probe = { type: m.type, id: through ? 0 : id(m.id) }
+    if (m.cycle) probe.cycle = m.cycle
+    else probe.outlet = through ? 0 : outlet(m)
+    const input = through ? m : m.strike
+    if (input) {
+      probe.hand = id(input.id)
+      probe.mask = contacts(input.index)
+    }
+    if (m.band === 'frequency' || m.band === 'frequencyIn') probe.frequency = m.index
+    return probe
+  }
+
   const down = new Map()
   let serial = 1_500_000_000
   function message(m) {
@@ -67,46 +100,7 @@ function commands() {
       case 'focus':
         return { type: m.type, pad: id(m.pad), first: id(m.first), last: id(m.last) }
       case 'listen':
-        if (m.cycle) return { type: m.type, id: id(m.id), cycle: m.cycle }
-        if (m.band === 'frequency' || m.band === 'frequencyIn')
-          return {
-            type: m.type,
-            id: id(m.id),
-            outlet: m.band === 'frequencyIn' ? limits.inputTap : 0,
-            frequency: m.index
-          }
-        if (m.band === 'input') return { type: m.type, id: id(m.id), outlet: limits.inputTap }
-        if (effectTaps[types.get(m.id)])
-          return {
-            type: m.type,
-            id: id(m.id),
-            outlet: 1 + effectTaps[types.get(m.id)].indexOf(m.band)
-          }
-        if (m.band === 'modeB')
-          return { type: m.type, id: id(m.id), outlet: limits.modes + 3 + (m.index ?? 0) }
-        if (m.band === 'bodyA' || m.band === 'bodyB')
-          return { type: m.type, id: id(m.id), outlet: limits.modes + (m.band === 'bodyA' ? 1 : 2) }
-        if (m.band === 'band' || m.band === 'rest' || m.band === 'divided')
-          return { type: m.type, id: id(m.id), outlet: sourceTaps[m.band] }
-        if (m.band === 'harmonic')
-          return { type: m.type, id: id(m.id), outlet: sourceTaps.harmonic + m.index }
-        if (m.band === 'member')
-          return { type: m.type, id: id(m.id), outlet: sourceTaps.member + m.index }
-        if (m.band === 'peak') {
-          const steps = Math.max(1, Math.round(m.index * sourceTaps.peakSteps))
-          return { type: m.type, id: id(m.id), outlet: sourceTaps.peak + steps }
-        }
-        if (m.band === 'partial') return { type: m.type, id: id(m.id), outlet: 2 + m.index }
-        if (m.band === 'contact' || m.band === 'strike') {
-          const selected = Array.isArray(m.index) ? m.index : [m.index ?? 0]
-          const input = m.band === 'strike' ? limits.inputTap : 0
-          return { type: m.type, id: id(m.id), outlet: input | contactMask(selected) }
-        }
-        return {
-          type: m.type,
-          id: id(m.id),
-          outlet: ['frame', 'mode', 'stack', 'step'].includes(m.band) ? 1 + (m.index ?? 0) : 0
-        }
+        return listen(m)
       case 'solo':
         return { type: m.type, id: id(m.id) }
       case 'comparePower':

@@ -4,6 +4,7 @@ const assert = require('node:assert/strict')
 const { build } = require('../../src/editor/model/create.js')
 const {
   addPad,
+  insert,
   addPart,
   addMod,
   remove,
@@ -117,6 +118,24 @@ test('The selected taps reach the normal output with the rest of the sound intac
   assert.notDeepEqual(selected.samples, play(p)(2048).samples)
   hand.contacts[1].level = 0
   assert.deepEqual(selected.samples, play(p)(2048).samples)
+})
+
+test('follow one contact into an individual line without muting the other pickups', () => {
+  const p = build('Bell')
+  const contacts = [0, 4, 9].map((at) => contact.make([], at))
+  const part = addPart(p, 'contact', 'Mallet', '', { contacts })
+  const hand = part.sources[0]
+  const mesh = insert(p, part, 'mesh', { mix: 100, coupling: 79 })
+  const strike = { id: hand.id, index: 1 }
+  const heard = (input) => play(p, mesh, 'line B', 0, input)(2400).samples
+
+  const second = heard(strike)
+  assert.ok(second.some((x) => Math.abs(x) > 0.001))
+  assert.notDeepEqual(second, heard())
+  assert.notDeepEqual(second, play(p, mesh, 'line A', 0, strike)(2400).samples)
+
+  hand.contacts[0].level = hand.contacts[2].level = 0
+  assert.deepEqual(second, heard())
 })
 
 test('Strength catches the strongest accepted strike, even from a silent or inverted row', () => {

@@ -882,6 +882,41 @@ void audition() {
   project.deactivate();
 }
 
+void listen_to_a_strike() {
+  using editor::result;
+  const auto render = [](std::string_view command) {
+    session project(device::drum);
+    auto window = std::make_unique<editor::connection>(project);
+    CHECK(project.load(preset_file("rivet")));
+    CHECK(project.activate(48000, window->listener()));
+    CHECK(window->receive("ready") == result::ready);
+    window->display(48000);
+
+    auto& output = project.begin_block();
+    if (command.empty()) {
+      // listen to the second beater contact at the bell's second pickup.
+      output.player().listen(7, 3, 0., {6, 2});
+    } else {
+      CHECK(window->receive(command) == result::sent);
+    }
+    const auto hit =
+        R"({"type":"on","handle":1500000001,"key":51,"pad":1,"v":112,"whenIdle":true})";
+    CHECK(window->receive(hit) == result::sent);
+
+    gestures host;
+    std::array<float, 1536> left{}, right{};
+    in_audio_callback = true;
+    window->consume(output, host);
+    output.player().render(left, right);
+    in_audio_callback = false;
+    return left;
+  };
+
+  const auto heard = render(R"({"type":"listen","id":7,"outlet":3,"hand":6,"mask":2})");
+  CHECK(heard == render({}));
+  CHECK(heard != render(R"({"type":"listen","id":7,"outlet":3})"));
+}
+
 void observed_insert() {
   using editor::result;
   session project(device::voice);
@@ -1297,6 +1332,7 @@ void switch_instrument() {
 } // namespace
 
 int main() {
+  listen_to_a_strike();
   observed_insert();
   record_output();
   keep_cut();

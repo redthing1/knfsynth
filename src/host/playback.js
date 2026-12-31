@@ -5,9 +5,10 @@ import { shapes } from '../knf/patch/catalog.js'
 const drawings = new Set(Object.values(shapes).map(({ key }) => key))
 const numericEdit = ({ value }) => Number.isFinite(value)
 
-function listenTo(id = '', band = '', index = 0, cycle) {
+function listenTo(id = '', band = '', index = 0, cycle, strike) {
   const message = { type: 'listen', id, band, index }
   if (cycle) message.cycle = cycle
+  if (strike) message.strike = strike
   return message
 }
 
@@ -103,7 +104,8 @@ function playback(port, { update, error }) {
       before.id !== after.id ||
       before.band !== after.band ||
       before.index !== after.index ||
-      before.cycle !== after.cycle
+      before.cycle !== after.cycle ||
+      before.strike !== after.strike
     )
       post(after)
   }
@@ -247,8 +249,8 @@ function playback(port, { update, error }) {
     freeze(id, down) {
       post({ type: 'freeze', id, down })
     },
-    listen(id, band, index, cycle) {
-      listen = listenTo(id, band, index, cycle)
+    listen(id, band, index, cycle, strike) {
+      listen = listenTo(id, band, index, cycle, strike)
       post(listen)
     },
     stop() {

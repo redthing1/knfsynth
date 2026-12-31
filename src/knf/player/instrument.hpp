@@ -168,8 +168,10 @@ public:
   void solo(node_id) noexcept;
   void compare_power(node_id, stroke = stroke::shared) noexcept;
   void freeze(node_id, bool down) noexcept;
-  void listen(node_id, unsigned outlet = 0, double hz = 0) noexcept;
-  bool listen_cycle(node_id, drawing_data&) noexcept;
+  void listen(
+      node_id, unsigned outlet = 0, double hz = 0, contact_selection strike = {}
+  ) noexcept;
+  bool listen_cycle(node_id, drawing_data&, contact_selection strike = {}) noexcept;
 
   unsigned held_audio(node_id id, std::span<float> samples) const noexcept;
 

@@ -45,6 +45,7 @@ struct listen {
   unsigned outlet;
   drawing_data cycle{};
   double frequency{};
+  player::contact_selection strike{};
 };
 
 struct solo {

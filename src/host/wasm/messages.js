@@ -75,6 +75,10 @@ function encodeTo(send, prepare) {
     // the headphones use the same worker and bounded transfers as edits.
     if (data.type === 'listen' && data.cycle) {
       const probe = { kind: 'table', target: data.id, local: 0, drawing: data.cycle, listen: true }
+      if (data.hand) {
+        probe.hand = data.hand
+        probe.mask = data.mask
+      }
       data = { type: 'panel', changes: [probe] }
     }
     if (data.type === 'panel')

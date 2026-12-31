@@ -320,12 +320,24 @@ void instrument::freeze(node_id id, bool down) noexcept {
   }
 }
 
-void instrument::listen(node_id id, unsigned outlet, double hz) noexcept {
+void instrument::listen(
+    node_id id, unsigned outlet, double hz, contact_selection strike
+) noexcept {
   const auto* point = id && loaded ? loaded->find(id) : nullptr;
-  mix.listen(point, outlet, !now, hz);
+  // keep the selected excitation independent of the observation point.
+  if (strike.hand) {
+    const auto* hand = loaded ? loaded->find(strike.hand) : nullptr;
+    strike.mask &= (1u << limits::contacts) - 1u;
+    if (!hand || hand->kind() != module_kind::contact || !strike.mask) {
+      strike = {};
+    }
+  }
+  mix.listen(point, outlet, !now, hz, strike);
 }
 
-bool instrument::listen_cycle(node_id id, drawing_data& wave) noexcept {
+bool instrument::listen_cycle(
+    node_id id, drawing_data& wave, contact_selection strike
+) noexcept {
   if (!loaded) {
     return false;
   }
@@ -334,7 +346,7 @@ bool instrument::listen_cycle(node_id id, drawing_data& wave) noexcept {
   if (!source || !source->voices.isolate(wave)) {
     return false;
   }
-  listen(id, source_taps::cycle);
+  listen(id, source_taps::cycle, 0., strike);
   return true;
 }
 
