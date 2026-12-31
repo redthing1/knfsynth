@@ -59,7 +59,41 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.module:has(.filter-result[hidden]) .spectrum-button {
+.knf .spectrum-history {
+  flex: 0 1 118px;
+  min-width: 51px;
+  gap: 3px;
+}
+.knf .spectrum-strip {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 16px;
+  background: var(--knf-canvas);
+  cursor: ew-resize;
+  touch-action: none;
+  border-radius: 2px;
+}
+.spectrum-strip svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  fill: color-mix(in srgb, var(--knf-gold) 60%, transparent);
+}
+.spectrum-strip:hover svg {
+  fill: var(--knf-gold);
+}
+.spectrum-history .spectrum-marker {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-left: 2px solid var(--knf-ink);
+  transform: translateX(-1px);
+}
+.spectrum-history:has(.spectrum-marker:not([hidden])) .kf-btn.icon {
+  color: var(--knf-gold);
+}
+.module:has(.filter-result[hidden]) :is(.spectrum-button, .spectrum-history) {
   display: none;
 }
 .knf .kf-btn.spectrum-button[aria-pressed='true'] {

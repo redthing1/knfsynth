@@ -1,8 +1,9 @@
-import { icon, pressed, span } from '../../fabric/elements.js'
+import { $, icon, pressed, span } from '../../fabric/elements.js'
 import { freq } from '../../fabric/parameter.js'
 import { fill, plotPoint } from '../../fabric/plot.js'
 import { editor, part } from '../../workspace/context.js'
-import { live, motion, refresh } from '../../workspace/live.js'
+import { live, motion, refresh, focusMeters } from '../../workspace/live.js'
+import { inspectSpectrum } from './history.js'
 
 // the combined graph follows the new ends when filters move or split.
 function scope(target) {
@@ -52,7 +53,8 @@ export function spectrumOverlay(plot, target, repaint) {
   const output = span('signal-out')
   const hz = span('')
   const key = span('signal-key', hz, input, output)
-  let layer, current
+  let layer, current, history
+  let offset = ''
   const range = scope(target)
   plot.spectrum = range
 
@@ -75,25 +77,44 @@ export function spectrumOverlay(plot, target, repaint) {
     return true
   }
 
+  function inspect(data, ms) {
+    const changed = range.frozen !== !!data
+    range.frozen = !!data
+    offset = data ? (ms ? '−' : '') + ms + ' ms' : ''
+    update(data)
+    repaint()
+    if (changed) focusMeters()
+  }
+
   motion(plot, (info) => {
+    if (range.frozen || editor.view.spectrum !== range.key) return
     const data = info.spectrum
     const here = data?.first === range.first && data.last === range.last
-    if (update(here && editor.view.spectrum === range.key ? data : undefined)) repaint()
+    const frame = here ? data : undefined
+    if (frame) history ??= inspectSpectrum(inspect)
+    if (history?.append(info.seconds, frame) && !history.node.isConnected) {
+      $('.spectrum-button', plot.closest('.module')).before(history.node)
+    }
+    if (update(frame)) repaint()
   })
 
   return (value, x) => {
     const active = editor.view.spectrum === range.key
     plot.classList.toggle('measuring', active)
     if (!active) {
+      history?.node.remove()
+      history = undefined
+      offset = ''
+      range.frozen = false
       if (current) update()
       return false
     }
     const index = x == null || !current ? null : Math.round(x * (current.input.length - 1))
-    const frequency = x == null ? '' : freq(20 * 1000 ** x)
+    const frequency = x == null ? offset : freq(20 * 1000 ** x)
     const before = label('In', current?.input, index)
     const after = label('Out', current?.output, index)
     if (hz.textContent !== frequency) hz.textContent = frequency
-    if (hz.hidden !== (x == null)) hz.hidden = x == null
+    if (hz.hidden !== !frequency) hz.hidden = !frequency
     if (input.textContent !== before) input.textContent = before
     if (output.textContent !== after) output.textContent = after
     if (key.parentNode !== value) value.replaceChildren(key)

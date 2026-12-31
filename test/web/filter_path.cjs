@@ -4,6 +4,7 @@ const assert = require('node:assert/strict')
 const { math, library } = require('./setup.cjs')
 const { limits } = require('../../src/knf/patch/catalog.js')
 const { filterPath, responseOf } = require('../../src/editor/model/filter_path.js')
+const { SpectrumHistory } = require('../../src/editor/model/spectrum_history.js')
 const { plotHandles } = require('../../src/editor/modules/handles.js')
 const { meshPoints } = require('../../src/editor/modules/filter/mesh.js')
 const { responseHeight } = require('../../src/editor/modules/filter/curve.js')
@@ -13,6 +14,44 @@ const { addPart } = require('../../src/editor/model/compose.js')
 const { chain, insert } = require('../../src/editor/model/chain.js')
 const { measure } = require('./support/response.cjs')
 const { difference, play } = require('./support/stereo.cjs')
+
+test('spectrum history follows audio time and keeps a short strike through silence', () => {
+  const history = new SpectrumHistory()
+  const hit = { input: [0.8], output: [0.1] }
+  const ring = { input: [0], output: [0.6] }
+  const quiet = { input: [0], output: [0.00001] }
+  assert.equal(history.append(0, quiet), false)
+  assert.equal(history.append(1, hit), true)
+  assert.equal(history.append(1, ring), false)
+  history.append(1.05, ring)
+  history.append(1.2, ring)
+  assert.ok(Math.abs(history.position(1) - 0.25) < 1e-8)
+  assert.equal(history.at(0.55), 1)
+  assert.equal(history.at(0.7), 2)
+  assert.equal(history.pauseIndex, 2)
+
+  history.append(1.21, quiet)
+  history.append(2)
+  assert.equal(history.length, 3)
+  assert.equal(history.select(history.pauseIndex).data, hit)
+  assert.equal(history.append(2.01, ring), false)
+  history.select(-1)
+  history.append(2.02, ring)
+  assert.equal(history.length, 1)
+  assert.equal(history.select(0).data, ring)
+})
+
+test('a running spectrum trims old frames and restarts with the audio clock', () => {
+  const history = new SpectrumHistory()
+  const signal = { input: [1], output: [1] }
+  for (let i = 0; i <= 300; i++) history.append(i / 30, signal)
+  assert.ok(history.span <= 2 && history.span > 1.9)
+  assert.equal(history.at(-1), 0)
+  assert.equal(history.at(2), history.length - 1)
+  history.append(0, signal)
+  assert.equal(history.length, 1)
+  assert.equal(history.at(0.5), 0)
+})
 
 test('overlapping filter numbers stay independently reachable through a crossing', () => {
   let dragging = false

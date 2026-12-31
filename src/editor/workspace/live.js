@@ -68,7 +68,7 @@ export function focusMeters() {
   const id = editor.view?.spectrum
   if (id && !document.hidden) {
     for (const node of visible) {
-      if (node.isConnected && node.spectrum?.key === id) {
+      if (node.isConnected && node.spectrum?.key === id && !node.spectrum.frozen) {
         return editor.audio.focus(editor.session.pad, node.spectrum)
       }
     }
