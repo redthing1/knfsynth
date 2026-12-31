@@ -88,6 +88,8 @@ function commands() {
           return { type: m.type, id: id(m.id), outlet: limits.modes + (m.band === 'bodyA' ? 1 : 2) }
         if (m.band === 'band' || m.band === 'rest' || m.band === 'divided')
           return { type: m.type, id: id(m.id), outlet: sourceTaps[m.band] }
+        if (m.band === 'harmonic')
+          return { type: m.type, id: id(m.id), outlet: sourceTaps.harmonic + m.index }
         if (m.band === 'member')
           return { type: m.type, id: id(m.id), outlet: sourceTaps.member + m.index }
         if (m.band === 'peak') {

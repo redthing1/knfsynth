@@ -244,25 +244,19 @@ std::span<const phase_motion> oscillator_bank::modulation_history::measure(
   return moving ? motion : std::span<const phase_motion>{};
 }
 
-void oscillator_audition::select(
-    node_id id, unsigned outlet, const render_slice& slice
-) noexcept {
+void oscillator_audition::select(node_id id, unsigned tap, const render_slice& slice) noexcept {
   // moving the cursor should glide the same filter, with no reset at each stem.
-  const bool peak = outlet > source_taps::peak;
-  const bool lower = outlet == source_taps::divided;
-  const unsigned member = peak || lower ? 0 : outlet - source_taps::member;
-  const bool held = source == id && next == slice.frame && peak == (ratio > 0);
-  if (!held || slot != member || divided != lower) {
+  const bool peak = tap > source_taps::peak;
+  const bool held = source == id && next == slice.frame && peak == sweeping();
+  if (!held || (!peak && outlet != tap)) {
     const auto prior = last, prior_side = last_side;
     *this = {};
     source = id;
-    slot = member;
-    divided = lower;
     from = prior;
     from_side = prior_side;
     fade = held ? 1 : 0;
   }
-  ratio = peak ? double(outlet - source_taps::peak) / source_taps::peak_steps : 0;
+  outlet = tap;
   next = slice.frame + slice.frames;
 }
 
@@ -300,9 +294,14 @@ void oscillator_bank::audition(
     oscillator_frame frame
 ) const noexcept {
   const unison_layout layout(model.values);
+  const unsigned slot = tap.outlet - source_taps::member;
+  const unsigned harmonic = tap.outlet - source_taps::harmonic;
+  const bool divided =
+      tap.outlet == source_taps::divided && model.values.kind() == module_kind::osc;
+  const bool tone = frame.harmonics && harmonic < limits::harmonics;
   const bool member =
-      tap.slot >= layout.first() && tap.slot < layout.end() && (layout.count > 1 || active > 1);
-  if (tap.divided ? model.values.kind() != module_kind::osc : !member) {
+      slot >= layout.first() && slot < layout.end() && (layout.count > 1 || active > 1);
+  if (!divided && !tone && !member) {
     tap.next = -1;
     return;
   }
@@ -316,16 +315,21 @@ void oscillator_bank::audition(
   // a second scan has its own mutable position for each member.
   frame.table.workspace = nullptr;
   source_output result;
-  if (tap.divided) {
+  if (tone) {
+    harmonic_state pick{};
+    pick.only = harmonic + 1;
+    frame.harmonics = &pick;
+    isolated.play(model, slice, input, result, frame);
+  } else if (divided) {
     frame.divided = true;
     isolated.play(model, slice, input, result, frame);
   } else if (const auto* group = frame.table.group) {
     auto positions = group->positions;
     const table_group_scan copy{group->controls, group->step, positions, group->amount};
     frame.table.group = &copy;
-    isolated.play(model, slice, input, result, frame, tap.slot);
+    isolated.play(model, slice, input, result, frame, slot);
   } else {
-    isolated.play(model, slice, input, result, frame, tap.slot);
+    isolated.play(model, slice, input, result, frame, slot);
   }
 
   tap.filters = isolated.filters;
@@ -340,12 +344,13 @@ void oscillator_bank::render(
     oscillator_frame frame
 ) noexcept {
   auto* tap = out.audition;
-  if (tap && !tap->ratio) {
+  if (tap && !tap->sweeping()) {
     audition(*tap, model, slice, input, out, frame);
   }
   play(model, slice, input, out, frame);
-  if (tap && tap->ratio && model.values.has(param::peak_width)) {
-    tap->filters.peak.listen(model.values, slice, out, tap->ratio);
+  if (tap && tap->sweeping() && model.values.has(param::peak_width)) {
+    const auto ratio = double(tap->outlet - source_taps::peak) / source_taps::peak_steps;
+    tap->filters.peak.listen(model.values, slice, out, ratio);
   }
 }
 

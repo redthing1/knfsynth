@@ -207,7 +207,7 @@ const float* waveform::render(
   player::insert_renderer<1> mono;
   const double key = hz > 0 ? 69 + 12 * std::log2(hz / 440) : 60;
   dsp::source_output block;
-  dsp::oscillator_audition divided{.divided = true};
+  dsp::oscillator_audition divided{.outlet = source_taps::divided};
   for (unsigned start = 0; start < samples.size(); start += dsp::quantum) {
     const auto frames = std::min(dsp::quantum, unsigned(samples.size()) - start);
     const double age = start * 1000. / rate;

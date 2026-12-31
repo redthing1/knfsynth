@@ -1750,12 +1750,14 @@ export const contactMask = (indices) => indices.reduce((bits, i) => bits | (1 <<
 
 // frame numbers start at one. spectrum probes carry a pitch ratio
 // above the range occupied by input taps and contact masks.
+const dividedTap = limits.tableFrames + 5 + limits.unison
 export const sourceTaps = {
   cycle: limits.tableFrames + 1,
   band: limits.tableFrames + 2,
   rest: limits.tableFrames + 3,
   member: limits.tableFrames + 4,
-  divided: limits.tableFrames + 5 + limits.unison,
+  divided: dividedTap,
+  harmonic: dividedTap + 1,
   peak: limits.inputTap + 1,
   peakSteps: 4096
 }

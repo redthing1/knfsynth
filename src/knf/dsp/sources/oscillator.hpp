@@ -112,14 +112,16 @@ struct stack_filters {
 struct oscillator_audition {
   stack_filters filters{};
   node_id source{};
-  unsigned slot{};
-  bool divided{};
-  double ratio{};
+  unsigned outlet{};
   std::int64_t next{-1};
   float last{}, from{}, last_side{}, from_side{};
   double fade{};
 
-  void select(node_id id, unsigned outlet, const render_slice&) noexcept;
+  bool sweeping() const noexcept {
+    return outlet > source_taps::peak;
+  }
+
+  void select(node_id id, unsigned tap, const render_slice&) noexcept;
   void deliver(const source_output&, source_output&, const render_slice&, bool fresh) noexcept;
 };
 

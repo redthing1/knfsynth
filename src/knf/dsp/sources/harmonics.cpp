@@ -45,6 +45,11 @@ void harmonic_state::update(
     const double at = pace[i] ? 100 * signal::bend(.01 * morph, pace[i]) : morph;
     levels[i] = base[i] + at * delta[i];
     power += levels[i] * levels[i];
+    // isolate after measuring the whole spectrum so the bar retains
+    // its actual share of this note, even through a unison stack.
+    if (only && only != i + 1) {
+      levels[i] = 0;
+    }
     if (levels[i]) {
       last = i + 1;
     }
@@ -98,7 +103,7 @@ void harmonic_voice::project(
 ) const noexcept {
   wave.prepare(split);
   const double main = scale * (1 - .5 * spread);
-  const double other = .5 * spread * low;
+  const double other = .5 * spread * side_level;
 
   const auto fundamental = [](double phase) { return signal::sine.wrapped(phase); };
 
@@ -147,9 +152,9 @@ sync_delta harmonic_voice::difference(const sync_jump& change) const noexcept {
       );
     }
   }
-  if (amount) {
+  if (amount && side_level) {
     sync_filter::add_tone(
-        delta.full, pair.before + offset, pair.after + offset, side_rate, 0, amount * low
+        delta.full, pair.before + offset, pair.after + offset, side_rate, 0, amount * side_level
     );
   }
   for (unsigned i = 0; i < delta.full.size(); ++i) {

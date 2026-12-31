@@ -318,7 +318,7 @@ void tuned_pair(module_kind kind, const drawing_data& drawing = {}) {
   };
 
   voice pair, low, high;
-  oscillator_audition member{.slot = 1};
+  oscillator_audition member{.outlet = source_taps::member + 1};
   pair.out.audition = &member;
   source_input input;
   const auto play = [&](voice& v, double hz) {
@@ -370,7 +370,7 @@ void spread_shapes() {
   m[param::pulse_mix] = 12;
   oscillator_bank stack, lower, upper;
   source_output pair{}, a{}, b{};
-  oscillator_audition member{.slot = 1};
+  oscillator_audition member{.outlet = source_taps::member + 1};
   pair.audition = &member;
 
   constexpr double spans[]{0., 1., .7, -1.5, -4., 0., 0.};
@@ -411,7 +411,7 @@ void projected_pair(const drawing_data& drawing) {
   // the 13th partial is absent on the clock, but two octaves down it
   // needs the same sideband protection as a standalone oscillator.
   oscillator_bank pair, solo;
-  oscillator_audition member{.slot = 1};
+  oscillator_audition member{.outlet = source_taps::member + 1};
   harmonic_state bank, reference;
   source_output both{}, single{};
   both.audition = &member;

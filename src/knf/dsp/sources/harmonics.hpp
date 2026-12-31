@@ -19,7 +19,7 @@ struct harmonic_state {
   harmonic_frames shape{};
   harmonic_frames::row base{}, delta{}, pace{}, levels{};
   double tilt{}, odd{}, morph{-1}, scale{};
-  unsigned roll{}, last{};
+  unsigned roll{}, last{}, only{};
 
   // two readers share the clock. each keeps just the harmonics on its side
   // of the split, so changing either gain never rebuilds the drawing.
@@ -72,18 +72,19 @@ class harmonic_voice {
 
   std::span<const double> levels;
   unsigned split;
-  double scale, low, top, spread;
+  double scale, low, top, spread, side_level;
 
 public:
   harmonic_voice(const harmonic_state& wave, const control_values& m, double width) noexcept
       : levels(wave.levels.data(), wave.roll),
         split(std::min(unsigned(m.split()) - 1, wave.roll)), scale(wave.scale),
-        low(m.low() * .01), top(m.top() * .01), spread(width) {}
+        low(m.low() * .01), top(m.top() * .01), spread(width),
+        side_level(wave.only > 1 ? 0 : low) {}
 
   void render(
       unsigned frames, const auto& tick, sample_block& audio, sample_block& detail
   ) const noexcept {
-    const auto detuned = [&](double p) { return low * signal::sine(p); };
+    const auto detuned = [&](double p) { return side_level * signal::sine(p); };
     for (unsigned start = 0; start < frames; start += partial_sum::width) {
       partial_sum sum;
       std::array<phase_sample, partial_sum::width> samples;
