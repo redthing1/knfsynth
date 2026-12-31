@@ -20,7 +20,7 @@ import {
   fieldPart,
   selectedCut,
   takeTarget,
-  materialEdit,
+  takeTargets,
   replaceMaterial
 } from '../model/capture.js'
 import { tableBank } from '../model/overtones.js'
@@ -30,7 +30,7 @@ import { openAudio } from './audio_file.js'
 import { newPart } from './build.js'
 import { chooseTone } from './imprint_picker.js'
 import { chooseContour } from './contour_picker.js'
-import { chooseCut, cutMenu } from './take_picker.js'
+import { chooseCut } from './take_picker.js'
 import {
   get,
   editor,
@@ -58,10 +58,7 @@ export function captureKey(key) {
 }
 
 export function fromCut(m) {
-  return cmd('From cut…', (anchor) => {
-    const range = { take: selectedCut(editor.session, m) }
-    cutMenu(anchor, range, takeCommands(range, true))
-  })
+  return cmd('From cut…', (anchor) => useTake(anchor, { source: m }))
 }
 
 function addBank(name, create, select) {
@@ -140,29 +137,36 @@ function showTaps(m) {
   openField(m.id, tap.level, false)
 }
 
-export function useIn(m, focused = false) {
-  if (!ready || (!focused && !ready.take)) return
-  if (m?.kind === 'contour')
-    return contour(focused ? 'Replace curve · ' + m.name : 'Curve from take', ready, { m })
-  if (m?.kind === 'imprint')
-    return imprint(focused ? 'Replace tone · ' + m.name : 'Tone from take', ready, m)
-  const shape = takeTarget(m)
-  if (!shape) return
-  const title = focused ? 'Replace ' + shape.toLowerCase() + ' · ' + m.name : shape + ' from take'
-  const s = editor.session
-  return apply(
-    title,
-    ready,
-    (take) => {
-      const target = replaceMaterial(s, m, take)
-      if (target.kind === 'echo') showTaps(target)
-    },
-    materialEdit(s, m)
-  )
+export function useIn(m) {
+  const shape = ready?.take && takeTarget(m)
+  if (shape) return replace(m, ready, shape + ' from take')
 }
 
-function useTake(anchor, target = get(editor.view.focus)) {
-  chooseCut(anchor, ready, takeCommands(ready), useIn(target, true))
+function replace(m, range, title) {
+  if (m.kind === 'contour') return contour(title, range, { m })
+  if (m.kind === 'imprint') return imprint(title, range, m)
+  const item = apply(title, range, (take) => {
+    const target = replaceMaterial(editor.session, m, take)
+    if (target.kind === 'echo') showTaps(target)
+    else if (editor.view.focus !== target.id) open(target.id)
+  })
+  item.target = m
+  return item
+}
+
+function useTake(anchor, { target = get(editor.view.focus), source } = {}) {
+  const range = source ? takeRange(selectedCut(editor.session, source)) : ready
+  const targets = takeTargets(editor.session, source).map((m) => {
+    const shape = takeTarget(m)
+    const title = m.name === shape ? shape : m.name + ' · ' + shape
+    return {
+      ...replace(m, range, title),
+      name: title,
+      current: m === target,
+      hint: part(m.id)?.name
+    }
+  })
+  chooseCut(anchor, range, takeCommands(range, !!source), targets)
 }
 
 function takeCommands(range, from) {
@@ -231,7 +235,7 @@ export function openTake(file, id = editor.view.focus) {
     if (!available()) return
     ready = takeRange(fileTake(clip))
     showCapture()
-    useTake($('#capture button'), target)
+    useTake($('#capture button'), { target })
   })
 }
 

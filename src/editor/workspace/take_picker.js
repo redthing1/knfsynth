@@ -1,5 +1,7 @@
-import { div, row, short, span } from '../fabric/elements.js'
-import { openCommands, optionList, popup } from '../fabric/menu.js'
+import { select } from '../fabric/controls.js'
+import { div, mark, row, short, span } from '../fabric/elements.js'
+import { optionList, popup } from '../fabric/menu.js'
+import { Parameter } from '../fabric/parameter.js'
 import { hearTake, takeTrials } from '../model/capture.js'
 import { media, sampleExtent } from '../model/material.js'
 import { audition, listening } from './audition.js'
@@ -7,38 +9,54 @@ import { editor } from './context.js'
 import { say } from './messages.js'
 import { takeTrim } from './take_trim.js'
 
-function previews(items, range, target) {
-  const trials = takeTrials(editor.session)
-  const loop = listening()
-  const buttons = []
-  for (const item of [...items, target]) {
-    if (!item?.create) continue
-    const trial = audition(
-      () => trials.hear(range.take, item.create),
-      (e) => say(e.message),
-      item === target ? 'Hear replacement' : 'Hear ' + item.name
-    )
-    trial.loop = loop
-    item.tool = trial.button
-    buttons.push(trial)
+function replacement(targets, use, tool, stop) {
+  if (!targets.length) return
+  let item = targets.find((t) => t.current) ?? targets[0]
+  const listen = tool((trials, take) => trials.replace(take, item.target))
+  const apply = short('Replace', 'Replace', () => use(item))
+
+  function show(target) {
+    item = target
+    listen.hidden = !item.target
+    mark(listen, 'Hear ' + item.name)
+    apply.textContent = item.target ? 'Replace' : 'Replace…'
+    mark(apply, 'Replace · ' + item.name)
   }
-  return () => {
-    for (const trial of buttons) trial.stop()
-    trials.release()
-  }
+  show(item)
+  if (targets.length === 1) return row('cut-replace', span('cut-target', item.name), listen, apply)
+
+  const destination = new Parameter({
+    name: 'Destination',
+    options: targets.map(({ name, hint }) => ({ name, hint })),
+    initial: targets.indexOf(item),
+    change: ({ value }) => {
+      stop()
+      show(targets[value])
+    }
+  })
+  return row('cut-replace', select(destination, { arrows: false, icon: 'down' }), listen, apply)
 }
 
-export function cutMenu(anchor, range, items) {
-  const stop = previews(items, range)
-  openCommands(anchor, 'From cut', items).addEventListener('close', stop)
-}
-
-export function chooseCut(anchor, range, items, target) {
+export function chooseCut(anchor, range, items, targets) {
   const { source } = range
   const { device, seq } = editor.session.p
   if (!sampleExtent(source)) return say('Choose a longer take')
   let preview, reader
-  const stop = previews(items, range, target)
+  const trials = takeTrials(editor.session)
+  const loop = listening()
+  function tool(prepare, name = 'Hear') {
+    const trial = audition(
+      () => prepare(trials, range.take),
+      (e) => say(e.message),
+      name
+    )
+    trial.loop = loop
+    return trial.button
+  }
+  for (const item of items) {
+    if (!item.create) continue
+    item.tool = tool((trials, take) => trials.hear(take, item.create), 'Hear ' + item.name)
+  }
   const hearing = audition(
     () => {
       if (!range.take) return say('Choose a cut with sound')
@@ -49,10 +67,14 @@ export function chooseCut(anchor, range, items, target) {
     },
     (e) => say(e.message)
   )
+  function stop() {
+    hearing.stop()
+    loop.playing?.stop()
+    trials.release()
+  }
   const { header, cursor } = takeTrim(range, hearing, stop, seq)
   hearing.draw = (info) => cursor(info?.cursor?.[reader] ?? -1)
   function release() {
-    hearing.stop()
     stop()
     preview?.release()
     preview = null
@@ -64,13 +86,7 @@ export function chooseCut(anchor, range, items, target) {
     item.action(anchor)
   }
   const list = optionList(source.title, items, null, (i) => use(items[i]), { columns: 3 })
-  const replace =
-    target &&
-    row(
-      'kf-option cut-replace',
-      short(target.name, span('', target.name), () => use(target), 'menu-item'),
-      target.tool
-    )
+  const replace = replacement(targets, use, tool, stop)
   const picker = div('module-picker', header, list, replace)
   picker.fitMenu = list.fitMenu
   const dialog = popup(anchor, source.title, picker)

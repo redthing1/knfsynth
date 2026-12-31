@@ -32,14 +32,32 @@
   font-size: var(--knf-compact);
 }
 .take-trim .cut-source,
-.cut-replace span {
+.cut-target {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.cut-replace {
+.knf .cut-replace {
+  --knf-button: 28px;
+  gap: 4px;
   border-top: 1px solid var(--knf-grid);
+  padding: 5px 4px 2px;
+}
+.cut-target,
+.cut-replace > :first-child {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.knf .cut-replace .select {
+  justify-content: flex-start;
+}
+.knf .cut-replace .key {
+  padding-inline: 10px;
+}
+.cut-replace > .cut-target {
+  padding-inline: 5px;
 }
 .take-trim .cut-length {
   font-variant-numeric: tabular-nums;
@@ -56,6 +74,13 @@
   width: 74px;
 }
 @media (pointer: coarse) {
+  .knf .cut-replace {
+    --knf-button: 40px;
+    font-size: 14px;
+  }
+  .knf .cut-replace .hear {
+    min-width: 40px;
+  }
   .knf .take-trim :is(.kf-btn, .kf-number) {
     min-height: 32px;
     min-width: 44px;

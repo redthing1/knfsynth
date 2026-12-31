@@ -146,7 +146,6 @@ export function takeTrim(range, hearing, stop, seq) {
   }
 
   function select(a, b) {
-    hearing.stop()
     stop()
     range.start = a
     range.end = b

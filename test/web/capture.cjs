@@ -13,7 +13,7 @@ const {
   takeTrials,
   previewCapture,
   ringPart,
-  materialEdit,
+  takeTargets,
   addConvolver,
   addTapDelay,
   fieldPart,
@@ -26,7 +26,8 @@ const {
 const { fieldBands } = require('../../src/editor/model/bank.js')
 const { extractTable } = require('../../src/editor/model/extract.js')
 const { media } = require('../../src/editor/model/material.js')
-const { create } = require('../../src/editor/model/create.js')
+const { addPad, addPart, insert } = require('../../src/editor/model/compose.js')
+const { build, create } = require('../../src/editor/model/create.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { grainRead, orbitRead } = require('../../src/knf/patch/catalog.js')
 
@@ -56,7 +57,7 @@ test('A cut becomes timed taps without adding a recording or changing the rest o
     assert.equal(m.tapLevel3, 0)
     Object.assign(m, { tapTune1: -5, tapPan1: 32, feedback: 63, time: 300 })
     const next = { ...take, samples: samples.slice(480) }
-    const changed = trial.hear(next, materialEdit(s, m))
+    const changed = trial.replace(next, m)
     replaceMaterial(s, m, next)
     assert.deepEqual(s.p, changed.patch)
     assert.equal(m.time, 300)
@@ -277,13 +278,43 @@ test('a cut can try a layer, an impulse and a drawing on a running kit without k
   trial.release()
 })
 
+test('A cut can reach the current pad and shared effects, with a preview in the chosen layer', () => {
+  const p = build('Layers', 'Drum')
+  const pad = addPad(p, 'Skin', 40)
+  const other = addPad(p, 'Bell', 41)
+  addPart(p, 'osc', 'Tone', pad.id)
+  const brush = addPart(p, 'field', 'Brush', pad.id)
+  brush.velHigh = 70
+  addPart(p, 'field', 'Dust', other.id)
+  const echo = insert(p, null, 'echo')
+  const s = new Session(p)
+  s.select(pad.id, 'B')
+  const field = s.byId.get(brush.sources[0].id)
+  assert.deepEqual(takeTargets(s).map((m) => m.id).sort(), [field.id, echo.id].sort())
+  assert.deepEqual(takeTargets(s, field), [s.byId.get(echo.id)])
+  const take = sweep(48000)
+  const trial = takeTrials(s)
+  const candidate = trial.replace(take, field)
+  assert.deepEqual(candidate.parts.map((b) => b.id), [brush.id])
+  assert.equal(candidate.pad.id, pad.id)
+  assert.equal(candidate.scope, 'B')
+  assert.equal(candidate.solo, undefined)
+  assert.equal(s.hasHistory, false)
+  replaceMaterial(s, field, take)
+  assert.deepEqual(s.p, candidate.patch)
+  assert.notDeepEqual(s.val(field, 'points'), field.points)
+  s.select(pad.id, 'A')
+  assert.deepEqual(s.val(field, 'points'), field.points)
+  trial.release()
+})
+
 test('a replacement trial uses the existing controls and releases the temporary recording', () => {
   const s = new Session(library.get('knock').open().patch)
   const m = s.p.bus.find((m) => m.kind === 'convolve')
   const original = m.asset.id
   const take = cutTake({ samples: tone(44100, (t) => sine(200, t)), rate: 44100 }, 'Echo', 50)
   const trial = takeTrials(s)
-  const candidate = trial.hear(take, materialEdit(s, m))
+  const candidate = trial.replace(take, m)
   const fx = candidate.patch.bus.find((node) => node.id === m.id)
   assert.deepEqual(fx, { ...m, asset: fx.asset })
   assert.notEqual(fx.asset.id, original)

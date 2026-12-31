@@ -3,7 +3,7 @@ import { gridOf } from '../../knf/patch/cycles.js'
 import { clamp, lookup, write } from './patch.js'
 import { strongestSpan } from './analysis.js'
 import { media, monoSamples } from './material.js'
-import { preview } from './choices.js'
+import { preview, previewAt } from './choices.js'
 import { addPad, addPart, insert } from './compose.js'
 import { build } from './create.js'
 import { contact } from './contact.js'
@@ -126,7 +126,7 @@ export function takeTrials(s) {
     frame?.release()
     frame = null
   }
-  function hear(take, create) {
+  function withTake(take, prepare) {
     if (!take) throw Error('Choose a cut with sound')
     let next
     function store(samples, rate) {
@@ -134,7 +134,7 @@ export function takeTrials(s) {
       return next.id
     }
     try {
-      const candidate = previewCapture(s, (trial) => create(trial, { ...take, store }))
+      const candidate = prepare({ ...take, store })
       release()
       frame = next
       return candidate
@@ -143,7 +143,11 @@ export function takeTrials(s) {
       throw error
     }
   }
-  return { hear, release }
+  return {
+    hear: (take, create) => withTake(take, (t) => previewCapture(s, (trial) => create(trial, t))),
+    replace: (take, m) => withTake(take, (t) => previewAt(s, m, materialEdit(s, m, t))),
+    release
+  }
 }
 
 // Replacing material leaves the player's pitch, timing and connections intact.
@@ -162,12 +166,23 @@ const material = {
   }
 }
 
-export const takeTarget = (m) =>
-  m?.kind === 'echo' ? 'Taps' : material[m?.kind] && shapes[m.kind].name
+const destinations = { echo: 'Taps', contour: 'Curve', imprint: 'Tone' }
 
-export function materialEdit(s, m) {
+export const takeTarget = (m) => destinations[m?.kind] ?? (material[m?.kind] && shapes[m.kind].name)
+
+// Shared effects and gestures remain available on every pad. A local cut
+// belongs to the selected stroke, even if another pad has the same names.
+export function takeTargets(s, source) {
+  return [...s.byId.values()].filter((m) => {
+    if (m === source || !takeTarget(m)) return false
+    const pad = s.owners.get(m.id)?.pad
+    return !pad || pad === s.pad
+  })
+}
+
+function materialEdit(s, m, take) {
   const scope = s.scopeFor(m)
-  return ({ p }, take) => {
+  return (p) => {
     const node = lookup(p, m.id)
     const changes = material[node.kind](take)
     for (const [key, value] of Object.entries(changes)) write(p, node, key, value, scope)
@@ -176,8 +191,7 @@ export function materialEdit(s, m) {
 }
 
 export function replaceMaterial(s, m, take) {
-  const change = materialEdit(s, m)
-  return s.edit('Replace ' + takeTarget(m), () => change(s, take))
+  return s.edit('Replace ' + takeTarget(m), materialEdit(s, m, take))
 }
 
 export function addTapDelay({ p }, take, bpm = p.seq.bpm) {

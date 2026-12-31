@@ -108,6 +108,10 @@ export function preview(session, owner, apply, { group, before } = {}) {
   return candidate
 }
 
+export function previewAt(s, target, apply) {
+  return preview(s, s.owners.get(target.id), apply, destination(s, target))
+}
+
 function choice(session, owner, name, apply, path) {
   return {
     before: path?.before,
@@ -196,7 +200,7 @@ export function connectionChoice(s, from, to, key) {
   }
   return {
     current,
-    hear: () => preview(s, s.owners.get(to), apply, destination(s, s.byId.get(to))),
+    hear: () => previewAt(s, s.byId.get(to), apply),
     commit: () => s.connect(from, to, key)
   }
 }
