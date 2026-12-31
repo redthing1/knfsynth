@@ -1,7 +1,7 @@
 import { short, span } from '../fabric/elements.js'
 import { valueMenu } from '../fabric/input.js'
 import { onContext } from '../fabric/menu.js'
-import { listenSetting } from '../model/choices.js'
+import { listenSettings } from '../model/choices.js'
 import { WetLevels, hasWetTrim } from '../model/levels.js'
 import { audition } from './audition.js'
 import { editor } from './context.js'
@@ -26,7 +26,7 @@ function proposal(m, target) {
   const limit = value !== target ? ' · limit' : ''
   return {
     hint: 'Trim ' + trim.format(value) + limit,
-    hear: () => listenSetting(s, m, 'trim', value),
+    hear: () => listenSettings(s, m, { trim: value }),
     apply: () => trim.set(value)
   }
 }
@@ -82,7 +82,6 @@ export function matchButton(m) {
   function hear(kind) {
     const trial = match.hear()
     trial.monitor = m.id
-    trial.solo = editor.session.solo
     trial.band = kind === 'input' ? 'input' : ''
     return trial
   }

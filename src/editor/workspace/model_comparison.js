@@ -1,5 +1,5 @@
 import { compareChoice, holdChoice, holdSelect, neighbour } from '../fabric/choice_hold.js'
-import { exchangeChoice, listenRoute, listenSetting } from '../model/choices.js'
+import { exchangeChoice, listenRoute, listenSettings } from '../model/choices.js'
 import { auditionVoice, listening, ownAudition } from './audition.js'
 import { editor } from './context.js'
 import { say } from './messages.js'
@@ -30,7 +30,7 @@ export function compareItems(items, loop = listening(), visit) {
 
 export function inspectSettings(m, key, preview, stops) {
   const values = stops ?? editor.session.param(m, key).options.map((_, i) => i)
-  const prepare = (value) => listenSetting(editor.session, m, key, value)
+  const prepare = (value) => listenSettings(editor.session, m, { [key]: value })
   // dragging between stops already owns the press. keep M for listening.
   return inspectCandidates(values, prepare, preview, {
     bind: stops ? compareChoice : holdChoice,

@@ -17,7 +17,7 @@ const {
   sendChoice,
   exchangeChoice,
   listenAlone,
-  listenSetting,
+  listenSettings,
   insertOptions,
   dryBranch,
   insertChoice,
@@ -408,7 +408,7 @@ test('auditioning values borrows the held voice and only sends the changes neede
   const original = read()
   const age = player.info().age
   for (const value of [50, -50]) {
-    const next = listenSetting(s, fingers, 'offset1', value)
+    const next = listenSettings(s, fingers, { offset1: value })
     audio.audition(next.patch)
     assert.equal(read(), value / 100)
   }
@@ -459,7 +459,7 @@ test('comparing a trim moves the tap without reloading or striking another note'
   s.monitor = part.id
   const { audio, sent, checkNote } = await heldFilter(s)
   for (const band of ['', 'input', '']) {
-    const choice = listenSetting(s, filter, 'trim', filter.trim + 2)
+    const choice = listenSettings(s, filter, { trim: filter.trim + 2 })
     audio.audition(choice.patch, { monitor: filter.id, band })
     checkNote()
   }
@@ -756,7 +756,7 @@ test('isolated listening parks conflicting assignments without changing either s
   s.update(fx, 'on', 0)
   const before = copy(s.p)
 
-  const change = listenSetting(s, fx, 'type', 2)
+  const change = listenSettings(s, fx, { type: 2 })
   const heard = lookup(change.patch, fx.id)
   assert.equal(read(change.patch, heard, 'type', s.local), 2)
   assert.equal(heard.type, fx.type)

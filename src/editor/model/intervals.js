@@ -48,12 +48,12 @@ export const intervalEntry = {
 // sound below that frequency. ask the same model the plot uses.
 function pitchAtKey(s, m, field) {
   const hz = math.hz(60)
-  if (field === 'tune') return { hz, name: 'Pitch' }
+  if (field === 'tune' && m.kind !== 'comb') return { hz, name: 'Pitch' }
 
   const settings = { kind: m.kind }
   for (const k of fields[m.kind]) settings[k] = s.val(m, k)
   const { cutoff, ring } = math.filterPitches(settings)
-  if (!ring) return { hz, name: 'Cutoff' }
+  if (!ring) return { hz, name: field === 'tune' ? 'Pitch' : 'Cutoff' }
   return { hz: hz * (cutoff / ring), name: 'Ring' }
 }
 
@@ -67,14 +67,16 @@ export function keyIntervals(s, m, key) {
   const ratios = ratioStops.filter((r) => hz * r >= spec.min && hz * r <= spec.max)
   const current = s.val(m, 'key') === 100 ? s.val(m, field) / hz : NaN
   const selected = ratios.findIndex((r) => Math.abs(r - current) < 1e-9)
+  const pitch = s.param(m, field)
+  const settings = (ratio) => ({ [field]: pitch.clamp(hz * ratio), key: 100 })
   return {
     name,
     ratios,
     selected,
+    settings,
     set(ratio) {
       s.begin('Tune ' + m.name + ' to key')
-      s.update(m, field, hz * ratio)
-      s.update(m, 'key', 100)
+      for (const [k, value] of Object.entries(settings(ratio))) s.update(m, k, value)
       s.finish()
     }
   }

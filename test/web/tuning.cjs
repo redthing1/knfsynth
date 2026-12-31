@@ -21,7 +21,7 @@ const {
 const { copySource, pasteSource, copyParts, paste } = require('../../src/editor/model/transfer.js')
 const { exchangePlan } = require('../../src/editor/model/exchange.js')
 const { branch } = require('../../src/editor/model/branch.js')
-const { companionChoice, tuningChoice } = require('../../src/editor/model/choices.js')
+const { companionChoice, tuningChoice, listenSettings } = require('../../src/editor/model/choices.js')
 const { keyIntervals } = require('../../src/editor/model/intervals.js')
 const { addWire, canFollow, oscillatorInputs } = require('../../src/editor/model/oscillators.js')
 const { copy } = require('../../src/editor/model/patch.js')
@@ -538,6 +538,28 @@ test('tracking an interval sets the pitch that actually rings and undoes both ch
   s.undo()
   const original = s.byId.get(strike.id)
   assert.deepEqual([original.cut, original.key], [180, 25])
+})
+
+test('a reversed comb tunes the first ring to the key while leaving its tap in place', () => {
+  const p = build('Loop')
+  const b = addPart(p)
+  const comb = insert(p, b, 'comb', { feedback: -84, key: 0, ratio: 2.5, stretch: 75 })
+  const s = new Session(p)
+  const target = keyIntervals(s, comb, 'tune')
+  assert.equal(target.name, 'Ring')
+  const trial = listenSettings(s, comb, target.settings(1.5))
+  const ringing = trial.parts[0].fx[0]
+  for (const key of [40, 60, 79]) {
+    const { cutoff, ring, second } = math.filterPitches(ringing, key, 48000)
+    assert.ok(Math.abs(ring / math.hz(key) - 1.5) < 1e-7)
+    assert.equal(cutoff, 2 * ring)
+    assert.ok(Math.abs(second / cutoff - 2.5) < 1e-7)
+  }
+  assert.equal(comb.key, 0)
+  target.set(1.5)
+  assert.deepEqual(comb, ringing)
+  const after = keyIntervals(s, comb, 'key')
+  assert.equal(after.ratios[after.selected], 1.5)
 })
 
 test('tracking a resonator from one stroke keeps the other tuning intact', () => {

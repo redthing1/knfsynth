@@ -120,8 +120,15 @@ function previewPlayer(patch, item) {
   if (reader) return patch.parts.find((b) => b.sources.some((m) => m.id === reader.triggerFrom))
 }
 
-export function previewAt(s, target, apply) {
-  return preview(s, s.owners.get(target.id), apply, destination(s, target))
+export function previewAt(s, target, apply, path = destination(s, target)) {
+  const owner = s.owners.get(target.id)
+  const trial = preview(s, owner, apply, path)
+
+  // keep a solo or tap on this path. a monitor elsewhere could mask the edit.
+  const contains = (id) => id && (id === owner?.id || id === owner?.pad)
+  if (!owner || (s.solo && s.inSolo(owner))) trial.solo = s.solo
+  if (s.monitor === target.id || (!path.before && contains(s.monitor))) trial.monitor = s.monitor
+  return trial
 }
 
 export function choice(session, owner, name, apply, path) {
@@ -582,14 +589,12 @@ export function copyImprint(source, pair) {
 
 // Borrow the drawing from a copied effect. The receiving instrument owns
 // the clock, signal path and every assignment to the points in the drawing.
-export function listenSetting(s, target, key, value) {
+export function listenSettings(s, target, settings) {
   const scope = s.scopeFor(target)
-  return preview(
-    s,
-    s.owners.get(target.id),
-    (p) => write(p, lookup(p, target.id), key, value, scope),
-    destination(s, target)
-  )
+  return previewAt(s, target, (p) => {
+    const node = lookup(p, target.id)
+    for (const [key, value] of Object.entries(settings)) write(p, node, key, value, scope)
+  })
 }
 
 export function pin(p, node, key, value, scope) {
@@ -817,15 +822,7 @@ export function exchangeChoice(s, m, kind, shape) {
   return {
     ...exchangePlan(s.p, owner, m, kind),
     before: path.before,
-    hear() {
-      const trial = preview(s, owner, apply, path)
-      // retain a solo or tap on this path. a monitor elsewhere could
-      // otherwise mask the exchange, especially in a kit.
-      const contains = (id) => id && (id === owner?.id || id === owner?.pad)
-      if (!owner || (s.solo && s.inSolo(owner))) trial.solo = s.solo
-      if (s.monitor === m.id || (!path.before && contains(s.monitor))) trial.monitor = s.monitor
-      return trial
-    },
+    hear: () => previewAt(s, m, apply, path),
     commit() {
       if (kind !== m.kind) return s.edit('Swap ' + m.name, apply, { swapped: m.id })
     }
