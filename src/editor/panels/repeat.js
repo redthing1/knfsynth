@@ -241,16 +241,29 @@ function actionLane(m, count, width) {
 function values(m, count, width, key) {
   const lane = div('repeat-values repeat-' + key)
   const gate = key === 'gate'
-  const format = (v) => (gate ? v + '%' : (v > 0 ? '+' : '') + fmt(v))
+  const shift = key === 'offset'
+  const format = (v) => {
+    if (gate) return v + '%'
+    if (shift && !v) return ''
+    return (v > 0 ? '+' : '') + fmt(v) + (shift ? '%' : '')
+  }
   const controls = Array.from({ length: count }, (_, i) => repeat.cell(editor.session, m, i, key))
   cells(lane, count, width, (i) => {
     const control = controls[i]
-    const value = controlNumber(control, { format, horizontal: gate })
+    const value = controlNumber(control, { format, horizontal: gate || shift })
+    if (shift) onContext(value, (_, point) => valueMenu(value, startHere(m, 'shifts', i), point))
     const field = div('repeat-value', value)
     return live(field, (n) => {
       const step = m.grid[i]
+      control.set(step[key] ?? control.home, true)
+      if (shift) {
+        // moving a rest or tie also changes where the preceding note ends.
+        n.style.setProperty('--shift', 100 * control.fraction() + '%')
+        n.classList.toggle('shifted', !!step.offset)
+        n.title = 'Drag left for earlier, right for later'
+        return
+      }
       const state = gate ? repeat.gate(m, i) : step.action === 'hit' ? 'edit' : 'silent'
-      control.set(step[key], true)
       n.dataset.mode = state
       value.inert = state !== 'edit'
       if (gate) n.style.setProperty('--gate', step.gate + '%')
@@ -316,6 +329,7 @@ function tracks(m, result) {
       actionLane(m, notes, width),
       pickLane(m, notes, width),
       values(m, notes, width, 'pitch'),
+      values(m, notes, width, 'offset'),
       values(m, notes, width, 'gate'),
       accents.lane,
       result.notes
@@ -345,6 +359,7 @@ function labels(m, output) {
     row('', laneLabel(m, 'notes'), length),
     laneLabel(m, 'picks'),
     span('', 'Pitch'),
+    laneLabel(m, 'shifts'),
     span('', 'Gate'),
     row('', laneLabel(m, 'accents'), cycle),
     output

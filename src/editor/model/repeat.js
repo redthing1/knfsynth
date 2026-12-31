@@ -1,9 +1,10 @@
-import { limits, repeatOrder, strikePitch } from '../../knf/patch/catalog.js'
+import { defs, limits, repeatOrder, strikePitch } from '../../knf/patch/catalog.js'
 import { Parameter } from '../fabric/parameter.js'
 import { clamp } from './patch.js'
 
 const fields = {
   pitch: strikePitch,
+  offset: defs.event.offset,
   gate: { name: 'Gate', initial: 70, min: 1, max: 100, unit: '%' },
   accent: { name: 'Accent', initial: 100, min: 1, max: 127 }
 }
@@ -24,7 +25,7 @@ function cell(session, rule, index, key) {
     ...def,
     name,
     step: 1,
-    initial: rule.grid[index][key],
+    initial: rule.grid[index][key] ?? def.initial,
     home: def.initial,
     change: () => session.finish(),
     settle: () => session.finish()
@@ -33,7 +34,7 @@ function cell(session, rule, index, key) {
     if (external || rule.grid[index][key] === p.value || session.byId.get(rule.id) !== rule) return
     session.touch(name)
     session.reshape(rule, (grid) => {
-      grid[index][key] = p.value
+      write(grid[index], key, key === 'offset' && !p.value ? undefined : p.value)
     })
   })
   return control
@@ -50,13 +51,14 @@ const accents = (rule) => rule.accentLength || rule.length
 // moving or extending the notes must leave their downbeat alone.
 function lane(rule, track) {
   if (track === 'accents') return { count: accents(rule), fields: ['accent'] }
+  if (track === 'shifts') return { count: rule.length, fields: ['offset'] }
   if (track === 'picks') {
     // a rest or a tie can remember a choice, but should never swallow one on rotation.
     const slots = hits(rule).flatMap((hit, i) => (hit ? [i] : []))
     return { count: slots.length, fields: ['pick'], slots }
   }
 
-  const fields = ['action', 'pick', 'pitch', 'gate']
+  const fields = ['action', 'pick', 'pitch', 'offset', 'gate']
   if (!rule.accentLength) fields.push('accent')
   return { count: rule.length, fields }
 }

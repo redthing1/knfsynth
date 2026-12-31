@@ -129,6 +129,9 @@ test('reject a missing rule, bad ports and malformed hidden steps before playbac
     ({ rule }) => {
       rule.grid[31].action = 'maybe'
     },
+    ...[-46, 46, -0.1, null].map((offset) => ({ rule }) => {
+      rule.grid[31].offset = offset
+    }),
     ...[0, 1.5, limits.heldKeys + 1, null, 'up'].map((pick) => ({ rule }) => {
       rule.grid[31].pick = pick
     })
@@ -137,6 +140,29 @@ test('reject a missing rule, bad ports and malformed hidden steps before playbac
     bad(data)
     assert.throws(() => validate(data.p))
   }
+})
+
+test('shifting one step keeps the cycle, accent order and gate proportions', () => {
+  const { p, rule } = split()
+  rule.swing = 20
+  rule.grid[1].offset = 25
+  rule.grid[1].gate = 50
+  const { message, run, notes, ends } = performance(media.open(media.pack(p)).patch)
+  message({ type: 'on', key: 43, v: 88, id: 'a' })
+  run(33000)
+  assert.deepEqual(
+    notes.map(({ frame, key, accent }) => [frame, key, accent]),
+    [
+      [0, 43, 0],
+      [8400, 50, 1],
+      [24000, 43, 1],
+      [32400, 50, 2]
+    ]
+  )
+  assert.deepEqual(
+    ends.map((e) => e.frame),
+    [5880, 10200, 29880]
+  )
 })
 
 test('the monitor follows both clocks, the actual attacks and the sustained layer', () => {
@@ -292,6 +318,26 @@ test('rotating the notes moves a tie and its release without shifting a shorter 
   s.undo()
   s.undo()
   assert.deepEqual(s.p, p)
+})
+
+test('a timing edit travels with its note or rotates on its own', () => {
+  const { p, rule } = split()
+  const s = new Session(p)
+  const m = s.byId.get(rule.id)
+  const shift = repeat.cell(s, m, 1, 'offset')
+  assert.equal(shift.value, 0)
+  shift.set(-20)
+  assert.equal(m.grid[1].offset, -20)
+  repeat.rotate(m.grid, repeat.lane(m, 'notes'), 1)
+  assert.equal(m.grid[2].pitch, 7)
+  assert.equal(m.grid[2].offset, -20)
+  repeat.rotate(m.grid, repeat.lane(m, 'shifts'), -1)
+  assert.equal(m.grid[2].pitch, 7)
+  assert.equal(m.grid[2].offset, undefined)
+  repeat.doubleLane(m, 'notes')
+  assert.equal(m.grid[5].offset, -20)
+  shift.reset()
+  assert.equal(m.grid[1].offset, undefined)
 })
 
 test('duplicate follows the note length until the accents have their own loop', () => {

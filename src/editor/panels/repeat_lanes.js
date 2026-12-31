@@ -39,6 +39,16 @@ function laneCommands(m, track) {
     { ...cmd('Rotate left', () => rotate(m, track, -1)), hint: '←' },
     { ...cmd('Rotate right', () => rotate(m, track, 1)), hint: '→' }
   ]
+  if (track === 'shifts') {
+    items.push(
+      cmd('Reset shifts', () =>
+        s.reshape(m, (grid) => {
+          for (const step of grid.slice(0, m.length)) delete step.offset
+        })
+      )
+    )
+    return items
+  }
   if (track === 'picks') {
     items.push(
       cmd('Follow Keys on all steps', () =>
@@ -66,7 +76,7 @@ function laneCommands(m, track) {
 }
 
 function laneLabel(m, track) {
-  const title = { notes: 'Notes', picks: 'Pick', accents: 'Accents' }[track]
+  const title = { notes: 'Notes', picks: 'Pick', shifts: 'Shift', accents: 'Accents' }[track]
   const name = title + ' options'
   const open = (_, point) => openCommands(button, name, laneCommands(m, track), point)
   let moved = false

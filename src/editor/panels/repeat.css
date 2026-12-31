@@ -1,10 +1,10 @@
 /* the same column tracks carry the step number, edited pitch and actual note. */
 #lower[data-panel='Repeat']:not(.tall) {
-  --rest: clamp(170px, 24vh, 238px);
+  --rest: clamp(184px, 26vh, 256px);
 }
 .repeat-editor {
   --repeat-side: var(--parts-width);
-  --repeat-rows: repeat(4, 20px) minmax(18px, 1fr) 17px;
+  --repeat-rows: repeat(5, 20px) minmax(18px, 1fr) 17px;
   --repeat-track: color-mix(in srgb, var(--ink) 23%, var(--knf-key));
   height: 100%;
   display: grid;
@@ -266,10 +266,34 @@
   background: color-mix(in srgb, var(--knf-fill) 25%, transparent);
   z-index: -1;
 }
+.repeat-offset .repeat-value::before {
+  content: '';
+  position: absolute;
+  inset: 4px auto;
+  left: calc(50% - 0.5px);
+  width: 1px;
+  background: color-mix(in srgb, var(--knf-muted) 42%, transparent);
+  z-index: -1;
+}
+.repeat-offset .shifted::before {
+  left: min(50%, var(--shift));
+  width: max(calc(var(--shift) - 50%), calc(50% - var(--shift)));
+  background: color-mix(in srgb, var(--ink) 46%, transparent);
+}
+.repeat-offset .shifted::after {
+  content: '';
+  position: absolute;
+  inset: 2px auto;
+  left: clamp(0px, var(--shift) - 1px, 100% - 2px);
+  width: 2px;
+  background: var(--ink);
+  z-index: -1;
+}
+.knf .repeat-offset .kf-number,
 .knf .repeat-gate .kf-number {
   cursor: ew-resize;
 }
-.repeat-value:not([data-mode='edit']) .kf-number {
+.repeat-value:is([data-mode='silent'], [data-mode='hold']) .kf-number {
   visibility: hidden;
 }
 .repeat-gate [data-mode='hold']::before {
@@ -471,8 +495,8 @@
 
 @container lower (width >= 640px) {
   .repeat-editor {
-    --repeat-rows: repeat(4, 1fr) 1.4fr 1fr;
-    min-height: 144px;
+    --repeat-rows: repeat(5, 1fr) 1.4fr 1fr;
+    min-height: 166px;
   }
   .repeat-labels,
   .repeat-setup {
@@ -484,10 +508,10 @@
   .repeat-editor {
     --knf-button: 28px;
     /* The Played row also leaves room to pan without painting steps. */
-    --repeat-rows: repeat(4, minmax(30px, 1fr)) minmax(40px, 2fr) 30px;
+    --repeat-rows: repeat(5, minmax(30px, 1fr)) minmax(40px, 2fr) 30px;
     height: auto;
     min-height: 100%;
-    grid-template-rows: max-content minmax(310px, 1fr);
+    grid-template-rows: max-content minmax(346px, 1fr);
   }
   .knf .repeat-toolbar {
     height: auto;
