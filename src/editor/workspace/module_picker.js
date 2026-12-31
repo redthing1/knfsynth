@@ -16,12 +16,14 @@ export function entries(list, name, options, layout) {
   )
   list.replaceChildren(items)
   list.fitMenu = items.fitMenu
-  // A different bar or destination can grow the list below its anchor.
+  // Refit against the whole window. Near the right edge the old left
+  // position would squeeze a new two-column list back into one.
   const dialog = list.closest('dialog[open]')
   if (dialog) {
+    const { left, top } = dialog.getBoundingClientRect()
+    dialog.style.left = ''
     list.fitMenu?.(dialog)
     dialog.scrollTop = 0
-    const { left, top } = dialog.getBoundingClientRect()
     positionPopup(dialog, left, top)
   }
 }
