@@ -66,6 +66,21 @@ std::string connection::display(double rate) {
     yyjson_mut_obj_add_uint(doc, out, "revision", revision);
     add("status", view->status);
     add("strikes", view->strikes);
+    if (!view->signals.empty()) {
+      if (!analyzer) {
+        analyzer = std::make_unique<spectrum>();
+      }
+      const auto levels = analyzer->measure(view->signals, rate);
+      auto* plot = yyjson_mut_obj_add_obj(doc, out, "spectrum");
+      yyjson_mut_obj_add_uint(doc, plot, "id", view->observed);
+      auto trace = [=](const char* key, const spectrum::trace& data) {
+        yyjson_mut_obj_add_val(
+            doc, plot, key, yyjson_mut_arr_with_float(doc, data.data(), data.size())
+        );
+      };
+      trace("input", levels.input);
+      trace("output", levels.output);
+    }
     if (view->status[5] || view->status[6] > .0001) {
       yyjson_mut_obj_add_val(
           doc,

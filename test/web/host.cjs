@@ -257,6 +257,52 @@ test('the shipped worklet plays its first quantum and a later live edit with the
   )
 })
 
+test('one watched filter sends its played input and output without changing the mix', () => {
+  const heard = []
+  const node = processor((packet, transfer) => {
+    port.onmessage({ data: structuredClone(packet, { transfer }) })
+  })
+  const port = {
+    postMessage(message, transfer) {
+      node.port.onmessage({ data: structuredClone(message, { transfer }) })
+    }
+  }
+  const send = workletPort(port, (m) => heard.push(m))
+  const reference = engine(48000)
+  const patch = library.get('soot').open().patch
+  const [edge] = patch.parts[0].fx
+  for (const message of [
+    { type: 'program', patch, restart: true },
+    { type: 'on', id: 'held', key: 45, v: 115 },
+    { type: 'pressure', value: 1 }
+  ]) {
+    send(message)
+    reference.message(message)
+  }
+  function play() {
+    const pair = () => [new Float32Array(127), new Float32Array(127)]
+    const expected = pair(),
+      actual = pair()
+    for (let i = 0; i < 52; ++i) {
+      reference.render(...expected)
+      node.process([], [actual])
+      assert.deepEqual(actual, expected)
+    }
+    return heard.at(-1).spectrum
+  }
+  assert.equal(play(), undefined)
+  send({ type: 'focus', insert: edge.id })
+  const { input, output, id } = play()
+  assert.equal(id, edge.id)
+  const at = (hz) => Math.round((Math.log(hz / 20) / Math.log(1000)) * (input.length - 1))
+  const octave = (values) => values[at(220)] / values[at(110)]
+  assert.ok(input[at(110)] > 0.1)
+  assert.ok(octave(input) < 0.01)
+  assert.ok(octave(output) > 0.1)
+  send({ type: 'focus' })
+  assert.equal(play(), undefined)
+})
+
 test('a busy editor can miss meters without missing strikes or holding up the player', () => {
   const pending = []
   const heard = []

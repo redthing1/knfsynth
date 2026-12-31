@@ -3,7 +3,7 @@ import { playback } from '../playback.js'
 import { nodeNumber } from '../commands.js'
 import { encodeTo } from '../wasm/messages.js'
 import { tableQueue } from './tables.js'
-import { wasmModule } from '../wasm/module.js'
+import { math, wasmModule } from '../wasm/module.js'
 import { limits, nodeIds } from '../../knf/patch/catalog.js'
 
 function workletPort(port, receive, tables) {
@@ -17,7 +17,13 @@ function workletPort(port, receive, tables) {
     if (data.type === 'meters') {
       const status = meters.status(data.frame, 0, data.revision)
       if (data.seconds) status.captured = data.seconds
-      port.postMessage(data, [data.frame.buffer])
+      const transfer = [data.frame.buffer]
+      if (data.samples) {
+        status.spectrum = math.liveSpectrum(data.samples.subarray(0, data.count), data.rate)
+        status.spectrum.id = meters.name(data.observed)
+        transfer.push(data.samples.buffer)
+      }
+      port.postMessage(data, transfer)
       return receive(status)
     }
     if (data.type !== 'spare') return receive(data)

@@ -311,7 +311,7 @@ result connection::receive(std::string_view packet) {
   }
 
   if (type == "focus") {
-    meters.select(number(data, "pad"));
+    meters.select(number(data, "pad"), number(data, "insert"));
     return result::ignored;
   }
   if (!preview_enabled) {
@@ -406,6 +406,7 @@ void connection::detach() noexcept {
     take.watch(0);
     take.cancel();
     meters.watch(false);
+    meters.select(0);
     send(signal::close);
     attached = false;
     draft = {};

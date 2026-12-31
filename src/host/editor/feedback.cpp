@@ -9,11 +9,14 @@ void feedback::capture(
     std::span<const float> left,
     std::span<const float> right
 ) noexcept {
+  auto& trace = synth.trace();
   if (!watching.load(std::memory_order_acquire)) {
+    trace.select(0);
     meters.take_hits();
     return;
   }
 
+  trace.select(observed.load(std::memory_order_relaxed));
   for (size_t i = 0; i < left.size(); ++i) {
     recent[position] = .5f * (left[i] + right[i]);
     position = (position + 1) % recent.size();
@@ -32,6 +35,8 @@ void feedback::capture(
   }
   std::rotate_copy(recent.begin(), recent.begin() + position, recent.end(), scope.begin());
   display.scope = scope;
+  display.observed = trace.id();
+  display.signals = std::span(signals).first(trace.copy_to(signals));
   ready.store(true, std::memory_order_release);
 }
 

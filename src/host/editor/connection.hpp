@@ -3,6 +3,8 @@
 #include "host/editor/feedback.hpp"
 #include "host/editor/recorder.hpp"
 
+#include <memory>
+
 namespace knf::host::editor {
 enum class result { ignored, invalid, sent, changed, loaded, ready, poll };
 
@@ -13,6 +15,7 @@ class connection {
   commands input;
   feedback meters;
   recorder take;
+  std::unique_ptr<spectrum> analyzer;
   wave_sources saved, draft;
   bool attached{}, visible{true}, clear_preview{};
   uint64_t opened{};

@@ -2,7 +2,9 @@
 #include "host/monitor.hpp"
 #include "host/wasm/export.hpp"
 #include "host/wasm/tables.hpp"
+#include "knf/math/spectrum.hpp"
 
+#include <algorithm>
 #include <utility>
 
 // one wasm instance per instrument. all memory below belongs to that instance.
@@ -35,6 +37,7 @@ std::unique_ptr<playback> audio;
 std::vector<double> input;
 std::vector<player::phase_copy> phases;
 std::array<float, 128> left, right;
+std::array<float, 4 * spectrum::max_frames> signals;
 std::array<float, unsigned(dsp::maximum_rate * .32)> held;
 } // namespace
 
@@ -237,6 +240,30 @@ void freeze(node_id id, bool down) KNF_EXPORT(freeze) {
 
 void listen(node_id id, unsigned outlet) KNF_EXPORT(listen) {
   audio->synth.listen(id, outlet);
+}
+
+void observe(node_id id) KNF_EXPORT(observe) {
+  audio->synth.trace().select(id);
+}
+
+float* trace_data(unsigned count) KNF_EXPORT(trace_data) {
+  return count <= signals.size() ? signals.data() : nullptr;
+}
+
+unsigned trace_samples() KNF_EXPORT(trace_samples) {
+  return audio->synth.trace().copy_to(signals);
+}
+
+// the editor runs the transform on its own instance of the same module.
+unsigned trace_spectrum(unsigned count, double rate) KNF_EXPORT(trace_spectrum) {
+  if (count > signals.size()) {
+    return 0;
+  }
+  static spectrum analyzer;
+  const auto levels = analyzer.measure(std::span(signals).first(count), rate);
+  std::copy(levels.input.begin(), levels.input.end(), signals.begin());
+  std::copy(levels.output.begin(), levels.output.end(), signals.begin() + spectrum::points);
+  return spectrum::points;
 }
 
 unsigned held_frames(node_id id) KNF_EXPORT(held_frames) {

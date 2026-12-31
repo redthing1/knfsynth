@@ -65,7 +65,7 @@ function commands() {
       case 'panel':
         return { type: m.type, changes: m.changes.map(edit).filter(Boolean) }
       case 'focus':
-        return { type: m.type, pad: id(m.pad) }
+        return { type: m.type, pad: id(m.pad), insert: id(m.insert) }
       case 'listen':
         if (m.cycle) return { type: m.type, id: id(m.id), cycle: m.cycle }
         if (m.band === 'input') return { type: m.type, id: id(m.id), outlet: limits.inputTap }

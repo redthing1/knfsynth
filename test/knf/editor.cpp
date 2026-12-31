@@ -882,6 +882,37 @@ void audition() {
   project.deactivate();
 }
 
+void observed_insert() {
+  using editor::result;
+  session project(device::voice);
+  auto window = std::make_unique<editor::connection>(project);
+  CHECK(project.load(preset_file("soot")));
+  CHECK(project.activate(48000, window->listener()));
+  CHECK(window->receive("ready") == result::ready);
+  window->display(48000);
+
+  auto& output = project.begin_block();
+  output.play(output.keys.midi(0x90, 45, 115));
+  auto& synth = output.player();
+  const auto render = [&] {
+    std::array<float, 127> l, r;
+    in_audio_callback = true;
+    synth.render(l, r);
+    window->capture(synth, 48000, l, r);
+    in_audio_callback = false;
+  };
+  CHECK(window->receive(R"({"type":"focus","insert":4})") == result::ignored);
+  render();
+  CHECK(synth.trace().id() == 4);
+  window->display(48000);
+  render();
+  CHECK(window->display(48000).find(R"("spectrum":{"id":4,"input":[)") != std::string::npos);
+
+  window->show(false);
+  render();
+  CHECK(!synth.trace().id());
+}
+
 void record_output() {
   session project(device::voice);
   editor::connection window(project);
@@ -1263,6 +1294,7 @@ void switch_instrument() {
 } // namespace
 
 int main() {
+  observed_insert();
   record_output();
   keep_cut();
   recent_output();

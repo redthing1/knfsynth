@@ -26,7 +26,7 @@ function playback(port, { update, error }) {
     latest,
     rev = 0,
     epoch = 0
-  let focus = '',
+  let focus = { type: 'focus', pad: '' },
     listen = listenTo()
   const expression = { pressure: 0, bend: 0, wheel: 0 }
   const control =
@@ -67,7 +67,7 @@ function playback(port, { update, error }) {
       program(active.p, active.solo)
       post(listen)
     }
-    post({ type: 'focus', pad: focus })
+    post(focus)
     restore(true)
   }
   function detach() {
@@ -208,10 +208,11 @@ function playback(port, { update, error }) {
     audition,
     value,
     hit,
-    focus(pad) {
-      if (focus !== pad) {
-        focus = pad
-        post({ type: 'focus', pad })
+    focus(pad, insert) {
+      if (focus.pad !== pad || focus.insert !== insert) {
+        focus = { type: 'focus', pad }
+        if (insert) focus.insert = insert
+        post(focus)
       }
     },
     keyPressure(id, value) {

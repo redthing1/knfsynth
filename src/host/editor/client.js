@@ -211,7 +211,11 @@ function client(ui, send) {
       if (ui.editor.session.reflect(meters.name(id), key, value)) redraw = true
     if (redraw) ui.refresh()
     if (data.scope) audio.scope.set(data.scope)
-    if (data.status) audio.receive(meters.status(data.status, 0, revision))
+    if (data.status) {
+      const tick = meters.status(data.status, 0, revision)
+      if (data.spectrum) tick.spectrum = { ...data.spectrum, id: meters.name(data.spectrum.id) }
+      audio.receive(tick)
+    }
   }
 
   function poll() {

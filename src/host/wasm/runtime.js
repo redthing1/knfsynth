@@ -9,6 +9,8 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
 
   const meters = monitor(nodeIds, announce)
   let focus = 0,
+    observed = 0,
+    signals,
     revision = 0,
     buffer,
     left,
@@ -23,6 +25,7 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
     left = new Float32Array(buffer, api.left(), 128)
     right = new Float32Array(buffer, api.right(), 128)
     numbers = new Float64Array(buffer)
+    signals = new Float32Array(buffer, api.trace_data(0))
   }
 
   function strikes(ptr, manual) {
@@ -166,6 +169,8 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
         break
       case 'focus':
         focus = m.pad
+        observed = m.insert || 0
+        api.observe(observed)
         break
       case 'forget':
         api.forget_recording(write(m.key), m.key.length)
@@ -265,6 +270,18 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
 
   const info = (read = meters.status) => read(numbers, api.status(focus) / 8, revision)
 
+  function trace(packet, spare) {
+    if (!observed) return
+    const count = api.trace_samples()
+    if (!count) return
+    const samples = spare?.length >= count ? spare : new Float32Array(count)
+    for (let i = 0; i < count; i++) samples[i] = signals[i]
+    packet.samples = samples
+    packet.count = count
+    packet.observed = observed
+    packet.rate = rate
+  }
+
   function heldAudio(id, samples) {
     const n = api.held_frames(id)
     if (n > samples.length) return 0
@@ -273,7 +290,7 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
   }
 
   refresh()
-  return { render, message, info, upload, heldAudio, recentFrames: api.recent_frames }
+  return { render, message, info, trace, upload, heldAudio, recentFrames: api.recent_frames }
 }
 
 export { runtime }

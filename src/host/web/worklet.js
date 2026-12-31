@@ -20,8 +20,10 @@ export function register(scope) {
       // travel separately, even while the editor is too busy to draw.
       this.frame = new Float64Array(0)
       this.port.onmessage = ({ data }) => {
-        if (data.type === 'meters') this.frame = data.frame
-        else if (data.type === 'capture') {
+        if (data.type === 'meters') {
+          this.frame = data.frame
+          if (data.samples) this.signals = data.samples
+        } else if (data.type === 'capture') {
           if (!data.id) this.take = null
           else if (data.held) {
             const { id, samples, held } = data
@@ -39,7 +41,10 @@ export function register(scope) {
         this.frame = null
         const packet = { type: 'meters', frame, revision }
         if (this.take) packet.seconds = this.take.at / scope.sampleRate
-        this.port.postMessage(packet, [frame.buffer])
+        this.player.trace(packet, this.signals)
+        const transfer = [frame.buffer]
+        if (packet.samples) transfer.push(packet.samples.buffer)
+        this.port.postMessage(packet, transfer)
       }
     }
 

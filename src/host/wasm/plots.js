@@ -513,6 +513,14 @@ export function plots(api) {
   }
 
   return {
+    liveSpectrum(samples, rate) {
+      const address = api.trace_data(samples.length)
+      if (!address) throw Error('Spectrum window too large')
+      const data = new Float32Array(buffer, address, samples.length)
+      data.set(samples)
+      const size = api.trace_spectrum(samples.length, rate)
+      return { input: data.slice(0, size), output: data.slice(size, 2 * size) }
+    },
     combCurve(m, first, count, stride = 1) {
       set('table', m)
       const ptr = api.comb_curve(first, stride, count)

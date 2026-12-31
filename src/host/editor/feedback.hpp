@@ -1,6 +1,7 @@
 #pragma once
 
 #include "host/monitor.hpp"
+#include "knf/math/spectrum.hpp"
 
 #include <atomic>
 #include <optional>
@@ -10,16 +11,19 @@ struct frame {
   std::span<const double> status;
   std::span<const double> strikes;
   std::span<const float> scope;
+  node_id observed{};
+  std::span<const float> signals;
 };
 
 // one completed frame can wait for the window. a slow window never blocks
 // the player or builds up a backlog of old positions.
 class feedback {
-  std::atomic<node_id> focus{};
+  std::atomic<node_id> focus{}, observed{};
   std::atomic<bool> watching{}, ready{};
   monitor meters;
   strike_packet hits{};
   std::array<float, 1024> recent{}, scope{};
+  std::array<float, 4 * spectrum::max_frames> signals;
   unsigned position{};
   frame display{};
 
@@ -32,7 +36,8 @@ public:
     watching.store(visible, std::memory_order_release);
   }
 
-  void select(node_id pad) noexcept {
+  void select(node_id pad, node_id insert = 0) noexcept {
+    observed.store(insert, std::memory_order_relaxed);
     focus.store(pad, std::memory_order_relaxed);
   }
 
