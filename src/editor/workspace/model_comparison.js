@@ -1,6 +1,6 @@
 import { compareChoice, holdChoice, neighbour } from '../fabric/choice_hold.js'
 import { exchangeChoice, listenSetting } from '../model/choices.js'
-import { auditionVoice, ownAudition } from './audition.js'
+import { auditionVoice, listening, ownAudition } from './audition.js'
 import { editor } from './context.js'
 import { say } from './messages.js'
 
@@ -8,6 +8,22 @@ export function inspectModels(m, kinds, preview) {
   const prepare = (kind) => exchangeChoice(editor.session, m, kind).hear()
   const tip = editor.session.kit ? 'Change both strokes' : ''
   return inspectCandidates(kinds, prepare, preview, tip)
+}
+
+// The headphones and the names share one set of choices. Holding either
+// lets a finger travel down the list without committing an intermediate edit.
+export function compareItems(items) {
+  const loop = listening()
+  const inspect = inspectCandidates(
+    items.map((_, i) => i),
+    (i) => items[i].trial.prepare()
+  )
+  for (const item of items) {
+    if (!item.trial) continue
+    item.trial.loop = loop
+    item.inspect = inspect
+  }
+  return items
 }
 
 export function inspectSettings(m, key, preview, stops) {

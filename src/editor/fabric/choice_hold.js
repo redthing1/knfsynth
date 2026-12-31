@@ -120,12 +120,20 @@ export function compareChoice(button, kind, group, tool) {
 
 export function holdChoice(button, kind, group, tool) {
   compareChoice(button, kind, group, tool)
-  let skip = false
+  let skip = false,
+    stop
+  // A swipe scrolls a long list. After a hold, it compares the rows.
+  button.addEventListener(
+    'touchmove',
+    (e) => {
+      if (stop && e.cancelable) e.preventDefault()
+    },
+    { passive: false }
+  )
   button.addEventListener('pointerdown', (e) => {
     if (!e.isPrimary) return
     skip = false
     pressLatch(e, () => {
-      let stop
       const timer = setTimeout(() => {
         if (button.isConnected) stop = compare(button, e)
       }, holdTime)
@@ -133,6 +141,7 @@ export function holdChoice(button, kind, group, tool) {
         clearTimeout(timer)
         skip = !tap || !!stop
         stop?.()
+        stop = null
       }
     })
   })

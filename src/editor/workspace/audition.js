@@ -1,5 +1,5 @@
 import { pressed, textButton as viewButton } from '../fabric/elements.js'
-import { holdTime } from '../fabric/input.js'
+import { captureDrag, holdTime } from '../fabric/input.js'
 import { symbol } from '../fabric/symbols.js'
 import { clamp, partEnabled, read } from '../model/patch.js'
 import { say } from './messages.js'
@@ -94,7 +94,16 @@ function audition(prepare, report, label) {
     label ? symbol('headphones') : [symbol('right'), 'Hear']
   )
   button.title = (label || 'Hold to listen') + (s.kit && !s.scope ? ' · Shift for alternate' : '')
-  const trial = { button, stop, hold, refresh, play: () => start(), leave, held: () => key }
+  const trial = {
+    button,
+    prepare,
+    stop,
+    hold,
+    refresh,
+    play: () => start(),
+    leave,
+    held: () => key
+  }
   let release,
     dialog,
     key,
@@ -219,7 +228,8 @@ function audition(prepare, report, label) {
   button.onkeydown = hold
   button.onpointerdown = (e) => {
     if (!e.isPrimary || e.button !== 0) return
-    button.setPointerCapture(e.pointerId)
+    if (trial.follow) captureDrag(button, e)
+    else button.setPointerCapture(e.pointerId)
     start(e)
   }
   button.onpointermove = (e) => {

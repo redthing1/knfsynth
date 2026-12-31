@@ -9,7 +9,8 @@ import { transfer } from '../model/assignment.js'
 import { blockedSources, separate } from '../model/movements.js'
 import { followsChord, paths } from '../model/patch.js'
 import { scoped } from '../workspace/commands.js'
-import { acceptChoice, audibleItem, listening } from '../workspace/audition.js'
+import { acceptChoice, audibleItem } from '../workspace/audition.js'
+import { compareItems } from '../workspace/model_comparison.js'
 import {
   get,
   getSource,
@@ -173,29 +174,30 @@ function plotRoute(m, track = false) {
 function viaChoices(l, visit) {
   const via = getSource(l.via)
   const sources = available(l.to)
-  const loop = listening()
-  const choose = (id, multiply = false) => () => scalingChoice(editor.session, l, id, multiply)
+  const choose = (id, multiply) => scalingChoice(editor.session, l, id, multiply)
   const followProduct = (product) => visit(product.id)
   function item({ name, id }, multiply = false) {
-    const option = audibleItem(name, choose(id, multiply), multiply ? followProduct : undefined)
-    option.trial.loop = loop
-    return option
+    return audibleItem(name, () => choose(id, multiply), multiply ? followProduct : undefined)
   }
 
   const off = item({ name: 'No scaling', id: '' })
   const others = sources.filter((m) => m.id !== l.via).map((m) => item(m))
-  if (!via) return scoped([{ ...off, current: true }, ...others], false)
+  if (!via) return compareItems(scoped([{ ...off, current: true }, ...others], false))
 
   const more = cmd('Multiply by…', (anchor) =>
-    openCommands(anchor, via.name + ' ×', [
-      cmd('New macro', () => acceptChoice(choose('', true), followProduct)),
-      ...sources.map((m) => item(m, true))
-    ])
+    openCommands(
+      anchor,
+      via.name + ' ×',
+      compareItems([
+        cmd('New macro', () => acceptChoice(() => choose('', true), followProduct)),
+        ...sources.map((m) => item(m, true))
+      ])
+    )
   )
-  return [
+  return compareItems([
     { ...item(via), current: true, hint: 'Edit', action: () => visit(via.id) },
     ...scoped([off, more, ...others], false)
-  ]
+  ])
 }
 
 function sharedFollow(l) {

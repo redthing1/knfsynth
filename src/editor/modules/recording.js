@@ -7,6 +7,7 @@ import { audioDrop, openAudio } from '../workspace/audio_file.js'
 import { acceptChoice } from '../workspace/audition.js'
 import { val, editor } from '../workspace/context.js'
 import { live } from '../workspace/live.js'
+import { compareItems } from '../workspace/model_comparison.js'
 import { moduleItem, moduleMenu } from '../workspace/module_items.js'
 
 const { frames, rows } = media
@@ -45,7 +46,7 @@ export function recordingItems(m, choose, accepted, selected) {
     if (id === selected) item.current = true
     items.push(item)
   }
-  return items
+  return compareItems(items)
 }
 
 export function recordingMenu(m) {
