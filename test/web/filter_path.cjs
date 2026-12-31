@@ -13,6 +13,7 @@ const {
   SpectrumHistory
 } = require('../../src/editor/model/spectrum.js')
 const { plotHandles } = require('../../src/editor/modules/handles.js')
+const { combPoints } = require('../../src/editor/modules/filter/comb.js')
 const { meshPoints } = require('../../src/editor/modules/filter/mesh.js')
 const { responseHeight } = require('../../src/editor/modules/filter/curve.js')
 const { build } = require('../../src/editor/model/create.js')
@@ -277,6 +278,39 @@ test('Comb keeps its pitch when moving the tap and its phase at a parallel join'
   m.ratio = 3
   assert.deepEqual(math.filterPitches(m, 72), { ...tuning, second: 2250 })
   verify(path.stages, [187.5, 375, 562.5, 711, 1125, 5467])
+})
+
+test('Comb stretches the return above the played pitch and leaves the tap in place', () => {
+  const p = build('String')
+  const m = insert(p, addPart(p), 'comb', {
+    tune: 250,
+    feedback: 67,
+    damp: 0,
+    tap: 0,
+    stretch: 100,
+    ratio: 3
+  })
+  const rate = 48000
+  for (const sign of [1, -1]) {
+    m.feedback = 67 * sign
+    const key = 72
+    const tuning = math.filterPitches(m, key, rate)
+    const root = sign > 0 ? 500 : 250
+    const upper = combPoints(tuning, m, rate, key).filter((pt) => pt.order)
+    assert.equal(tuning.ring, root)
+    assert.equal(upper.length, 4)
+    assert.equal(upper[0].order, sign > 0 ? 2 : 3)
+    const hz = [root, ...upper.map((pt) => pt.cutoff)]
+    const { curve } = math.filterStage(m, hz, key, rate)
+    for (const [i, pt] of upper.entries()) {
+      assert.ok(pt.cutoff > root * pt.order)
+      assert.ok(Math.abs(curve[2 * i + 3]) < 0.0001)
+    }
+    const tap = math.combGrid(m, key, rate, true)
+    assert.equal(tap[1], 750)
+    assert.equal(tap[2], 1500)
+    verify([m], [root / 2, hz[1] / 2, 891, 3371])
+  }
 })
 
 test('Comb accepts a time on either side of zero and can keep it across keys', () => {

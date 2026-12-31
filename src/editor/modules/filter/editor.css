@@ -155,6 +155,19 @@
   stroke-dasharray: 2 3;
   stroke-width: 1.2;
 }
+.module.comb .parameters {
+  --field-column: 106px;
+}
+.plot .comb-teeth {
+  stroke: var(--knf-gold);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.plot .comb-shift {
+  stroke: var(--knf-gold);
+  stroke-width: 1;
+  opacity: 0.5;
+}
 .plot .fm-range {
   fill: var(--knf-gold);
   opacity: 0.135;

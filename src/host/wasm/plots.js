@@ -639,6 +639,12 @@ export function plots(api) {
     filterStage,
     eqCurve,
     phaserCurve,
+    combGrid(m, key, rate, tap = false) {
+      bind()
+      set('comb', m)
+      const n = api.comb_grid(key, rate, tap)
+      return new Float32Array(buffer, api.plot_grid(), n).slice()
+    },
     phaserGrid(m, rate = 48000) {
       bind()
       const split = m.kind === 'parallel'

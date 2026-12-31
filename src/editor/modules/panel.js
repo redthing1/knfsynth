@@ -252,7 +252,11 @@ function lines(m, big) {
       return meshFields(m)
     case 'comb':
       if (big) return []
-      return [pair(m, 'ratio'), ...(available(editor.session, m, 'key') ? [pair(m, 'key')] : [])]
+      return [
+        pair(m, 'ratio'),
+        pair(m, 'stretch'),
+        ...(available(editor.session, m, 'key') ? [pair(m, 'key')] : [])
+      ]
     case 'string':
       return !big && available(editor.session, m, 'key') ? [pair(m, 'key')] : []
     case 'room':
@@ -342,7 +346,7 @@ function dials(m, big) {
       return ['coupling', 'decay', 'damp', 'key', 'mix']
     case 'comb':
       return big
-        ? ['tune', 'feedback', 'damp', 'tap', 'ratio', 'key', 'mix']
+        ? ['tune', 'feedback', 'damp', 'stretch', 'tap', 'ratio', 'key', 'mix']
         : ['tune', 'feedback', 'damp', 'tap', 'mix']
     case 'string':
       return big

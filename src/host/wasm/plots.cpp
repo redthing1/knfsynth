@@ -461,6 +461,29 @@ float* plot_grid() KNF_EXPORT(plot_grid) {
   return wave.buffer.data();
 }
 
+unsigned comb_grid(double key, double rate, bool tap) KNF_EXPORT(comb_grid) {
+  if (rate < dsp::minimum_rate || rate > dsp::maximum_rate) {
+    return 0;
+  }
+  const dsp::comb_filter filter({read(module_kind::comb), key, rate});
+  const double end = std::min(.5, 20000 / rate);
+  auto& grid = wave.buffer;
+  unsigned count = 0;
+
+  // above the first resolved peaks retain one peak and valley per
+  // interval of the logarithmic plot. keep the low turns in order.
+  for (unsigned i = 0;; i += std::max(1u, i / 32)) {
+    for (unsigned half = 0; half < 2; ++half) {
+      const auto turn = 2 * i + half;
+      const double tone = tap ? .5 * turn / filter.tuning().spacing : filter.tooth(turn);
+      if (tone >= end || count >= grid.size()) {
+        return count;
+      }
+      grid[count++] = float(rate * tone);
+    }
+  }
+}
+
 const double* phaser_grid(double rate, bool split) KNF_EXPORT(phaser_grid) {
   static std::array<double, 2 * dsp::phaser_bank::limit> grid;
   const dsp::phaser_bank bank(read(split ? module_kind::parallel : module_kind::phaser), rate);

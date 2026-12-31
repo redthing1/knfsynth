@@ -178,7 +178,7 @@ export function responseGraph(path) {
       } else {
         const tuning = math.filterPitches(model, pitch, rate)
         tunings.set(m, tuning)
-        if (m.kind === 'comb') points.push(...combPoints(tuning, model, rate))
+        if (m.kind === 'comb') points.push(...combPoints(tuning, model, rate, pitch))
         else if (m.kind === 'mesh') points.push(...meshPoints(tuning, model, rate, pitch))
         else points.push(tuning)
       }
