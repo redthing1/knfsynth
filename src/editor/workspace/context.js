@@ -5,6 +5,7 @@ import { harmonicRange } from '../model/harmonics.js'
 import { frameAt } from '../model/wavetable.js'
 import { readsHits, fields, hasPeakBand, peakControls, shapes } from '../../knf/patch/catalog.js'
 import { Parameter } from '../fabric/parameter.js'
+import { basePitch } from '../model/notes.js'
 import { axes } from '../model/resonator.js'
 import { bank } from '../model/bank.js'
 import { contact } from '../model/contact.js'
@@ -81,15 +82,12 @@ function val(m, k) {
 }
 const param = (m, k) => editor.session.param(m, k)
 
-export const referenceKey = 60
+export { referenceKey } from '../model/notes.js'
 
 export function soundingPitch(b, info, scope) {
-  if (!b) return referenceKey
   // The playing voice already includes transposition, part tuning and motion.
-  const played = info?.timing?.[b.id]?.pitch
-  if (played !== undefined) return played
-  const root = b.pad ? get(b.pad).note : referenceKey
-  return root + editor.session.p.main.tune + editor.session.val(b.amp, 'pitch', scope)
+  const played = b && info?.timing?.[b.id]?.pitch
+  return played ?? basePitch(editor.session, b, scope)
 }
 
 export function routeNames(stage) {

@@ -1,6 +1,16 @@
 import { math } from '../../host/wasm/module.js'
 import { freq, midi } from '../fabric/parameter.js'
 
+export const referenceKey = 60
+
+// Keep the written pitch stable during a gesture. Meters can follow a
+// particular playing voice, while edits use the key saved in the patch.
+export function basePitch(s, part, scope) {
+  if (!part) return referenceKey
+  const root = part.pad ? s.byId.get(part.pad).note : referenceKey
+  return root + s.p.main.tune + s.val(part.amp, 'pitch', scope)
+}
+
 const steps = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }
 const accidental = { '': 0, '#': 1, '♯': 1, b: -1, '♭': -1 }
 

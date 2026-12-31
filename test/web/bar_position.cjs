@@ -4,7 +4,7 @@ const test = require('node:test')
 const { math } = require('./setup.cjs')
 const { stepCells } = require('../../src/knf/patch/catalog.js')
 const { build } = require('../../src/editor/model/create.js')
-const { addMod, addPart, insert, route } = require('../../src/editor/model/compose.js')
+const { addMod, addPad, addPart, insert, route } = require('../../src/editor/model/compose.js')
 const { contact } = require('../../src/editor/model/contact.js')
 const { hitResponse } = require('../../src/editor/model/hit_choices.js')
 const { barCentre } = require('../../src/editor/model/bar_position.js')
@@ -69,6 +69,24 @@ test('bipolar travel stops at reachable bars and leaves a single bar continuous'
   const fine = stepScale(s, link)
   assert.equal(fine.stops, undefined)
   assert.equal(fine.snap(45), 45)
+})
+
+test('written notes follow the pad, the part and the tuning of the struck body', () => {
+  const p = build('Chimes', 'Drum')
+  const pad = addPad(p, 'Top', 36)
+  pad.note = 62
+  p.main.tune = 1
+  const part = addPart(p, 'contact', 'Sticks', pad.id, {}, { pitch: 3 })
+  const m = insert(p, part, 'body', { tune: math.hz(60), strikeMap: 2, position: 0, interval: 7 })
+  const link = route(p, addMod(p, 'steps'), m, 'position', 100)
+  const s = new Session(p)
+  const first = () => stepScale(s, s.byId.get(link.id)).format(-100)
+  const body = s.byId.get(m.id)
+  assert.equal(first(), 'F#4')
+  s.update(body, 'key', 0)
+  assert.equal(first(), 'C4')
+  s.update(body, 'aim', 100)
+  assert.equal(first(), 'G4')
 })
 
 test('a new mallet plays across the bars in one edit without retuning the body', () => {

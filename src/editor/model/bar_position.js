@@ -1,7 +1,7 @@
 import { math } from '../../host/wasm/module.js'
 import { limits, strikeMaps } from '../../knf/patch/catalog.js'
 import { midi } from '../fabric/parameter.js'
-import { notes } from './notes.js'
+import { basePitch, notes } from './notes.js'
 import { clamp } from './patch.js'
 import { bodySettings, strikeName } from './resonator.js'
 import { columnAt } from './stroke.js'
@@ -13,8 +13,9 @@ export const barName = (pitch) => midi(Math.round(pitch))
 // Read the written tuning, independent of a held key or a moving mallet.
 export function barPitches(s, body) {
   const model = bodySettings(s.val(body, 'modes'), (k) => s.val(body, k))
-  if (strikeName(model) === strikeMaps.bars)
-    return math.resonances(model).map((r) => notes.pitch(r.frequency))
+  if (strikeName(model) !== strikeMaps.bars) return
+  const key = basePitch(s, s.owners.get(body.id))
+  return math.resonances(model, key, model.aim === 100).map((r) => notes.pitch(r.frequency))
 }
 
 // A shallow route may stop partway into the last bar. Keep that bar
