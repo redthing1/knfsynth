@@ -45,6 +45,13 @@
   font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
+.knf .take-trim .cut-zoom:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.cut-zoom:disabled .kf-icon {
+  display: none;
+}
 .knf .take-trim .kf-number {
   width: 74px;
 }

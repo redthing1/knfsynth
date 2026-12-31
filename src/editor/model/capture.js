@@ -243,17 +243,23 @@ export function impulseRange({ samples, rate }, { start, time, reverse }) {
   return { a: reverse ? b : a, b: reverse ? a : b, ms: (1000 * (right - left + 1)) / rate }
 }
 
-// Use the same horizontal scale for trimming and drawing. Leave room
-// either side of a short impulse without zooming into an ordinary click.
-export function impulseView({ samples, rate }, { a, b }) {
+// Leave space at both ends for the handles. Use whole frames for the
+// window so the drawing, playhead and drag all have the same origin.
+export function cutView({ samples, rate }, a, b, minimum = rate * 0.005) {
   const last = samples.length - 1
-  const reach = Math.round(defs.convolve.time.max * 0.001 * rate) - 1
   const cut = Math.abs(b - a) * 0.01 * last
-  const width = last > 2 * reach ? Math.ceil(Math.max(reach / 8, 1.4 * cut)) : last
+  const width = Math.min(last, Math.ceil(Math.max(minimum, 1.4 * cut)))
   const first = clamp(Math.round((a + b) * 0.005 * last - width / 2), 0, last - width)
   const left = last ? (first * 100) / last : 0
   const scale = last ? width / last : 1
-  return { first, width, left, scale, reach }
+  return { first, width, left, scale }
+}
+
+export function impulseView(frame, { a, b }) {
+  const last = frame.samples.length - 1
+  const reach = Math.round(defs.convolve.time.max * 0.001 * frame.rate) - 1
+  const view = cutView(frame, a, b, last > 2 * reach ? reach / 8 : last)
+  return { ...view, reach }
 }
 
 export function selectedCut(s, m) {

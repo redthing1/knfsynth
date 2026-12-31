@@ -5,6 +5,7 @@ const { library, math, renderNote } = require('./setup.cjs')
 const { play } = require('./support/stereo.cjs')
 const {
   cutTake,
+  cutView,
   fileTake,
   hearTake,
   takeRange,
@@ -146,6 +147,23 @@ test('A take can keep a precise rest, cross the boundaries and save only the cut
   range.start = 0
   range.end = 100
   assert.deepEqual(range.take.samples, samples)
+})
+
+test('A close-up keeps the same frames in either direction and at both ends', () => {
+  const source = { samples: new Float32Array(480001), rate: 48000 }
+  for (const [a, b] of [
+    [0, 0.1],
+    [60.7, 62.1],
+    [98.6, 100]
+  ]) {
+    const view = cutView(source, a, b)
+    assert.deepEqual(cutView(source, b, a), view)
+    const { left, width, scale, first } = view
+    assert.ok(left <= a && left + 100 * scale >= b - 1e-9 && scale < 0.02)
+    for (const x of [a, b])
+      assert.equal(first + Math.round(((x - left) * width) / (100 * scale)), Math.round(x * 4800))
+  }
+  assert.equal(cutView(source, 0, 100).scale, 1)
 })
 
 test('Hearing a take plays the cut at recorded speed in both instruments', () => {
