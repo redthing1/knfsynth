@@ -6,6 +6,7 @@ import { canvas } from '../fabric/plot.js'
 import { notes } from '../model/notes.js'
 import { part, soundingPitch, waveSettings } from '../workspace/context.js'
 import { dragAxis, plotAxes, plotField } from '../workspace/controls.js'
+import { tap } from '../workspace/listening.js'
 import { live, activePlot } from '../workspace/live.js'
 import { namedStops } from '../workspace/stops.js'
 import { drawSource } from './waveform.js'
@@ -17,10 +18,15 @@ const ratios = Array.from({ length: turns.max - turns.min + 1 }, (_, i) =>
 
 export function divide(m) {
   const owner = part(m.id)
-  const plot = canvas('Sub wave ↔ · Divide ↕ · Dashed without Divide', 'waveform divide')
+  const plot = canvas(
+    'Sub wave ↔ · Divide ↕ · Dashed without Divide · M for the lower wave',
+    'waveform divide'
+  )
   plot.compare = { sub: 0 }
   const guides = plot.trace('gate-line')
-  drawSource(plot, m, false, null, null)
+  plot.dataset.listen = m.id
+  plot.dataset.band = 'divided'
+  drawSource(plot, m, { divide: true })
   dragAxis(plot, m, 'Divide', 'subWave', 'sub')
   plotField(plot, m, () => 'sub')
 
@@ -53,6 +59,7 @@ export function divide(m) {
   }
   const choices = row(
     'divide-shape',
+    tap(m, 'divided'),
     namedStops(m, 'subTurns', ratios, compare('subTurns')),
     namedStops(m, 'subWave', defs.osc.subWave.labels, compare('subWave'))
   )

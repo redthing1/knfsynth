@@ -72,7 +72,7 @@ function commands() {
           return { type: m.type, id: id(m.id), outlet: limits.modes + 3 + (m.index ?? 0) }
         if (m.band === 'bodyA' || m.band === 'bodyB')
           return { type: m.type, id: id(m.id), outlet: limits.modes + (m.band === 'bodyA' ? 1 : 2) }
-        if (m.band === 'band' || m.band === 'rest')
+        if (m.band === 'band' || m.band === 'rest' || m.band === 'divided')
           return { type: m.type, id: id(m.id), outlet: sourceTaps[m.band] }
         if (m.band === 'member')
           return { type: m.type, id: id(m.id), outlet: sourceTaps.member + m.index }

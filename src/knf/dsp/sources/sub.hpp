@@ -12,9 +12,10 @@ namespace knf::dsp {
 // in phase and at unit gain so a wave sweep adds colour without losing bass.
 struct divided_wave {
   ramp level{}, shape{};
+  bool isolated{};
 
   bool active() const noexcept {
-    return level.start || level.step;
+    return isolated || level.start || level.step;
   }
 
   double sample(double phase, double step, unsigned i) const noexcept {

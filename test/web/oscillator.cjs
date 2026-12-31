@@ -114,6 +114,32 @@ test('A peak and its routes follow compatible sources and survive a detour throu
   assert.deepEqual(play(saved)().samples, wet)
 })
 
+test('Divide plays the lower wave before the blend without changing the stack', () => {
+  const { p, src } = layer({ subTurns: 3, sub: 0, shape: 2, scatter: 0, stereo: 86 })
+  for (const n of [1, 5]) {
+    src.unison = n
+    const context = play(p, src)
+    const probe = play(p, src, 'divided')
+    const heard = probe(4096)
+    assert.ok(difference(context(4096).samples, heard.samples) > 0.1)
+
+    // a clean divider below a saw and a free-standing sine at 1:3 agree.
+    src.shape = 0
+    src.ratio = 1 / 3
+    const sine = play(p, src)(4096)
+    assert.deepEqual(heard.samples, sine.samples)
+    assert.deepEqual(heard.right, sine.right)
+    src.ratio = 1
+    src.shape = 2
+
+    heard.post({ type: 'listen', id: src.id })
+    const back = probe(4096)
+    const expected = context(4096)
+    assert.deepEqual(back.samples.slice(-2048), expected.samples.slice(-2048))
+    assert.deepEqual(back.right.slice(-2048), expected.right.slice(-2048))
+  }
+})
+
 test('A stack can reset, vary, resume or run through rests across host note ids', () => {
   function attacks(restart, id, unison, rest = 20487) {
     const { p, src } = layer({ restart, unison, shape: 0, phase: 6 })

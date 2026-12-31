@@ -35,6 +35,9 @@ template <typename Wave> struct oscillator_voice {
 
   double mix(double main, double low, double side, unsigned i) const noexcept {
     if (sub.active()) {
+      if (sub.isolated) {
+        return low;
+      }
       main += (low * 1.18 - main * attenuation) * sub.level(i) * .01;
     }
     if (spread > 0) {

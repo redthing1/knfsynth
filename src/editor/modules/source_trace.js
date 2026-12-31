@@ -37,6 +37,7 @@ export function sourceTrace(draw) {
       !last ||
       rate !== last.rate ||
       frame.clock !== last.clock ||
+      frame.divided !== last.divided ||
       key !== last.key ||
       duration !== last.duration ||
       scale !== last.scale ||

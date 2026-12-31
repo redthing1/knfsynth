@@ -249,14 +249,17 @@ void oscillator_audition::select(
 ) noexcept {
   // moving the cursor should glide the same filter, with no reset at each stem.
   const bool peak = outlet > source_taps::peak;
-  const unsigned member = peak ? 0 : outlet - source_taps::member;
+  const bool lower = outlet == source_taps::divided;
+  const unsigned member = peak || lower ? 0 : outlet - source_taps::member;
   const bool held = source == id && next == slice.frame && peak == (ratio > 0);
-  if (!held || slot != member) {
-    const auto prior = last;
+  if (!held || slot != member || divided != lower) {
+    const auto prior = last, prior_side = last_side;
     *this = {};
     source = id;
     slot = member;
+    divided = lower;
     from = prior;
+    from_side = prior_side;
     fade = held ? 1 : 0;
   }
   ratio = peak ? double(outlet - source_taps::peak) / source_taps::peak_steps : 0;
@@ -264,23 +267,28 @@ void oscillator_audition::select(
 }
 
 void oscillator_audition::deliver(
-    const sample_block& samples, source_output& out, const render_slice& slice, bool fresh
+    const source_output& heard, source_output& out, const render_slice& slice, bool fresh
 ) noexcept {
   // switching members changes phase instantly. join the two endpoints
   // without running the previous member for a second time.
   if (fresh) {
     fade = 0;
   }
-  unsigned i = 0;
-  for (; fade > 0 && i < slice.frames; ++i) {
-    out.preview[i] =
-        float(std::lerp(double(samples[i]), double(from), signal::smoothstep(fade)));
+  std::copy_n(heard.audio.begin(), slice.frames, out.preview.begin());
+  if (heard.stereo) {
+    std::copy_n(heard.side.begin(), slice.frames, out.preview_side.begin());
+  } else {
+    std::fill_n(out.preview_side.begin(), slice.frames, 0);
+  }
+  for (unsigned i = 0; fade > 0 && i < slice.frames; ++i) {
+    const double mix = signal::smoothstep(fade);
+    out.preview[i] = float(std::lerp(double(out.preview[i]), double(from), mix));
+    out.preview_side[i] = float(std::lerp(double(out.preview_side[i]), double(from_side), mix));
     fade -= 1. / (.0015 * slice.rate);
   }
-  std::copy(samples.begin() + i, samples.begin() + slice.frames, out.preview.begin() + i);
-  std::fill_n(out.preview_side.begin(), slice.frames, 0);
   out.monitor = source_tap::preview;
   last = out.preview[slice.frames - 1];
+  last_side = out.preview_side[slice.frames - 1];
 }
 
 void oscillator_bank::audition(
@@ -292,8 +300,9 @@ void oscillator_bank::audition(
     oscillator_frame frame
 ) const noexcept {
   const unison_layout layout(model.values);
-  if (tap.slot < layout.first() || tap.slot >= layout.end() ||
-      (layout.count == 1 && active <= 1)) {
+  const bool member =
+      tap.slot >= layout.first() && tap.slot < layout.end() && (layout.count > 1 || active > 1);
+  if (tap.divided ? model.values.kind() != module_kind::osc : !member) {
     tap.next = -1;
     return;
   }
@@ -307,7 +316,10 @@ void oscillator_bank::audition(
   // a second scan has its own mutable position for each member.
   frame.table.workspace = nullptr;
   source_output result;
-  if (const auto* group = frame.table.group) {
+  if (tap.divided) {
+    frame.divided = true;
+    isolated.play(model, slice, input, result, frame);
+  } else if (const auto* group = frame.table.group) {
     auto positions = group->positions;
     const table_group_scan copy{group->controls, group->step, positions, group->amount};
     frame.table.group = &copy;
@@ -317,7 +329,7 @@ void oscillator_bank::audition(
   }
 
   tap.filters = isolated.filters;
-  tap.deliver(result.audio, out, slice, !active);
+  tap.deliver(result, out, slice, !active);
 }
 
 void oscillator_bank::render(
@@ -345,7 +357,7 @@ void oscillator_bank::play(
     oscillator_frame frame,
     std::optional<unsigned> selected
 ) noexcept {
-  const auto& [wave, pulses, table, peak_band] = frame;
+  const auto& [wave, pulses, table, peak_band, divided] = frame;
   auto& [sync, peak, projection] = filters;
   const auto* group = table.group;
   const auto read = table.read;
@@ -405,7 +417,8 @@ void oscillator_bank::play(
   projected_cycle projected(slice.frames + slice.remaining);
   const auto predict = [&](const auto& range) {
     // sync already supplies a fractional path and its own reconstruction.
-    const auto path = input && input->synced ? std::span<const phase_motion>{} : speed;
+    const auto path =
+        divided || (input && input->synced) ? std::span<const phase_motion>{} : speed;
     projection_band band;
     if (!path.empty()) {
       band = range(oscillator_rates(m, base));
@@ -443,6 +456,7 @@ void oscillator_bank::play(
   std::optional<classic_wave> cycle;
   if (m.kind() == module_kind::osc) {
     tones.emplace(m, slice, classic, !active);
+    tones->common.sub.isolated = divided;
     auto controls = tones->common;
     if (single.slot && !tones->shared) {
       controls = tones->member(members[single.slot].tone, single.lane, single.slot >= active);

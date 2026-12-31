@@ -46,7 +46,7 @@ export function waveform(m) {
     noise: ['tone', 'grain', 'Colour ↔ · Grain ↕']
   }[m.kind]
   const g = canvas(hint, 'waveform')
-  const scope = drawSource(g, m, true)
+  const scope = drawSource(g, m, { editing: true })
   if (m.kind === 'osc') {
     g.compareSetting = (key, value) => {
       if (g.compare?.[key] === value) return
@@ -91,11 +91,11 @@ export function wireDisplay(m, wire, inline = false) {
     dragAxis(plot, wire, 'Depth', 'depth', 'depth')
     plotField(plot, wire, () => 'depth')
   } else if (!wire) dragAxis(plot, m, 'Tune', 'pitch', 'ratio')
-  drawSource(plot, m, false, wire, inline ? 1 : 2, sync)
+  drawSource(plot, m, { wire, cycles: inline ? 1 : 2, sync })
   return { plot, controls: sync?.controls }
 }
 
-export function drawSource(g, m, editing, wire, cycles = 2, sync) {
+export function drawSource(g, m, { editing, wire, cycles = 2, sync, divide }) {
   const owner = part(m.id)
   const view = oscillatorView(owner, m)
   const { coupled, driven, links } = view
@@ -117,6 +117,10 @@ export function drawSource(g, m, editing, wire, cycles = 2, sync) {
     if (scope?.shaping()) return view.frame(info, true)
     const f = view.frame(info)
     if (g.preview) f.tone = { ...f.tone, ...g.preview }
+    if (divide && editor.session.monitor === m.id && editor.session.band === 'divided') {
+      f.divided = true
+      return f
+    }
     // compare a layer at the same gain, with all other inputs still playing.
     if (g.compare) f.dry = { tone: { ...f.tone, ...g.compare } }
     else if (wire || clock) {
@@ -133,12 +137,14 @@ export function drawSource(g, m, editing, wire, cycles = 2, sync) {
     scope.caption(fmt(hz) + ' Hz', ' · ' + notes.format(hz))
   }
 
-  function project({ tone, rate, inputs, key, duration, scale }) {
-    const turns = cycles ?? tone.subTurns
-    const wave = math.waveform(tone, rate, inputs, key, duration, turns, clock?.from)
+  function project({ tone, rate, inputs, key, duration, scale, divided }) {
+    const turns = divide ? tone.subTurns : cycles
+    const wave = divided
+      ? math.dividedWave(tone, rate, inputs, key, duration)
+      : math.waveform(tone, rate, inputs, key, duration, turns, clock?.from)
     const { samples, span, hz } = wave
     scale ??=
-      coupled || table || tone.charge || tone.pulseMix || tone.sub || tone.peakGain
+      coupled || table || divided || tone.charge || tone.pulseMix || tone.sub || tone.peakGain
         ? fit(gain, samples)
         : gain
     const timing = sync

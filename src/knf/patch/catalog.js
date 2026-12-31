@@ -1576,6 +1576,7 @@ export const sourceTaps = {
   band: limits.tableFrames + 2,
   rest: limits.tableFrames + 3,
   member: limits.tableFrames + 4,
+  divided: limits.tableFrames + 5 + limits.unison,
   peak: limits.inputTap + 1,
   peakSteps: 4096
 }

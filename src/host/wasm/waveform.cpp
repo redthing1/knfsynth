@@ -195,6 +195,7 @@ const float* waveform::render(
   player::insert_renderer<1> mono;
   const double key = hz > 0 ? 69 + 12 * std::log2(hz / 440) : 60;
   dsp::source_output block;
+  dsp::oscillator_audition divided{.divided = true};
   for (unsigned start = 0; start < samples.size(); start += dsp::quantum) {
     const auto frames = std::min(dsp::quantum, unsigned(samples.size()) - start);
     const double age = start * 1000. / rate;
@@ -213,6 +214,7 @@ const float* waveform::render(
       slice.hz = settings[i].reference;
       auto& state = channels[i];
       block.clock = outputs.empty() ? nullptr : &state.clock;
+      block.audition = view == wave_view::divided && node == &output ? &divided : nullptr;
       const auto* input = receives ? &state.modulation : nullptr;
       state.voices.render(0, *settings[i].model, slice, input, block);
       if (stops.empty() || !m.on()) {
@@ -244,7 +246,8 @@ const float* waveform::render(
       };
       mono.modulate(state.mod_fx, stops, io, {.measure = false}, read, send);
     }
-    std::copy_n(block.audio.begin(), frames, samples.begin() + start);
+    const auto& audio = block.monitor == dsp::source_tap::preview ? block.preview : block.audio;
+    std::copy_n(audio.begin(), frames, samples.begin() + start);
   }
   return view == wave_view::spectrum ? peaks.measure(rate) : samples.data();
 }

@@ -102,7 +102,7 @@ struct oscillator_frame {
   harmonic_state* harmonics{};
   pulse_spectrum* pulses{};
   table_frame table{};
-  bool peak_band{};
+  bool peak_band{}, divided{};
 };
 
 struct stack_filters {
@@ -115,13 +115,14 @@ struct oscillator_audition {
   stack_filters filters{};
   node_id source{};
   unsigned slot{};
+  bool divided{};
   double ratio{};
   std::int64_t next{-1};
-  float last{}, from{};
+  float last{}, from{}, last_side{}, from_side{};
   double fade{};
 
   void select(node_id id, unsigned outlet, const render_slice&) noexcept;
-  void deliver(const sample_block&, source_output&, const render_slice&, bool fresh) noexcept;
+  void deliver(const source_output&, source_output&, const render_slice&, bool fresh) noexcept;
 };
 
 struct formant_state {
