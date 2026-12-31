@@ -2,6 +2,7 @@ import { limits } from '../../../knf/patch/catalog.js'
 import { frameCount } from '../../../knf/patch/cycles.js'
 import { cmd } from '../../fabric/elements.js'
 import { openCommands } from '../../fabric/menu.js'
+import { drawingCommand } from '../../library/browser.js'
 import { monoSamples } from '../../model/material.js'
 import { fromTable } from '../../workspace/capture.js'
 import { openAudio } from '../../workspace/audio_file.js'
@@ -188,7 +189,7 @@ export function frameActions(m) {
     const at = insertion(m)
     if (at >= 0) commands.push(cmd('Paste as new frame' + fit, () => add(m, at, pasted())))
   }
-  commands.push(fromTable(m, true))
+  commands.push(drawingCommand(m), fromTable(m, true))
   if (frames.length > 1) commands.push(fromTable(m))
   commands.push({ ...cmd('Load single cycle…', () => loadCycle(m), 'folder'), separate: true })
   const copyAt = insertAt(frames, frames[i].at)

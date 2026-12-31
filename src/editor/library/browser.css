@@ -215,6 +215,7 @@
 }
 .drawing-preview {
   display: flex;
+  container-type: inline-size;
   flex-direction: column;
   flex: 1;
   background: var(--knf-well);
@@ -222,8 +223,67 @@
 }
 .drawing-options {
   flex: none;
+  gap: 4px;
+  overflow-x: auto;
   padding: 4px;
   background: var(--knf-bar);
+}
+.borrow-waves {
+  gap: 12px;
+  flex: none;
+}
+@container (width < 390px) {
+  .knf .borrow-waves {
+    gap: 6px;
+  }
+  .knf .borrow-waves .kf-group {
+    grid-template-columns: repeat(var(--kf-cols), max-content);
+  }
+  .knf .borrow-waves .segment {
+    padding-inline: 4px;
+  }
+}
+@container (width < 310px) {
+  .knf .borrow-waves {
+    gap: 3px 6px;
+    flex-wrap: wrap;
+    flex-shrink: 1;
+  }
+}
+.drawing-preview .borrow-cycle {
+  display: grid;
+  grid-template-rows: minmax(0, 3fr) minmax(0, 2fr) auto;
+  flex: 1;
+  align-items: stretch;
+  width: 100%;
+  gap: 6px;
+}
+.drawing-preview .borrow-cycle .plot {
+  min-height: 0;
+}
+.drawing-preview .borrow-cycle .bank-axis {
+  height: 16px;
+  pointer-events: none;
+  background: transparent;
+  margin-top: -4px;
+}
+.drawing-preview .borrow-cycle .bar-tick {
+  line-height: 15px;
+}
+.drawing-preview .borrow-spectrum path:not(.base-line) {
+  stroke-width: 3;
+}
+.borrow-spectrum .retained {
+  opacity: 0.38;
+}
+.borrow-spectrum rect {
+  fill: var(--ink);
+  opacity: 0.105;
+}
+@container (width < 230px) {
+  .drawing-preview .borrow-spectrum path:not(.base-line) {
+    stroke-width: 2;
+  }
 }
 .drawing-pairs {
   flex: 1;
@@ -233,7 +293,7 @@
   gap: var(--knf-gap);
   background: var(--knf-case);
 }
-.drawing-pairs:has(:nth-child(3)) {
+.drawing-pairs:has(> :nth-child(3)) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .knf .kf-btn.drawing-listen {

@@ -6,6 +6,11 @@
   flex: none;
 }
 
+@container (width < 265px) {
+  .table-link .borrow-drawing {
+    display: none;
+  }
+}
 @container (width < 245px) {
   .knf .table-link:has(.table-group-link) .edit-count {
     display: none;

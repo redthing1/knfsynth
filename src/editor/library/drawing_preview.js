@@ -1,6 +1,6 @@
 import { math } from '../../host/wasm/module.js'
 import { defs, fields, shapes } from '../../knf/patch/catalog.js'
-import { div, row, span } from '../fabric/elements.js'
+import { div, gap, icon, mark, pressed, row, span } from '../fabric/elements.js'
 import { ms, freq } from '../fabric/parameter.js'
 import { canvas, plotPoint } from '../fabric/plot.js'
 import { preview, destination } from '../model/choices.js'
@@ -12,6 +12,7 @@ import { contactTrace } from '../modules/contact/trace.js'
 import { audition } from '../workspace/audition.js'
 import { editor, soundingPitch, strokeLabel } from '../workspace/context.js'
 import { segments } from '../workspace/controls.js'
+import { waveOptions, wavePlots } from './wave_preview.js'
 
 function contacts(pair, { pitch, duration, rate }) {
   const plots = pair.map((m) => {
@@ -65,6 +66,24 @@ function shells(pair, { pitch }, option) {
   })
 }
 
+const plots = { body: shells, contact: contacts, table: wavePlots }
+
+function optionsFor(m, change) {
+  const s = editor.session
+  const spec = drawings[m.kind]
+  if (m.kind === 'table') {
+    const tables = [s.val(m, 'cycles')]
+    const pad = s.padFor(m)
+    if (pad && !s.scope) {
+      for (const side of ['A', 'B']) tables.push(s.val(m, 'cycles', pad.id + side))
+    }
+    return waveOptions(tables, spec, change)
+  }
+  const { name, options } = spec
+  const tools = segments('Borrow ' + name, options, options[0], change)
+  return { tools, option: () => options[tools.parameter.value] }
+}
+
 // Listen through the same player and output on both sides. Only the drawing
 // changes. Each stroke has its own button even when both will be replaced.
 export function drawingPreview(m, prepare, report, change) {
@@ -74,11 +93,26 @@ export function drawingPreview(m, prepare, report, change) {
   const path = destination(s, m)
   const original = () => preview(s, part, (p) => lookup(p, m.id), path)
   const sides = part?.pad && !s.scope ? ['A', 'B'] : [s.scope]
-  const plot = m.kind === 'body' ? shells : contacts
-  const { name, options } = drawings[m.kind]
-  const controls = segments('Borrow ' + name, options, options[0], change)
+  const plot = plots[m.kind]
+  const controls = optionsFor(m, (option) => {
+    change(option)
+    play()
+  })
   const buttons = div('drawing-pairs')
-  node.append(row('drawing-options', controls), buttons)
+  let solo = false
+  const listen = icon(
+    'Solo',
+    'headphones',
+    () => {
+      solo = !solo
+      pressed(listen, solo)
+      const held = Array.from(trials.values()).find((t) => t.held())
+      if (held) held.refresh({ sustain: true })
+      else play()
+    },
+    'icon monitor'
+  )
+  node.append(row('drawing-options', controls.tools, gap(), listen), buttons)
 
   const trials = new Map()
   function follow(node) {
@@ -89,7 +123,14 @@ export function drawingPreview(m, prepare, report, change) {
 
   function player(label, side, make) {
     const name = sides.length > 1 ? label + ' · ' + strokeLabel(s, side) : label
-    const trial = audition(() => ({ ...make(), scope: side }), report)
+    const trial = audition(() => {
+      const sound = { ...make(), scope: side }
+      if (solo) {
+        sound.monitor = m.id
+        sound.band = controls.monitor?.()?.band ?? ''
+      }
+      return sound
+    }, report)
     const b = trial.button
     trials.set(b, trial)
     trial.follow = follow
@@ -137,6 +178,7 @@ export function drawingPreview(m, prepare, report, change) {
   function show(data) {
     node.hidden = !data
     if (!data) return stop()
+    mark(listen, 'Solo ' + (controls.monitor?.()?.name ?? m.name))
     for (const [i, pair] of pairs.entries()) {
       pair.draw(data.pairs[i].after, data.option)
       pair.right.refresh()
@@ -146,6 +188,11 @@ export function drawingPreview(m, prepare, report, change) {
   function play(alt = false) {
     if (!node.hidden && !pairs.some((pair) => pair.right.held())) pick(alt).play()
   }
-  const hear = { button: pick(false).button, hold: (e) => pick(e.shiftKey).hold(e) }
-  return { node, stop, show, hear, play, option: () => options[controls.parameter.value] }
+  const hear = {
+    button: pick(false).button,
+    hold(e) {
+      if (!node.hidden) pick(e.shiftKey).hold(e)
+    }
+  }
+  return { node, stop, show, hear, play, option: controls.option }
 }

@@ -1,6 +1,7 @@
 import { div, row, span, short, mark, pressed, icon } from '../../fabric/elements.js'
 import { canvas } from '../../fabric/plot.js'
 import { openCommands, onContext } from '../../fabric/menu.js'
+import { drawingButton } from '../../library/browser.js'
 import {
   grid,
   addRow,
@@ -93,6 +94,7 @@ export function tableLink(m) {
   edit.title = 'Edit ' + label
   return row(
     'table-link',
+    drawingButton(m),
     blendControl(m, true),
     multi ? scanMap(m, 'tone') : positionRail(m, true),
     groupLink(m),

@@ -4,9 +4,9 @@ import { liveSize } from '../workspace/live.js'
 
 // keep the selected harmonic readable between the regular ticks.
 // labels can move inward at the ends, but the shading stays on its bar.
-export function harmonicAxis(count, view) {
+export function harmonicAxis(count, view, hint = 'Drag numbers to group bars · Shift to extend') {
   const ticks = Array.from({ length: count }, () => span('bar-tick', span('')))
-  const strip = mark(div('bank-axis', ticks), 'Drag numbers to group bars · Shift to extend')
+  const strip = mark(div('bank-axis', ticks), hint)
   strip.style.gridTemplateColumns = 'repeat(' + count + ',1fr)'
   return liveSize(strip, ({ width }) => {
     const { left, first, last = first, assigned } = view()
