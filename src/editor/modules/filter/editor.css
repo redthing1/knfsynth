@@ -157,6 +157,21 @@
   stroke-dasharray: 2 3;
   stroke-width: 1.2;
 }
+.knf .plot .ring-key {
+  height: auto;
+  line-height: inherit;
+  vertical-align: baseline;
+  gap: 1px;
+  pointer-events: auto;
+  color: var(--knf-gold);
+}
+.knf .ring-key .kf-icon {
+  width: 11px;
+  height: 11px;
+}
+.knf .ring-key:hover {
+  background: var(--knf-pressed);
+}
 .module.comb .parameters {
   --field-column: 106px;
   margin-bottom: var(--response-label);

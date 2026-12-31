@@ -8,7 +8,8 @@ import { param } from '../../workspace/context.js'
 import { drag, plotField } from '../../workspace/controls.js'
 import { showParam } from '../../workspace/readout.js'
 import { plotHandles } from '../handles.js'
-import { filterDrag, frequencyGrid, probe, responsePlot, ringing } from './curve.js'
+import { filterDrag, frequencyGrid, probe, responsePlot } from './curve.js'
+import { pitchLabel } from './pitch.js'
 import { pickupPlot } from './pickups.js'
 
 export function combPoints(tuning, model, rate, key) {
@@ -74,7 +75,7 @@ export function comb(m) {
     'filter comb-filter'
   )
   const axis = new Parameter(defs.filter.cut)
-  const label = ringing(plot)
+  const label = pitchLabel(plot)
   const draw = responsePlot(plot)
   const motion = plot.trace('control-travel')
   const [wet, beforeTap] = effectTaps.comb
@@ -126,7 +127,7 @@ export function comb(m) {
     draw(grid, curve)
     teeth.paint(points, tuning.ring)
     inspect(grid, curve)
-    plot.text(label(axis, tuning))
+    label(axis, tuning, m)
 
     // leave each grip at its editable value while the note and modulation move.
     let trails = ''

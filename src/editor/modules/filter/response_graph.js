@@ -17,9 +17,9 @@ import {
   responsePlot,
   playedCorner,
   filterDrag,
-  probe,
-  ringing
+  probe
 } from './curve.js'
+import { pitchLabel } from './pitch.js'
 import { plotHandles } from '../handles.js'
 import { selectedBand } from '../eq.js'
 import { phaserPoints } from '../phaser.js'
@@ -85,7 +85,7 @@ function makeControl(m, plot, index) {
 export function responseGraph(path) {
   const plot = canvas('Drag a filter number or the selected impulse', 'filter-result')
   plot.trace('gate-line')('M0 40H360')
-  const label = ringing(plot)
+  const label = pitchLabel(plot)
   const reference = plot.trace('base-line')
   const drawResult = responsePlot(plot)
   const tick = plot.trace('filter-tick')
@@ -217,9 +217,11 @@ export function responseGraph(path) {
     }
     let name = focus.name
     if (focus.sample) {
-      label(axis)
       const model = models.get(focus.m)
-      plot.text(
+      label(
+        axis,
+        null,
+        focus.m,
         name +
           ' · ' +
           focus.tune.format(model.pitch) +
@@ -231,7 +233,7 @@ export function responseGraph(path) {
     }
     if (focus.band) name += ' · Band ' + (eqBands.indexOf(focus.band) + 1)
     const base = mark ? freq(focus.cut.value) + ' → ' : ''
-    plot.text(name + ' · ' + base + label(axis, tuning) + ' · ' + focus.q.format())
+    label(axis, tuning, focus.m, name + ' · ' + base, ' · ' + focus.q.format())
   }
 
   live(plot, () => {

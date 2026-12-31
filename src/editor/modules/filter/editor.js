@@ -1,4 +1,5 @@
-import { response, filterDrag, probe, ringing } from './curve.js'
+import { response, filterDrag, probe } from './curve.js'
+import { pitchLabel } from './pitch.js'
 import { comparison } from './comparison.js'
 import { filterGrips } from './grips.js'
 import { vowelFields } from './vowel.js'
@@ -151,7 +152,7 @@ export function filterBody(m, big) {
   const dynamic = rise || m.kind === 'junction'
   const travel = (m.driver || dynamic) && g.trace('fm-range')
   if (travel) g.title += ' · Played cutoff shaded'
-  const pitch = ringing(g)
+  const pitch = pitchLabel(g)
   const base = g.trace('base-line')
   const area = g.trace('shade')
   const line = g.trace()
@@ -180,12 +181,8 @@ export function filterBody(m, big) {
     corner = formants ? undefined : current
     scale = formants ? 1 : pitchOffset(cut, key, (k) => model[k]).scale
     tick(corner?.path || '')
-    if (formants) {
-      g.text(freq(tuning.cutoff) + ' · ' + freq(tuning.second))
-    } else {
-      const from = corner ? freq(cut.value) + ' → ' : ''
-      g.text(from + pitch(cut, tuning))
-    }
+    const from = corner ? freq(cut.value) + ' → ' : ''
+    pitch(cut, tuning, m, from, formants ? ' · ' + freq(tuning.second) : '')
   }
   drag(
     g,

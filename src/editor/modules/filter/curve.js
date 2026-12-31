@@ -1,7 +1,6 @@
 import { freq, ms } from '../../fabric/parameter.js'
 import { span } from '../../fabric/elements.js'
 import { fill } from '../../fabric/plot.js'
-import { notes } from '../../model/notes.js'
 import { editor } from '../../workspace/context.js'
 import { live } from '../../workspace/live.js'
 import { spectrumOverlay } from './spectrum.js'
@@ -126,18 +125,6 @@ export function response(model, key, rate, cut, inspect, played) {
   inspect?.(grid, levels)
   const corner = playedCorner(grid, levels, cut, cut, tuning)
   return { path: responseLine(grid, levels), tuning, corner }
-}
-
-export function ringing(plot) {
-  const mark = plot.trace('ring-pitch')
-  return (cut, tuning) => {
-    if (!tuning) return mark('')
-    const { cutoff, ring } = tuning
-    const x = (360 * cut.fraction(ring)).toFixed(2)
-    mark(ring >= cut.min && ring <= cut.max ? 'M' + x + ' 0V100' : '')
-    const duration = tuning.decay ? ' · ' + ms(tuning.decay) : ''
-    return freq(cutoff) + (ring ? ' · Ring ' + notes.format(ring) + duration : '')
-  }
 }
 
 export function filterDrag({ m, cut, q, axis = cut, corner, scale = 1 }, start) {
