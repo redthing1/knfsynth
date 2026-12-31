@@ -108,7 +108,9 @@ const float* waveform::render(
   }
   // Keep the shape editable while the carrier is muted. Upstream mutes
   // still determine which inputs can change the shape.
-  carrier.base[param::on] = 1;
+  if (view != wave_view::stereo) {
+    carrier.base[param::on] = 1;
+  }
   carrier.id = 1;
   auto& output = sources.emplace_back(std::move(carrier));
   output.follows = follows;
@@ -177,7 +179,12 @@ const float* waveform::render(
   const auto& tone = output.module.base;
   const double width = tone.has(param::peak_width) ? tone.peak_width() : 0.;
   auto samples = std::span(buffer).first(length);
-  if (view == wave_view::spectrum) {
+  std::span<float> right;
+  if (view == wave_view::stereo) {
+    captured.resize(2 * length);
+    samples = std::span(captured).first(length);
+    right = std::span(captured).last(length);
+  } else if (view == wave_view::spectrum) {
     const double base = clock ? std::min(frequency, clock_hz) : frequency;
     samples = peaks.prepare(rate, base, width);
   } else if (view == wave_view::capture) {
@@ -231,6 +238,13 @@ const float* waveform::render(
       block.audition = view == wave_view::divided && node == &output ? &divided : nullptr;
       const auto* input = ports.bind(i, state.modulation, block, triggers);
       state.voices.render(0, *settings[i].model, slice, input, block);
+      // compare voices at the same point as the instrument's source mixer.
+      if (node == &output && !right.empty()) {
+        dsp::source_mix a{}, b{};
+        state.voices.mix(0, *settings[i].model, slice, block, {a, &b});
+        std::copy_n(a.dry.begin(), frames, samples.begin() + start);
+        std::copy_n(b.dry.begin(), frames, right.begin() + start);
+      }
       if (block.events && node->module.id == excerpt) {
         block.events->number_by_row(numbers);
       }
@@ -263,8 +277,11 @@ const float* waveform::render(
       };
       mono.modulate(state.mod_fx, stops, io, {.measure = false}, read, send);
     }
-    const auto& audio = block.monitor == dsp::source_tap::preview ? block.preview : block.audio;
-    std::copy_n(audio.begin(), frames, samples.begin() + start);
+    if (right.empty()) {
+      const auto& audio =
+          block.monitor == dsp::source_tap::preview ? block.preview : block.audio;
+      std::copy_n(audio.begin(), frames, samples.begin() + start);
+    }
   }
   return view == wave_view::spectrum ? peaks.measure(rate) : samples.data();
 }

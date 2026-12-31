@@ -155,6 +155,25 @@ test('adding and redoing a mirror on a held note starts at the current phase', (
   check()
 })
 
+test('the pair trace includes the stereo mixer and survives the next oscillator query', () => {
+  const p = build('Stereo')
+  const [tone] = addPart(p, 'osc', 'Saw', '', { shape: 2, width: 0, level: 50 }).sources
+  const frame = { tone, rate: 48000, key: 48, periods: 2 }
+  const raw = math.waveform(frame).samples.slice()
+  const a = math.stereoWave(frame)
+  tone.invert = 1
+  tone.pan = 100
+  const b = math.stereoWave(frame)
+  assert.ok(a.left.every((v, i) => v === raw[i] * 0.5))
+  assert.deepEqual(a.left, a.right)
+  assert.ok(b.left.every((v) => v === 0))
+  assert.ok(b.right.every((v, i) => Math.abs(v + a.left[i] * Math.SQRT2) < 1e-7))
+  tone.on = 0
+  const off = math.stereoWave(frame)
+  assert.ok(off.right.every((v) => v === 0))
+  assert.ok(math.waveform(frame).samples.some((v) => v !== 0))
+})
+
 test('an opposed pair shares the driver, mixer paths and gestures with independent depths', () => {
   const p = build('Comb')
   const part = addPart(p, 'wave', 'Top')

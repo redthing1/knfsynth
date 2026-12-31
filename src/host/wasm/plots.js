@@ -20,7 +20,7 @@ import {
 // has a different instance of this module and never sees these settings.
 const contactKeys = Object.keys(contactPoint)
 export function plots(api) {
-  const waveView = { trace: 0, spectrum: 1, capture: 2, divided: 3 }
+  const waveView = { trace: 0, spectrum: 1, capture: 2, divided: 3, stereo: 4 }
   const waveSamples = 513
   const waveLimit = api.wave_size() - 1
   let buffer, parameters, values, frames, modes
@@ -289,6 +289,11 @@ export function plots(api) {
     )
     bind()
     if (!ptr) throw Error('Missing waveform for ' + m.kind)
+    if (view === waveView.stereo) {
+      // a pair needs the first drawing to survive the next query.
+      const channels = new Float32Array(buffer, ptr, 2 * length).slice()
+      return { left: channels.subarray(0, length), right: channels.subarray(length), span }
+    }
     if (view === waveView.capture) {
       const samples = new Float32Array(buffer, ptr, api.wave_capture_size())
       return { samples: samples.slice(), hz: api.wave_pitch() }
@@ -555,6 +560,7 @@ export function plots(api) {
       }
     },
     waveform: (frame) => sourcePlot(frame, frame.divided ? waveView.divided : waveView.trace),
+    stereoWave: (frame) => sourcePlot(frame, waveView.stereo),
     sourceSpectrum: (frame) => sourcePlot(frame, waveView.spectrum),
     captureWave: (frame) => sourcePlot(frame, waveView.capture),
     blendCycle,
