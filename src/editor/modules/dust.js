@@ -5,21 +5,22 @@ import { clamp } from '../model/patch.js'
 import { dragAxis, pair, plotAxes } from '../workspace/controls.js'
 import { live, activePlot, plotChanges } from '../workspace/live.js'
 
-export function dust(m) {
+export function dustStrip(m, time) {
   const g = canvas('Rate ↔ · Scatter ↕', 'dust')
   const stems = g.trace('dust-stems')
   const tips = g.trace('main-line')
   const heard = g.trace('dust-hit')
   const cursor = g.trace('dust-head')
-  const time = span('axis-reading')
 
   // Position is the impact number plus progress to the next hit. Keep
   // enough of the past to see the one that just sounded.
   const trace = plotChanges(m, ['rate', 'scatter', 'seed', 'size'], (model, _, position) => {
     const periods = clamp(model.rate * 0.75, 4, 36)
-    const ms = (1000 * periods) / model.rate
-    const label = ms >= 1000 ? +(ms / 1000).toFixed(2) + ' s' : Math.round(ms) + ' ms'
-    if (time.textContent !== label) time.textContent = label
+    if (time) {
+      const ms = (1000 * periods) / model.rate
+      const label = ms >= 1000 ? +(ms / 1000).toFixed(2) + ' s' : Math.round(ms) + ' ms'
+      if (time.textContent !== label) time.textContent = label
+    }
     const now = Math.max(0, position)
     const hit = Math.floor(now)
     const first = Math.max(0, hit - 64)
@@ -51,7 +52,13 @@ export function dust(m) {
   live(g, () => trace(null, -1))
   activePlot(g, m, (info) => trace(info, info?.cursor?.[m.id] ?? -1))
   dragAxis(g, m, 'Dust', 'rate', 'scatter')
-  const axes = plotAxes(m, 'rate', 'scatter', time)
+  return g
+}
+
+export function dust(m, output) {
+  const time = output ? null : span('axis-reading')
+  const g = dustStrip(m, time)
+  const axes = plotAxes(m, 'rate', 'scatter', output || time)
   axes.append(pair(m, 'seed', 'Seed', true))
   return [g, axes]
 }

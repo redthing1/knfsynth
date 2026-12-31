@@ -1391,6 +1391,41 @@
   stroke: var(--knf-pointer);
   stroke-width: 2px;
 }
+.knf .grain-output {
+  max-width: 44%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  display: block;
+  min-width: 0;
+}
+.knf .grain-input {
+  --knf-button: 19px;
+  gap: 3px;
+}
+.knf .grain-input .trigger-source {
+  gap: 4px;
+  min-width: 0;
+  flex-shrink: 1;
+}
+.knf .grain-input .dust.plot {
+  flex: 1;
+  min-width: 40px;
+  min-height: 0;
+  height: 100%;
+}
+.knf .plot-axes .grain-output {
+  margin-left: auto;
+  flex-shrink: 1;
+}
+@media (pointer: coarse) {
+  .knf .grain-input {
+    --knf-button: 25px;
+  }
+  .knf .grain-input .flat:last-child {
+    min-width: 30px;
+  }
+}
 .knf .grain-trigger {
   --knf-number-width: 40px;
   padding: 0 10px 3px;

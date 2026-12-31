@@ -1,6 +1,7 @@
 import {
   audioLinks,
   isOscillator,
+  isImpactSource,
   canDrive,
   defs,
   limits,
@@ -12,11 +13,18 @@ import {
 } from '../../knf/patch/catalog.js'
 import { chain } from './chain.js'
 import { choke } from './choke.js'
-import { contact } from './contact.js'
 import { addPad } from './compose.js'
 import { create } from './create.js'
 import { addWire, inputTree, matchesOutlet, sourceReferences, wiresFrom } from './oscillators.js'
-import { address, chainNodes, incoming, insertNodes, modulationNodes, unique } from './patch.js'
+import {
+  address,
+  chainNodes,
+  grainPlayers,
+  incoming,
+  insertNodes,
+  modulationNodes,
+  unique
+} from './patch.js'
 import { mainKey } from './scans.js'
 import { capture, internalWires, restoreSelection } from './selection.js'
 
@@ -47,7 +55,7 @@ function copySource(p, part, node, scope = 'both') {
   const driver =
     outputs.some((w) => w.to) ||
     chain.modTargets(p, part, node).length > 0 ||
-    (node.kind === 'contact' && contact.receivers(part, node).length > 0)
+    (isImpactSource(node) && grainPlayers(part, node).length > 0)
   const selection = { sources: [...sources, ...refs], root, wires, driver }
   const data = capture(p, selection, part.pad, scope)
   if (refs.length) quietDirect(data, data.sources.slice(sources.length))

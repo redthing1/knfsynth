@@ -2,12 +2,12 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { renderNote } = require('./setup.cjs')
-const { hitLaunch, grainRead } = require('../../src/knf/patch/catalog.js')
+const { hitLaunch, grainRead, isImpactSource } = require('../../src/knf/patch/catalog.js')
 const { available } = require('../../src/editor/model/assignment.js')
 const { publish } = require('../../src/editor/model/automation.js')
 const { branch } = require('../../src/editor/model/branch.js')
 const { changes } = require('../../src/editor/model/changes.js')
-const { contactInputChoice } = require('../../src/editor/model/choices.js')
+const { grainChoice } = require('../../src/editor/model/choices.js')
 const {
   addPad,
   addPart,
@@ -22,7 +22,7 @@ const { contactEdit } = require('../../src/editor/model/contact_edit.js')
 const { build } = require('../../src/editor/model/create.js')
 const { media, validate } = require('../../src/editor/model/material.js')
 const { sourceTree } = require('../../src/editor/model/oscillators.js')
-const { copy, incoming, read, write } = require('../../src/editor/model/patch.js')
+const { copy, grainPlayers, incoming, read, write } = require('../../src/editor/model/patch.js')
 const { forStroke } = require('../../src/editor/model/selection.js')
 const { Session } = require('../../src/editor/model/session.js')
 const {
@@ -42,14 +42,15 @@ test('A stroke chooses its own launch mode while sharing the Contact link', () =
   const s = new Session(p)
   s.select(pad.id, 'B')
   const take = s.group[0].sources[0]
-  const choose = contactInputChoice(s, take, 'new')
+  const choose = grainChoice(s, 'contact', take)
   const trial = choose.hear().patch
   assert.deepEqual(s.p, p)
-  const input = choose.commit()
+  choose.commit()
+  const input = s.byId.get(take.triggerFrom)
   assert.deepEqual(s.p, trial)
   assert.equal(input.level, 0)
   assert.equal(take.triggerFrom, input.id)
-  assert.deepEqual(contact.receivers(s.group[0], input), [take])
+  assert.deepEqual(grainPlayers(s.group[0], input), [take])
   assert.equal(s.val(take, 'clock'), grainRead)
   assert.equal(s.val(take, 'gate'), hitLaunch)
   assert.ok(available(s, take, 'speed') && available(s, take, 'skew'))
@@ -63,9 +64,9 @@ test('A stroke chooses its own launch mode while sharing the Contact link', () =
     { id: take.id, key: 'gate', value: 2, scope: pad.id + 'B' }
   ])
   assert.equal(take.triggerFrom, input.id)
-  contactInputChoice(s, take, input).commit()
+  grainChoice(s, input, take).commit()
   assert.deepEqual(s.p, connected)
-  contactInputChoice(s, take, null).commit()
+  grainChoice(s, null, take).commit()
   assert.equal(changes(connected, s.p), null)
   assert.equal(take.triggerFrom, undefined)
   assert.equal(s.val(take, 'gate'), hitLaunch)
@@ -128,19 +129,19 @@ test('Shared grain timing moves with both readers and a copied filter path takes
   const moved = branch.separate(p, part, a)
   assert.deepEqual(moved.sources, [input, a, b])
   const clone = paste(p, copyParts(p, [moved]))
-  const [next] = contact.senders(clone)
+  const [next] = clone.sources.filter(isImpactSource)
   assert.notEqual(next.id, input.id)
-  assert.equal(contact.receivers(clone, next).length, 2)
+  assert.equal(grainPlayers(clone, next).length, 2)
 
   const pair = insert(p, moved, 'parallel')
   insert(p, pair.lanes[0], 'filter', { driver: a.id, fm: 5 })
   insert(p, pair.lanes[1], 'sweep', { driver: b.id, fm: -7 })
   const copied = pasteInsert(p, copyInsert(p, pair), part)
-  const [sender] = contact.senders(part)
+  const [sender] = part.sources.filter(isImpactSource)
   assert.notEqual(sender.id, input.id)
   assert.equal(part.sources.length, 4)
   assert.deepEqual(
-    contact.receivers(part, sender).map((m) => m.id),
+    grainPlayers(part, sender).map((m) => m.id),
     copied.lanes.map((lane) => lane.fx[0].driver)
   )
   validate(p)
@@ -159,6 +160,41 @@ test('Borrowing just the timing source brings up its level unless it has a gestu
   assert.equal(dest.sources.length, 3)
 })
 
+test('Connecting from Dust or Sample previews the same edit as commit', () => {
+  const p = build('Flurry')
+  addPart(p, 'dust', 'Wind', '', { level: 0, rate: 24 })
+  const s = new Session(p)
+  const [dust] = s.group[0].sources
+  const connect = grainChoice(s, dust)
+  const trial = connect.hear().patch
+  assert.equal(s.group[0].sources.length, 1)
+  const take = connect.commit()
+  assert.deepEqual(s.p, trial)
+  assert.equal(take.triggerFrom, dust.id)
+  assert.equal(take.clock, grainRead)
+  assert.equal(take.gate, hitLaunch)
+  const sound = () => renderNote(s.p, { keys: [48], frames: 6000 })
+  const playing = sound()
+  assert.ok(playing.some(Boolean))
+  s.swapModule(dust, 'noise')
+  assert.ok(sound().every((x) => !x))
+  s.swapModule(dust, 'dust')
+  assert.deepEqual(sound(), playing)
+
+  const next = grainChoice(s, 'dust', take)
+  const preview = next.hear().patch
+  next.commit()
+  assert.deepEqual(s.p, preview)
+  assert.notEqual(dust.id, take.triggerFrom)
+  assert.equal(s.byId.get(take.triggerFrom).level, 0)
+  const copy = copySource(s.p, s.group[0], take)
+  const [reader, input] = pasteSource(s.p, copy, s.group[0]).sources
+  assert.equal(input.kind, 'dust')
+  assert.equal(reader.triggerFrom, input.id)
+  assert.notEqual(input.id, take.triggerFrom)
+  validate(s.p)
+})
+
 test('A parked Contact goes quiet, reconnects on restore and clears on removal', () => {
   const p = build('Hits')
   const part = addPart(p, 'take')
@@ -166,9 +202,10 @@ test('A parked Contact goes quiet, reconnects on restore and clears on removal',
   other.on = 0
   const s = new Session(p)
   const take = s.group[0].sources[0]
-  assert.throws(() => contactInputChoice(s, take, s.group[1].sources[0]), /same part/)
-  assert.throws(() => contactInputChoice(s, take, take), /same part/)
-  const input = contactInputChoice(s, take, 'new').commit()
+  assert.throws(() => grainChoice(s, s.group[1].sources[0], take), /same part/)
+  assert.throws(() => grainChoice(s, take, take), /same part/)
+  grainChoice(s, 'contact', take).commit()
+  const input = s.byId.get(take.triggerFrom)
   const hit = () => renderNote(s.p, { keys: [48], frames: 4800 })
   const sound = hit()
   assert.ok(sound.some((x) => Math.abs(x) > 0.001))

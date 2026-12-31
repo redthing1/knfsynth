@@ -12,7 +12,7 @@ import { activePlot, live, motion, plotChanges, triggerAge } from '../workspace/
 import { grainWindow } from './grain.js'
 import { orbitDisplay } from './orbit.js'
 import { recordingFor, dropRecording, outline, recordingMenu } from './recording.js'
-import { contactInput } from './contact/grains.js'
+import { grainInput } from './grain_input.js'
 import { triggerFields } from './trigger.js'
 
 const granular = (m) => val(m, 'clock') === grainRead
@@ -40,7 +40,7 @@ export function sampleFields(m, big) {
 export function grainTrigger(m) {
   if (!granular(m)) return
   const gate = val(m, 'gate')
-  if (gate === hitLaunch) return contactInput(m)
+  if (gate === hitLaunch) return grainInput(m)
   if (gate !== 1) return
   const input = number(m, 'trigger')
   const { button } = inputButton(m, 'trigger', input, 'Trigger')

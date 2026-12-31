@@ -1,5 +1,5 @@
 import { bandName, outletName, separated } from '../model/outlets.js'
-import { field, incoming, motionSource } from '../model/patch.js'
+import { field, grainPlayers, incoming, motionSource } from '../model/patch.js'
 import { harmonicRange } from '../model/harmonics.js'
 import { frameAt } from '../model/wavetable.js'
 import {
@@ -178,17 +178,17 @@ export function modeSelection(m) {
   return (editor.view.frames[m.id + '.mode'] ??= { mode: axes[0], i: 0 })
 }
 
-export function playsContacts(m) {
+export function playsHits(m) {
   return m?.kind === 'take' && val(m, 'clock') === grainRead && val(m, 'gate') === hitLaunch
 }
 
 export function contactOwner(m) {
-  const source = playsContacts(m) ? get(m.triggerFrom) : m
+  const source = playsHits(m) ? get(m.triggerFrom) : m
   if (source?.kind === 'contact') return source
 }
 
-export function contactTargets(m) {
-  return contact.receivers(part(m.id), m).filter(playsContacts)
+export function grainTargets(m) {
+  return grainPlayers(part(m.id), m).filter(playsHits)
 }
 
 export function contactSelection(m) {

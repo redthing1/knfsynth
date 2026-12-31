@@ -1,4 +1,4 @@
-import { audioLinks, canDrive, limits } from '../../knf/patch/catalog.js'
+import { audioLinks, canDrive, isImpactSource, limits } from '../../knf/patch/catalog.js'
 import { cmd, div, row, span } from '../fabric/elements.js'
 import { extensionChoice, feedChoice } from '../model/choices.js'
 import {
@@ -8,6 +8,7 @@ import {
   matchesOutlet,
   wireBetween
 } from '../model/oscillators.js'
+import { grainDestinations } from '../modules/grain_input.js'
 import { audibleItem, endAudition } from './audition.js'
 import { editor, get, part, val } from './context.js'
 import { scoped } from './commands.js'
@@ -32,12 +33,6 @@ export function wirePicker(anchor, pivot, input, move) {
   const s = editor.session
   const name = (input ? 'Input to ' : 'Target of ') + pivot.name
   const list = div('')
-  const mode = move ? val(move, 'link') : 0
-  const choices = input ? modes : modesFor(pivot)
-  const type = move
-    ? modes[mode].name
-    : segments('Connection', choices, modes[mode].name, (_, i) => show(choices[i].index))
-  const header = row('add-as routing-head', span('from', name), type)
 
   function reveal(item) {
     const wire =
@@ -55,8 +50,7 @@ export function wirePicker(anchor, pivot, input, move) {
     openField(wire.id, 'depth', false, pivot.id)
   }
 
-  function show(index) {
-    endAudition()
+  function endpoints(index) {
     const existing = []
     for (const m of owner.sources) {
       const [from, to] = input ? [m, pivot] : [pivot, m]
@@ -84,10 +78,25 @@ export function wirePicker(anchor, pivot, input, move) {
       if (add.length) add[0].separate = true
       options.push(...scoped(add, !move))
     }
-    if (!options.length) return false
-    entries(list, name, options)
-    return true
+    return options
   }
-  if (show(mode)) showPicker(anchor, name, header, list)
-  else say('No available connections')
+
+  const links = move ? [modes[val(move, 'link')]] : input ? modes : modesFor(pivot)
+  const tabs = links.map((mode) => ({ ...mode, items: endpoints(mode.index) }))
+  if (!input && !move && isImpactSource(pivot))
+    tabs.push({ name: 'Hits', items: grainDestinations(pivot) })
+  const choices = tabs.filter((tab) => tab.items.length)
+  if (!choices.length) return say('No available connections')
+  function show(i) {
+    endAudition()
+    entries(list, name, choices[i].items)
+  }
+  const first = choices[0]
+  const type =
+    choices.length === 1
+      ? first.name
+      : segments('Connection', choices, first.name, (_, i) => show(i))
+  const header = row('add-as routing-head', span('from', name), type)
+  show(0)
+  showPicker(anchor, name, header, list)
 }

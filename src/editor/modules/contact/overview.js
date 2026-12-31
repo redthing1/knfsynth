@@ -2,7 +2,7 @@ import { plotAxis } from '../../fabric/adjustment.js'
 import { available } from '../../model/assignment.js'
 import { editor } from '../../workspace/context.js'
 import { contact } from '../../model/contact.js'
-import { contactOutput } from './grains.js'
+import { grainOutput } from '../grain_input.js'
 import { div, row, short, gap } from '../../fabric/elements.js'
 import { ms } from '../../fabric/parameter.js'
 import { canvas } from '../../fabric/plot.js'
@@ -173,7 +173,7 @@ export function contactBody(m, big) {
   const bar = row(
     'contact-link',
     button,
-    contactOutput(m),
+    grainOutput(m),
     big && gap(),
     big && available(editor.session, m, 'seed') && pair(m, 'seed')
   )

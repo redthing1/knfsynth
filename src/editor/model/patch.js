@@ -165,6 +165,11 @@ function spec(p, m, k) {
   return m.kind === 'macro' && k === 'value' ? { ...d, name: m.name } : d
 }
 
+// A Sample keeps its launch connection when switching readers.
+export function grainPlayers(part, source) {
+  return part.sources.filter((m) => m.kind === 'take' && (!source || m.triggerFrom === source.id))
+}
+
 export function wireName(from, to) {
   return from.name + ' → ' + (to?.name || 'Unpatched')
 }

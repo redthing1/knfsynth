@@ -7,24 +7,7 @@
   --knf-number-width: 42px;
   gap: 3px;
 }
-.knf .contact-link .grain-output {
-  max-width: 44%;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  display: block;
-  min-width: 0;
-}
-.knf .contact-input {
-  --knf-button: 19px;
-  gap: 3px;
-}
-.knf .contact-input .trigger-source {
-  gap: 4px;
-  min-width: 0;
-  flex-shrink: 1;
-}
-.knf .contact-input .contact-events {
+.knf .grain-input .contact-events {
   flex: 1;
   min-width: 40px;
   max-width: none;

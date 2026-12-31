@@ -1,5 +1,5 @@
 import { matchLevel } from './level_match.js'
-import { contactActions } from '../modules/contact/grains.js'
+import { hitAction } from '../modules/grain_input.js'
 import { portName } from './ports.js'
 import { bandName, separated } from '../model/outlets.js'
 import {
@@ -184,7 +184,7 @@ function moduleActions(m) {
   if (drawing && m.id !== editor.view.drawingId) list.push(cmd(drawing, () => openDrawing(m)))
   if (isOscillator(m)) list.push(keepWave(m))
   if (m.kind === 'table') list.push(fromTable(m))
-  if (m.kind === 'contact' || m.kind === 'take') list.push(...contactActions(m))
+  if (m.kind === 'take') list.push(hitAction(m))
   if (synths.includes(m.kind)) {
     const dest = sourceOutputs(m, b)
     list.push(

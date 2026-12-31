@@ -5,7 +5,7 @@ import { div, row, span, panel, short, gap, icon, pressed } from '../../fabric/e
 import { menu } from '../../fabric/controls.js'
 import { symbol } from '../../fabric/symbols.js'
 import { poke } from '../../panels/play.js'
-import { contactSelection, contactTargets, editor, val } from '../../workspace/context.js'
+import { contactSelection, grainTargets, editor, val } from '../../workspace/context.js'
 import { pair, knob } from '../../workspace/controls.js'
 import { listen, tap } from '../../workspace/listening.js'
 import { live, refresh } from '../../workspace/live.js'
@@ -37,7 +37,7 @@ function singleFields(m) {
 }
 
 function outlet(m) {
-  const targets = contactTargets(m)
+  const targets = grainTargets(m)
   const state = contactSelection(m)
   const receiver =
     targets.find((n) => n.id === state.through) ??

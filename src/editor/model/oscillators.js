@@ -136,7 +136,7 @@ function pitchPairs(part, dormant = false) {
 }
 
 // waveforms only need the live pitch chain. a portable sound also owns
-// its contact timing and the links restored by a model exchange.
+// its grain timing and the links restored by a model exchange.
 export function sourcePairs(part) {
   const pairs = pitchPairs(part, true)
   for (const m of part.sources) {

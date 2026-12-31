@@ -1,8 +1,15 @@
-import { defs, modulators, shapes, syncControls } from '../../knf/patch/catalog.js'
+import {
+  defs,
+  isImpactSource,
+  labels,
+  modulators,
+  shapes,
+  syncControls
+} from '../../knf/patch/catalog.js'
 import { $ } from '../fabric/elements.js'
 import { chain } from '../model/chain.js'
 import { address, paths, targetTypes } from '../model/patch.js'
-import { get, part, targetPad, editor, playsContacts } from './context.js'
+import { get, part, targetPad, editor, playsHits } from './context.js'
 import { toggleMap, revealPart, reveal, selected } from './focus.js'
 import { linkMode, modPath, receiving } from './driver.js'
 import { listen } from './listening.js'
@@ -59,10 +66,11 @@ export function inputPair(receiver) {
   const source = get(plug.triggerFrom ?? plug.driver ?? plug.from)
   if (!source || !target) return
   if (plug.triggerFrom) {
-    if (source.kind !== 'contact') return
+    if (!isImpactSource(source)) return
+    const timing = source.kind === 'contact' ? 'stretch' : 'rate'
     return {
-      title: playsContacts(target) ? 'Contacts → Grains' : 'Contacts · Inactive',
-      paths: [address(source, 'stretch'), address(target, 'seek')],
+      title: labels[source.kind] + (playsHits(target) ? ' → Grains' : ' · Inactive'),
+      paths: [address(source, timing), address(target, 'seek')],
       source,
       target
     }

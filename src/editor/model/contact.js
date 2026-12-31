@@ -5,11 +5,6 @@ const defaults = Object.fromEntries(Object.entries(contactPoint).map(([k, d]) =>
 const end = (point) => point.at + point.rise + point.decay
 const name = (point, i) => point.name || (point.width ? 'Band ' : 'Tap ') + (i + 1)
 
-// a sample can return to contact launch after changing its reader or gate.
-const senders = (part) => part.sources.filter((m) => m.kind === 'contact')
-const receivers = (part, from) =>
-  part.sources.filter((m) => m.kind === 'take' && (!from || m.triggerFrom === from.id))
-
 function select(view, count, i, mode) {
   let anchor = i
   let indices = [i]
@@ -109,7 +104,5 @@ export const contact = {
   spacingAt,
   name,
   select,
-  mask,
-  senders,
-  receivers
+  mask
 }
