@@ -1,4 +1,4 @@
-import { compareChoice, holdChoice, neighbour } from '../fabric/choice_hold.js'
+import { compareChoice, holdChoice, holdSelect, neighbour } from '../fabric/choice_hold.js'
 import { exchangeChoice, listenRoute, listenSetting } from '../model/choices.js'
 import { auditionVoice, listening, ownAudition } from './audition.js'
 import { editor } from './context.js'
@@ -90,7 +90,7 @@ export function inspectCandidates(
     }
   }
   const group = { begin, preview }
-  return (button, i, item) => {
+  function inspect(button, i, item) {
     bind(button, kinds[i], group, item?.tool)
     if (item?.trial)
       item.trial.follow = (node) => {
@@ -105,4 +105,6 @@ export function inspectCandidates(
     const gesture = bind === holdChoice ? 'Hold or M' : 'M'
     button.title = [button.title, tip, gesture + ' to ' + action].filter(Boolean).join(' · ')
   }
+  if (bind === holdChoice) inspect.picker = holdSelect
+  return inspect
 }

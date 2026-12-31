@@ -5,18 +5,28 @@ const target = (node) =>
   node?.closest?.('[data-model-choice]') ||
   node?.closest?.('.kf-option')?.querySelector('[data-model-choice]')
 
-function compare(first, press) {
+function pressTarget(node) {
+  return target(node) || node?.closest?.('[data-compare-select]')
+}
+
+function compare(trigger, press) {
+  // a closed picker lends the gesture its real list, including option order.
+  const list = trigger.openChoices?.()
+  const first = list?.querySelector('[aria-selected="true"]') || trigger
+  if (!first.modelChoice) return list?.close()
   const group = first.modelChoice.group
   const events = new AbortController()
   const options = { capture: true, signal: events.signal }
   let current
   const audition = group.begin(stop, press)
 
-  function stop() {
+  function stop(event) {
     if (events.signal.aborted) return
     events.abort()
     current?.removeAttribute('data-heard')
     audition.finish()
+    // a click in the list must reach its row before the dialog closes.
+    if (list && !(event?.type === 'pointerdown' && list.contains(event.target))) list.close()
   }
 
   function visit(button) {
@@ -87,9 +97,10 @@ export function compareHovered(e) {
     e.target.closest?.('input,textarea')
   )
     return
-  const focus = target(e.target)
+  const focus = pressTarget(e.target)
   const button =
-    target($$('#instrument :hover').at(-1)) || (focus?.closest('dialog,[data-keyboard]') && focus)
+    pressTarget($$('#instrument :hover').at(-1)) ||
+    (focus?.closest('dialog,[data-keyboard]') && focus)
   if (!button || button.disabled) return
   e.preventDefault()
   e.stopPropagation()
@@ -121,6 +132,17 @@ export function compareChoice(button, kind, group, tool) {
 
 export function holdChoice(button, kind, group, tool) {
   compareChoice(button, kind, group, tool)
+  hold(button)
+}
+
+export function holdSelect(button, open) {
+  button.dataset.compareSelect = ''
+  button.openChoices = open
+  button.title += ' · Hold or M to compare'
+  hold(button)
+}
+
+function hold(button) {
   let skip = false,
     stop
   // A swipe scrolls a long list. After a hold, it compares the rows.

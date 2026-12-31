@@ -112,7 +112,7 @@ function select(param, { arrows = true, icon, disabled = false, inspect, pick } 
   b.setAttribute('aria-haspopup', 'listbox')
   b.setAttribute('aria-expanded', 'false')
   const choose = (value) => (pick ? pick(value, b) : param.set(value))
-  b.addEventListener('click', () => {
+  function open() {
     const entries = param.order.map((i) => param.options[i])
     const dialog = openMenu(b, param.name, entries, param.order.indexOf(param.value), (i) =>
       choose(param.order[i])
@@ -122,7 +122,10 @@ function select(param, { arrows = true, icon, disabled = false, inspect, pick } 
         inspect(item, param.order[i])
       })
     }
-  })
+    return dialog
+  }
+  b.addEventListener('click', open)
+  inspect?.picker?.(b, open)
   b.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       choose(param.nextOption(e.key === 'ArrowDown' ? 1 : -1))
