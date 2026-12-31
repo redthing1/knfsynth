@@ -1072,8 +1072,9 @@ const double* contact_curve(double key, double duration, double rate) KNF_EXPORT
 const float* contact_wave(
     unsigned count, unsigned mask, unsigned samples, double rate
 ) KNF_EXPORT(contact_wave) {
+  // Allow the last tap's rise, tail and the ruler's right margin.
   if (!count || count > limits::contacts || (mask >> count) ||
-      !(rate >= dsp::minimum_rate && rate <= dsp::maximum_rate) || samples > 2 * rate) {
+      !(rate >= dsp::minimum_rate && rate <= dsp::maximum_rate) || samples > 3 * rate) {
     return nullptr;
   }
   const auto pattern = read_contacts(count);

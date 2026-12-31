@@ -2,7 +2,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { math, library } = require('./setup.cjs')
-const { contactMask, limits } = require('../../src/knf/patch/catalog.js')
+const { contactMask, contactPoint, limits } = require('../../src/knf/patch/catalog.js')
 const { addPad, addPart } = require('../../src/editor/model/compose.js')
 const { contact } = require('../../src/editor/model/contact.js')
 const { copyContacts, pasteContacts } = require('../../src/editor/model/contact_edit.js')
@@ -18,6 +18,19 @@ const { validate } = require('../../src/editor/model/material.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { host } = require('./support/host.cjs')
 const { difference, play } = require('./support/stereo.cjs')
+
+const lastTap = contactPoint.at.max
+
+test('The last tap on the two-second ruler still shows its full tail', () => {
+  const tap = {
+    ...contact.make([], lastTap),
+    rise: contactPoint.rise.max,
+    decay: contactPoint.decay.max
+  }
+  const wave = math.contactWave([tap], { seed: 1 }, contact.end(tap) * 1.08)
+  assert.equal(wave.findIndex((x) => x), lastTap * 48 + 1)
+  assert.ok(wave.slice((lastTap + tap.rise) * 48).some((x) => x > 0.1))
+})
 
 test('Comparing a group at its first strike preserves the gaps and the played drawing', () => {
   const points = [64, 4, 45, 72].map((at) => contact.make([], at))
@@ -176,10 +189,10 @@ test('A group moves and scales from one snapshot, preserving signed gains and ba
   ]
   const fixed = { ...points[1] }
   const base = capture(points, [0, 2])
-  shape(points, base, { at: 500, level: 0 })
+  shape(points, base, { at: lastTap, level: 0 })
   assert.deepEqual(
     points.map((p) => p.at),
-    [494, 2, 500]
+    [lastTap - 6, 2, lastTap]
   )
   shape(points, base, { at: 4, level: 80, hz: base.hz / 2 })
   assert.deepEqual(
@@ -280,8 +293,8 @@ test('Bending the spacing preserves hand-placed accents and keeps each hit in or
 test('A grace note preserves a sparse strike and stops at the last complete copy', () => {
   const p = build('Hits')
   const points = Array.from({ length: limits.contacts - 3 }, (_, i) => contact.make([], i))
-  points[0] = { ...points[0], at: 468, name: 'Skin', level: -48 }
-  points[2] = { ...contact.make([], 474, true), name: 'Air', level: 32 }
+  points[0] = { ...points[0], at: lastTap - 32, name: 'Skin', level: -48 }
+  points[2] = { ...contact.make([], lastTap - 26, true), name: 'Air', level: 32 }
   const source = addPart(p, 'contact').sources[0]
   source.contacts = points
   const s = new Session(p)
@@ -292,8 +305,8 @@ test('A grace note preserves a sparse strike and stops at the last complete copy
   const soft = moveStrike(strikes(settings), 0, 10, 0.25, settings.tighten)
   const plan = bounce(s, m, pick, strikes(settings, soft))
   assert.deepEqual(plan.selection, [0, 2, 3, 4])
-  assert.deepEqual(plan.drawing[3], { ...points[0], at: 494, name: 'Skin 2' })
-  assert.deepEqual(plan.drawing[4], { ...points[2], at: 500, name: 'Air 2' })
+  assert.deepEqual(plan.drawing[3], { ...points[0], at: lastTap - 6, name: 'Skin 2' })
+  assert.deepEqual(plan.drawing[4], { ...points[2], at: lastTap, name: 'Air 2' })
   assert.equal(plan.drawing[0].level, -12)
   assert.equal(plan.drawing[2].level, 8)
   assert.deepEqual(plan.drawing[1], points[1])
@@ -396,11 +409,11 @@ test('A pointed paste fits a whole gesture at the edge or leaves the target alon
   const s = new Session(p)
   const m = s.byId.get(source.id)
   const rows = [contact.make([], 22, true), contact.make([], 9)]
-  const plan = pasteContacts(s, m, rows, 499)
-  assert.equal(plan.start, 487)
+  const plan = pasteContacts(s, m, rows, lastTap - 1)
+  assert.equal(plan.start, lastTap - 13)
   assert.deepEqual(
     plan.drawing.slice(-2).map((p) => p.at),
-    [500, 487]
+    [lastTap, lastTap - 13]
   )
   assert.throws(() => pasteContacts(s, m, [...rows, contact.make()]))
   assert.equal(s.state.past.length, 0)

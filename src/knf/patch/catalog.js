@@ -608,7 +608,7 @@ const bandControls = {
 // the attack drawing, in milliseconds and Hz. each noise band keeps
 // its own seed so moving one tap never changes another's sound.
 const contactPoint = {
-  at: { ...ms('Start', 0, 500, 0), digits: 2 },
+  at: { ...ms('Start', 0, 2000, 0), digits: 2 },
   hz: hz('Pitch', 560),
   level: percent('Gain', 48),
   rise: { ...time('Rise', 0.28, 100, 0.06), digits: 2 },

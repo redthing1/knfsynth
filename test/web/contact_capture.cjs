@@ -2,6 +2,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { library, renderNote } = require('./setup.cjs')
+const { contactPoint } = require('../../src/knf/patch/catalog.js')
 const { build } = require('../../src/editor/model/create.js')
 const { addPart } = require('../../src/editor/model/compose.js')
 const { Session } = require('../../src/editor/model/session.js')
@@ -88,10 +89,12 @@ test('Replacing one stroke keeps the player and routing. Timing never silently c
   assert.ok(Math.abs(last.at - 86) < 1)
   s.undo()
   assert.deepEqual(s.p, before)
-  const samples = new Float32Array(48000)
+  const samples = new Float32Array((contactPoint.at.max + 125) * 48)
   const over = { samples, rate: 48000 }
   assert.throws(() => trial.replace(over, hand), /sound/)
   samples[0] = samples[30000] = 1
-  assert.throws(() => replaceMaterial(s, hand, over), /500 ms/)
+  assert.equal(recordedContacts(over)[1].at, 625)
+  samples[samples.length - 1200] = 1
+  assert.throws(() => replaceMaterial(s, hand, over), /Choose hits within/)
   assert.deepEqual(s.p, before)
 })
