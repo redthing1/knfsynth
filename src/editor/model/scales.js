@@ -4,7 +4,9 @@ const scales = [
   ['Major pentatonic', [0, 2, 4, 7, 9]],
   ['Minor pentatonic', [0, 3, 5, 7, 10]],
   ['Blues', [0, 3, 5, 6, 7, 10]],
-  ['Whole tone', [0, 2, 4, 6, 8, 10]]
+  ['Whole tone', [0, 2, 4, 6, 8, 10]],
+  ['Major triad', [0, 4, 7]],
+  ['Minor triad', [0, 3, 7]]
 ]
 
 // Take the intervals from the lowest written pitch. On a kit, only the
@@ -28,4 +30,22 @@ export function degrees(notes, span) {
     }
   }
   return keys
+}
+
+// Start at the root. Centre a bipolar row around it. When the row
+// outlasts the available notes, turn back without repeating an endpoint.
+export function stepRun(notes, count, low, high) {
+  const start = Math.floor(low / 12) * 12
+  const keys = degrees(notes, high - start)
+    .map((key) => key + start)
+    .filter((key) => key >= low)
+  if (keys.length < 2) return
+  if (keys.at(-1) === 0) keys.reverse()
+  const last = keys.length - 1
+  if (count <= keys.length) {
+    const before = keys.indexOf(0) - Math.floor((count - 1) / 2)
+    const first = Math.max(0, Math.min(before, keys.length - count))
+    return keys.slice(first, first + count)
+  }
+  return Array.from({ length: count }, (_, i) => keys[last - Math.abs((i % (2 * last)) - last)])
 }

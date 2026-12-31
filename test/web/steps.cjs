@@ -218,6 +218,33 @@ test('a stepped rise follows each delayed part from its own attack', () => {
   assert.equal(pitch(run(2304).info(), later.sources[0]), 12)
 })
 
+test('a pitch shape plays the named intervals through bent, negative and short routes', () => {
+  const { p, change } = keys('wheel')
+  const s = new Session(p)
+  const link = s.byId.get(change.id)
+  const run = (count, name) => {
+    const lane = stepScale(s, link)
+    const row = lane.runs(count).find((row) => row.name === name)
+    assert.equal(row.raw.length, count)
+    assert.ok(row.raw.every((raw) => raw >= 0 && raw <= 100))
+    row.raw.forEach((raw, i) =>
+      assert.ok(Math.abs(lane.value(lane.read(raw)) - row.steps[i]) < 1e-6)
+    )
+    return row.steps
+  }
+  s.update(link, 'curve', -77)
+  assert.deepEqual(run(5, 'Minor'), [0, 2, 3, 5, 7])
+  assert.deepEqual(run(8, 'Major triad'), [0, 4, 7, 12, 7, 4, 0, 4])
+  s.update(link, 'amount', -12)
+  assert.deepEqual(run(5, 'Minor'), [0, -2, -4, -5, -7])
+  s.update(link, 'amount', 4)
+  const near = stepScale(s, link).runs(3)
+  assert.ok(near.every((row) => new Set(row.steps).size >= 2))
+  assert.equal(new Set(near.map((row) => String(row.steps))).size, near.length)
+  s.update(link, 'amount', 0.25)
+  assert.deepEqual(stepScale(s, link).runs(5), [])
+})
+
 test('the row reads destination units through either orientation of a bent movement', () => {
   const { p, row, change } = keys('wheel')
   const s = new Session(p)

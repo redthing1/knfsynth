@@ -269,6 +269,12 @@ test('a held offset entered in cents and a cutoff in note names edit one shared 
   s.update(current, 'offset1', pitch.write(pitch.parse('4.5 ct')))
   assert.equal(current.offset1, 50)
   assert.equal(freq.format(freq.read(current.offset1)), '440 Hz')
+  const chord = freq.runs(4).find((row) => row.name === 'Minor triad')
+  assert.deepEqual(chord.steps, [-5, 0, 3, 7])
+  for (const [i, raw] of chord.raw.entries()) {
+    assert.ok(Math.abs(freq.value(freq.read(raw)) - 220 * 2 ** (chord.steps[i] / 12)) < 1e-6)
+  }
+  assert.deepEqual(pitch.runs(4), [])
   s.update(current, 'offset1', freq.write(freq.parse('A2')))
   assert.equal(current.offset1, -50)
   assert.equal(s.byId.get(filter.id).cut, 220)

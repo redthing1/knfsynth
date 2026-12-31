@@ -1,10 +1,13 @@
 import { readsHits, stepCells, variationModes } from '../../knf/patch/catalog.js'
 import { menu, number as readout } from '../fabric/controls.js'
 import { cmd, row, short, span } from '../fabric/elements.js'
+import { openCommands } from '../fabric/menu.js'
 import { fmt } from '../fabric/parameter.js'
+import { drawingChoice } from '../model/choices.js'
 import { incoming, spec, title } from '../model/patch.js'
 import { launchControl } from '../modules/hit_input.js'
 import { inputButton } from '../workspace/assignments.js'
+import { audibleItem } from '../workspace/audition.js'
 import { editor, get, getSource, param, stepLinks } from '../workspace/context.js'
 import { choice, number } from '../workspace/controls.js'
 import { live } from '../workspace/live.js'
@@ -43,6 +46,19 @@ function shapes(m, scale) {
   const values = keys.map((key) => m[key])
   const offset = (v) => (scale ? scale.write(v) : v)
   const low = !scale && m.kind === 'steps' ? 0 : -100
+  const snap = (value) => offset(scale ? scale.snap(value) : value)
+  const runs = scale?.runs(keys.length)
+  const tune = cmd('Scale…', (anchor) => {
+    const items = runs.map(({ name, steps, raw }) => {
+      const offsets = Object.fromEntries(keys.map((k, i) => [k, raw[i]]))
+      const make = () => drawingChoice(editor.session, m, name, offsets).choice
+      const item = audibleItem(name, make)
+      item.current = raw.every((v, i) => Math.abs(v - values[i]) < 1e-5)
+      item.hint = steps.join(' ')
+      return item
+    })
+    openCommands(anchor, 'Scale', items)
+  })
   const fill = (name, value) =>
     cmd(name, () => {
       const s = editor.session
@@ -53,8 +69,9 @@ function shapes(m, scale) {
   return [
     fill(m.kind === 'steps' ? 'Zero' : 'Centre', () => offset(scale?.zero ?? 0)),
     fill('Alternate', (i) => offset(i % 2 ? 100 : low)),
-    fill('Spread', (i) => offset(low + ((100 - low) * i) / (keys.length - 1))),
-    fill('Scatter', () => offset(Math.round(low + (100 - low) * Math.random()))),
+    fill('Spread', (i) => snap(low + ((100 - low) * i) / (keys.length - 1))),
+    fill('Scatter', () => snap(Math.round(low + (100 - low) * Math.random()))),
+    ...(runs?.length ? [tune] : []),
     fill('Reverse', (i) => values.at(-i - 1)),
     fill('Rotate right', (i) => values.at(i - 1))
   ]

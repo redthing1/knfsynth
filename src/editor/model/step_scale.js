@@ -2,7 +2,8 @@ import { Parameter } from '../fabric/parameter.js'
 import { math } from '../../host/wasm/module.js'
 import { oscillator } from '../../knf/patch/catalog.js'
 import { interval, transfer } from './assignment.js'
-import { spec } from './patch.js'
+import { clamp, spec } from './patch.js'
+import { noteSets, stepRun } from './scales.js'
 
 // The source is shared. Express the effect of this route alone, without
 // baking in other movements or rewriting an offset when a limit clips it.
@@ -72,7 +73,31 @@ export function stepScale(s, link) {
     if (stops.length < 3) return y
     return stops.reduce((a, b) => (Math.abs(a - y) <= Math.abs(b - y) ? a : b))
   }
-  return { read, write, format, parse, value, zero, beforeVia, snap, intervals: notes || ratio }
+
+  function runs(count) {
+    const rows = []
+    if (!notes && !d.logPitch) return rows
+    const pad = s.owners.get(m.id)?.pad || s.pad
+    for (const [name, intervals] of noteSets(s.p.seq.events, pad)) {
+      const steps = stepRun(intervals, count, low, high)
+      if (!steps || rows.some((row) => String(steps) === String(row.steps))) continue
+      const raw = steps.map((step) => clamp(write(position(step)), start, 100))
+      rows.push({ name, steps, raw })
+    }
+    return rows
+  }
+  return {
+    read,
+    write,
+    format,
+    parse,
+    value,
+    zero,
+    beforeVia,
+    snap,
+    runs,
+    intervals: notes || ratio
+  }
 }
 
 // A row and a single-voice dial edit the same offset in destination units.

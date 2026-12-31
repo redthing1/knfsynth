@@ -133,6 +133,13 @@ test('a scale starts at the first bar, including fine tuning, on every geometry'
         const root = notes.pitch(math.resonances(m)[0].frequency)
         for (const [name, set] of noteSets()) {
           const result = scale().run(set)
+          const last = limits.modes - 1
+          const minimum = Math.floor(last / set.length) * 12 + set[last % set.length]
+          const top = notes.pitch(math.resonances(m)[last].frequency) + limits.modeCents / 100
+          if (root + minimum > top + 1e-6) {
+            assert.equal(result, undefined, name)
+            continue
+          }
           assert.ok(result, name)
           assert.equal(result.cents[0], m.modes.cents[0])
           assert.ok(result.cents.every((c) => Math.abs(c) <= limits.modeCents))
