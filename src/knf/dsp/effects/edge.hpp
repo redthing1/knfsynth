@@ -6,7 +6,7 @@ namespace knf::dsp {
 
 struct edge_state : oversampled_filter {
   struct controls {
-    double feedback{}, drive{}, high{}, clip{}, load{};
+    double feedback{}, drive{}, high{}, clip{}, load{}, bias{};
     bool operator==(const controls&) const = default;
     void approach(const controls&, double amount) noexcept;
   };
@@ -18,8 +18,8 @@ struct edge_state : oversampled_filter {
   struct channel {
     controls current;
     sampler oversample;
-    resonant_filter<2> circuit;
-    double previous{}, older{}, bias{};
+    resonant_filter<3> circuit;
+    double previous{}, older{}, charge{};
 
     double step(const sampler::point&, double g, double recovery, losses&) noexcept;
 
@@ -27,7 +27,7 @@ struct edge_state : oversampled_filter {
       oversample.clear_tiny_values();
       clear_tiny(previous);
       clear_tiny(older);
-      clear_tiny(bias);
+      clear_tiny(charge);
     }
   };
 
@@ -44,7 +44,7 @@ struct edge_state : oversampled_filter {
 };
 
 std::complex<double> edge_response(
-    const control_values&, double frequency, double cutoff
+    const control_values&, double frequency, double cutoff, double rate
 ) noexcept;
 
 } // namespace knf::dsp

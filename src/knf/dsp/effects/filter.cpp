@@ -108,7 +108,7 @@ std::complex<double> filter_response(
   } else if (m.kind() == module_kind::diode) {
     wet = diode_response(m, x, at);
   } else if (m.kind() == module_kind::edge) {
-    wet = edge_response(m, x, at);
+    wet = edge_response(m, x, at, rate);
   } else if (m.kind() == module_kind::junction) {
     wet = junction_response(m, x, played.damping ? played.high : at, played.damping);
   } else if (m.kind() == module_kind::rise) {

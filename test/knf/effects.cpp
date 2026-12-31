@@ -904,6 +904,54 @@ void check_edge_load() {
   CHECK(whistle(100, .4) < .05);
 }
 
+void check_edge_bias() {
+  constexpr double rate = 48000;
+  constexpr unsigned period = 384;
+  auto m = defaults(module_kind::edge);
+  m[param::cut] = 290;
+  m[param::q] = 72;
+  m[param::push] = 18;
+  m[param::clip] = 0;
+  m[param::bias] = 100;
+  check_complex_gain(m);
+
+  // even with the direct clip tap closed, the return can create an octave.
+  // reversing the rails must reverse only the even harmonics of a sine.
+  const auto partials = [&](double bias) {
+    m[param::bias] = bias;
+    filter_state state;
+    std::array<float, 48 * period> wave{};
+    constexpr double step = signal::tau / period;
+    for (unsigned i = 0; i < wave.size(); ++i) {
+      wave[i] = float(.7 * std::sin(i * step));
+    }
+    state.run(m, 60, rate, {wave});
+    std::array<std::complex<double>, 3> bins{};
+    for (unsigned i = wave.size() - period; i < wave.size(); ++i) {
+      for (unsigned k = 0; k < bins.size(); ++k) {
+        bins[k] += double(wave[i]) * std::polar(1., step * k * i);
+      }
+    }
+    return bins;
+  };
+
+  const auto neutral = partials(0);
+  CHECK(std::abs(neutral[2]) < 1e-5 * std::abs(neutral[1]));
+  for (double load : {0., 100.}) {
+    m[param::load] = load;
+    const auto up = partials(100);
+    const auto down = partials(-100);
+    CHECK(std::abs(up[2]) > .06 * std::abs(up[1]));
+    CHECK(std::abs(up[0]) < 1e-5 * std::abs(up[1]));
+    CHECK(std::abs(up[1] - down[1]) < 1e-5);
+    CHECK(std::abs(up[2] + down[2]) < 1e-5);
+  }
+
+  m[param::clip] = 100;
+  m[param::type] = 1;
+  check_folded_energy(m, 15231);
+}
+
 void check_edge_motion() {
   auto m = defaults(module_kind::edge);
   m[param::key] = 100;
@@ -915,6 +963,7 @@ void check_edge_motion() {
       m[param::q] = n % 4 ? 100 : 0;
       m[param::push] = n % 5 ? 0 : 36;
       m[param::clip] = n % 7 ? 100 : 0;
+      m[param::bias] = 100. * (int(n % 3) - 1);
       m[param::load] = n % 3 ? 100 : 0;
       const double key = n % 5 ? 0 : 127;
       sample_block block;
@@ -1287,6 +1336,7 @@ void check_effects() {
   check_edge_response(100);
   check_edge_clip();
   check_edge_load();
+  check_edge_bias();
   check_edge_motion();
   check_junction();
   check_rise();

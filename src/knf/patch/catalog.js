@@ -837,7 +837,8 @@ const defs = {
     push: filterDrive(10),
     clip: { ...range('Clip', 70), hint: 'Blend in clipping' },
     trim: filterTrim(),
-    load: { ...range('Load'), hint: 'Strong hits soften resonance' }
+    load: { ...range('Load'), hint: 'Strong hits soften resonance' },
+    bias: { ...percent('Bias'), hint: 'Clip the lower (−) or upper (+) half sooner' }
   },
   drive: {
     on: toggle,
@@ -1622,7 +1623,7 @@ const optionalPorts = {
     ...Object.keys(strikeControls)
   ],
   filter: ['trim', ...Object.keys(vowelControls)],
-  edge: ['load'],
+  edge: ['load', 'bias'],
   transistor: ['feedback'],
   field: ['sync', 'ridges'],
   bank: ['sync', ...Object.keys(bandControls), 'stagger', 'firstPan', 'lastPan', 'air', 'airWidth'],
