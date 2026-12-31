@@ -532,7 +532,7 @@
   left: 8px;
   width: 12px;
   height: 12px;
-  color: var(--knf-pressed);
+  color: var(--knf-muted);
 }
 .knf .kf-btn.select:has(.kf-icon) {
   padding-inline: 27px 9px;

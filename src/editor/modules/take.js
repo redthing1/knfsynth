@@ -3,10 +3,12 @@ import { hitLaunch, grainRead, orbitRead } from '../../knf/patch/catalog.js'
 import { row, icon } from '../fabric/elements.js'
 import { ms } from '../fabric/parameter.js'
 import { canvas } from '../fabric/plot.js'
+import { available } from '../model/assignment.js'
 import { sampleExtent } from '../model/material.js'
 import { val, param, part, editor } from '../workspace/context.js'
 import { inputButton } from '../workspace/assignments.js'
-import { drag, number, pair, plotField } from '../workspace/controls.js'
+import { choice, drag, number, pair, plotField } from '../workspace/controls.js'
+import { inspectSettings } from '../workspace/model_comparison.js'
 import { cutAt, cutDisplay, moveCut } from '../workspace/cut.js'
 import { activePlot, live, motion, plotChanges, triggerAge } from '../workspace/live.js'
 import { grainWindow } from './grain.js'
@@ -28,7 +30,14 @@ export function sampleDials(m, big) {
 }
 
 export function sampleFields(m, big) {
-  const tuning = [pair(m, 'pitch', 'Tune', true), pair(m, 'track')]
+  const pitch =
+    available(editor.session, m, 'pitchSource') &&
+    choice(m, 'pitchSource', {
+      arrows: false,
+      icon: 'down',
+      inspect: inspectSettings(m, 'pitchSource')
+    })
+  const tuning = [pair(m, 'pitch', 'Tune', true), pair(m, 'track', pitch)]
   if (big) tuning.splice(1, 0, pair(m, 'cents'), pair(m, 'root', 'Root', true))
   else if (granular(m)) {
     const gate = val(m, 'gate')

@@ -1396,6 +1396,9 @@
   fill: var(--knf-well);
   fill-opacity: 0.73;
 }
+.knf .take .pair-name .kf-select {
+  width: 44px;
+}
 .knf .take .recording.granular {
   cursor: crosshair;
 }
