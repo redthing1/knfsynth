@@ -119,14 +119,23 @@ export function sourceName(send, brief = false) {
   return send.from ? outputName(get(send.from), send.outlet, brief) : ''
 }
 
-export function sendName(send) {
-  const source = sourceName(send)
-  return [partName(part(send.id)), source].filter(Boolean).join(' · ')
+function partLabels(b) {
+  const pad = get(b.pad)?.name
+  return pad && pad !== b.name ? [pad, b.name] : [b.name]
 }
 
 export function partName(b) {
-  const pad = get(b.pad)?.name
-  return pad && pad !== b.name ? pad + ' · ' + b.name : b.name
+  return partLabels(b).join(' · ')
+}
+
+export function sendLabels(send) {
+  const b = part(send.id)
+  const source = sourceName(send)
+  return source ? [partName(b), source] : partLabels(b)
+}
+
+export function sendName(send) {
+  return sendLabels(send).join(' · ')
 }
 
 function strokeLabel(s, scope = s.scope) {

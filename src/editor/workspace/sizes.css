@@ -261,6 +261,12 @@
   #monitor {
     max-width: 46%;
   }
+  #status:has(#monitor:not([hidden])) .readout:has(.patch-caption) {
+    display: none;
+  }
+  #status:has(.patch-caption) #monitor {
+    max-width: 100%;
+  }
 }
 @media (max-width: 952px) {
   .knf .motions .motion-panel {

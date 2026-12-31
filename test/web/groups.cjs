@@ -6,6 +6,7 @@ const { play, aligned, difference } = require('./support/stereo.cjs')
 const { groups } = require('../../src/editor/model/groups.js')
 const { chain } = require('../../src/editor/model/chain.js')
 const { build } = require('../../src/editor/model/create.js')
+const { Session } = require('../../src/editor/model/session.js')
 const { copy } = require('../../src/editor/model/patch.js')
 const {
   addPad,
@@ -347,6 +348,45 @@ test('multiple sends meet before the insert and follow a part solo', () => {
   const moved = mix(385)
   const expected = solo(385)
   for (const ch of ['samples', 'right']) assert.ok(difference(moved[ch], expected[ch]) < 1e-7)
+})
+
+test('a send solo reaches the return without its dry part or the other sends', () => {
+  const { p, a, b } = chord()
+  const room = groups.add(p, [], 'Room')
+  const send = groups.send(p, a, room, { level: 40 })
+  const other = groups.send(p, b, room, { level: 70 })
+  insert(p, room, 'drive', { drive: 20, mix: 100 })
+
+  const hear = play(p)
+  hear(0).post({ type: 'solo', id: send.id })
+  const single = hear(frames)
+  other.on = 0
+  const expected = render(p, room)
+  for (const ch of ['samples', 'right']) {
+    assert.ok(expected[ch].some((v) => v))
+    assert.ok(difference(single[ch], expected[ch]) < 1e-7)
+  }
+})
+
+test('a send solo stays on its pad and part until the connection is removed', () => {
+  const p = build('Room', 'Drum')
+  const pad = addPad(p, 'Snare', 38)
+  const rim = addPad(p, 'Rim', 40)
+  const skin = addPart(p, 'noise', 'Skin', pad.id)
+  const wire = addPart(p, 'noise', 'Wire', pad.id)
+  addPart(p, 'osc', 'Edge', rim.id)
+  const send = groups.send(p, skin, groups.add(p, [], 'Room'))
+  const s = new Session(p)
+  s.solo = send.id
+  s.edit('Rename', () => (s.byId.get(skin.id).name = 'Head'))
+  assert.equal(s.solo, send.id)
+  assert.ok(s.inSolo(s.byId.get(skin.id)))
+  assert.ok(s.inSolo(s.byId.get(pad.id)))
+  assert.ok(!s.inSolo(s.byId.get(wire.id)))
+  assert.ok(!s.inSolo(s.byId.get(rim.id)))
+  s.edit('Unplug', (p) => remove(p, s.byId.get(send.id)))
+  assert.equal(s.solo, '')
+  assert.ok(s.inSolo(s.byId.get(wire.id)))
 })
 
 test('a send and its modulation can belong to just one drum stroke', () => {

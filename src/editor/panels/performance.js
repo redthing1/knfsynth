@@ -7,7 +7,7 @@ import { ms, midi } from '../fabric/parameter.js'
 import { canvas, curve } from '../fabric/plot.js'
 import { choke } from '../model/choke.js'
 import { removePad } from '../model/compose.js'
-import { unique, partOf, clamp } from '../model/patch.js'
+import { unique, clamp } from '../model/patch.js'
 import { copyPad } from '../model/transfer.js'
 import { browse } from '../library/browser.js'
 import { sendAction } from '../workspace/sends.js'
@@ -184,12 +184,7 @@ export function kitStrip(d) {
   const ch = panel('kit-strip', header, row('pad-rotaries', level, pan), pair)
   ch.dataset.module = d.id
   if (d.choke) ch.title = d.name + choke.suffix(d)
-  live(ch, (b) =>
-    b.classList.toggle(
-      'quiet-pad',
-      !d.on || (s.solo && s.solo !== d.id && partOf(s.p, s.solo)?.pad !== d.id)
-    )
-  )
+  live(ch, (b) => b.classList.toggle('quiet-pad', !d.on || !s.inSolo(d)))
   return ch
 }
 

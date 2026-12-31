@@ -8,13 +8,13 @@ import { groups } from '../model/groups.js'
 import { clamp } from '../model/patch.js'
 import { chain } from '../model/chain.js'
 import { pathControls } from '../model/pages.js'
-import { editor, part, val, sendName } from '../workspace/context.js'
+import { editor, part, val, sendLabels } from '../workspace/context.js'
 import { sendActions, openSender, editSendButton } from '../workspace/sends.js'
 import { groupInput, directInputs } from '../workspace/groups.js'
 import { level, power, toggle } from '../workspace/controls.js'
 import { shortcut, outputLevel } from '../workspace/flow.js'
 import { insertButton, insertGap, addPathButton, laneActions } from '../workspace/insert_actions.js'
-import { tap } from '../workspace/listening.js'
+import { solo, tap } from '../workspace/listening.js'
 import { live, motion, refresh } from '../workspace/live.js'
 import { open } from '../workspace/navigation.js'
 import { branchInput, divider, stripeControl } from './division.js'
@@ -43,12 +43,14 @@ function strip(node, key) {
 }
 
 function sendRow(m, lane) {
-  const label = sendName(m)
+  const names = sendLabels(m)
+  const label = names.join(' · ')
+  const sender = names.map((name) => span('', name))
   const line = row(
     'feed-strip',
-    span('feed-power', power(m)),
+    span('feed-power', power(m), solo(m)),
     editSendButton(m),
-    short('Open ' + label, label, () => openSender(m), 'node-button feed-from'),
+    short('Open ' + label, sender, () => openSender(m), 'node-button feed-from'),
     tap(m),
     strip(m, 'level'),
     menu(label + ' → ' + lane.name + ' options', () => sendActions(m), '', 'plain')

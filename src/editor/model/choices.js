@@ -632,7 +632,7 @@ export function exchangeChoice(s, m, kind) {
       // retain a solo or tap on this path. a monitor elsewhere could
       // otherwise mask the exchange, especially in a kit.
       const contains = (id) => id && (id === owner?.id || id === owner?.pad)
-      if (!owner || contains(s.solo)) trial.solo = s.solo
+      if (!owner || (s.solo && s.inSolo(owner))) trial.solo = s.solo
       if (s.monitor === m.id || (!path.before && contains(s.monitor))) trial.monitor = s.monitor
       return trial
     },

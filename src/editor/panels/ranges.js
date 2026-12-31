@@ -163,10 +163,7 @@ function plot(b, d) {
     fill(path + 'Z')
     left(a, 0.5)
     right(z, 0.5)
-    n.classList.toggle(
-      'z-off',
-      !val(b, 'on') || (!!editor.session.solo && ![b.id, b.pad].includes(editor.session.solo))
-    )
+    n.classList.toggle('z-off', !val(b, 'on') || !editor.session.inSolo(b))
   })
   motion(n, (msg) => {
     const local = editor.session.local

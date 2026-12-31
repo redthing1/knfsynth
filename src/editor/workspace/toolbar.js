@@ -9,7 +9,7 @@ import { segments } from './controls.js'
 import { openFile, save, playAs } from './files.js'
 import { toggleMap } from './focus.js'
 import { settings } from './settings.js'
-import { listen, monitorName, setSolo } from './listening.js'
+import { listen, monitorName, setSolo, soloName } from './listening.js'
 import { captureActions, captureButton, catchButton, showCapture } from './capture.js'
 import { ask, say } from './messages.js'
 import { setView, showWorkspace, open, openField, openPart, selectPad } from './navigation.js'
@@ -159,12 +159,12 @@ function monitorLabel() {
     slot.replaceChildren()
     return
   }
-  const name = m ? monitorName() : 'Solo · ' + solo.name
+  const name = m ? monitorName() : 'Solo · ' + soloName(solo)
   const label =
     m && solo
-      ? 'Return to solo · ' + solo.name
+      ? 'Return to solo · ' + soloName(solo)
       : solo
-        ? 'Clear solo · ' + solo.name
+        ? 'Clear solo · ' + soloName(solo)
         : 'Return to mix'
   const show = short(
     'Show ' + name,

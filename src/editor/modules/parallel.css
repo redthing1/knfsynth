@@ -766,8 +766,9 @@
 .knf .feed-strip .feed-power {
   display: flex;
   align-items: center;
-  flex: 0 0 35px;
-  justify-content: flex-start;
+  flex: 0 0 40px;
+  align-items: center;
+  gap: 2px;
 }
 .knf .feed-strip .feed-from {
   display: block;
@@ -776,6 +777,9 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+.feed-strip .feed-from span + span::before {
+  content: ' · ';
 }
 .feed-strip.bypassed > :not(:first-child, :last-child, .monitor) {
   opacity: 0.5;
@@ -787,12 +791,35 @@
 .knf .group-row > .return-strip > .return-level {
   flex-basis: clamp(88px, 21cqw, 144px);
 }
+@container (width < 440px) {
+  .knf .feed-strip .send-origin span {
+    display: none;
+  }
+  .knf .feed-strip .feed-from {
+    height: auto;
+    min-width: 0;
+    line-height: 12px;
+  }
+  .feed-strip .feed-from span {
+    display: block;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .feed-strip .feed-from span:not(:last-child) {
+    color: var(--knf-muted);
+  }
+  .feed-strip .feed-from span + span::before {
+    content: none;
+  }
+}
 @container (width < 380px) {
   .knf .feed-strip {
     margin-left: 5px;
+    padding-inline: 3px;
   }
   .knf .feed-strip .return-level {
-    flex-basis: clamp(84px, 36cqw, 128px);
+    flex-basis: clamp(84px, 28cqw, 106px);
   }
 }
 .knf .group-input {

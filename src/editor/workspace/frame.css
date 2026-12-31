@@ -746,6 +746,7 @@ body {
   color: var(--knf-gold);
 }
 #top #monitor .flat {
+  flex: 0 1 auto;
   font-size: 11px;
   min-width: 0;
   gap: 6px;

@@ -182,7 +182,7 @@ function tapName(m, band) {
 }
 
 function tap(m, band = effectTaps[m.kind]?.[0] ?? '') {
-  const name = m.kind === 'feed' ? sendName(m) + ' → ' + get(m.to).name : tapName(m, band)
+  const name = m.kind === 'feed' ? soloName(m) : tapName(m, band)
   const el = icon(
     'Listen to ' + name + ' alone',
     'headphones',
@@ -203,7 +203,7 @@ function tap(m, band = effectTaps[m.kind]?.[0] ?? '') {
 export function monitorName() {
   const { session: s } = editor
   const m = get(s.monitor)
-  if (!m) return get(s.solo)?.name
+  if (!m) return soloName(get(s.solo))
   const labelFor = (m) => {
     if (s.band === 'frame') {
       const { row, i } = cycleSelection(m)
@@ -241,15 +241,19 @@ export function monitorName() {
   return [owner?.name, labelFor(m)].filter(Boolean).join(' · ')
 }
 
-function soloAction(b) {
-  const active = editor.session.solo === b.id
-  return cmd(active ? 'Clear solo' : 'Solo ' + b.name, () => setSolo(b.id))
+export function soloName(m) {
+  return m?.kind === 'feed' ? sendName(m) + ' → ' + get(m.to).name : m?.name
 }
 
-function solo(b) {
-  const key = short('Solo ' + b.name, 'S', () => setSolo(b.id), 'solo')
-  key.dataset.solo = b.id
-  return live(key, (n) => pressed(n, editor.session.solo === b.id))
+function soloAction(m) {
+  const active = editor.session.solo === m.id
+  return cmd(active ? 'Clear solo' : 'Solo ' + soloName(m), () => setSolo(m.id))
+}
+
+function solo(m) {
+  const key = short('Solo ' + soloName(m), 'S', () => setSolo(m.id), 'solo')
+  key.dataset.solo = m.id
+  return live(key, (n) => pressed(n, editor.session.solo === m.id))
 }
 
 export { setSolo, listen, tap, tapName, solo, soloAction }

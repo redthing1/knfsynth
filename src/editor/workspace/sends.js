@@ -6,7 +6,7 @@ import { editor, get, partName, part, strokeLabel, val, sendName, sourceName } f
 import { number } from './controls.js'
 import { chooseSend, editSend } from './send_picker.js'
 import { pickerButton } from './module_picker.js'
-import { listen } from './listening.js'
+import { listen, soloAction } from './listening.js'
 import { openPort } from './ports.js'
 import { live } from './live.js'
 import { beginVisit, open } from './navigation.js'
@@ -62,7 +62,8 @@ export function sendActions(m) {
   const canMove = groups.available(s.p, b, m).length || groups.returnSlots(s.p) >= 1
   const who = sendName(m)
   const items = [
-    cmd(s.monitor === m.id ? 'Stop listening' : 'Listen · ' + who + ' → ' + lane.name, () =>
+    soloAction(m),
+    cmd(s.monitor === m.id ? 'Stop listening' : 'Listen before ' + lane.name, () =>
       listen(m.id)
     ),
     cmd((mute ? 'Mute' : 'Enable') + ' send' + scope, () => s.update(m, 'on', mute ? 0 : 1)),

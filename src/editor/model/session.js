@@ -242,6 +242,12 @@ class Session {
   update(m, k, v) {
     this.param(m, k).set(v)
   }
+  // a send solo keeps its part and pad reachable while the other inputs dim.
+  inSolo(m) {
+    if (!this.solo || this.solo === m.id || this.solo === m.pad) return true
+    const owner = this.owners.get(this.solo)
+    return owner === m || owner?.pad === m.id
+  }
   refresh(options = {}) {
     this.index()
     if (options.swapped) {
@@ -254,7 +260,7 @@ class Session {
     } else this.params.clear()
     this.resetControl()
     if (!this.padData) this.pad = this.p.pads[0]?.id || ''
-    if (!this.p.parts.some((b) => b.id === this.solo || b.pad === this.solo)) this.solo = ''
+    if (this.solo && !this.p.parts.some((b) => this.inSolo(b))) this.solo = ''
     this.notify('structure', options)
   }
   swapModule(m, kind) {

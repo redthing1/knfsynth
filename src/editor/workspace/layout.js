@@ -93,9 +93,7 @@ function groupCard(b) {
   const lane = partTarget(panel('map-entry', h), b)
   const gain = level(b.amp, 'level', 'part-fader')
   lane.append(flow(b), gain)
-  live(lane, (n) =>
-    n.classList.toggle('muted', !val(b, 'on') || (!!s.solo && s.solo !== b.id && s.solo !== b.pad))
-  )
+  live(lane, (n) => n.classList.toggle('muted', !val(b, 'on') || !s.inSolo(b)))
   return lane
 }
 
