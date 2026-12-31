@@ -175,26 +175,35 @@
 .knf .return-strip .path-name {
   display: block;
   text-align: left;
-  flex: 0 1 clamp(64px, 15.5cqw, 96px);
+  flex: 0 1 clamp(60px, 14cqw, 96px);
   min-width: 42px;
   padding-inline: 2px;
   font-size: var(--knf-compact);
 }
 @container (min-width: 354px) and (width < 440px) {
-  .knf .return-strip:has(.split-choice:not([hidden])) {
+  .knf .return-strip:has(.input-link, .split-choice:not([hidden])) {
     gap: 2px;
   }
-  .knf .return-strip:has(.split-choice:not([hidden])) .path-name {
+  .knf .return-strip:has(.input-link, .split-choice:not([hidden])) .path-name {
     flex: 0 0 60px;
   }
-  .knf .path-chain:has(.split-choice:not([hidden]) + .flow-step) > .add-insert {
+}
+@container path (width < 205px) {
+  .knf .path-sequence {
+    column-gap: 0;
+  }
+  .knf .path-sequence .kf-btn.path-gap {
+    min-width: 13px;
+    width: 13px;
+  }
+  .knf .path-chain > .kf-btn.add-insert {
     font-size: 0;
     width: 19px;
     gap: 0;
     padding-inline: 0;
     justify-content: center;
   }
-  .knf .path-chain:has(.split-choice:not([hidden]) + .flow-step) > .add-insert::before {
+  .knf .path-chain > .kf-btn.add-insert::before {
     content: '+';
     font-size: 14px;
   }
@@ -203,6 +212,11 @@
   container: path / inline-size;
   flex: 1;
   min-width: 58px;
+  gap: 3px;
+}
+.knf .path-sequence {
+  flex: 1;
+  min-width: 0;
   flex-wrap: wrap;
   gap: 3px;
 }
@@ -216,7 +230,7 @@
   gap: 0;
   min-width: 0;
 }
-.knf .path-chain:has(.flow-step ~ .flow-step ~ .flow-step) {
+.knf .path-sequence:has(.flow-step ~ .flow-step ~ .flow-step) {
   column-gap: 0;
 }
 .knf .path-chain:has(.flow-step ~ .flow-step ~ .flow-step) .node-button {
@@ -303,11 +317,11 @@
   }
 }
 @container path (min-width: 155px) {
-  .path-chain:not(:has(.flow-step ~ .flow-step)) .processor-type {
+  .path-chain:not(:has(.input-link, .flow-step ~ .flow-step)) .processor-type {
     display: inline;
   }
 }
-@container path (min-width: 226px) {
+@container path (min-width: 260px) {
   .processor-type {
     display: inline;
   }
@@ -616,6 +630,9 @@
   font-size: 11px;
   padding-inline: 1px;
 }
+.knf .desk-chain .path-crumb[aria-current] {
+  color: var(--knf-green);
+}
 .knf :is(.parallel, .groups).bypassed .returns {
   opacity: 0.5;
 }
@@ -761,9 +778,6 @@
 .knf .quick-flow .inline-send .setting {
   margin-left: auto;
   flex: none;
-}
-.knf .group-row .return-strip .path-name {
-  flex-basis: clamp(76px, 18cqw, 108px);
 }
 .knf .feed-strip {
   margin: 0 5px 0 24px;

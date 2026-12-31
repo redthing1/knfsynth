@@ -173,8 +173,8 @@ function branch(lane, stage, tools, fader) {
   path.append(...sends)
 
   let current = line
-  let steps = row('path-chain')
-  current.append(steps)
+  let steps = row('path-sequence')
+  current.append(row('path-chain', steps))
   if (grouped) steps.append(groupInput(lane))
   if (!grouped) {
     steps.append(branchInput(lane, stage))
@@ -195,13 +195,13 @@ function branch(lane, stage, tools, fader) {
     current.dataset.insertGap = index
     current.dataset.owner = lane.id
     current.append(tap(m, 'input'), row('split-tools', ...tools(m)))
-    steps = row('path-chain')
-    current = row('return-strip continued', continuation(m), steps)
+    steps = row('path-sequence')
+    current = row('return-strip continued', continuation(m), row('path-chain', steps))
     current.dataset.lane = lane.id
     path.append(child, current)
   }
   current.insertTarget = insertButton(lane)
-  steps.append(current.insertTarget)
+  steps.after(current.insertTarget)
   if (current !== line) current.append(span('return-to', lane.name))
   current.append(
     toggle(lane, 'invert', { style: 'icon polarity', icon: 'polarity' }),
