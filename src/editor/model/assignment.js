@@ -4,6 +4,7 @@ import {
   canDrive,
   isOscillator,
   delayTaps,
+  surfaceFields,
   tapKeys,
   tapParams,
   motionProcessors,
@@ -291,7 +292,8 @@ export function hasEarly(s, m) {
   })
 }
 
-const wallControl = (m, key) => m.kind === 'room' && (key === 'wallSpan' || key === 'ceiling')
+const wallControl = (m, key) =>
+  m.kind === 'room' && (key === 'wallSpan' || key === 'ceiling' || surfaceFields.includes(key))
 
 const groupControls = ['gain', 'tune', 'stagger', 'life', 'firstPan', 'lastPan', 'air', 'airWidth']
 const grouped = (m, key) =>

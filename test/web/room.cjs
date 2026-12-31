@@ -39,6 +39,12 @@ test('Room follows a target to its editor and keeps common controls on screen', 
   assert.equal(pageForField(layout, tone, 'bloom'), 0)
   for (const key of ['distance', 'wallSpan', 'ceiling'])
     assert.equal(layout.pages[pageForField(layout, tone, key)].label, 'Place')
+  for (const { level, highs } of roomSurfaces) {
+    const walls = pageForField(layout, tone, level)
+    assert.equal(layout.pages[walls].label, 'Walls')
+    for (const key of [highs, 'distance', 'position', 'balance', 'width', 'size', 'mix'])
+      assert.equal(pageForField(layout, walls, key), walls)
+  }
 })
 
 test('Room shows the decay of its feedback filters at the playing rate', () => {
@@ -81,6 +87,14 @@ test('Room placement moves six first arrivals around the dry hit, leaving the ta
     assert.equal(ray.ms, right[i].ms)
     assert.ok(Math.abs(ray.left - right[i].right) < 1e-8)
   }
+})
+
+test('Room measures the first and last reflections that still return', () => {
+  const open = { distance: 60, ...Object.fromEntries(roomSurfaces.map(({ level }) => [level, 0])) }
+  assert.equal(math.room(open).firstReflection, 0)
+  const one = math.room({ ...open, reflectBack: 100 })
+  assert.equal(one.firstReflection, one.early[3].ms)
+  assert.equal(one.lastReflection, one.firstReflection)
 })
 
 test('Early listens to the wall returns even at zero mix, before bloom or pitch in the loop', () => {

@@ -1,5 +1,5 @@
 import { math } from '../../host/wasm/module.js'
-import { defs, roomReturns } from '../../knf/patch/catalog.js'
+import { defs, roomReturns, surfaceFields } from '../../knf/patch/catalog.js'
 import { plotAxis } from '../fabric/adjustment.js'
 import { div, row, span, gap } from '../fabric/elements.js'
 import { resetGesture } from '../fabric/input.js'
@@ -27,7 +27,17 @@ const point = (t) => (360 * x(t)).toFixed(2)
 export function trackRoom(plot, m, draw, axis) {
   const keys = ['size', 'decay', 'bassTime', 'damp']
   if (axis) keys.push('bassFreq', 'dampFreq')
-  else keys.push('time', 'bloom', 'position', 'distance', 'wallSpan', 'ceiling', 'balance')
+  else
+    keys.push(
+      'time',
+      'bloom',
+      'position',
+      'distance',
+      'wallSpan',
+      'ceiling',
+      'balance',
+      ...surfaceFields
+    )
   const update = plotChanges(m, keys, (model, rate, held) => {
     const grid = axis && frequencyGrid(axis, [], rate, 128)
     draw(math.room(model, rate, grid?.hz), held, model, grid)

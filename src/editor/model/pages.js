@@ -5,6 +5,7 @@ import {
   stackFields,
   waveSpread,
   tapFields,
+  surfaceFields,
   tableTravel,
   bridgeControls,
   strikeControls,
@@ -91,15 +92,23 @@ const body = {
   pages: [{ id: 'modes', label: 'Modes', also: ['position'] }, strike, touch, pair, air],
   shared: ['mix']
 }
+const placement = ['position', 'distance', 'balance', 'width']
 const room = {
   pages: [
     { id: 'room', label: 'Time' },
     {
       id: 'place',
       label: 'Place',
-      dials: ['position', 'distance', 'balance', 'width'],
+      dials: placement,
       owns: (key) => ['position', 'distance', 'balance', 'wallSpan', 'ceiling'].includes(key),
       also: ['width', 'time', 'cut']
+    },
+    {
+      id: 'walls',
+      label: 'Walls',
+      dials: placement,
+      owns: (key) => surfaceFields.includes(key),
+      also: placement
     },
     {
       id: 'absorption',

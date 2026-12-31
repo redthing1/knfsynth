@@ -33,7 +33,7 @@ function view(title, cls) {
     return (index, ray, contact) => {
       const path = (paths[index] ??= plot.trace('wall-path'))
       path(ray.ms ? a + plotPoint(contact.x, contact.y, false) + b : '')
-      path.element.style.opacity = 0.22 + Math.hypot(ray.left, ray.right)
+      path.element.style.opacity = Math.min(1, 1.3 * Math.sqrt(Math.hypot(ray.left, ray.right)))
     }
   }
   return { plot, draw }
@@ -141,12 +141,7 @@ function elevation(m) {
   return { plot, paint }
 }
 
-export function place(m) {
-  const map = plan(m)
-  const section = elevation(m)
-  const views = div('room-views listen-across', map.plot, section.plot)
-  views.dataset.band = 'early'
-  const time = span('arrival-time')
+export function returns(m, { time, tool } = {}) {
   const early = tap(m, 'early')
   const late = tap(m, 'late')
   early.append(span('', 'Early'))
@@ -158,13 +153,23 @@ export function place(m) {
     if (s.val(m, 'balance') === 100) s.update(m, 'balance', 0)
     s.finish()
   })
-  const tools = row('feedback-path', add, early, time, late, gap(), freeze(m))
-  live(tools, () => {
+  const tools = row('feedback-path', tool, add, early, time, late, gap(), freeze(m))
+  return live(tools, () => {
     const s = editor.session
     const placed = hasEarly(s, m)
     early.hidden = !placed && !(s.monitor === m.id && s.band === 'early')
     add.hidden = !early.hidden
-    if (placed) views.dataset.listen = m.id
+  })
+}
+
+export function place(m) {
+  const map = plan(m)
+  const section = elevation(m)
+  const views = div('room-views listen-across', map.plot, section.plot)
+  views.dataset.band = 'early'
+  const time = span('arrival-time')
+  live(views, () => {
+    if (hasEarly(editor.session, m)) views.dataset.listen = m.id
     else delete views.dataset.listen
   })
   trackRoom(map.plot, m, (stage, held, model) => {
@@ -176,7 +181,7 @@ export function place(m) {
   })
   return row(
     'module-content',
-    div('display', views, tools),
+    div('display', views, returns(m, { time })),
     div(
       'parameters',
       pair(m, 'wallSpan', 'Span'),

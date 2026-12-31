@@ -1883,6 +1883,103 @@
 .plot.room-tone .node.bass-decay {
   background: var(--knf-gold);
 }
+.room-walls {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  flex: 1;
+  gap: 3px;
+}
+.wall-chart,
+.wall-labels {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+.wall-chart {
+  flex: 1;
+  min-height: 48px;
+  cursor: ns-resize;
+  touch-action: none;
+  --fill: var(--knf-gold);
+}
+.wall-chart[data-axis='highs'] {
+  --fill: var(--knf-blue);
+}
+.wall-fader {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.wall-rail {
+  position: relative;
+  display: flex;
+  align-items: end;
+  padding-block: 2px 1px;
+  flex: 1;
+  background: var(--knf-well);
+  border-radius: 2px;
+}
+.wall-chart[data-axis='level'] .wall-rail::before {
+  content: '';
+  position: absolute;
+  width: 100%;
+  top: 50%;
+  border-top: 1px solid var(--knf-grid);
+}
+.room-walls.idle .wall-chart {
+  opacity: 0.45;
+}
+.wall-bar {
+  height: var(--level);
+  width: 100%;
+  background: color-mix(in srgb, var(--fill) 22%, transparent);
+  box-shadow: 0 -2px var(--fill);
+}
+.wall-chart[data-axis='highs'] .wall-bar {
+  height: var(--highs);
+}
+.wall-fader::before {
+  content: attr(data-time);
+  text-align: center;
+  color: var(--knf-label);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+.wall-fader:is(:hover, .listening) .wall-bar {
+  background: color-mix(in srgb, var(--fill) 38%, transparent);
+}
+.knf .wall-name {
+  --knf-button: 20px;
+  --knf-number-width: 43px;
+  justify-content: center;
+  gap: 2px;
+}
+.knf .wall-name .kf-btn.monitor {
+  flex: 1;
+  width: auto;
+  gap: 3px;
+  font-size: 11px;
+}
+.knf .wall-name .kf-icon {
+  width: 11px;
+}
+@container (width < 375px) {
+  .knf .wall-name .kf-icon {
+    display: none;
+  }
+}
+@container (width < 630px) {
+  .knf .wall-name {
+    flex-direction: column;
+  }
+  .knf .wall-name .kf-btn.monitor {
+    flex: none;
+    width: 100%;
+  }
+}
 .room-views {
   display: grid;
   grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);

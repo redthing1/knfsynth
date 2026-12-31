@@ -484,10 +484,10 @@ export function plots(api) {
       left: read(),
       right: read()
     }))
-    const times = early.map((r) => r.ms)
+    const times = early.filter((r) => r.left || r.right).map((r) => r.ms)
     return {
-      firstReflection: Math.min(...times),
-      lastReflection: Math.max(...times),
+      firstReflection: times.length ? Math.min(...times) : 0,
+      lastReflection: times.length ? Math.max(...times) : 0,
       decay,
       treble,
       rise,

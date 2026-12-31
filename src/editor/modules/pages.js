@@ -21,6 +21,7 @@ import { touch } from './resonator/touch.js'
 import { taps } from './taps.js'
 import { absorption } from './room.js'
 import { place } from './room_place.js'
+import { walls } from './room_walls.js'
 
 const views = {
   partStack,
@@ -33,6 +34,7 @@ const views = {
   air,
   taps,
   place,
+  walls,
   absorption
 }
 
