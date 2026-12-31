@@ -283,21 +283,19 @@ void path::reset() noexcept {
   for (auto& source : sources) {
     const auto kind = source.controls.spec().kind();
     for (unsigned slot = 0; slot < timing.size(); ++slot) {
-      if (source.voices.free_running(slot, kind)) {
+      if (source.voices.has_phase(slot, kind)) {
         source.voices.reset(slot);
       }
     }
   }
 }
 
-void source::start(part_voice member, bool played) noexcept {
+void source::start(part_voice member) noexcept {
   const auto& [note, slot] = member;
   const auto& spec = controls.spec();
   const auto& m = spec.values(note.scope);
-  auto mode = is_oscillator(m.kind()) ? phase_mode(unsigned(m.restart())) : phase_mode::reset;
-  if (!played && mode == phase_mode::resume) {
-    mode = phase_mode::reset;
-  }
+  const auto mode =
+      is_oscillator(m.kind()) ? phase_mode(unsigned(m.restart())) : phase_mode::reset;
   const auto voice_seed = note.seed() + member.index() * 0x85ebca6bu;
   // a partial keeps its texture when its group moves to another source.
   const auto seed =
@@ -310,14 +308,12 @@ void source::start(part_voice member, bool played) noexcept {
 
 void path::start(const voice& note) noexcept {
   each_member(note, [&](part_voice member) {
-    auto& time = timing[member.slot];
-    const bool played = time.attack == onset::started;
-    time = {};
+    timing[member.slot] = {};
     for (auto& state : movements) {
       state.history[member.slot] = {};
     }
     for (auto& node : sources) {
-      node.start(member, played);
+      node.start(member);
     }
     for (auto& effect : inserts) {
       effect.reset(member.slot);

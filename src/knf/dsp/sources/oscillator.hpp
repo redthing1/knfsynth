@@ -271,6 +271,10 @@ public:
     return next_frame >= 0;
   }
 
+  bool has_phase() const noexcept {
+    return active || resumed || free_running();
+  }
+
   double wander_cursor() const noexcept {
     return walk.cursor();
   }

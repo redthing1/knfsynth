@@ -417,18 +417,19 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
         mix.listen(nullptr, 0, true);
       }
 
-      // carry dormant free clocks with their source. clear a stale clock if
-      // this graph is returning from audition without a matching live source.
+      // free and paused clocks both survive an edit during a rest. a graph
+      // returning from audition must discard any unmatched phase.
       for (unsigned slot = 0; slot < active.size; ++slot) {
         const auto* note = active.notes[slot];
         const bool carry = from && (note ? old->owner->owns({*note, slot})
                                          : slot < old->owner->timing.size() &&
-                                               from->voices.free_running(slot, kind));
+                                               from->voices.has_phase(slot, kind));
         if (!carry) {
-          if (note) {
-            source.start({*note, slot}, false);
-          } else if (source.voices.free_running(slot, kind)) {
+          if (source.voices.has_phase(slot, kind)) {
             source.voices.reset(slot);
+          }
+          if (note) {
+            source.start({*note, slot});
           }
         } else if (twin) {
           source.voices.split(slot, from->voices, kind);

@@ -297,8 +297,8 @@ public:
       unsigned slot, module_view, const render_slice&, const source_output&, source_destinations
   ) noexcept;
 
-  bool free_running(unsigned slot, module_kind kind) const noexcept {
-    return is_oscillator(kind) && oscillator(slot, kind).free_running();
+  bool has_phase(unsigned slot, module_kind kind) const noexcept {
+    return is_oscillator(kind) && oscillator(slot, kind).has_phase();
   }
 
   oscillator_clock clock(unsigned slot, module_kind kind) const noexcept {

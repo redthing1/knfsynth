@@ -142,16 +142,16 @@ double unison_layout::spacing_for(double distance, double tuning) noexcept {
 }
 
 void oscillator_bank::reset(phase_mode mode, unsigned seed) noexcept {
-  // a resumed voice keeps the beating between the oscillators. wave,
-  // level and scan ramps always start from the new note's settings.
+  // a delayed or disabled source can reach the next gate without playing.
+  // keep its paused clocks until an attack actually consumes them.
+  const auto previous = std::max(active, resumed);
   if (mode == phase_mode::free) {
-    // another gate can arrive before a delayed layer had a chance to play.
-    resumed = free_running() ? std::max(active, resumed) : 0;
+    resumed = free_running() ? previous : 0;
     if (!resumed) {
       next_frame = 0;
     }
   } else {
-    resumed = mode == phase_mode::resume ? active : 0;
+    resumed = mode == phase_mode::resume ? previous : 0;
     next_frame = -1;
   }
   walk.reset(resumed != 0, seed);

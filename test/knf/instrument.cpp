@@ -169,6 +169,65 @@ void phase_across_rests() {
   }
 }
 
+void resume_after_missed_gate() {
+  auto sound = fixture::simple_patch();
+  auto& part = sound.parts.front();
+  part.amp.base[param::wait] = 2;
+  part.amp.base[param::r] = 4;
+  auto& osc = part.sources.front().module.base;
+  osc[param::restart] = unsigned(phase_mode::resume);
+  osc[param::unison] = 3;
+  osc[param::wander] = 8;
+  part.inserts.emplace_back(module_spec{module_kind::edge, 4}).module.base[param::push] = 27;
+
+  enum class interruption { rest, missed, disabled };
+  const auto attack = [&](interruption gap, bool edit = false) {
+    instrument player(48000);
+    player.install(program::prepare(sound));
+    block audio;
+    const auto release = [&](unsigned id) {
+      player.note_off(id);
+      for (unsigned i = 0; i < 40; ++i) {
+        audio.render(player);
+      }
+      CHECK(!player.inspect().count);
+    };
+
+    player.note_on({1, 57, 112});
+    for (unsigned i = 0; i < 30; ++i) {
+      audio.render(player);
+    }
+    release(1);
+
+    if (edit) {
+      player.install(program::prepare(sound), false);
+    }
+    if (gap != interruption::rest) {
+      const auto on = fixture::parameter(module_kind::osc, "on");
+      if (gap == interruption::disabled) {
+        CHECK(player.set({3, on, stroke::shared, 0}));
+      }
+      player.note_on({2, 72, 112});
+      // a short key ends before the delayed part gets a chance to start.
+      const unsigned frames = gap == interruption::missed ? 32 : 128;
+      player.render(std::span(audio.left).first(frames), std::span(audio.right).first(frames));
+      release(2);
+      if (gap == interruption::disabled) {
+        CHECK(player.set({3, on, stroke::shared, 1}));
+      }
+    }
+    player.note_on({3, 57, 112});
+    audio.render(player);
+    CHECK(!audio.silent());
+    return audio;
+  };
+  const auto normal = attack(interruption::rest);
+  CHECK(normal == attack(interruption::missed));
+  CHECK(normal == attack(interruption::disabled));
+  CHECK(normal == attack(interruption::rest, true));
+  CHECK(normal == attack(interruption::missed, true));
+}
+
 void restart_after_idle() {
   auto data = fixture::simple_patch();
   data.parts[0].sources[0].module.base[param::restart] = unsigned(phase_mode::free);
@@ -1327,6 +1386,7 @@ void check_instrument() {
   fragmented_performance();
   restart_after_idle();
   phase_across_rests();
+  resume_after_missed_gate();
   live_changes();
   power_comparison();
   return_from_audition();

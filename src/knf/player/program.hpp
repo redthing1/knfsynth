@@ -79,7 +79,7 @@ struct source {
 
   explicit source(const module_spec& spec) : controls(spec) {}
 
-  void start(part_voice, bool played) noexcept;
+  void start(part_voice) noexcept;
 };
 
 // input zero is the direct sum. only a mixer at the entrance can take
