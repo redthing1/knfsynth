@@ -6,6 +6,7 @@ import { bounceRoom } from '../../model/contact_bounce.js'
 import { listen } from '../../workspace/listening.js'
 import { bounceContacts } from './bounce.js'
 import { clipboardItems } from './clipboard.js'
+import { editSteps } from './steps.js'
 import {
   add,
   followTiming,
@@ -32,6 +33,7 @@ export function contactMenu(m, receiver, i, lane, pos, at) {
       listen(receiver.id, 'contact')
     )
   ]
+  if (n === 1) commands.push(...editSteps(m, i))
   commands.push(...clipboardItems(m, spot), drawingCommand(m))
   if (count < limits.contacts) {
     if (spot != null) {

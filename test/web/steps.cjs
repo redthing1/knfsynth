@@ -6,6 +6,8 @@ const { build } = require('../../src/editor/model/create.js')
 const { addPart, addMod, route, processResponse } = require('../../src/editor/model/compose.js')
 const { contact } = require('../../src/editor/model/contact.js')
 const { hitResponse } = require('../../src/editor/model/hit_choices.js')
+const { followedContacts } = require('../../src/editor/model/hit_pattern.js')
+const { strikeContacts } = require('../../src/editor/model/contact_edit.js')
 const { listenPosition } = require('../../src/editor/model/choices.js')
 const { stepScale } = require('../../src/editor/model/step_scale.js')
 const { Session } = require('../../src/editor/model/session.js')
@@ -85,6 +87,26 @@ test('Follow plays the same mark in either direction, even after the ridges move
   assert.deepEqual([0.34, 0.6, 1, 0.6, 0.34, 0].map(move), [3, 6, 12, 12, 6, 3])
 })
 
+test('A contact and its step stay paired across rests, crossings and a short row', () => {
+  const { p, row, hand, pitch } = tapped([60, 10, 40, 20, 50])
+  hand.clock = 1
+  hand.contacts[1].level = 0
+  const s = new Session(p)
+  const notes = s.byId.get(row.id)
+  assert.equal(followedContacts(s, notes), undefined)
+  notes.order = 1
+  const { hand: bars, steps } = followedContacts(s, notes)
+  assert.equal(bars.id, hand.id)
+  assert.deepEqual(steps, [[0, 3], [1, 4], [2]])
+  assert.deepEqual(contact.select({}, 5, steps[1]), { count: 5, i: 1, anchor: 1, indices: [1, 4] })
+  const original = structuredClone(s.p)
+  const single = strikeContacts(s, bars, bars, [4])
+  assert.equal(pitch(play(single.patch)(160).info()), 12)
+  assert.deepEqual(s.p, original)
+  notes.clock = 0
+  assert.equal(followedContacts(s, notes), undefined)
+})
+
 test('Follow keeps the strongest contact and resolves a tie in drawing order', () => {
   const { p, row, hand, pitch } = tapped([12, 0, 0])
   row.order = 1
@@ -109,6 +131,8 @@ test('Following Dust keeps unplayed pulses in the count', () => {
     offset2: 100,
     offset3: 25
   })
+  const s = new Session(p)
+  assert.equal(followedContacts(s, s.byId.get(row.id)), undefined)
   const run = play(p)
   for (const expected of [6, 6, 3, 3, 12, 12, 6]) assert.equal(pitch(run(480).info()), expected)
 })

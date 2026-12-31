@@ -112,6 +112,26 @@
 .offset-cell:is(:hover, :focus-within) {
   background: var(--knf-row);
 }
+.offset-cell[data-contact]::after {
+  content: attr(data-contact);
+  box-sizing: border-box;
+  position: absolute;
+  pointer-events: none;
+  top: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px 4px;
+  border-radius: 0 0 3px 3px;
+  background: var(--knf-panel);
+  color: var(--knf-muted);
+  font-size: 10px;
+}
+.offset-cell[data-selected]::after {
+  background: var(--knf-ink);
+  color: var(--knf-panel);
+}
 .knf .offset-cell .kf-number {
   position: absolute;
   top: 100%;
@@ -145,6 +165,13 @@
   }
 }
 @container step (width < 48px) {
+  .offset-cell[data-contact]::after {
+    content: none;
+  }
+  .offset-cell[data-selected]::after {
+    content: '';
+    height: 4px;
+  }
   .knf .offset-cell .kf-number {
     opacity: 0;
     pointer-events: none;

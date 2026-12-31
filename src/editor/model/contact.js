@@ -12,6 +12,7 @@ const end = (point) => point.at + point.rise + point.decay
 const name = (point, i) => point.name || (point.width ? 'Band ' : 'Tap ') + (i + 1)
 
 function select(view, count, i, mode) {
+  if (Array.isArray(i)) return { count, i: i[0], anchor: i[0], indices: i.slice() }
   let anchor = i
   let indices = [i]
   const range = (a, b) => Array.from({ length: Math.abs(b - a) + 1 }, (_, n) => Math.min(a, b) + n)

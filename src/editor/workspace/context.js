@@ -1,5 +1,5 @@
 import { bandName, outletName, separated } from '../model/outlets.js'
-import { field, grainPlayers, hitReaders, incoming, motionSource } from '../model/patch.js'
+import { field, grainPlayers, hitReaders, incoming, motionSource, paths } from '../model/patch.js'
 import { playsGrains } from '../model/hit_pattern.js'
 import { harmonicRange } from '../model/harmonics.js'
 import { frameAt } from '../model/wavetable.js'
@@ -197,6 +197,17 @@ export function grainTargets(m) {
 
 export function hitTargets(m) {
   return hitReaders(editor.session.p, part(m.id), m).filter((n) => playsHits(n) || readsHits(n))
+}
+
+export function stepLinks(m, path) {
+  const { session, view } = editor
+  const links = paths(session.p, m.id).filter((l) => l.from === m.id)
+  const selected = view.stepUnits.get(m.id) ?? links.find((l) => path?.has(l.id))?.id
+  const link =
+    selected === undefined && (links.length === 1 || readsHits(m))
+      ? links[0]
+      : links.find((l) => l.id === selected)
+  return { links, link }
 }
 
 export function contactSelection(m) {

@@ -14,6 +14,7 @@ import { openDrawing } from '../../workspace/navigation.js'
 import { activePlot, live } from '../../workspace/live.js'
 import { select, points, performedContacts, name, index, listenContacts } from './state.js'
 import { contactTrace } from './trace.js'
+import { markMenu } from './steps.js'
 
 function strokes(m) {
   const timed = available(editor.session, m, 'spacing')
@@ -67,6 +68,7 @@ function strokes(m) {
 
   listenContacts(g, m, m, nearest)
   plotField(g, m, ({ y }) => (y < 0.24 ? across : 'pitch'))
+  markMenu(g, m, nearest)
   g.addEventListener('pointerdown', () => (moved = false))
   dragAxis(
     g,

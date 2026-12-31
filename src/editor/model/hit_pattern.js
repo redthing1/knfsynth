@@ -19,6 +19,17 @@ export function hitCount(s, hand) {
     return s.val(hand, 'contacts').filter((row) => row.level).length
 }
 
+// Follow uses the drawing index, including silent marks. The same step
+// can belong to several contacts when the row is shorter than the drawing.
+export function followedContacts(s, row) {
+  if (row.kind !== 'steps' || !row.order || !readsHits(row)) return
+  const hand = s.byId.get(row.triggerFrom)
+  if (hand?.kind !== 'contact') return
+  const steps = Array.from({ length: row.slots }, () => [])
+  s.val(hand, 'contacts').forEach((_, i) => steps[i % row.slots].push(i))
+  return { hand, steps }
+}
+
 function maskFor(rule, first, every) {
   let bits = 0
   for (let i = 0; i < every; ++i) if (math.playsHit(first + i, rule)) bits |= 1 << i

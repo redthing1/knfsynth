@@ -2,10 +2,10 @@ import { readsHits, stepCells, variationModes } from '../../knf/patch/catalog.js
 import { menu, number as readout } from '../fabric/controls.js'
 import { cmd, row, short, span } from '../fabric/elements.js'
 import { fmt } from '../fabric/parameter.js'
-import { incoming, paths, spec, title } from '../model/patch.js'
+import { incoming, spec, title } from '../model/patch.js'
 import { launchControl } from '../modules/hit_input.js'
 import { inputButton } from '../workspace/assignments.js'
-import { editor, get, getSource, param } from '../workspace/context.js'
+import { editor, get, getSource, param, stepLinks } from '../workspace/context.js'
 import { choice, number } from '../workspace/controls.js'
 import { live } from '../workspace/live.js'
 import { inspectSettings } from '../workspace/model_comparison.js'
@@ -13,11 +13,8 @@ import { inspectSettings } from '../workspace/model_comparison.js'
 // choosing units edits the same row through one of its destinations.
 export function stepDestination(m, path) {
   const { session, view } = editor
-  const links = paths(session.p, m.id).filter((l) => l.from === m.id)
+  const { links, link } = stepLinks(m, path)
   if (!links.length) return {}
-  const selected = view.stepUnits.get(m.id) ?? links.find((l) => path?.has(l.id))?.id
-  const link =
-    selected === undefined && links.length === 1 ? links[0] : links.find((l) => l.id === selected)
 
   const name = (l) => (l ? title(session.p, get(l.to), l.key) : 'Source %')
   const choices = () =>

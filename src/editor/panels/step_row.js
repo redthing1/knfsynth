@@ -1,15 +1,19 @@
 import { stepCells, variationModes } from '../../knf/patch/catalog.js'
 import { compareChoice } from '../fabric/choice_hold.js'
 import { number as readout } from '../fabric/controls.js'
-import { div, span } from '../fabric/elements.js'
+import { cmd, div, span } from '../fabric/elements.js'
 import { entry, valueMenu } from '../fabric/input.js'
 import { onContext } from '../fabric/menu.js'
 import { fmt, midi } from '../fabric/parameter.js'
 import { listenPosition } from '../model/choices.js'
+import { followedContacts } from '../model/hit_pattern.js'
 import { stepParameter, stepScale } from '../model/step_scale.js'
+import { editMarks, markName } from '../modules/contact/steps.js'
 import { hitInput } from '../modules/hit_input.js'
-import { editor, param } from '../workspace/context.js'
+import { audition } from '../workspace/audition.js'
+import { contactSelection, editor, param } from '../workspace/context.js'
 import { activePlot, live, trackScan } from '../workspace/live.js'
+import { say } from '../workspace/messages.js'
 import { inspectCandidates } from '../workspace/model_comparison.js'
 import { read } from '../workspace/readout.js'
 import { stepControls } from './step_controls.js'
@@ -18,16 +22,11 @@ import { columnAt, drawSteps } from './draw_steps.js'
 const signed = (v) => (v > 0 ? '+' : '') + fmt(v) + '%'
 const keyMode = Object.keys(variationModes).indexOf('key')
 
-function comparePositions(m, preview) {
-  const listen = (key) => listenPosition(editor.session, m, key)
-  return inspectCandidates(stepCells, listen, preview, { bind: compareChoice })
-}
-
 function column(m, field, i) {
   const label = span('offset-index')
   const value = span('offset-fill')
   const cell = div('offset-cell listen-across', value, field, label)
-  cell.paint = (scale) => {
+  cell.paint = (scale, map, current) => {
     cell.hidden = i >= m.slots
     if (cell.hidden) return
     const p = field.parameter
@@ -47,8 +46,12 @@ function column(m, field, i) {
     const brief = field.textContent.split(' ')[0]
     if (!limit && scale?.intervals && brief.length <= 3) label.dataset.brief = brief
     else delete label.dataset.brief
-    cell.title = p.name + ' · ' + field.textContent
-    if (scale) cell.title += ' · ' + m.name + ' alone' + (limit ? ' · at limit' : '')
+    const marks = map?.steps[i]
+    if (marks?.length) cell.dataset.contact = markName(map.hand, marks)
+    else delete cell.dataset.contact
+    cell.toggleAttribute('data-selected', !!marks?.includes(current))
+    cell.title = (cell.dataset.contact || p.name) + ' · ' + field.textContent
+    if (limit) cell.title += ' · at limit'
     cell.title += ' · M to compare'
     value.style.height = (100 * Math.abs(v)) / (p.max - p.min) + '%'
     value.classList.toggle('below', v < 0)
@@ -66,7 +69,7 @@ function enterStep(e) {
 }
 
 export function stepRow(m, link, options = {}) {
-  let scale
+  let scale, map
   function describe(p) {
     read(p.name, scale.format(p.value, true), scale.beforeVia ? 'Pre-Via' : '')
   }
@@ -79,11 +82,20 @@ export function stepRow(m, link, options = {}) {
   const fields = stepCells.map(step)
   const cells = fields.map((field, i) => column(m, field, i))
   const lane = div('offset-lane', ...cells)
+  const hear = (key) => listenPosition(editor.session, m, key)
   if (!link && m.kind === 'steps') lane.style.setProperty('--zero', '100%')
   lane.addEventListener('pointerdown', enterStep, true)
   onContext(lane, (target, point) => {
     const i = cells.indexOf(target.closest('.offset-cell'))
-    if (i !== -1) return valueMenu(fields[i], [], point)
+    if (i < 0) return
+    const play = () =>
+      audition(
+        () => hear(stepCells[i]),
+        (error) => say(error.message)
+      ).play()
+    const actions = [cmd('Hear step', play)]
+    if (map?.steps[i]?.length) actions.push(editMarks(map.hand, map.steps[i]))
+    return valueMenu(fields[i], actions, point)
   })
   if (link) lane.title = 'Draw steps · Shift for fine control · click a value to type'
   const idle = link && span('offset-idle')
@@ -97,13 +109,14 @@ export function stepRow(m, link, options = {}) {
     const field = !scale?.idle && at != null && at < m.slots && fields[at]
     reading.textContent = field ? field.textContent : scale?.beforeVia ? 'Pre-Via' : ''
   }
-  const inspect = comparePositions(m, (key, patch) => {
+  const preview = (key, patch) => {
     const at = patch ? stepCells.indexOf(key) : undefined
     if (at === compared) return
     compared = at
     if (at != null && scale && !scale.idle) describe(fields[at].parameter)
     show()
-  })
+  }
+  const inspect = inspectCandidates(stepCells, hear, preview, { bind: compareChoice })
   cells.forEach((cell, i) => inspect(cell, i))
   function highlight(step, mask) {
     if (latest === step && held === mask) return
@@ -138,7 +151,9 @@ export function stepRow(m, link, options = {}) {
       }
       lane.style.setProperty('--zero', 50 - scale.zero / 2 + '%')
     }
-    for (const cell of cells) cell.paint(scale)
+    map = followedContacts(editor.session, m)
+    const current = map && contactSelection(map.hand).i
+    for (const cell of cells) cell.paint(scale, map, current)
     scan?.()
     show()
   })

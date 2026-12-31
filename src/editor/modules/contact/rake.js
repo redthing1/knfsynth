@@ -6,6 +6,7 @@ import { drag, plotField } from '../../workspace/controls.js'
 import { live, activePlot } from '../../workspace/live.js'
 import { showParam } from '../../workspace/readout.js'
 import { grainLights, listenContacts, nearestHit, points } from './state.js'
+import { markMenu } from './steps.js'
 
 export const handPosition = (m, info) =>
   info?.cursor?.[m.id] ?? signal(m, 'seek', info?.controls) * 0.01
@@ -51,8 +52,10 @@ export function rakeStrip(m, take) {
     light?.(info, marks)
   }
 
-  listenContacts(plot, m, take || m, (x) => nearestHit(marks, x))
+  const nearest = (x) => nearestHit(marks, x)
+  listenContacts(plot, m, take || m, nearest)
   plotField(plot, m, () => 'seek')
+  markMenu(plot, m, nearest)
   drag(
     plot,
     'Rake',
