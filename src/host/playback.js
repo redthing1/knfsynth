@@ -97,24 +97,28 @@ function playback(port, { update, error }) {
     pending.clear()
   }
 
+  // input and output are taps on the same playing graph.
+  function moveTap(before, after) {
+    if (
+      before.id !== after.id ||
+      before.band !== after.band ||
+      before.index !== after.index ||
+      before.cycle !== after.cycle
+    )
+      post(after)
+  }
+
   // a value comparison can run on the sounding patch. keep a way back
   // from each candidate even if it touches a different set of controls.
   function compare(next) {
     if (!next) {
       if (!trial.restore) return false
       post({ type: 'panel', audition: true, end: true, changes: trial.restore })
+      moveTap(trial.listen, listen)
       return true
     }
     if (next.whole || trial?.whole || next.patch === trial?.patch) return false
-    const before = trial?.listen ?? listen
-    if (
-      next.solo !== (trial ?? active).solo ||
-      next.listen.id !== before.id ||
-      next.listen.band !== before.band ||
-      next.listen.index !== before.index ||
-      before.cycle
-    )
-      return false
+    if (next.solo !== (trial ?? active).solo) return false
 
     const edits = changes(trial?.patch ?? active.p, next.patch)
     if (!edits?.every(previewEdit)) return false
@@ -126,6 +130,7 @@ function playback(port, { update, error }) {
     }
 
     if (edits.length) post({ type: 'panel', changes: edits, audition: true, restore: next.restore })
+    moveTap(trial?.listen ?? listen, next.listen)
     return true
   }
 

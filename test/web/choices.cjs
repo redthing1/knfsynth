@@ -425,38 +425,73 @@ test('auditioning values borrows the held voice and only sends the changes neede
   )
 })
 
+async function heldFilter(s) {
+  const player = engine(48000)
+  const audio = playback({ started: true }, {})
+  const sent = []
+  audio.attach((message) => {
+    sent.push(message)
+    player.message(message)
+  })
+  audio.program(s.p, s.solo, { restart: true })
+  audio.listen(s.monitor)
+  await audio.hit({ id: 'held', key: 53, v: 110 })
+  sent.length = 0
+
+  let age
+  function checkNote() {
+    const left = new Float32Array(768)
+    player.render(left, new Float32Array(left.length))
+    assert.ok(left.some((x) => Math.abs(x) > 1e-5))
+    const tick = player.info()
+    assert.equal(tick.count, 1)
+    if (age != null) assert.ok(Math.abs(tick.age - age - 16) < 1e-6)
+    age = tick.age
+  }
+  checkNote()
+  return { audio, sent, checkNote }
+}
+
+test('comparing a trim moves the tap without reloading or striking another note', async () => {
+  const s = sound('lilt')
+  const part = s.group[0]
+  const filter = part.fx[0]
+  s.monitor = part.id
+  const { audio, sent, checkNote } = await heldFilter(s)
+  for (const band of ['', 'input', '']) {
+    const choice = listenSetting(s, filter, 'trim', filter.trim + 2)
+    audio.audition(choice.patch, { monitor: filter.id, band })
+    checkNote()
+  }
+  audio.audition(null)
+  checkNote()
+  assert.deepEqual(
+    sent.map((m) => (m.type === 'listen' ? [m.id, m.band] : [m.type, m.changes?.[0]?.value])),
+    [
+      ['panel', filter.trim + 2],
+      [filter.id, ''],
+      [filter.id, 'input'],
+      [filter.id, ''],
+      ['panel', filter.trim],
+      [part.id, '']
+    ]
+  )
+})
+
 test('Comparing models follows the solo and monitor through a held note', async () => {
   const s = sound('lilt')
   const part = s.group[0]
   const filter = part.fx[0]
   s.solo = part.id
   s.monitor = filter.id
-  const player = engine(48000)
-  const audio = playback({ started: true }, {})
-  const sent = []
-  audio.attach((message) => {
-    if (message.type === 'program' || message.type === 'listen') sent.push(message)
-    player.message(message)
-  })
-  audio.program(s.p, part.id, { restart: true })
-  audio.listen(filter.id)
-  await audio.hit({ id: 'held', key: 53, v: 110 })
-  const block = () => {
-    const left = new Float32Array(768)
-    player.render(left, new Float32Array(left.length))
-    assert.ok(left.some((x) => Math.abs(x) > 1e-5))
-    return player.info()
-  }
-  const first = block()
-  for (const [i, kind] of ['transistor', 'junction', null].entries()) {
+  const { audio, sent, checkNote } = await heldFilter(s)
+  for (const kind of ['transistor', 'junction', null]) {
     const candidate = kind && exchangeChoice(s, filter, kind).hear()
     if (candidate) audio.audition(candidate.patch, candidate)
     else audio.audition(null)
-    const tick = block()
+    checkNote()
     assert.equal(sent.at(-2).solo, part.id)
     assert.equal(sent.at(-1).id, filter.id)
-    assert.equal(tick.count, 1)
-    assert.ok(Math.abs(tick.age - first.age - 16 * (i + 1)) < 1e-6)
   }
   audio.off('held', true)
   assert.deepEqual(s.p, s.initial[0])
