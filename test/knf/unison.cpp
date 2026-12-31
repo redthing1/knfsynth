@@ -165,6 +165,7 @@ void launch_phases() {
   m[param::phase] = 23;
   m[param::unison] = 4;
   m[param::scatter] = 87;
+  m[param::sub_turns] = 3;
   const unison_layout layout(m);
   const render_slice slice{48000, 440, 0, quantum};
 
@@ -173,10 +174,17 @@ void launch_phases() {
   bank.render({m, {}}, slice, &input, out);
   const auto phases = bank.launch();
   CHECK(phases.size() == layout.count);
+  const double raw = signal::dice(79);
+  const auto check = [](unsigned tick, double clock) {
+    CHECK(std::abs(std::remainder(clock - tick / 65536., 1.)) <= .5 / 65536);
+  };
   for (unsigned i = 0; i < layout.count; ++i) {
     const double offset = layout.placement(i + layout.first()).phase;
-    const double start = signal::dice(79) + .23 + offset + input.phase[0];
-    CHECK(std::abs(std::remainder(start - phases[i] / 256., 1.)) <= 1. / 512);
+    const double start = raw + .23 + offset + input.phase[0];
+    CHECK(std::abs(std::remainder(start - phases[i].played / 256., 1.)) <= 1. / 512);
+    check(phases[i].main, raw);
+    check(phases[i].side, raw + .13);
+    check(phases[i].sub, raw / 3);
   }
   bank.reset(phase_mode::resume);
   CHECK(bank.launch().empty());

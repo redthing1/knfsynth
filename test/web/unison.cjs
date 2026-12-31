@@ -273,20 +273,46 @@ test('Switching members hears the same spread as the two hard-panned table voice
   assert.ok(difference(next.subarray(96), pair(1024).samples.subarray(96)) < 1e-6)
 })
 
+const clockTick = (x) => (Math.round(x * 65536) & 65535) / 65536
+
 test('Launch phases follow the played stack, excluding the hidden centre of even pairs', () => {
   const { p, b } = setup('osc', 1)
   for (const kind of oscillators) {
     addSource(p, b, kind, { unison: 7, scatter: 61, phase: 93 })
   }
   addSource(p, b, 'osc', { unison: limits.unison, scatter: 98, phase: 12 })
-  const { launch } = play(p)(127).info()
+  const { launch, starts } = play(p)(127).info()
   for (const src of b.sources) {
     const phases = launch[src.id]
     assert.equal(phases.length, src.unison)
+    assert.equal(starts[src.id].length, phases.length)
     for (const [i, voice] of math.unison(src).entries()) {
+      assert.deepEqual(starts[src.id][i], { main: 0, side: clockTick(0.13), sub: 0 })
       const delta = phases[i] - voice.phase - src.phase / 100
       assert.ok(Math.abs(delta - Math.round(delta)) <= 1 / 512)
     }
+  }
+})
+
+test('Free clocks coast at the pitch of each member before the next attack', () => {
+  const { p, src } = setup('osc', 4)
+  Object.assign(src, { restart: 3, subTurns: 3, detune: 28, width: 75, scatter: 80, phase: 23 })
+  const render = play(p)
+  const { post } = render(239)
+  post({ type: 'off', id: 'hit', cut: true })
+  render(12000)
+  post({ type: 'on', id: 'next', key: 48, v: 100 })
+  const { starts, launch } = render(17).info()
+  for (const [i, voice] of math.unison(src).entries()) {
+    const hz = 440 * 2 ** ((48 - 69 + voice.cents / 100) / 12)
+    const cycles = ((239 + 12000) * hz) / 48000
+    assert.deepEqual(starts[src.id][i], {
+      main: clockTick(cycles),
+      side: clockTick(0.13 + cycles * (1 + (0.0148 * src.width) / 100)),
+      sub: clockTick(cycles / src.subTurns)
+    })
+    const delta = launch[src.id][i] - cycles - voice.phase - src.phase / 100
+    assert.ok(Math.abs(delta - Math.round(delta)) <= 1 / 512)
   }
 })
 
@@ -295,16 +321,24 @@ test('The newest sounding attack keeps its own launch until the note ends', () =
   src.restart = 1
   const render = play(p)
   const { info, post } = render(17)
-  const first = info().launch[src.id]
+  const first = info()
   post({ type: 'panel', changes: [{ id: src.id, key: 'unison', value: 6 }] })
-  assert.deepEqual(render(511).info().launch[src.id], first)
+  const held = render(511).info()
+  assert.deepEqual(held.launch, first.launch)
+  assert.deepEqual(held.starts, first.starts)
 
   post({ type: 'on', key: 62, v: 102, id: 'next' })
-  assert.equal(render(5).info().launch[src.id].length, 6)
+  const second = render(5).info()
+  assert.equal(second.launch[src.id].length, 6)
+  assert.equal(second.starts[src.id].length, 6)
   post({ type: 'off', id: 'next', cut: true })
-  assert.deepEqual(render(1024).info().launch[src.id], first)
+  const previous = render(1024).info()
+  assert.deepEqual(previous.launch, first.launch)
+  assert.deepEqual(previous.starts, first.starts)
   post({ type: 'off', id: 'hit', cut: true })
-  assert.deepEqual(render(1024).info().launch, {})
+  const silent = render(1024).info()
+  assert.deepEqual(silent.launch, {})
+  assert.deepEqual(silent.starts, {})
 })
 
 test('A drag on an inner pair changes spacing without moving the edges, pan or phase', () => {

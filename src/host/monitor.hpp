@@ -18,7 +18,8 @@ class monitor : public player::note_listener, private player::meter_sink {
   static constexpr auto stack_words = (4 + 2 * limits::part_stack) * limits::parts;
   static constexpr auto sources = limits::parts * limits::chain;
   static constexpr unsigned ticks_per_word = 6;
-  static constexpr auto launch_words = (limits::unison + ticks_per_word - 1) / ticks_per_word;
+  static constexpr auto launch_words =
+      limits::unison + (limits::unison + ticks_per_word - 1) / ticks_per_word;
   static constexpr auto table_words = 2 * 5 + 3 + 6 + 3 + launch_words + 4;
   static constexpr auto grain_words =
       11 + 2 * std::tuple_size_v<decltype(dsp::sample_source::grain_player::grains)>;
@@ -54,7 +55,7 @@ class monitor : public player::note_listener, private player::meter_sink {
   void resolved(node_id, unsigned port, double value) noexcept override;
   void decay(node_id, double age, double selected) noexcept override;
   void table(node_id, const dsp::source_voices::table_meter&, bool moving) noexcept override;
-  void launch(node_id, std::span<const std::uint8_t>) noexcept override;
+  void launch(node_id, std::span<const dsp::oscillator_launch>) noexcept override;
   void tuning(node_id, double phase, double hz) noexcept override;
   void cursor(node_id, double) noexcept override;
   void phases(node_id, std::span<const double>) noexcept override;

@@ -128,22 +128,29 @@ void monitor::table(
   }
 }
 
-void monitor::launch(node_id id, std::span<const std::uint8_t> ticks) noexcept {
-  const auto words = (ticks.size() + ticks_per_word - 1) / ticks_per_word;
-  if (!begin(report::launch, id, 1 + words)) {
+void monitor::launch(node_id id, std::span<const dsp::oscillator_launch> members) noexcept {
+  const auto words = (members.size() + ticks_per_word - 1) / ticks_per_word;
+  if (!begin(report::launch, id, 1 + words + members.size())) {
     return;
   }
 
-  // six ticks fit exactly in a double, including the native JSON round trip.
-  data[end++] = ticks.size();
+  // six played phases or three raw clocks fit exactly in a double,
+  // including the native JSON round trip.
+  data[end++] = members.size();
+  auto ticks = members;
   while (!ticks.empty()) {
     const auto count = std::min<std::size_t>(ticks.size(), ticks_per_word);
     std::uint64_t word{};
     for (unsigned i = 0; i < count; ++i) {
-      word |= std::uint64_t(ticks[i]) << (8 * i);
+      word |= std::uint64_t(ticks[i].played) << (8 * i);
     }
     data[end++] = double(word);
     ticks = ticks.subspan(count);
+  }
+  for (const auto& member : members) {
+    data[end++] = double(
+        member.main | (std::uint64_t(member.side) << 16) | (std::uint64_t(member.sub) << 32)
+    );
   }
 }
 

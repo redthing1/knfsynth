@@ -129,6 +129,15 @@ struct formant_state {
   double centre{}, sigma{}, peak{}, core{};
 };
 
+// raw clocks in 1/65536 turns. the spread plot reads the first played
+// phase in 1/256 turns, including the phase control, scatter and pm.
+struct oscillator_launch {
+  std::uint16_t main, side, sub;
+  std::uint8_t played;
+
+  bool operator==(const oscillator_launch&) const = default;
+};
+
 // each member reads the same sources and control motion but keeps its own clock.
 struct oscillator_source {
   module_view model;
@@ -142,7 +151,7 @@ struct oscillator_source {
   const operator_wave* op{};
   table_motion trace{};
   const oscillator_rest* rest{};
-  std::uint8_t* launch{};
+  oscillator_launch* launch{};
   projected_cycle* projector{};
   formant_cache* packets{};
   ramp rotation{model.values.phase() * .01};
@@ -218,7 +227,7 @@ class oscillator_bank {
   std::array<member, slots> members{};
   stack_filters filters;
   unsigned active{}, resumed{};
-  std::array<std::uint8_t, slots> launch_ticks{};
+  std::array<oscillator_launch, slots> launch_ticks{};
   std::uint8_t launch_first{}, launch_count{};
   std::int64_t next_frame{-1};
   bool fixed_start{true};
@@ -272,9 +281,8 @@ public:
   void remember(preview&) const noexcept;
   void remember(heads& positions) const noexcept;
 
-  // ticks in 1/256 turns, in the played layout's order. a held stack
-  // can change size or scatter without changing where the attack began.
-  std::span<const std::uint8_t> launch() const noexcept {
+  // retain the attack order even if the held stack changes size or scatter.
+  std::span<const oscillator_launch> launch() const noexcept {
     return std::span(launch_ticks).subspan(launch_first, launch_count);
   }
 

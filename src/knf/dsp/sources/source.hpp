@@ -312,7 +312,7 @@ public:
     return oscillator(slot, kind).clock();
   }
 
-  std::span<const std::uint8_t> launch(unsigned slot, module_kind kind) const noexcept {
+  std::span<const oscillator_launch> launch(unsigned slot, module_kind kind) const noexcept {
     if (!is_oscillator(kind)) {
       return {};
     }

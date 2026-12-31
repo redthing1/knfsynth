@@ -138,6 +138,7 @@ function monitor(nodeIds, announce) {
       scan = {},
       passband = {},
       launch = {},
+      starts = {},
       tuning = {},
       frozen = {},
       decay = {},
@@ -242,6 +243,16 @@ function monitor(nodeIds, announce) {
           word = Math.floor(word / 256)
         }
         launch[key] = phases
+        const clocks = []
+        for (let j = 0; j < value; ++j) {
+          const raw = numbers[i++]
+          clocks.push({
+            main: (raw & 65535) / 65536,
+            side: (raw >>> 16) / 65536,
+            sub: Math.floor(raw / 2 ** 32) / 65536
+          })
+        }
+        starts[key] = clocks
       } else if (type === report.cutoff) {
         const range = { low: value, high: numbers[i++] }
         const damping = numbers[i++]
@@ -296,6 +307,7 @@ function monitor(nodeIds, announce) {
       scan,
       passband,
       launch,
+      starts,
       tuning,
       cutoff,
       decay,

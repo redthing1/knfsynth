@@ -42,7 +42,7 @@ struct meter_sink : modulation_sink {
   virtual void resolved(node_id, unsigned port, double value) noexcept = 0;
   virtual void decay(node_id, double age, double selected) noexcept = 0;
   virtual void table(node_id, const dsp::source_voices::table_meter&, bool moving) noexcept = 0;
-  virtual void launch(node_id, std::span<const std::uint8_t>) noexcept = 0;
+  virtual void launch(node_id, std::span<const dsp::oscillator_launch>) noexcept = 0;
   virtual void tuning(node_id, double phase, double hz) noexcept = 0;
   virtual void cursor(node_id, double) noexcept = 0;
   virtual void phases(node_id, std::span<const double>) noexcept = 0;

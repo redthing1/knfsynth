@@ -128,8 +128,11 @@ void oscillator_state::render(
       sub_rate
   };
   if (auto* launch = source.launch) {
+    const auto tick = [](double turn) { return std::uint16_t(unsigned(turn * 65536 + .5)); };
     const double start = fraction(phase + clock.phase_offset(0));
-    launch[shift.slot] = std::uint8_t(unsigned(start * 256 + .5));
+    launch[shift.slot] = {
+        tick(phase), tick(side), tick(sub), std::uint8_t(unsigned(start * 256 + .5))
+    };
   }
 
   const auto midpoint_phase = [&](unsigned i) { return middle.phase[i]; };
