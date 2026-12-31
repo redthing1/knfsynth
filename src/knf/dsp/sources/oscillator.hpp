@@ -143,6 +143,7 @@ struct oscillator_source {
   std::uint8_t* launch{};
   projected_cycle* projector{};
   formant_cache* packets{};
+  ramp rotation{model.values.phase() * .01};
 };
 
 enum class member_mode { centre, clock, pair };
@@ -217,6 +218,7 @@ class oscillator_bank {
   std::int64_t next_frame{-1};
 
   wander_clock walk;
+  double rotation{};
 
   classic_state classic{};
   pulse_state contour{};

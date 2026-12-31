@@ -122,6 +122,37 @@ void divided_fundamental() {
   }
 }
 
+void phase_motion_across_zero() {
+  auto m = defaults(module_kind::osc);
+  m[param::shape] = m[param::width] = 0;
+  m[param::sub] = 65;
+  m[param::sub_turns] = 3;
+  m[param::phase] = 93.75;
+  oscillator_bank bank;
+  source_output out{};
+  const render_slice start{48000, 375, 0, quantum};
+  bank.render({m, {}}, start, nullptr, out);
+
+  // cross zero in an eighth of a turn. the divided pitch and sync clock
+  // continue on their natural paths even when a block splits the move.
+  m[param::phase] = 6.25;
+  for (unsigned pos = 0; pos < quantum;) {
+    const unsigned n = std::min(13u, quantum - pos);
+    const render_slice slice{48000, 375, 0, n, pos, quantum - pos - n};
+    bank.render({m, {}}, slice, nullptr, out);
+    for (unsigned i = 0; i < n; ++i) {
+      const double t = double(pos + i) / quantum;
+      const double p = (1 + t) * .5;
+      const double main = signal::sine(p - .0625 + .125 * t);
+      const double bass = signal::sine(p / 3);
+      const double expected = main + (bass * 1.18 - main * .36) * .65;
+      CHECK(std::abs(out.audio[i] - expected) < 1e-6);
+      CHECK(out.wrap[i] == (pos + i + 1 == quantum ? 1 : 0));
+    }
+    pos += n;
+  }
+}
+
 void launch_phases() {
   oscillator_bank bank;
   source_output out{};
@@ -487,6 +518,7 @@ void check_unison() {
   paired_cycles();
   divide_amount();
   divided_fundamental();
+  phase_motion_across_zero();
   launch_phases();
   wander_time();
   wander_across_rests();

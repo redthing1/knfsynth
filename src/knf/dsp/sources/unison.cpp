@@ -476,23 +476,36 @@ void oscillator_bank::play(
     predict([&](oscillator_rates rates) { return pulse->range(rates); });
   }
 
+  // choose the shorter arc, including when a gesture crosses the seam.
+  // the read position moves without retiming sync or the divided clock.
   const bool fresh = !active;
+  const double turn = m.phase() * .01;
+  if (fresh) {
+    rotation = turn;
+  } else if (std::abs(turn - rotation) > .5) {
+    rotation += std::copysign(1., turn - rotation);
+  }
+
   const bool detail_output = wave || read == table_output::split;
   sync_events events(input, slice.frames);
   formant_cache packets;
   oscillator_source source{
-      model,
-      wave,
-      cycle ? &*cycle : nullptr,
-      input,
-      table,
-      events.input ? &events : nullptr,
-      pulse ? &*pulse : nullptr,
-      table_motion{m.kind() == module_kind::table ? speed : std::span<const phase_motion>{}},
-      rest.frames ? &rest : nullptr,
-      fresh ? launch_ticks.data() : nullptr,
-      projected.active() ? &projected : nullptr,
-      &packets
+      .model = model,
+      .harmonics = wave,
+      .classic = cycle ? &*cycle : nullptr,
+      .input = input,
+      .table = table,
+      .events = events.input ? &events : nullptr,
+      .pulse = pulse ? &*pulse : nullptr,
+      .trace =
+          table_motion{
+              m.kind() == module_kind::table ? speed : std::span<const phase_motion>{}
+          },
+      .rest = rest.frames ? &rest : nullptr,
+      .launch = fresh ? launch_ticks.data() : nullptr,
+      .projector = projected.active() ? &projected : nullptr,
+      .packets = &packets,
+      .rotation = slice.ramp_to(rotation, turn)
   };
   const auto finish = [&] {
     if (projected.active()) {

@@ -70,12 +70,15 @@ void oscillator_state::render(
     member_shift shift,
     member_mode mode
 ) noexcept {
-  const auto& [model, wave, classic, input, table, changes, pulse, trace, rest, launch, projector, packets] =
-      source;
+  const auto& [m, drawing] = source.model;
+  const auto kind = m.kind();
   const bool clock_only = mode == member_mode::clock;
   const bool report = mode != member_mode::pair;
-  const auto& [m, drawing] = model;
-  const auto kind = m.kind();
+  const auto* classic = source.classic;
+  const auto* input = source.input;
+  auto* projector = source.projector;
+  auto* changes = source.events;
+
   const oscillator_rates rates(m, slice);
   const auto& [step, spread, side_rate] = rates;
   const double sub_rate = classic ? step / m.sub_turns() : 0.;
@@ -85,7 +88,7 @@ void oscillator_state::render(
 
   // coast at the last natural pitch, without inventing modulation or sync
   // during silence. a new clock runs from frame zero at its first pitch.
-  if (rest) {
+  if (const auto* rest = source.rest) {
     const auto pitch = last_step ? last_step : step;
     const auto idle_frames = rest->equivalent_frames(shift.slot, pitch, slice.rate);
     const double cycles = idle_frames * pitch;
@@ -97,7 +100,8 @@ void oscillator_state::render(
   last_side_rate = side_rate;
   last_sub_rate = sub_rate;
 
-  const double origin = m.phase() * .01 + shift.phase.start;
+  shift.phase.start += source.rotation.start;
+  shift.phase.step += source.rotation.step;
 
   std::array<sync_jump, quantum> events;
   const bool active = changes && !clock_only;
@@ -106,7 +110,7 @@ void oscillator_state::render(
   const phase_clock clock{
       input,
       out.wrap,
-      {origin, shift.phase.step},
+      shift.phase,
       step,
       side_rate,
       active ? events.data() : nullptr,
@@ -114,7 +118,7 @@ void oscillator_state::render(
       doubled ? &middle : nullptr,
       sub_rate
   };
-  if (launch) {
+  if (auto* launch = source.launch) {
     const double start = fraction(phase + clock.phase_offset(0));
     launch[shift.slot] = std::uint8_t(unsigned(start * 256 + .5));
   }
@@ -139,8 +143,8 @@ void oscillator_state::render(
   };
 
   if (kind == module_kind::table) {
-    const table_tuning tuning{rates, clock_only, trace};
-    table_voice voice(model, slice, tuning, shift, position, table);
+    const table_tuning tuning{rates, clock_only, source.trace};
+    table_voice voice(source.model, slice, tuning, shift, position, source.table);
     const bool split = shift.read == table_output::split;
     std::array<phase_sample, quantum> samples;
 
@@ -214,7 +218,7 @@ void oscillator_state::render(
       scan.template operator()<true>(clock);
     } else {
       scan.template operator()<false>(
-          phase_clock{nullptr, out.wrap, {origin}, step, side_rate, nullptr, out.clock}
+          phase_clock{nullptr, out.wrap, shift.phase, step, side_rate, nullptr, out.clock}
       );
     }
 
@@ -236,7 +240,10 @@ void oscillator_state::render(
   const auto play = [&](const auto& voice) {
     // classic already measures both clocks, including through a reset.
     const auto bandwidth = [&](unsigned i) {
-      return active && !classic ? std::min(.5, std::abs(step + input->frequency[i])) : step;
+      if (classic || !active) {
+        return voice.step;
+      }
+      return std::min(.5, std::abs(step + input->frequency[i]));
     };
     for (unsigned i = 0; i < slice.frames; ++i) {
       const double bass = sub;
@@ -259,13 +266,20 @@ void oscillator_state::render(
   if (kind == module_kind::formant) {
     formant_wave cycle(formant, m, slice, step, side_rate);
     if (projector && !clock_only) {
-      cycle.project(*projector, *packets, shift, spread);
+      cycle.project(*projector, *source.packets, shift, spread);
     }
     return play(oscillator_voice{cycle, step, side_rate, spread});
   }
 
   if (classic) {
-    const oscillator_voice voice{*classic, step, side_rate, spread, sub_rate, classic->sub};
+    const oscillator_voice voice{
+        *classic,
+        step + shift.phase.step,
+        side_rate + shift.phase.step,
+        spread,
+        sub_rate,
+        classic->sub
+    };
     if (active || clock_only) {
       return play(voice);
     }
@@ -284,7 +298,7 @@ void oscillator_state::render(
     return;
   }
 
-  if (wave) {
+  if (auto* wave = source.harmonics) {
     wave->update(m, drawing_as<harmonic_frames>(drawing), harmonic_state::count(step));
     const harmonic_voice voice(*wave, m, spread);
     if (projector) {
@@ -313,9 +327,10 @@ void oscillator_state::render(
   }
 
   const projected_cycle::voice send{projector, shift.level, shift.pan};
-  pulse->render(std::span(out.audio).first(slice.frames), tick, rates, shift.phase.step, send);
+  const auto& pulse = *source.pulse;
+  pulse.render(std::span(out.audio).first(slice.frames), tick, rates, shift.phase.step, send);
   if (doubled) {
-    pulse->render(
+    pulse.render(
         std::span(middle.audio).first(slice.frames),
         midpoint_phase,
         rates,
@@ -324,7 +339,7 @@ void oscillator_state::render(
     );
   }
   finish([&](unsigned i, const sync_jump& change) {
-    return pulse->difference(change, i, step + shift.phase.step, spread);
+    return pulse.difference(change, i, step + shift.phase.step, spread);
   });
 }
 } // namespace knf::dsp
