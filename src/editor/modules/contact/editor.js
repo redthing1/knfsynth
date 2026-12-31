@@ -163,10 +163,12 @@ export function contactEditor(m) {
     dials.map(([, dial]) => dial),
     knob(m, 'level', picker ? 'Direct' : undefined)
   )
-  const texture = div('contact-grain', pair(m, 'texture'), pair(m, 'seed'))
-  const surface = raking(m) ? rakeStrip(m, take) : overview(m, axis)
+  const settings = take
+    ? div('contact-grain', pair(take, 'first'), pair(take, 'every'))
+    : div('contact-grain', pair(m, 'texture'), pair(m, 'seed'))
+  const surface = raking(m) ? rakeStrip(m, take) : overview(m, axis, take)
   surface.classList.add('contact-wave')
-  const base = panel('contact-base', surface, texture, controls)
+  const base = panel('contact-base', surface, settings, controls)
 
   live(base, () => {
     for (const [key, dial] of dials) {
@@ -176,7 +178,7 @@ export function contactEditor(m) {
           ((key === 'pitch' || key === 'track') && !sound.pitched()))
       dial.hidden = dry || !available(editor.session, m, key)
     }
-    texture.hidden = !!take || !available(editor.session, m, 'texture')
+    settings.hidden = !take && !available(editor.session, m, 'texture')
   })
   return div('contact-editor', panel('contact-taps', track), detail(m, sound), base)
 }

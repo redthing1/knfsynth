@@ -35,10 +35,8 @@ export function contactMenu(m, receiver, i, lane, pos, at) {
   if (count < limits.contacts) {
     if (spot != null) {
       const where = spot + (rake ? '%' : ' ms')
-      commands.push(
-        cmd('Tap at ' + where, () => add(m, 'tap', spot)),
-        cmd('Band at ' + where, () => add(m, 'band', spot))
-      )
+      commands.push(cmd('Tap at ' + where, () => add(m, 'tap', spot)))
+      if (receiver === m) commands.push(cmd('Band at ' + where, () => add(m, 'band', spot)))
     }
     if (count + n <= limits.contacts) commands.push(cmd('Duplicate', () => add(m, 'copy')))
     if (!rake && bounceRoom(points(m), selected(m)).available)
@@ -46,7 +44,7 @@ export function contactMenu(m, receiver, i, lane, pos, at) {
   }
   if (rake && selected(m).some((j) => points(m)[j].place))
     commands.push(cmd('Use timed spacing', () => followTiming(m)))
-  commands.push(cmd('Flip polarity', () => invert(m)))
+  if (receiver === m) commands.push(cmd('Flip polarity', () => invert(m)))
   if (n < count) commands.push(cmd('Remove', () => remove(m)))
   return openCommands(lane, n > 1 ? n + ' contacts' : name(m, i), commands, pos)
 }

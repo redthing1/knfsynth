@@ -1,18 +1,16 @@
-import { math } from '../../../host/wasm/module.js'
 import { onContext } from '../../fabric/menu.js'
 import { short, span } from '../../fabric/elements.js'
 import { ms } from '../../fabric/parameter.js'
-import { canvas, plotPoint } from '../../fabric/plot.js'
+import { canvas } from '../../fabric/plot.js'
 import { contact } from '../../model/contact.js'
 import { drag } from '../../workspace/controls.js'
 import { read } from '../../workspace/readout.js'
 import { contactSelection, editor, val } from '../../workspace/context.js'
 import { activePlot, live, plotChanges, refresh } from '../../workspace/live.js'
 import { openDrawing } from '../../workspace/navigation.js'
-import { grainOutline } from '../grain.js'
+import { grainSequence, grainTraces, windowControls } from './windows.js'
 import { contactMenu } from './menu.js'
 import {
-  grainLights,
   index,
   listenContacts,
   name,
@@ -27,41 +25,17 @@ import { rakeStrip } from './rake.js'
 const inset = 0.015
 const width = 1 - 2 * inset
 
-function hits(shapes, size, peak, fixed) {
-  const length = fixed || Math.max(...shapes.map((p) => p.at)) + size
-  const maximum = Math.max(1, ...shapes.map((p) => Math.abs(p.level)))
-  const x = (time) => inset + (width * time) / length
-  const grains = shapes.map((p, i) => {
-    const height = Math.sqrt(Math.abs(p.level) / maximum)
-    let outline = ''
-    grainOutline(peak, (t, level, first) => {
-      outline += plotPoint(x(p.at + size * t), 0.92 - 0.82 * height * level, first)
-    })
-    const start = x(p.at)
-    const mark = plotPoint(start, 0.92, true) + 'V' + (82 - 73 * height).toFixed(1)
-    return { i, start, outline: outline + 'Z', mark }
-  })
-  return { grains, length }
-}
-
 // the waveform shows which samples are read. this strip shows when each
 // window opens, including overlaps between closely spaced contacts.
 export function contactRhythm(source, take) {
   if (val(source, 'clock')) return rakeStrip(source, take)
-  const plot = canvas(
-    'Drag time and strength · Click to edit · M to hear one grain',
-    'contact-rhythm'
-  )
-  const windows = plot.trace('contact-windows')
-  const marks = plot.trace('contact-times')
-  const skipped = plot.trace('skipped-hits')
-  const light = grainLights(plot, take)
+  const plot = canvas('Drag time and strength · Click to edit · M to hear one grain')
+  const traces = grainTraces(plot, take)
   const current = plot.trace('heard-grain')
   const label = span('pair-name')
   const button = short('Edit ' + source.name, plot, visit, 'flat contact-events')
   button.append(label)
   let shapes,
-    played,
     grains = []
   let length, fixed, skipClick
 
@@ -120,29 +94,18 @@ export function contactRhythm(source, take) {
   const strikes = performedContacts(source, (rows) => {
     shapes = rows
   })
-  const redraw = plotChanges(take, ['size', 'skew', 'first', 'every'], (player, rate) => {
-    const { size, skew } = player
-    const burst = hits(shapes, size, math.grainPeak(size, skew), fixed)
-    played = contact.played(shapes, player, rate / 1000)
-    length = burst.length
-    grains = burst.grains
-    const heard = grains.filter((g) => played.has(g.i))
-    windows(heard.map((g) => g.outline).join(''))
-    marks(heard.map((g) => g.mark).join(''))
-    skipped(
-      grains
-        .filter((g) => !played.has(g.i))
-        .map((g) => g.mark)
-        .join('')
-    )
-    label.textContent = !val(source, 'on') ? 'Off' : grains.length === 1 ? '' : ms(burst.length)
+  const redraw = plotChanges(take, windowControls, (player, rate) => {
+    const sequence = grainSequence(shapes, player, rate)
+    length = fixed ?? sequence.length
+    grains = traces.draw(sequence, (time) => inset + (width * time) / length)
+    label.textContent = !val(source, 'on') ? 'Off' : grains.length === 1 ? '' : ms(length)
   })
   function update(info) {
     strikes(info)
     redraw(info, shapes)
     const grain = grains[index(source)]
-    current(grain && played.has(grain.i) ? grain.outline + grain.mark : '')
-    light(info, grains)
+    current(grain?.active ? grain.outline + grain.mark : '')
+    traces.light(info)
   }
   activePlot(button, take, update)
   return live(button, () => update())

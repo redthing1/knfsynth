@@ -106,7 +106,6 @@ function insert(points, after, originals, offset = 0, gain = 1) {
 }
 
 const total = (points) => Math.max(...points.map(end))
-const extent = (points) => Math.max(10, total(points) * 1.08)
 
 // hold the ruler still during a drag. an outward pull may go beyond the
 // current frame, then fitting shows the entire new gesture on release.
@@ -145,7 +144,6 @@ export const contact = {
   insert,
   end,
   total,
-  extent,
   move,
   spacingAt,
   name,

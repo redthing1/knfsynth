@@ -1484,7 +1484,7 @@
 .knf .grain-input .pair .kf-slot {
   display: none;
 }
-.grain-input .skipped-hits {
+:is(.grain-input, .contact-wave) .skipped-hits {
   stroke: var(--knf-muted);
   stroke-width: 1.5;
   opacity: 0.4;

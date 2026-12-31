@@ -9,16 +9,19 @@ import { capture, dragGroup, shape } from '../../model/contact_group.js'
 import { positions } from '../../model/contact_surface.js'
 import { notes } from '../../model/notes.js'
 import { clamp } from '../../model/patch.js'
-import { editor, contactSelection } from '../../workspace/context.js'
+import { editor, contactSelection, val } from '../../workspace/context.js'
 import { choice, drag } from '../../workspace/controls.js'
 import { refresh, live, activePlot } from '../../workspace/live.js'
 import { read } from '../../workspace/readout.js'
 import { bounceContacts } from './bounce.js'
 import { contactMenu } from './menu.js'
 import { handPosition } from './rake.js'
+import { grainSequence, windowControls, windowPath } from './windows.js'
 import { copySelection, pasteSelection } from './clipboard.js'
 import {
   listenContacts,
+  contactShapes,
+  performance,
   raking,
   distribute,
   points,
@@ -44,6 +47,7 @@ function trackMenu(m, lane, i, axis, receiver) {
 function gesture(m, g, i, axis, geometry) {
   const mode = (q) => {
     if (axis.rake) return 'ridge'
+    if (axis.grains) return 'place'
     const { peak, tail } = geometry
     const dx = (x) => Math.abs(q.x - x) * q.w
     if (dx(tail) < 8 && q.y > 0.45 && dx(tail) < dx(peak)) return 'tail'
@@ -139,14 +143,17 @@ function lane(m, i, axis, { receiver, preview, pitched, take }) {
     target.scrollIntoView({ block: 'nearest' })
   })
 
-  const g = axis.rake
-    ? canvas('Drag for position and gain', 'contact-envelope ridge')
-    : canvas('Drag the tip for length · Alt-drag for rise', 'contact-envelope')
+  const g = canvas(
+    axis.rake || take
+      ? 'Drag for position and gain'
+      : 'Drag the tip for length · Alt-drag for rise',
+    axis.rake ? 'contact-envelope ridge' : 'contact-envelope'
+  )
   const area = g.trace('shade'),
     line = g.trace('main-line')
   const floor = 0.91
   const tip = g.handle(null, 'node tap-peak')
-  const edge = !axis.rake && g.handle(null, 'node tap-tail')
+  const edge = !axis.rake && !take && g.handle(null, 'node tap-tail')
   const base = g.trace('contact-bottom')
   const guide = g.trace('contact-cursor')
   const geometry = {}
@@ -161,8 +168,8 @@ function lane(m, i, axis, { receiver, preview, pitched, take }) {
     pressed(toggle, active)
     pressed(identify, active)
     node.classList.toggle('active', active)
-    node.classList.toggle('band', !!p.width)
-    tip.element.classList.toggle('negative', p.level < 0)
+    node.classList.toggle('band', !take && !!p.width)
+    tip.element.classList.toggle('negative', !take && p.level < 0)
     const title = name(m, i)
     if (value.textContent !== title) {
       value.textContent = title
@@ -176,7 +183,10 @@ function lane(m, i, axis, { receiver, preview, pitched, take }) {
         : axis.rake
           ? +axis.places[i].toFixed(1) + '%'
           : ms(p.at)
-    if (detail.textContent !== caption) detail.textContent = caption
+    const skipped = axis.grains && p.level && !axis.grains.rows[i].active
+    const hint = skipped ? 'Skipped' : caption
+    if (detail.textContent !== hint) detail.textContent = hint
+    g.classList.toggle('skipped', !!skipped)
     const x = (t) => (t - axis.left) / axis.span
     const mark = x(axis.guide) * 360
     guide(axis.guide == null ? '' : 'M' + mark + ' 0V100')
@@ -185,6 +195,13 @@ function lane(m, i, axis, { receiver, preview, pitched, take }) {
       const y = floor - 0.79 * Math.sqrt(Math.abs(p.level) * 0.01)
       line('M' + place * 360 + ' 91V' + y * 100)
       tip(place, y)
+      return
+    }
+    if (axis.grains) {
+      const grain = windowPath(axis.grains, i, x)
+      area(grain.outline)
+      line(grain.mark)
+      tip(grain.start, grain.top)
       return
     }
     const shape = measure(m, p)
@@ -248,20 +265,28 @@ function ruler(m, axis) {
   })
 }
 
-function timeAxis(m) {
+function timeAxis(m, take) {
   const view = contactSelection(m)
   const axis = { left: 0, span: 1, hold: false }
+  const focusTime = (p) => (take ? p.at : p.at + p.rise)
   let previous
   function frame() {
+    if (take) {
+      const info = performance(m)
+      const hits = contactShapes(m, info)
+      const player = Object.fromEntries(windowControls.map((key) => [key, val(take, key)]))
+      axis.grains = grainSequence(hits, player, info.rate, hits[0].time)
+    }
     if (axis.hold) return
-    const p = points(m)[index(m)]
-    const full = contact.extent(points(m))
+    const length = axis.grains?.length ?? contact.total(points(m))
+    const full = Math.max(10, length * 1.08)
+    axis.full = full
     const target = Math.max(1, full / (view.zoom || 1))
     const unit = 10 ** Math.floor(Math.log10(target / 8))
     const step = Math.ceil(target / (4 * unit)) * 0.5
     axis.span = step * unit * 8
     if (previous !== index(m)) {
-      const peak = p.at + p.rise
+      const peak = focusTime(points(m)[index(m)])
       const start = view.offset || 0
       if (peak < start || peak > start + axis.span) view.offset = peak - axis.span * 0.2
       previous = index(m)
@@ -275,10 +300,9 @@ function timeAxis(m) {
   }
   const zoom = (d) => {
     frame()
-    const p = points(m)[index(m)]
-    const focus = p.at + p.rise
+    const focus = focusTime(points(m)[index(m)])
     const x = clamp((focus - axis.left) / axis.span, 0.1, 0.8)
-    view.zoom = d ? clamp((view.zoom || 1) * d, 1, Math.min(128, contact.extent(points(m)))) : 1
+    view.zoom = d ? clamp((view.zoom || 1) * d, 1, Math.min(128, axis.full)) : 1
     frame()
     view.offset = view.zoom === 1 ? 0 : Math.max(0, focus - axis.span * x)
     refresh()
@@ -310,7 +334,7 @@ function surfaceAxis(m) {
 }
 
 export function timeline(m, sound) {
-  const { axis, frame, tools } = raking(m) ? surfaceAxis(m) : timeAxis(m)
+  const { axis, frame, tools } = raking(m) ? surfaceAxis(m) : timeAxis(m, sound.take)
   frame()
   const n = points(m).length
   const controls = row(

@@ -27,6 +27,7 @@ const { addWire, sourceTree } = require('../../src/editor/model/oscillators.js')
 const { copy, grainPlayers, incoming, read, write } = require('../../src/editor/model/patch.js')
 const { forStroke } = require('../../src/editor/model/selection.js')
 const { Session } = require('../../src/editor/model/session.js')
+const { grainSequence, windowPath } = require('../../src/editor/modules/contact/windows.js')
 const {
   copyInsert,
   copyParts,
@@ -35,6 +36,28 @@ const {
   pasteInsert,
   pasteSource
 } = require('../../src/editor/model/transfer.js')
+
+test('Grain windows agree on the played hits when the drawing and recording use different clocks', () => {
+  const contacts = [78, 0, 195].map((at) => contact.make([], at))
+  const hits = contacts.map((point) => math.contact({ spacing: 2, stretch: 1.5 }, point))
+  const player = { first: 1, every: 2, skew: 20, size: 90 }
+  const played = grainSequence(hits, player, 48000)
+  const drawn = grainSequence(hits, player, 48000, hits[0].time)
+  assert.equal(played.length, 675)
+  assert.equal(drawn.size, 30)
+  assert.deepEqual(
+    drawn.rows.map((p) => p.start),
+    [78, 0, 195]
+  )
+  assert.deepEqual(
+    drawn.rows.map((p) => p.active),
+    [false, true, true]
+  )
+  for (const i of contacts.keys()) {
+    const path = (sequence) => windowPath(sequence, i, (x) => x / sequence.length)
+    assert.deepEqual(path(played), path(drawn))
+  }
+})
 
 test('Grains count the hits in time order, including those before the player enters', () => {
   const p = build('Alternating')
