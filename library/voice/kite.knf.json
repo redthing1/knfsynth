@@ -249,8 +249,8 @@
       "name": "Reed",
       "fields": [
         "n4.value",
-        "n3.turns",
         "n3.symmetry",
+        "n3.turns",
         "n3.fold",
         "n3.core",
         "n2.a",
