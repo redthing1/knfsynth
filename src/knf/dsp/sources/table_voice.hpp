@@ -167,10 +167,12 @@ class table_voice {
     void batch(projected_cycle::phase_batch nodes) const noexcept {
       constexpr auto capacity = projected_cycle::phase_batch::capacity;
       const auto render = [&]<std::size_t n>() {
+        const auto warp = path.motion(frame);
         std::array<table_warp::projection, capacity> projected;
         for (unsigned i = 0; i < nodes.phases.size(); ++i) {
           const auto p = nodes.phases[i];
-          projected[i] = path.project<n>(frame, p, side(p, nodes.times[i]));
+          const double other = n == 2 ? signal::fraction(side(p, nodes.times[i])) : 0.;
+          projected[i] = warp.project<n>(p, other);
         }
 
         const auto write = [&](unsigned i, outputs value) {

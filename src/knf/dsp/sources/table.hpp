@@ -5,9 +5,9 @@
 #include "knf/dsp/sources/oscillator.hpp"
 #include "knf/dsp/sources/table_bands.hpp"
 #include "knf/dsp/sources/table_blend.hpp"
+#include "knf/dsp/sources/table_windows.hpp"
 #include "knf/dsp/sources/table_workspace.hpp"
 #include "knf/patch/material.hpp"
-#include "knf/patch/table/reconstruction.hpp"
 
 #include <array>
 #include <bit>
@@ -136,29 +136,13 @@ class table_scan {
     }
   }
 
-  template <std::size_t n> struct addresses {
-    std::array<unsigned, n> offset;
-    std::array<cycle_kernel::location, n> location;
-
-    addresses(
-        const wavetable::band& level, const std::array<double, n>& phase, unsigned start
-    ) noexcept
-        : location(cycle_kernel::locate(phase, level.length)) {
-      for (unsigned i = 0; i < n; ++i) {
-        const auto index = location[i].sample();
-        const auto wrapped = index < level.length ? index : 0;
-        offset[i] = start + wrapped;
-      }
-    }
-  };
-
   template <bool selected> unsigned window_start(const wavetable::band& level) const noexcept {
     const unsigned base = selected ? group_origin : origin;
     return level.offset - base - (wavetable::guard - 1);
   }
 
   template <bool selected, std::size_t n>
-#if defined(NDEBUG) && __has_cpp_attribute(gnu::always_inline)
+#if defined(NDEBUG) && defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
   [[gnu::always_inline]]
 #endif
   cycle_windows<n> blend_window(
@@ -195,7 +179,7 @@ class table_scan {
   }
 
   template <bool held, bool selected = false, std::size_t n>
-#if defined(NDEBUG) && defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
+#if defined(NDEBUG) && __has_cpp_attribute(gnu::always_inline)
   [[gnu::always_inline]]
 #endif
   std::array<double, n> sample(
@@ -205,26 +189,14 @@ class table_scan {
       const float* prepared = nullptr
   ) const noexcept {
     const unsigned start = prepared ? 1 : window_start<selected>(level);
-    auto [offset, location] = addresses<n>(level, phase, start);
+    const table_windows<n> windows(level, phase, start);
 
-    const auto samples = held || prepared
-                             ? cycle_windows<n>::load(prepared ? prepared : direct.data, offset)
-                             : blend_window<selected>(level, start, offset, p);
+    const auto samples =
+        held || prepared
+            ? cycle_windows<n>::load(prepared ? prepared : direct.data, windows.offset)
+            : blend_window<selected>(level, start, windows.offset, p);
 
-    std::array<double, n> result;
-    unsigned i = 0;
-    for (; i + 1 < n; i += 2) {
-      const cycle_kernel a(location[i], table::reconstruction);
-      const cycle_kernel b(location[i + 1], table::reconstruction);
-      const auto [first, second] = a.pair(samples, i, b);
-      result[i] = first;
-      result[i + 1] = second;
-    }
-    if (i < n) {
-      const cycle_kernel kernel(location[i], table::reconstruction);
-      result[i] = kernel(samples, i);
-    }
-    return result;
+    return windows.read(samples);
   }
 
 public:
@@ -531,7 +503,7 @@ public:
     }
 
     template <std::size_t n, bool live, std::size_t count>
-#if defined(NDEBUG) && defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
+#if defined(NDEBUG) && __has_cpp_attribute(gnu::always_inline)
     // keep the row descriptors in the calling loop.
     [[gnu::always_inline]]
 #endif
@@ -550,26 +522,55 @@ public:
         });
       }
 
-      const auto [offset, location] = addresses<count>(selected, phase, 1);
+      const table_windows<count> windows(selected, phase);
       // a new note may only need a few windows. gather them at each scan's
       // own position and apply the same fractional delay to both.
       const auto range = [&](table_scan& head, table_workspace::period row) {
         if (live && !row.data) {
-          return head.live_range(frame, offset);
+          return head.live_range(frame, windows.offset);
         }
-        return cycle_windows<count>::load(row.at(frame), offset);
+        return cycle_windows<count>::load(row.at(frame), windows.offset);
       };
       const auto first = range(scan, original);
       const auto next = range(*group, moved);
-      std::array<double, count> before, after;
-      for (unsigned i = 0; i < count; ++i) {
-        const cycle_kernel kernel(location[i], table::reconstruction);
-        const auto pair = kernel(first, next, i);
-        before[i] = pair[0];
-        after[i] = pair[1];
+      const auto [before, after] = windows.read(first, next);
+      return replace<n>(frame, p, spread, whole, before, after);
+    }
+
+    template <bool shifted, std::size_t n>
+#if defined(NDEBUG) && __has_cpp_attribute(gnu::always_inline)
+    [[gnu::always_inline]]
+#endif
+    std::array<double, n> prepared_read(
+        unsigned frame, const std::array<double, n>& phase
+    ) const noexcept {
+      // a held drawing and a row of the scan use the same band spacing.
+      const auto& pass = scan.pitch.nominal;
+      const auto* row = full.at(frame);
+      if (!pass.blend) {
+        return scan.sample<true>(band, phase, {}, row);
+      }
+      const auto& previous = pass.band[-1];
+      const auto* prior = row - (band.offset - previous.offset);
+      std::array<double, n> whole, other;
+      if (band.length == previous.length) {
+        const table_windows<n> windows(band, phase);
+        const auto current = cycle_windows<n>::load(row, windows.offset);
+        const auto lower = cycle_windows<n>::load(prior, windows.offset);
+        const auto pair = windows.read(current, lower);
+        whole = pair[0];
+        other = pair[1];
+      } else {
+        whole = scan.sample<true>(band, phase, {}, row);
+        other = scan.sample<true>(previous, phase, {}, prior);
       }
 
-      return replace<n>(frame, p, spread, whole, before, after);
+      // the moving tap can have a narrower bandwidth than the direct one.
+      const auto late = shifted && scan.comb.fastest
+                            ? scan.pitch.for_comb(pass, scan.comb.speed(frame)).blend
+                            : pass.blend;
+      crossfade<shifted>(whole, other, pass.blend, late);
+      return whole;
     }
 
     template <std::size_t n, bool shifted = false>
@@ -581,7 +582,7 @@ public:
         return clipped<n, shifted>(frame, p, spread);
       }
       const auto phase = read_phases<n, shifted>(frame, p);
-      const auto whole = full.data ? scan.sample<true>(band, phase, {}, full.at(frame))
+      const auto whole = full.data ? prepared_read<shifted>(frame, phase)
                                    : scan.primary<shifted>(frame, phase);
       if (live_group()) {
         return combine<n, true>(frame, p, spread, phase, whole);
@@ -615,7 +616,7 @@ public:
 
         if (full.data) {
           for (unsigned i = 0; i < frames; ++i) {
-            whole[i] = scan.sample<true>(band, phase[i], {}, full.at(frame(i)));
+            whole[i] = prepared_read<shifted>(frame(i), phase[i]);
           }
         } else if (!scan.pitch.nominal.blend) {
           // no second pitch band, so the drawing only needs one live read.
@@ -672,7 +673,7 @@ public:
     // only a complete group has a single masked period in each scan.
     const auto& pass = pitch.nominal;
     const bool complete = group && pass.group.upper == 1 && group->isolated(pass);
-    auto full = single_period() ? direct : table_workspace::period{};
+    auto full = prepared() ? direct : table_workspace::period{};
     const auto& band = *pitch.nominal.band;
     // shared rows start at their guard. locate it once in a held drawing too.
     if (full.data && !full.stride) {
@@ -1090,6 +1091,19 @@ private:
     std::array<double, n> full, detail;
   };
 
+  template <bool shifted, std::size_t n>
+  static void crossfade(
+      std::array<double, n>& wide,
+      const std::array<double, n>& narrow,
+      double blend,
+      double late
+  ) noexcept {
+    for (unsigned i = 0; i < n; ++i) {
+      const auto weight = shifted && i >= n / 2 ? late : blend;
+      wide[i] += weight * (narrow[i] - wide[i]);
+    }
+  }
+
   template <lookup mode, bool shifted = false, std::size_t n>
   // keep the channel sums in the reader for the width mix or paired taps.
 #if defined(NDEBUG) && defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
@@ -1145,10 +1159,7 @@ private:
           const auto* prior = ready && narrow_distance ? ready - narrow_distance : nullptr;
           narrow = sample<held>(band[-1], phase, where, prior);
         }
-        for (unsigned i = 0; i < n; ++i) {
-          const auto weight = shifted && i >= n / 2 ? delayed.blend : blend;
-          full[i] += weight * (narrow[i] - wide[i]);
-        }
+        crossfade<shifted>(full, narrow, blend, delayed.blend);
       }
 
       if (mode == lookup::full || (held && output == table_output::all)) {
@@ -1180,11 +1191,6 @@ private:
 
   template <bool shifted, std::size_t n>
   std::array<double, n> primary(unsigned frame, const std::array<double, n>& phase) noexcept {
-    // a fixed position keeps both bands, so a pitch crossfade can still
-    // read the pair of taps together without revisiting the drawing.
-    if (prepared()) {
-      return gather<lookup::prepared, shifted>(frame, phase, pitch.nominal).full;
-    }
     return gather<lookup::full, shifted>(frame, phase, pitch.nominal).full;
   }
 
