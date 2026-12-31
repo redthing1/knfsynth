@@ -625,6 +625,14 @@ test('A comparison reopens unison and a linked envelope editor at the control be
 })
 
 test('following a destination keeps visible controls and opens hidden ones', () => {
+  const classic = pagesFor({ kind: 'osc' })
+  const divide = pageForField(classic, 0, 'subWave')
+  a.equal(classic.pages[divide].id, 'divide')
+  a.equal(pageForField(classic, 0, 'subTurns'), divide)
+  a.equal(pageForField(classic, divide, 'sub'), divide)
+  a.equal(pageForField(classic, 0, 'sub'), 0)
+  a.equal(pageForField(classic, divide, 'skew'), 0)
+
   const table = pagesFor({ kind: 'table' })
   for (const [current, key, expected] of [
     [2, 'row', 2],

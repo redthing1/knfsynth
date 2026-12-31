@@ -10,6 +10,7 @@ import { followBand, followRing } from '../workspace/listening.js'
 import { live, refresh } from '../workspace/live.js'
 import { partStack } from './part_stack.js'
 import { unison } from './unison.js'
+import { divide } from './divide.js'
 import { travel } from './table/travel.js'
 import { bodyPair } from './resonator/pair.js'
 import { strike } from './resonator/strike.js'
@@ -18,7 +19,18 @@ import { taps } from './taps.js'
 import { absorption } from './room.js'
 import { place } from './room_place.js'
 
-const views = { partStack, unison, wires, strike, touch, pair: bodyPair, taps, place, absorption }
+const views = {
+  partStack,
+  unison,
+  divide,
+  wires,
+  strike,
+  touch,
+  pair: bodyPair,
+  taps,
+  place,
+  absorption
+}
 
 function badge(button, m, id) {
   if (id === 'unison' || id === 'partStack') {

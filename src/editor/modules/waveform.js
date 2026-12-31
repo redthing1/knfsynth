@@ -95,7 +95,7 @@ export function wireDisplay(m, wire, inline = false) {
   return { plot, controls: sync?.controls }
 }
 
-function drawSource(g, m, editing, wire, cycles = 2, sync) {
+export function drawSource(g, m, editing, wire, cycles = 2, sync) {
   const owner = part(m.id)
   const view = oscillatorView(owner, m)
   const { coupled, driven, links } = view
@@ -116,7 +116,8 @@ function drawSource(g, m, editing, wire, cycles = 2, sync) {
   function frame(info) {
     if (scope?.shaping()) return view.frame(info, true)
     const f = view.frame(info)
-    // compare Pulse at the same gain, with all other inputs still playing.
+    if (g.preview) f.tone = { ...f.tone, ...g.preview }
+    // compare a layer at the same gain, with all other inputs still playing.
     if (g.compare) f.dry = { tone: { ...f.tone, ...g.compare } }
     else if (wire || clock) {
       const skip = (wire || clock).id
@@ -133,10 +134,13 @@ function drawSource(g, m, editing, wire, cycles = 2, sync) {
   }
 
   function project({ tone, rate, inputs, key, duration, scale }) {
-    const wave = math.waveform(tone, rate, inputs, key, duration, cycles, clock?.from)
+    const turns = cycles ?? tone.subTurns
+    const wave = math.waveform(tone, rate, inputs, key, duration, turns, clock?.from)
     const { samples, span, hz } = wave
     scale ??=
-      coupled || table || tone.charge || tone.pulseMix || tone.peakGain ? fit(gain, samples) : gain
+      coupled || table || tone.charge || tone.pulseMix || tone.sub || tone.peakGain
+        ? fit(gain, samples)
+        : gain
     const timing = sync
       ? sync.project(
           wave,

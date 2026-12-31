@@ -1870,6 +1870,34 @@
   width: 9px;
   height: 10px;
 }
+.module > .module-content:has(.plot.divide) {
+  min-height: 92px;
+}
+.knf .divide-shape {
+  width: 100%;
+  gap: 6px;
+}
+.knf .divide-shape .shapes {
+  flex: 4;
+  min-width: 0;
+}
+.knf .divide-shape .shapes:last-child {
+  flex: 3;
+}
+.knf .divide-pitch {
+  gap: 4px;
+}
+.divide-pitch .lower {
+  color: var(--knf-ink);
+}
+@container (width < 395px) {
+  .divide-pitch .upper {
+    display: none;
+  }
+  .knf .divide-shape .segment {
+    padding-inline: 2px;
+  }
+}
 .knf .cycles {
   width: 100%;
   gap: 4px;

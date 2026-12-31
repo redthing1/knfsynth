@@ -67,8 +67,16 @@ const wires = {
   dials: tuning,
   also: tuning
 }
+const divide = {
+  id: 'divide',
+  label: 'Divide',
+  dials: ['shape', 'phase', 'subWave', 'sub'],
+  owns: (key) => key === 'subTurns' || key === 'subWave',
+  also: ['shape', 'phase', 'sub']
+}
 const tones = [tone, unison]
 const stack = { pages: [...tones, wires], shared: ['level', 'pan', 'depth'] }
+const classic = { ...stack, pages: [tone, divide, unison, wires] }
 const driver = { pages: [tone, { ...wires, dials: [], also: [] }], shared: stack.shared }
 const table = { ...stack, pages: [...tones, scan, groupScan, wires] }
 const body = {
@@ -128,6 +136,7 @@ export function pagesFor(m) {
   if (m?.kind === 'room') return room
   if (m?.kind === 'body') return body
   if (m?.kind === 'table') return table
+  if (m?.kind === 'osc') return classic
   if (isOscillator(m)) return stack
   if (isAudioDriver(m)) return driver
 }

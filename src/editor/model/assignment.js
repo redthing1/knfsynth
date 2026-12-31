@@ -279,6 +279,7 @@ export function tracksUsage(m, key) {
     (m.kind === 'wire' && (key === 'depth' || Object.hasOwn(syncControls, key))) ||
     (isOscillator(m) &&
       (key === 'duty' ||
+        key === 'subWave' ||
         key === 'charge' ||
         stackTunes.includes(key) ||
         Object.hasOwn(stackControls, key) ||
@@ -328,6 +329,8 @@ export function controlUse(s, m, key) {
   const outputs = wiresFrom(s.owners.get(m.id), m).filter((w) => connected(w, m, s.byId.get(w.to)))
   if (outputs.length && key === 'level') return { label: 'Direct level' }
   if (!isOscillator(m)) return
+  if (key === 'subWave' && !hasLevel(s, m, 'sub') && !s.p.automation?.includes(m.id + '.sub'))
+    return { idle: true, label: 'Raise Divide' }
   if (key === 'charge' && !usesCharge(s, m))
     return { idle: true, label: 'Use Saw, Pulse or the added pulse' }
   if (key === 'duty' && !hasLevel(s, m, 'pulseMix'))
