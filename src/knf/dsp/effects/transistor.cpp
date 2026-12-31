@@ -1,4 +1,5 @@
 #include "knf/dsp/effects/transistor.hpp"
+#include "knf/dsp/effects/bias_coupling.hpp"
 #include "knf/dsp/effects/driven_ladder.hpp"
 #include "knf/dsp/effects/transistor_return.hpp"
 
@@ -9,9 +10,30 @@ using driven_ladder::solve;
 
 template <typename Value> using stages = std::array<Value, 4>;
 
+// the cell slope stays positive for |bias| < 1 / sqrt(45).
+constexpr double bias_range = .125;
+
+double bias_for(const control_values& m) noexcept {
+  return bias_range * .01 * m.bias();
+}
+
+// skew the current around zero, keeping the resting slope at unity.
+// the tangent uses the same denominator squared.
+template <typename Value> struct cell {
+  Value skew, numerator, denominator, slope;
+
+  cell(Value voltage, Value load, double bias) noexcept {
+    skew = bias * voltage;
+    numerator = voltage * (1 + load - skew);
+    denominator = 1 + 6 * load;
+    slope = 1 + load * (6 * load - 3) - 2 * skew;
+  }
+};
+
 struct ladder {
   transistor_return path;
   driven_ladder::junctions junctions;
+  double bias, depth;
   double g, crossing_gain, slope_scale, first, second;
   double amount{}, weight{}, correction{}, ring_power{};
   double coupling{}, headroom{}, slope_gain{};
@@ -19,6 +41,7 @@ struct ladder {
   ladder_bass bass;
 
   ladder(const control_values& m, double start) noexcept : path(m), junctions(m) {
+    bias = bias_for(m) * junctions.cells;
     move(start);
   }
 
@@ -27,8 +50,13 @@ struct ladder {
     headroom = drive_limit * drive_limit;
     amount = path.send(value);
     weight = path.blend(amount);
+
+    // the octave mixes back into a sustained ring. its phase pull
+    // and the extra loss both grow with the square of the skew.
+    const double skew = bias * bias;
+    depth = (junctions.cells * junctions.cells + 3 * skew) / (1 + .6 * skew);
     const double relative = value / catalog::resonance_onset;
-    correction = relative > 1 ? (relative * relative - 1) * path.pull(junctions.cells) : 0;
+    correction = relative > 1 ? (relative * relative - 1) * path.pull(std::sqrt(depth)) : 0;
 
     // estimate the free swing at the last tap from the excess gain
     // of the active mode. the lower mode uses the coupled return.
@@ -45,7 +73,6 @@ struct ladder {
     const double extra = std::max(0., feedback - amount - 4);
     if (extra) {
       // account for the load shared with the coupled return while ringing.
-      const double depth = junctions.cells * junctions.cells;
       const double warp = g * g * (26 - 128 * g * g * depth);
       const double load = amount * (3 + .5 * depth + 11 / path.damping - 1.35 * extra);
       g *= 1 + depth * extra / (19 + 8 * extra + warp - load);
@@ -85,11 +112,11 @@ struct ladder {
     // one tangent per cell at its stored voltage.
     stages<Value> offset, gain;
     for (unsigned i = 0; i < 4; ++i) {
-      const Value s = state[i];
-      const Value t = junctions.load(s);
-      const Value inverse = 1 / (1 + g + t * (first + second * t));
-      offset[i] = s * (1 + t) * (1 + 6 * t) * inverse;
-      gain[i] = g * (1 + t * (6 * t - 3)) * inverse;
+      const Value t = junctions.load(state[i]);
+      const cell curve(state[i], t, bias);
+      const Value inverse = 1 / (1 + g + t * (first + second * t) - 2 * g * curve.skew);
+      offset[i] = curve.numerator * curve.denominator * inverse;
+      gain[i] = g * curve.slope * inverse;
     }
 
     // each current is affine in the input current. compose all four
@@ -135,6 +162,22 @@ struct ladder {
 
 } // namespace
 
+double transistor_voltage(const control_values& m, double loss_db) noexcept {
+  // the cell meter follows the symmetric curve on either polarity.
+  const double loss = signal::gain(loss_db);
+  if (!(loss > 1 && loss < 6)) {
+    return 0;
+  }
+  const double load = (loss - 1) / (6 - loss);
+  return std::sqrt(load / driven_ladder::junctions(m).scale);
+}
+
+double transistor_current(const control_values& m, double voltage) noexcept {
+  driven_ladder::junctions junctions(m);
+  const cell curve(voltage, junctions.load(voltage), bias_for(m) * junctions.cells);
+  return curve.numerator / curve.denominator;
+}
+
 void transistor_state::run(
     const control_values& m,
     cutoff_motion pitch,
@@ -149,7 +192,14 @@ void transistor_state::run(
   ladder filter(m, start);
   motion.set(m, filter.path.feedback, rate);
   cells.set(filter.junctions.cells, rate);
+  bias.set(bias_for(m), rate);
   filter.tune(pitch.base);
+
+  const auto offset = [&](unsigned i) -> double& { return sides[i].circuit.state.back(); };
+  const bool moving = bias.moving();
+  const bool coupled = m.bias() || moving || offset(0) || offset(1);
+  const double recovery = coupled ? bias_coupling::recovery_at(rate) : 0;
+  bias_coupling output(bias_for(m), bias_range, recovery);
 
   const auto step = [&](const auto& points, std::optional<double> at) {
     if (at) {
@@ -157,12 +207,27 @@ void transistor_state::run(
     }
     const auto wet =
         filter.amount ? solve<6>(filter, sides, points) : solve<4>(filter, sides, points);
-    return filter.bass.apply(sides, wet);
+    auto tapped = filter.bass.apply(sides, wet);
+    if (coupled) {
+      for (unsigned i = 0; i < tapped.size(); ++i) {
+        tapped[i] = output.apply(tapped[i], offset(i));
+      }
+    }
+    return tapped;
   };
+
   const driven_ladder::input_gain level(m, rate);
   const auto process = [&](const auto& input, filter_mix balance) {
-    const auto control = motion.next(balance.gain);
     const bool cells_changed = filter.junctions.set(cells.next());
+    const double value = bias.next();
+    if (moving) {
+      output = bias_coupling(value, bias_range, recovery);
+    }
+    const double skew = value * filter.junctions.cells;
+    const bool bias_changed = filter.bias != skew;
+    filter.bias = skew;
+
+    const auto control = motion.next(balance.gain);
     balance.gain = control.gain;
     filter.bass.set(control.balance);
     filter.output = {control.tap, control.loop};
@@ -183,7 +248,8 @@ void transistor_state::run(
         }
       }
     }
-    if (return_changed || feedback_changed || (cells_changed && filter.ring_power)) {
+    const bool ring_changed = (cells_changed || bias_changed) && filter.ring_power;
+    if (return_changed || feedback_changed || ring_changed) {
       filter.move(*return_level);
       if (!pitch.connected()) {
         filter.tune(pitch.base);
@@ -193,7 +259,7 @@ void transistor_state::run(
     // on the coupled mode the cells move at a quarter of the clock.
     const double motion_scale = 1 + filter.weight * (1 / transistor_return::squared - 1);
     for (unsigned i = 0; i < input.size(); ++i) {
-      level.approach(sides[i], filter.ring_power, motion_scale);
+      level.approach<6>(sides[i], filter.ring_power, motion_scale);
     }
     return oversample(*this, input, pitch, balance, step);
   };
@@ -203,7 +269,7 @@ void transistor_state::run(
 }
 
 std::complex<double> transistor_response(
-    const control_values& m, double frequency, double cutoff
+    const control_values& m, double frequency, double cutoff, double rate
 ) noexcept {
   const transistor_return path(m);
   // the linear response has a pole at either onset. show the limiting
@@ -215,11 +281,13 @@ std::complex<double> transistor_response(
   const double g = path.tuning(cutoff, m.feedback());
   const ladder_output output(m.poles(), path.feedback);
   const double anchor = path.anchor(path.blend(raw));
+  const bias_coupling coupling(bias_for(m), bias_range, bias_coupling::recovery_at(rate));
   return ladder_gain(m, path.feedback) * oversampler_4x::response(frequency, [&](double f) {
            const double ratio = std::tan(signal::pi * f) / g;
            const std::complex<double> s{0., ratio};
            const auto loop = path.damping * s / (1. + s * (path.damping + s));
-           return ladder_bass::response(m, path.feedback, ratio / anchor) *
+           return coupling.response(f) *
+                  ladder_bass::response(m, path.feedback, ratio / anchor) *
                   ladder_transfer(ratio, scale * (path.feedback - amount * loop), output);
          });
 }

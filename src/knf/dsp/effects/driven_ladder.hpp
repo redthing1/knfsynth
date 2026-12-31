@@ -124,6 +124,7 @@ struct input_gain {
     return gain * (1 + step) / (1 - step);
   }
 
+  template <std::size_t driven = std::dynamic_extent>
   void approach(auto& side, double ring_power = 0, double motion_scale = 1.) const noexcept {
     if (side.drive == target || side.circuit.sleeping()) {
       return;
@@ -140,7 +141,8 @@ struct input_gain {
     // of movement preserve the charge. only a self-sustaining loop
     // may grow louder as drive falls.
     constexpr double knee = .05 * .05;
-    auto& state = side.circuit.state;
+    // an output capacitor after makeup gain shares the release but not the drive.
+    auto state = std::span(side.circuit.state).template subspan<0, driven>();
     const bool preserve = ring_power > 0 || side.drive > previous;
     double weight = preserve ? motion_scale * motion(state) / knee : 0;
 

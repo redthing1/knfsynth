@@ -107,7 +107,7 @@ std::complex<double> filter_response(
   if (m.kind() == module_kind::sweep) {
     wet = sweep_response(m, x, at);
   } else if (m.kind() == module_kind::transistor) {
-    wet = transistor_response(m, x, at);
+    wet = transistor_response(m, x, at, rate);
   } else if (m.kind() == module_kind::cascade) {
     wet = cascade_response(m, x, at);
   } else if (m.kind() == module_kind::diode) {

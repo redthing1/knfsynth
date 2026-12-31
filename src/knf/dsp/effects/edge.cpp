@@ -1,4 +1,5 @@
 #include "knf/dsp/effects/edge.hpp"
+#include "knf/dsp/effects/bias_coupling.hpp"
 
 namespace knf::dsp {
 namespace {
@@ -14,21 +15,11 @@ double feedback_scale(double load) noexcept {
   return 1 + .5 * load;
 }
 
+// the limit ratio reaches sqrt(1.8 / .2) = 3:1 without opening the loop.
+constexpr double bias_range = .8;
+
 double bias_for(const control_values& m) noexcept {
-  // the limit ratio reaches sqrt(1.8 / .2) = 3:1 without opening the loop.
-  return m.clip() || m.q() ? .008 * m.bias() : 0;
-}
-
-double recovery_at(double rate) noexcept {
-  return 1 - std::exp(-1000 / (oversampler_4x::factor * rate));
-}
-
-// relax the output twenty times slower than the bridge.
-constexpr double discharge = 1. / 20;
-
-// ease out over the middle five percent so neutral keeps its bass response.
-double coupling(double bias) noexcept {
-  return signal::smoothstep(signal::unit(std::abs(bias) * 25));
+  return m.clip() || m.q() ? bias_range * .01 * m.bias() : 0;
 }
 
 struct tuning {
@@ -145,12 +136,12 @@ double edge_state::channel::step(
   second = 2 * (raw - high * x) - second;
 
   // keep headroom for the raw tap if a hot upstream mix hits the rails.
-  const double tap = limited * (1 + (1 - clip) * loss);
+  double tap = limited * (1 + (1 - clip) * loss);
   if (bias || offset) {
     // the loaded bridge can rectify too. couple after both stages.
-    offset += discharge * recovery * (coupling(bias) * tap - offset);
+    tap = bias_coupling(bias, bias_range, recovery).apply(tap, offset);
   }
-  return 8 * signal::protect(.125 * (tap - offset));
+  return 8 * signal::protect(.125 * tap);
 }
 
 void edge_state::run(
@@ -173,7 +164,7 @@ void edge_state::run(
   };
 
   const double travel = 1 - std::exp(-2000 / rate);
-  const double recovery = recovery_at(rate);
+  const double recovery = bias_coupling::recovery_at(rate);
   const auto process = [&]<std::size_t n>(const std::array<double, n>& input, filter_mix mix) {
     // a side that slept starts at the target while its neighbour may
     // still be following an edit.
@@ -224,17 +215,12 @@ std::complex<double> edge_response(
   // a self-sustaining tone has no linear response. approach onset from below.
   const double loss = damping > 0 ? damping : .001;
   const double g = tuning(cutoff).tangent;
-  const double amount = coupling(bias_for(m));
-  const double step = amount ? discharge * recovery_at(rate) : 0;
+  const bias_coupling coupling(bias_for(m), bias_range, bias_coupling::recovery_at(rate));
   const auto stage = [&](double f) {
     const double s = std::tan(signal::pi * f) / g;
     const auto numerator = m.type() ? complex{-s * s, s * (1 + load)} : complex{1., 0};
     const auto linear = numerator / complex{1 - s * s, loss * s};
-    if (!amount) {
-      return linear;
-    }
-    const auto z = std::polar(1., -signal::tau * f);
-    return linear * (1. - amount * step / (1. - (1. - step) * z));
+    return linear * coupling.response(f);
   };
   return signal::gain(m.trim()) * oversampler_4x::response(frequency, stage);
 }

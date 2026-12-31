@@ -974,7 +974,8 @@ const defs = {
     feedback: {
       ...percent('Return'),
       hint: 'Peak at cutoff or two octaves below'
-    }
+    },
+    bias: { ...percent('Bias'), hint: 'Soften the lower (−) or upper (+) half in each cell' }
   },
   edge: {
     ...filterPorts,
@@ -1885,7 +1886,7 @@ const optionalPorts = {
   ],
   filter: ['trim', ...Object.keys(vowelControls)],
   edge: ['load', 'bias'],
-  transistor: ['feedback'],
+  transistor: ['feedback', 'bias'],
   field: ['sync', 'ridges'],
   bank: ['sync', ...Object.keys(bandControls), 'stagger', 'firstPan', 'lastPan', ...Object.keys(airControls)],
   echo: ['sync', 'type', ...tapFields]

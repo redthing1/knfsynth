@@ -607,7 +607,7 @@ void check_junction() {
   CHECK(std::abs(level * .7 - audio.back()) < 1e-4);
 }
 
-enum class filter_move { cutoff, vowel, resonance, output, cells };
+enum class filter_move { cutoff, vowel, resonance, output, cells, bias };
 
 void check_filter_glide(module_kind kind, filter_move move = filter_move::cutoff) {
   auto m = defaults(kind);
@@ -645,11 +645,15 @@ void check_filter_glide(module_kind kind, filter_move move = filter_move::cutoff
       m[param::push] = 17;
       m[param::mix] = 70 + 28 * sweep;
       m[param::trim] = -2 + 6 * std::cos(signal::tau * i / period);
-    } else if (move == filter_move::cells) {
+    } else if (move == filter_move::cells || move == filter_move::bias) {
       // the band tap exposes steps in the difference between cells.
       m[param::cut] = 1280;
       m[param::poles] = -1;
-      m[param::cells] = 50 + 48 * sweep;
+      if (move == filter_move::cells) {
+        m[param::cells] = 50 + 48 * sweep;
+      } else {
+        m[param::bias] = 100 * sweep;
+      }
     } else if (move == filter_move::resonance) {
       m[param::q] = 55 + 42 * sweep;
       if (kind == module_kind::sweep || kind == module_kind::junction) {
@@ -994,9 +998,80 @@ void check_edge_load() {
   CHECK(whistle(100, .4) < .05);
 }
 
-void check_edge_bias() {
+auto bias_partials(control_values m, double bias) {
   constexpr double rate = 48000;
   constexpr unsigned period = 384;
+  constexpr double step = signal::tau / period;
+  m[param::bias] = bias;
+  filter_state state;
+  std::array<float, 48 * period> wave{};
+  for (unsigned i = 0; i < wave.size(); ++i) {
+    wave[i] = float(.7 * std::sin(i * step));
+  }
+  state.run(m, 60, rate, {wave});
+
+  std::array<std::complex<double>, 3> bins{};
+  for (unsigned i = wave.size() - period; i < wave.size(); ++i) {
+    for (unsigned k = 0; k < bins.size(); ++k) {
+      bins[k] += double(wave[i]) * std::polar(1., step * k * i);
+    }
+  }
+  return bins;
+}
+
+void check_transistor_bias() {
+  check_filter_glide(module_kind::transistor, filter_move::bias);
+  auto m = defaults(module_kind::transistor);
+  m[param::cut] = 280;
+  m[param::q] = 73;
+  m[param::push] = 18;
+  for (double v : {.1, 1., 5.}) {
+    const double loss = 20 * std::log10(v / transistor_current(m, v));
+    CHECK(std::abs(transistor_voltage(m, loss) - v) < 1e-10);
+  }
+
+  const auto neutral = bias_partials(m, 0);
+  const auto up = bias_partials(m, 100);
+  const auto down = bias_partials(m, -100);
+  CHECK(std::abs(neutral[2]) < 1e-5 * std::abs(neutral[1]));
+  CHECK(std::abs(up[2]) > .1 * std::abs(up[1]));
+  CHECK(std::abs(up[0]) < 1e-5 * std::abs(up[1]));
+  CHECK(std::abs(up[1]) > .95 * std::abs(neutral[1]));
+  CHECK(std::abs(up[1] - down[1]) < 1e-5);
+  CHECK(std::abs(up[2] + down[2]) < 1e-5);
+
+  m[param::bias] = 100;
+  CHECK(transistor_current(m, 0) == 0);
+  CHECK(transistor_current(m, 1) < -transistor_current(m, -1));
+  check_complex_gain(m);
+  check_folded_energy(m, 15231);
+
+  // the output capacitor must discharge before the bus sleeps.
+  filter_state bus;
+  std::array<float, 8192> wave{};
+  std::fill_n(wave.begin(), 4096, .7f);
+  bus.run(m, 60, 48000, {wave}, false);
+  constexpr auto sleep = 4096 + unsigned(48 * resonance_tail_ms);
+  CHECK(std::all_of(wave.begin() + sleep - quantum, wave.end(), [](float x) {
+    return std::abs(x) < 1e-6f;
+  }));
+
+  // the skew adds an octave to a free ring. compare after ten full cycles.
+  m[param::cut] = 1000;
+  m[param::q] = 100;
+  m[param::cells] = 100;
+  m[param::push] = 15;
+  filter_state state;
+  wave.fill(0);
+  wave[0] = .1f;
+  state.run(m, 60, 48000, {wave});
+  CHECK(*std::max_element(wave.end() - 512, wave.end()) > .1f);
+  for (unsigned i = wave.size() - 512; i < wave.size(); ++i) {
+    CHECK(std::abs(wave[i] - wave[i - 480]) < .012f);
+  }
+}
+
+void check_edge_bias() {
   auto m = defaults(module_kind::edge);
   m[param::cut] = 290;
   m[param::q] = 72;
@@ -1007,30 +1082,12 @@ void check_edge_bias() {
 
   // even with the direct clip tap closed, the return can create an octave.
   // reversing the rails must reverse only the even harmonics of a sine.
-  const auto partials = [&](double bias) {
-    m[param::bias] = bias;
-    filter_state state;
-    std::array<float, 48 * period> wave{};
-    constexpr double step = signal::tau / period;
-    for (unsigned i = 0; i < wave.size(); ++i) {
-      wave[i] = float(.7 * std::sin(i * step));
-    }
-    state.run(m, 60, rate, {wave});
-    std::array<std::complex<double>, 3> bins{};
-    for (unsigned i = wave.size() - period; i < wave.size(); ++i) {
-      for (unsigned k = 0; k < bins.size(); ++k) {
-        bins[k] += double(wave[i]) * std::polar(1., step * k * i);
-      }
-    }
-    return bins;
-  };
-
-  const auto neutral = partials(0);
+  const auto neutral = bias_partials(m, 0);
   CHECK(std::abs(neutral[2]) < 1e-5 * std::abs(neutral[1]));
   for (double load : {0., 100.}) {
     m[param::load] = load;
-    const auto up = partials(100);
-    const auto down = partials(-100);
+    const auto up = bias_partials(m, 100);
+    const auto down = bias_partials(m, -100);
     CHECK(std::abs(up[2]) > .06 * std::abs(up[1]));
     CHECK(std::abs(up[0]) < 1e-5 * std::abs(up[1]));
     CHECK(std::abs(up[1] - down[1]) < 1e-5);
@@ -1039,6 +1096,7 @@ void check_edge_bias() {
 
   m[param::clip] = 100;
   m[param::type] = 1;
+  m[param::bias] = -100;
   check_folded_energy(m, 15231);
 }
 
@@ -1121,6 +1179,7 @@ void check_filter_fm(module_kind kind) {
         m[param::q] = n % 4 ? 55 : 100;
       } else if (kind == module_kind::transistor) {
         m[param::feedback] = n % 3 ? -100 : 100;
+        m[param::bias] = n % 4 ? 100 : -100;
       } else if (kind == module_kind::edge) {
         m[param::load] = n % 3 ? 100 : 0;
       } else if (kind == module_kind::junction) {
@@ -1441,6 +1500,7 @@ void check_effects() {
   check_cascade();
   check_diode();
   check_transistor_pulse();
+  check_transistor_bias();
   check_return();
   check_edge_response(0);
   check_edge_response(100);
