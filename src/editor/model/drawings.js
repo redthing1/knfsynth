@@ -95,10 +95,10 @@ export function borrowDrawing(s, target, { drawing, strokes, strokeNames }, opti
   // must use Heel's original timing even if it inherits the shared contacts.
   function apply(p) {
     const m = lookup(p, target.id)
-    for (const [key, value] of Object.entries(base.after)) pin(p, m, key, copy(value), scope)
+    for (const [key, value] of Object.entries(base.after)) pin(p, m, key, snapshot(value), scope)
     for (const { scope, after } of sides) {
       for (const [key, value] of Object.entries(after)) {
-        if (!same(value, m[key])) write(p, m, key, copy(value), scope)
+        if (!same(value, m[key])) write(p, m, key, snapshot(value), scope)
       }
     }
     return m

@@ -29,7 +29,14 @@ test('borrow waves into a moving split without replacing its interpolation or co
   const expected = copy(before)
   lookup(expected, m.id).cycles.rows = from.cycles.rows
   assert.deepEqual(s.p, expected)
-  assert.notEqual(m.cycles.rows[0].frames[0].samples, from.cycles.rows[0].frames[0].samples)
+  const source = from.cycles.rows[0].frames[0]
+  const preview = lookup(heard.patch, m.id).cycles.rows[0].frames[0]
+  const applied = m.cycles.rows[0].frames[0]
+  assert.notEqual(preview, source)
+  assert.notEqual(applied, preview)
+  assert.equal(applied.samples, preview.samples)
+  assert.equal(applied.samples, source.samples)
+  assert.ok(Object.isFrozen(applied.samples))
   s.undo()
   assert.deepEqual(s.p, before)
 })

@@ -206,6 +206,7 @@ function title(p, m, k) {
 
 // history owns the timing and order of the frames. an edit replaces
 // one period, so unchanged sample buffers can safely outlive the gesture.
+const periods = new WeakSet()
 const copy = (value) => clone(value, false)
 export const snapshot = (value) => clone(value, true)
 function clone(value, share) {
@@ -222,8 +223,10 @@ function clone(value, share) {
   const result = { ...value }
   for (const key of Object.keys(value)) {
     if (value[key] === undefined) delete result[key]
-    else if (share && key === 'samples' && Array.isArray(value[key])) Object.freeze(value[key])
-    else if (typeof value[key] === 'object') result[key] = clone(value[key], share)
+    else if (share && key === 'samples' && Array.isArray(value[key])) {
+      // even freezing the same long array twice can walk every sample.
+      if (!periods.has(value[key])) periods.add(Object.freeze(value[key]))
+    } else if (typeof value[key] === 'object') result[key] = clone(value[key], share)
   }
   return result
 }

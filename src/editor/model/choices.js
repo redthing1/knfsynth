@@ -32,6 +32,7 @@ import {
   partEnabled,
   paths,
   read,
+  snapshot,
   unique,
   write
 } from './patch.js'
@@ -89,7 +90,7 @@ function inputs(s, patch, group) {
 // the candidate and the committed edit go through the same patch operation.
 // only listening needs a copy. the live session owns undo, ids and local scope.
 export function preview(session, owner, apply, { group, before } = {}) {
-  const patch = copy(session.p)
+  const patch = snapshot(session.p)
   const part = owner && patch.parts.find((b) => b.id === owner.id)
   const item = apply(patch, part)
   const sources = part ? [part] : inputs(session, patch, group)
