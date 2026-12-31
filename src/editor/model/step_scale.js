@@ -132,32 +132,6 @@ export function stepScale(s, link, source) {
   }
 }
 
-// Copy the visible heights. A negative depth can turn an ascending source
-// into a descending phrase, and a second instrument has its own curve.
-export function stepShape(m, scale) {
-  const offsets = stepCells.slice(0, m.slots).map((key) => m[key])
-  const { min, max } = defs[m.kind][stepCells[0]]
-  const read = scale?.read ?? ((v) => (200 * (v - min)) / (max - min) - 100)
-  return {
-    name: m.name,
-    heights: offsets.map((v) => clamp(read(v), -100, 100)),
-    pitches: scale?.semitones && offsets.map(scale.semitones)
-  }
-}
-
-export function fitShape(kind, { heights }, scale) {
-  const values = { slots: heights.length }
-  for (const [i, y] of heights.entries()) {
-    const key = stepCells[i]
-    const { min, max } = defs[kind][key]
-    const raw = scale
-      ? scale.write(clamp(scale.snap(y), -100, 100))
-      : min + ((max - min) * (y + 100)) / 200
-    values[key] = clamp(raw, min, max)
-  }
-  return values
-}
-
 // Seed only fresh rows. A reused source keeps its drawing, even when it
 // already drives another body. Use the same ruler as the finished edit.
 export function startSteps(s, row, link) {

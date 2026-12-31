@@ -19,7 +19,7 @@ import {
   limits
 } from '../../knf/patch/catalog.js'
 import { blockedSources, copyMovement, pasteMovement } from './movements.js'
-import { fitShape } from './step_scale.js'
+import { fitShape } from './step_shape.js'
 import { initialDepth } from './assignment.js'
 import { create } from './create.js'
 import { chain, insert } from './chain.js'

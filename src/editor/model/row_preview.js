@@ -8,7 +8,7 @@ import {
   routeModes,
   stepCells
 } from '../../knf/patch/catalog.js'
-import { math } from '../../host/wasm/module.js'
+import { stepEdge } from './step_shape.js'
 import { publish } from './automation.js'
 import { pin } from './choices.js'
 import { addMod, route } from './compose.js'
@@ -50,8 +50,7 @@ export function hearSteps(s, trial, id, bpm) {
   const keys = stepCells.slice(0, m.slots)
   if (readsBeat(m)) {
     const period = (Object.values(lfoRates)[m.division] * 60000) / bpm
-    const end = math.clockTime(m, { step: m.slots, offset: 0 }, bpm) / math.stepTime(bpm)
-    trial.listenMs = Math.min(4000, period * end)
+    trial.listenMs = Math.min(4000, period * stepEdge(m, m.slots))
   } else if (readsHits(m)) {
     // A hand already plays the row in its own rhythm and direction.
     const hand = s.byId.get(m.triggerFrom)

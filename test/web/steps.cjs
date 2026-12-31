@@ -16,7 +16,8 @@ const {
   listenPosition,
   responseChoice
 } = require('../../src/editor/model/choices.js')
-const { stepScale, stepShape, fitShape } = require('../../src/editor/model/step_scale.js')
+const { stepScale } = require('../../src/editor/model/step_scale.js')
+const { stepShape, fitShape } = require('../../src/editor/model/step_shape.js')
 const { pitchRows } = require('../../src/editor/model/pitch_rows.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { play } = require('./support/stereo.cjs')

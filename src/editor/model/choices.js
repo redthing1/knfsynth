@@ -14,6 +14,7 @@ import {
   delayTaps,
   tapKeys
 } from '../../knf/patch/catalog.js'
+import { same } from './changes.js'
 import { chain, insert } from './chain.js'
 import { build } from './create.js'
 import { roomRhythm, rhythmLevels } from './tap_rhythm.js'
@@ -625,7 +626,7 @@ export function drawingChoice(s, target, name, values) {
   // A calculated drawing can round differently across engines after a save.
   const changes = Object.entries(values).filter(([k, value]) => {
     const prior = s.val(target, k)
-    if (typeof value !== 'number' || typeof prior !== 'number') return prior !== value
+    if (typeof value !== 'number' || typeof prior !== 'number') return !same(prior, value)
     return Math.abs(prior - value) > 4 * Number.EPSILON * Math.max(1, Math.abs(value))
   })
   const apply = (p) => {

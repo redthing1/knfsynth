@@ -4,7 +4,9 @@ import { drawingChoice } from '../model/choices.js'
 import { hearSteps } from '../model/row_preview.js'
 import { copyMovement } from '../model/movements.js'
 import { copy } from '../model/patch.js'
-import { stepScale, stepShape, fitShape } from '../model/step_scale.js'
+import { contour } from '../model/contour.js'
+import { stepScale } from '../model/step_scale.js'
+import { drawRow, sampleCurve, stepShape, fitShape } from '../model/step_shape.js'
 import { input } from '../panels/play.js'
 import { audibleItem } from './audition.js'
 import { useIn } from './capture.js'
@@ -51,13 +53,24 @@ export function motionClipboard(m, row) {
     const edit = stepped ? rowChoice(m, name, values) : drawingChoice(s, m, name, values)
     if (!edit.current) items.push(audibleItem(name, () => edit.choice))
   }
-  if (stepped && data?.shape && !scale?.idle)
-    paste('Paste shape · ' + data.shape.name, fitShape(m.kind, data.shape, scale))
+  const source = data?.source
+  if (stepped && !scale?.idle) {
+    if (data?.shape) paste('Paste shape · ' + data.shape.name, fitShape(m.kind, data.shape, scale))
+    else if (source?.kind === 'contour') {
+      const label = contour.loops(source) ? 'Sample loop' : 'Sample curve'
+      paste(label + ' · ' + source.name, fitShape(m.kind, sampleCurve(source, m), scale))
+    }
+  }
   if (m.kind === 'contour') {
     const replace = useIn(m)
     if (replace) items.push(replace)
-    if (data?.source.kind === 'contour')
-      paste('Paste curve · ' + data.source.name, { line: copy(data.source.line) })
+    if (source?.kind === 'contour')
+      paste('Paste curve · ' + source.name, { line: copy(source.line) })
+    else if (data?.shape) {
+      const line = drawRow(m, data)
+      const label = contour.loops(m) ? 'Paste into loop' : 'Paste as curve'
+      if (line) paste(label + ' · ' + source.name, { line })
+    }
   }
   return items
 }
