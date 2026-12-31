@@ -1,3 +1,5 @@
+import { clamp } from './patch.js'
+
 const scales = [
   ['Major', [0, 2, 4, 5, 7, 9, 11]],
   ['Minor', [0, 2, 3, 5, 7, 8, 10]],
@@ -20,6 +22,28 @@ export function noteSets(events = [], pad = '') {
   if (notes.length < 2) return scales
   const rest = scales.filter(([, keys]) => String(notes) !== String(keys))
   return [['Pattern', notes], ...rest]
+}
+
+// Place a phrase by octaves alone. Carry every register that fits the
+// preceding notes, moving only when the next key can't reach one of them.
+// Walking back selects a shared register wherever the line allows it.
+export function fitPhrase(pitches, bounds) {
+  if (!pitches.length) return
+  const steps = bounds.map((_, i) => pitches[i % pitches.length])
+  const shifts = []
+  for (const [i, [low, high]] of bounds.entries()) {
+    const lo = Math.ceil((low - steps[i]) / 12 - 1e-8)
+    const hi = Math.floor((high - steps[i]) / 12 + 1e-8)
+    if (lo > hi) return
+    const previous = shifts.at(-1)
+    shifts.push(previous ? previous.map((n) => clamp(n, lo, hi)) : [lo, hi])
+  }
+  let shift = 0
+  for (let i = steps.length - 1; i >= 0; --i) {
+    shift = clamp(shift, ...shifts[i])
+    steps[i] += 12 * shift
+  }
+  return steps
 }
 
 export function degrees(notes, span) {

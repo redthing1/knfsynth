@@ -22,13 +22,30 @@ export function defaultLane(p, pad, lanes) {
 }
 
 // group by the written step so a strummed chord stays together when shifted.
+const compare = {
+  high: (a, b) => a.key > b.key,
+  low: (a, b) => a.key < b.key,
+  accent: (a, b) => a.v > b.v || (a.v === b.v && a.offset < b.offset)
+}
+
 export function noteLane(events, mode, key) {
   if (mode === 'pitch') return events.filter((e) => e.key === key)
-  if (mode !== 'high' && mode !== 'low') return events
+  if (!Object.hasOwn(compare, mode)) return events
+  const prefer = compare[mode]
   const byStep = new Map()
   for (const e of events) {
     const other = byStep.get(e.step)
-    if (!other || (mode === 'high' ? e.key > other.key : e.key < other.key)) byStep.set(e.step, e)
+    if (!other || prefer(e, other)) byStep.set(e.step, e)
   }
   return [...byStep.values()]
+}
+
+// Take one note per step, including its own timing and accent.
+export function patternLines({ seq, pads }, mode = 'accent') {
+  const lanes = pads.length
+    ? pads.map((d) => ({ name: d.name, events: seq.events.filter((e) => e.pad === d.id) }))
+    : [{ name: 'Rhythm', events: seq.events }]
+  for (const lane of lanes)
+    lane.events = noteLane(lane.events, mode).sort((a, b) => a.step - b.step)
+  return lanes
 }

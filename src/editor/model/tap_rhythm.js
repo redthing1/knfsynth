@@ -1,6 +1,7 @@
 import { math } from '../../host/wasm/module.js'
 import { defs, delayTaps } from '../../knf/patch/catalog.js'
 import { cycleSteps, meterOf, signature } from './meter.js'
+import { patternLines } from './pattern_lane.js'
 import { writtenPitch } from './scales.js'
 import { tapInterval } from './tap_pitch.js'
 
@@ -82,22 +83,10 @@ export function strikeRhythms(rows, period) {
   return phrases
 }
 
-// Keep the accent of a chord, including that note's timing.
-function strikes(events) {
-  const steps = new Map()
-  for (const e of events) {
-    const hit = steps.get(e.step)
-    if (!hit || e.v > hit.v || (e.v === hit.v && e.offset < hit.offset)) steps.set(e.step, e)
-  }
-  return [...steps.values()].sort((a, b) => a.step - b.step)
-}
-
-export function tapRhythms({ seq, pads }) {
+export function tapRhythms(patch) {
+  const { seq } = patch
   const step = math.stepTime(seq.bpm)
-  const lanes = pads.length
-    ? pads.map((d) => ({ name: d.name, events: seq.events.filter((e) => e.pad === d.id) }))
-    : [{ name: 'Rhythm', events: seq.events }]
-  for (const lane of lanes) lane.events = strikes(lane.events)
+  const lanes = patternLines(patch)
   const bars = meterOf(seq)
   const result = []
   for (let start = 0, i = 0; start < seq.steps; i++) {

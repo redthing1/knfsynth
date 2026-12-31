@@ -1,9 +1,33 @@
 import { math } from '../../host/wasm/module.js'
 import { stepCells, strikeMaps } from '../../knf/patch/catalog.js'
 import { notes } from './notes.js'
+import { patternLines } from './pattern_lane.js'
+import { writtenPitch } from './scales.js'
 import { bodySettings, strikeName } from './resonator.js'
 import { stepScale } from './step_scale.js'
 import { soundingTaps } from './tap_pitch.js'
+
+// Start at the picked note and wrap with the pattern. The key of a drum
+// only selects a pad. Its pitch lane carries the actual line.
+export function melodies(s, except, { event, noteLane } = {}) {
+  const selected = s.byId.get(event)
+  const voices = !s.kit && (noteLane === 'high' || noteLane === 'low')
+  const phrases = []
+  for (const { name, events } of patternLines(s.p, voices ? noteLane : 'accent')) {
+    if (events.length < 2) continue
+    const start = Math.max(
+      0,
+      events.findIndex((e) => e.step >= selected?.step)
+    )
+    const line = events.slice(start).concat(events.slice(0, start))
+    if (!voices && selected?.step === line[0].step && selected.pad === line[0].pad)
+      line[0] = selected
+    const root = writtenPitch(line[0])
+    const pitches = line.map((e) => writtenPitch(e) - root)
+    if (pitches.some(Boolean)) phrases.push({ name: s.kit ? name : 'Melody', pitches })
+  }
+  return [...phrases, ...pitchRows(s, except)]
+}
 
 // Borrow written intervals, independent of the held key or a moving Via.
 export function pitchRows(s, except) {
