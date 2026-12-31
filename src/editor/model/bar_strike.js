@@ -1,4 +1,7 @@
-import { limits } from '../../knf/patch/catalog.js'
+import { limits, repeatRates } from '../../knf/patch/catalog.js'
+import { publish } from './automation.js'
+import { addMod, route } from './compose.js'
+import { repeat } from './repeat.js'
 import { listenFixed, pin } from './choices.js'
 import { directStrike } from './contact_edit.js'
 import { positions } from './contact_surface.js'
@@ -35,4 +38,36 @@ export function strikeBar(s, body, index) {
     for (const [k, v] of Object.entries(hand)) pin(result.patch, target, k, v)
   }
   return result
+}
+
+// In a stopped patch the first bar may be the only one you would hear.
+// Let Repeat walk the row, using a lock per hit on a private copy.
+export function strikeRow(s, body, modes, bpm) {
+  if (
+    !s.owners.has(body.id) ||
+    s.p.mods.length + 2 > limits.modulators ||
+    s.p.links.length >= limits.routes
+  )
+    return
+  const trial = strikeBar(s, body, 0)
+  const { patch } = trial
+  const target = lookup(patch, body.id)
+  pin(patch, target, 'modes', modes)
+
+  const times = Object.values(repeatRates).map((beats) => (60000 * beats) / bpm)
+  const period = times.reduce((a, b) => (Math.abs(b - 170) < Math.abs(a - 170) ? b : a))
+  const walk = addMod(patch, 'repeat', 'Bars', {
+    division: times.indexOf(period),
+    length: limits.modes + 2
+  })
+  repeat.assign(trial.parts[0], walk)
+  const step = addMod(patch, 'macro', 'Strike', { value: 0 })
+  publish(patch, step, 0)
+  route(patch, step, target, 'position', 100)
+  for (const [i, hit] of walk.grid.entries()) {
+    if (i < limits.modes) repeat.hold(hit, step.id, (barCentre(i) - barCentre(0)) / 100)
+    else hit.action = 'rest'
+  }
+  trial.listenMs = period * limits.modes
+  return trial
 }

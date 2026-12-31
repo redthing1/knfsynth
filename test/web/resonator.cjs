@@ -2,10 +2,10 @@
 
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { limits, strikeMaps } = require('../../src/knf/patch/catalog.js')
+const { fields, limits, strikeMaps } = require('../../src/knf/patch/catalog.js')
 const { math, engine } = require('./setup.cjs')
 const { build, create } = require('../../src/editor/model/create.js')
-const { strikeBar } = require('../../src/editor/model/bar_strike.js')
+const { barCentre, strikeBar, strikeRow } = require('../../src/editor/model/bar_strike.js')
 const { addPart, insert, route } = require('../../src/editor/model/compose.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { available, controlUse } = require('../../src/editor/model/assignment.js')
@@ -374,6 +374,40 @@ function hammer(p, node, index, band = typeof index === 'string' ? index : 'mode
   run()
   return { probe, resumed: run() }
 }
+
+test('a tuning preview crosses all eight bars on a private clock with no host lane', () => {
+  const p = build('Test')
+  p.seq.bpm = 112
+  const part = addPart(p, 'contact', 'Pick', '', { clock: 1 })
+  const body = insert(p, part, 'body', { strikeMap: 2, mallet: 83, mix: 100 })
+  route(p, 'wheel', body, 'position', 100)
+  const s = new Session(p)
+  const before = copy(s.p)
+  const m = s.byId.get(body.id)
+  const modes = copy(m.modes)
+  modes.cents[1] = 138
+  const { patch, listenMs } = strikeRow(s, m, modes, p.seq.bpm)
+  assert.deepEqual(patch.automation, before.automation)
+  assert.deepEqual(lookup(patch, m.id).modes, modes)
+  const dsp = engine(48000)
+  dsp.message({ type: 'program', patch, restart: true, audition: true })
+  dsp.message({ type: 'on', id: 'audition', key: 60, v: 100, whenIdle: true })
+  const positions = new Set()
+  const heard = new Set()
+  for (let i = 0; i < listenMs * 48; i += 128) {
+    const left = new Float32Array(128)
+    dsp.render(left, new Float32Array(128))
+    const at = dsp.info().controls[m.id][fields.body.indexOf('position')]
+    positions.add(at)
+    if (left.some((x) => Math.abs(x) > 1e-6)) heard.add(at)
+  }
+  assert.deepEqual(
+    [...positions],
+    Array.from({ length: limits.modes }, (_, i) => barCentre(i))
+  )
+  assert.equal(heard.size, limits.modes)
+  assert.deepEqual(s.p, before)
+})
 
 test('tapping a bar sounds the chosen pitch on a stationary rake without moving the hand', () => {
   const p = build('Tines')

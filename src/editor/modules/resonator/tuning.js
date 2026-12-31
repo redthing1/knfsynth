@@ -2,7 +2,7 @@ import { math } from '../../../host/wasm/module.js'
 import { cmd } from '../../fabric/elements.js'
 import { openCommands } from '../../fabric/menu.js'
 import { midi } from '../../fabric/parameter.js'
-import { strikeBar } from '../../model/bar_strike.js'
+import { strikeBar, strikeRow } from '../../model/bar_strike.js'
 import { drawingChoice } from '../../model/choices.js'
 import { melodies } from '../../model/pitch_rows.js'
 import { copy } from '../../model/patch.js'
@@ -10,9 +10,19 @@ import { barTuning, bodySettings } from '../../model/resonator.js'
 import { tuningScales } from '../../model/scales.js'
 import { input } from '../../panels/play.js'
 import { audibleItem, audition } from '../../workspace/audition.js'
-import { editor, part, referenceKey, signal, soundingPitch, val } from '../../workspace/context.js'
+import {
+  editor,
+  part,
+  referenceKey,
+  signal,
+  soundingPitch,
+  tempo,
+  val
+} from '../../workspace/context.js'
 import { say } from '../../workspace/messages.js'
 import { compareItems } from '../../workspace/model_comparison.js'
+
+const idle = () => !input.held && !editor.playing && !editor.audio.info?.playing
 
 export function barPlayer(m, index) {
   const trial = audition(
@@ -24,7 +34,7 @@ export function barPlayer(m, index) {
     (e) => say(e.message)
   )
   return () => {
-    if (!input.held && !editor.playing && !editor.audio.info?.playing) trial.play()
+    if (idle()) trial.play()
   }
 }
 
@@ -54,8 +64,16 @@ export function tunings(m) {
     seen.add(key)
     const modes = copy(model.modes)
     modes.cents = row.cents
-    const make = () => drawingChoice(s, m, name, { modes }).choice
-    const item = audibleItem(name, make)
+    const { choice } = drawingChoice(s, m, name, { modes })
+    const item = audibleItem(name, () => ({
+      ...choice,
+      hear() {
+        const walk = idle() && strikeRow(s, m, modes, tempo())
+        if (!walk) return choice.hear()
+        if (!walk.pad) walk.key = referenceKey
+        return walk
+      }
+    }))
     item.current = row.cents.every((c, i) => Math.abs(c - model.modes.cents[i]) < 1e-5)
     item.hint = row.keys.map((key) => midi(Math.round(key))).join(' ')
     items.push(item)
