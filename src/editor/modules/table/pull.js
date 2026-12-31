@@ -15,6 +15,16 @@ function region(left, right) {
     : 'M0 0H' + end + 'V100H0ZM' + start + ' 0H360V100H' + start + 'Z'
 }
 
+export function pullPosition(tone, { after, depth, travel }, scale) {
+  const radius = tone.pullSpan / 200
+  const origin = tone.pullPoint / 100
+  const centre = turn(origin + (radius * travel * depth) / 100)
+  const y = waveHeight(after, centre * (after.length - 1), scale)
+  const left = turn(centre - radius)
+  const right = radius === 0.5 ? left : turn(centre + radius)
+  return { origin, centre, y, travel, left, right }
+}
+
 export function pullGesture(plot, source) {
   const point = param(source, 'pullPoint')
   const amount = param(source, 'pull')
@@ -33,16 +43,6 @@ export function pullGesture(plot, source) {
     if (on) return
     for (const mark of [start, low, high, handle]) mark.element.hidden = true
     for (const path of [range, edges, line]) path('')
-  }
-
-  function measure(tone, { after, depth, travel }, scale) {
-    const radius = tone.pullSpan / 200
-    const origin = tone.pullPoint / 100
-    const centre = turn(origin + (radius * travel * depth) / 100)
-    const y = waveHeight(after, centre * (after.length - 1), scale)
-    const left = turn(centre - radius)
-    const right = radius === 0.5 ? left : turn(centre + radius)
-    return { origin, centre, y, travel, left, right }
   }
 
   function paint(tone, wave) {
@@ -98,7 +98,6 @@ export function pullGesture(plot, source) {
   return {
     fields: [pair(source, 'pullPoint'), pair(source, 'pull'), pair(source, 'pullSpan')],
     show,
-    measure,
     paint,
     begin,
     field: (p) => (shape ? hit(p).key : 'pull'),

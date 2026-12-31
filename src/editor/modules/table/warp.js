@@ -5,7 +5,7 @@ import { param } from '../../workspace/context.js'
 import { pair } from '../../workspace/controls.js'
 import { read } from '../../workspace/readout.js'
 import { fit, sourceTrace, waveLine } from '../source_trace.js'
-import { pullGesture } from './pull.js'
+import { pullGesture, pullPosition } from './pull.js'
 
 export function tablePitch({ tone, key, inputs }) {
   let hz = math.hz(key)
@@ -13,15 +13,16 @@ export function tablePitch({ tone, key, inputs }) {
   return math.tuned(tone, hz)
 }
 
-function project(frame, mode, gesture) {
+export function warpProjection(frame, mode) {
+  const { tone, rate } = frame
   const hz = tablePitch(frame)
-  const wave = math.warpCycle(frame.tone, hz, frame.rate, mode)
+  const wave = math.warpCycle(tone, hz, rate, mode)
   const { before, after, depth } = wave
   const scale = fit(fit(0.4, before), after)
   return {
     hz,
     depth,
-    mark: gesture.measure?.(tone, wave, scale),
+    mark: mode === 'pull' ? pullPosition(tone, wave, scale) : null,
     base: depth ? waveLine(before, before.length - 1, scale) : '',
     bent: waveLine(after, after.length - 1, scale)
   }
@@ -76,7 +77,7 @@ export function warpEditor(plot, source, ordinary, trace, before, caption, mode)
   const gesture = mode === 'pull' ? pullGesture(plot, source) : bendGesture(plot, source)
   const fields = div(ordinary.className + ' warp-fields', gesture.fields)
   ordinary.after(fields)
-  const cycle = sourceTrace((frame) => project(frame, mode, gesture))
+  const cycle = sourceTrace((frame) => warpProjection(frame, mode))
 
   function show(on) {
     fields.hidden = !on

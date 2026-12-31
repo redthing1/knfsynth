@@ -9,6 +9,7 @@ const { build } = require('../../src/editor/model/create.js')
 const { wireBetween } = require('../../src/editor/model/oscillators.js')
 const { copy } = require('../../src/editor/model/patch.js')
 const { Session } = require('../../src/editor/model/session.js')
+const { warpProjection } = require('../../src/editor/modules/table/warp.js')
 const {
   cycle,
   cycleScale,
@@ -426,6 +427,19 @@ test('the reference under Pull keeps the current Warp and shows the limit at pit
   const high = math.warpCycle(m, 2200, rate, 'pull')
   assert.equal(high.depth, 0)
   assert.deepEqual(high.before, high.after)
+})
+
+test('Pull places its grip on the sounding cycle across the seam', () => {
+  const { m } = table()
+  Object.assign(m, { pull: 80, pullPoint: 96, pullSpan: 75 })
+  const frame = { tone: m, key: 48, rate: 48000, inputs: [] }
+  const { mark, base, bent } = warpProjection(frame, 'pull')
+  assert.equal(mark.origin, 0.96)
+  assert.ok(Math.abs(mark.centre - 0.08) < 1e-6)
+  assert.ok(mark.left > mark.right)
+  assert.ok(mark.y > 0 && mark.y < 1)
+  assert.notEqual(base, bent)
+  assert.equal(warpProjection(frame, 'warp').mark, null)
 })
 
 test('Warp shows the cycle on each side of the bend at the current pitch', () => {
