@@ -1,4 +1,4 @@
-import { openPort, portName } from './ports.js'
+import { openPort, portLink, portName } from './ports.js'
 import { separated } from '../model/outlets.js'
 import { div, row, span, short } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
@@ -11,7 +11,16 @@ import { linkMode, modOutput, modPath, modTargets, receiving } from './driver.js
 import { branchInput } from '../modules/division.js'
 import { edge, junction } from '../modules/operators.js'
 import { filterLink } from '../modules/filter/input.js'
-import { compactName, editor, get, part, partName, routeNames, val } from './context.js'
+import {
+  compactName,
+  editor,
+  get,
+  part,
+  partName,
+  routeNames,
+  selectedPort,
+  val
+} from './context.js'
 import { signalControl } from './controls.js'
 import { groupInput } from './groups.js'
 import { sendLink } from './sends.js'
@@ -31,8 +40,7 @@ function shortcut(m, b, band = false, describe = false) {
   const label = separated(m) ? portName(m, band) : compactName(m)
   const name = (b ? b.name + ' · ' : '') + portName(m, band)
   const key = short(name, label, () => openPort(m, band), 'node-button')
-  key.dataset.jump = m.id
-  if (separated(m)) key.dataset.outlet = band ? 'band' : 'rest'
+  portLink(key, m, band)
   if (to?.length) key.title += ' → ' + to.join(' + ')
   if (m.follows) key.title += ' · Tuned from ' + get(m.follows).name
   if (m.kind === 'amp') key.title = 'Drag to move envelope'
@@ -246,7 +254,7 @@ function dry(b, lines, focus, branches = []) {
   const items = []
   const [first, ...inner] = branches
   const inside = first?.stage === groupsIn
-  const active = inside ? first.lane : groups.destination(b, focus || {})
+  const active = inside ? first.lane : groups.destination(b, focus, selectedPort(focus))
   for (const lane of groupsIn.lanes) {
     const members = groups.members(b, lane),
       bands = groups.bandMembers(b, lane)
@@ -368,9 +376,9 @@ function focusPath(b, id) {
 function sourceChain(id, m) {
   const b = part(id)
   if (!b?.sources.includes(m)) return []
-  const lane = groups.destination(b, m)
-  const band = groups.bandTarget(b, m)
-  const route = lane || band ? [groups.mixer(b), ...(lane?.fx || []), ...(band?.fx || [])] : []
+  const outlets = selectedPort(m) === 'band' ? ['band', 'rest'] : ['rest', 'band']
+  const lanes = outlets.map((port) => groups.destination(b, m, port)).filter(Boolean)
+  const route = lanes.length ? [groups.mixer(b), ...lanes.flatMap((lane) => lane.fx)] : []
   const driven = chainNodes(b.fx).filter((fx) => fx.driver === m.id)
   const graph = audioGraph(b)
   const upstream = graph.inputs(m).flatMap((source) => {

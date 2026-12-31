@@ -21,6 +21,7 @@ function view(s, preset, pitch) {
     collapsed: new Set(),
     detail: new Set(),
     pages: new Map(),
+    bandPorts: new Set(),
     stepUnits: new Map(),
     zoom: preset.zoom ?? (s.kit ? 500 : 1000),
     hold: preset.hold ?? (s.kit ? 250 : 500),

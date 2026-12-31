@@ -3,11 +3,20 @@ import { groups } from '../model/groups.js'
 import { separated } from '../model/outlets.js'
 import { revealBand } from '../modules/table/harmonic_range.js'
 import { editor, harmonicSelection, hasBand, offerBand, outputName, part, val } from './context.js'
+import { selected } from './focus.js'
+import { followBand } from './listening.js'
+import { refresh } from './live.js'
 import { open, openDrawing, openField, selectPad } from './navigation.js'
 
 export function portName(m, band = false) {
   if (!band && !separated(m)) return m.name
   return outputName(m, band ? 'band' : 'rest')
+}
+
+export function portLink(button, m, band) {
+  button.dataset.jump = m.id
+  if (separated(m)) button.dataset.outlet = band ? 'band' : 'rest'
+  return button
 }
 
 export function inputPorts(owner) {
@@ -42,7 +51,21 @@ export function sendInputs(b) {
   return [{ input: {}, name: 'Part out', hint }, ...taps]
 }
 
+export function selectPort(m, band) {
+  if (!separated(m)) return
+  const { view, layout, redraw } = editor
+  if (band) view.bandPorts.add(m.id)
+  else view.bandPorts.delete(m.id)
+  followBand(m, band)
+  if (view.focus === m.id) {
+    if (layout === 'Desk' && !view.together) redraw.context()
+    selected()
+  }
+  refresh()
+}
+
 export function openPort(m, band = false) {
+  if (separated(m) && (m.kind !== 'table' || !hasBand(m))) selectPort(m, band)
   if (hasPeakBand(m.kind) && (band || separated(m))) return openField(m.id, 'peakRatio')
   if (m.kind === 'table' && (band || separated(m)) && hasBand(m)) {
     return openField(m.id, band ? 'groupClock' : 'clock')

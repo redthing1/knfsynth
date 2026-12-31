@@ -90,7 +90,9 @@ function adjacent({ label, id }, direction) {
   const wire = label.closest('.wire-path')
   const strip =
     wire ||
-    label.closest('.desk-chain, .quick-flow, .path-chain, .stack-lines, .wire-empty') ||
+    label.closest(
+      '.desk-chain, .quick-flow, .path-chain, .direct-parts, .port-select, .stack-lines, .wire-empty'
+    ) ||
     label.closest('.inline-send')
   if (!strip) return
 

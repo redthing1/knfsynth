@@ -18,9 +18,12 @@ import {
 const parent = (p, lane) => partOf(p, lane.id) || p
 const children = (owner) => owner.sources || owner.parts
 const lanes = (p) => mixer(p)?.lanes || []
-const destination = (p, b) => lanes(p).find((lane) => lane.id === b.output)
+function destination(owner, node, port) {
+  const target = port === 'band' ? node.bandOutput : node.output
+  return lanes(owner).find((lane) => lane.id === target)
+}
+
 const members = (p, lane) => children(p).filter((b) => (b.output || '') === (lane?.id || ''))
-const bandTarget = (b, m) => lanes(b).find((l) => l.id === m.bandOutput)
 const bandMembers = (b, lane) =>
   (b.sources || []).filter((m) => separated(m) && m.bandOutput === (lane?.id || ''))
 
@@ -200,7 +203,6 @@ export const groups = {
   destination,
   bandMembers,
   savedBands,
-  bandTarget,
   assignBand,
   addBand,
   members,

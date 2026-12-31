@@ -29,12 +29,21 @@ import { refreshStrip } from './strip.js'
 import { timeToolbar, timeline } from '../panels/time.js'
 import { together } from '../panels/together.js'
 import { rename } from './commands.js'
-import { insertButton, modInsert } from './insert_actions.js'
+import { insertButton, modInsert, sourceEffect } from './insert_actions.js'
 import { addSound } from './source_picker.js'
 import { sendButton } from './sends.js'
 import { partActions, partMenu, moduleActions } from './actions.js'
 import { deskSlots, placeChain, deskOrder, deskSpace, sizeBoard } from './board.js'
-import { get, part, partName, val, editor, contactOwner, harmonicSelection } from './context.js'
+import {
+  get,
+  part,
+  partName,
+  val,
+  editor,
+  contactOwner,
+  harmonicSelection,
+  selectedPort
+} from './context.js'
 import { level, power } from './controls.js'
 import { devices, flow, sharedFlow, focusPath, workingChain } from './flow.js'
 import { selected } from './focus.js'
@@ -155,7 +164,9 @@ function addButtons(b, focus) {
   if (b) actions.append(addSound(b))
   const split = (b?.fx || editor.session.p.bus).some(chain.isMixer)
   const gap = focus && chain.branchGap(editor.session.p, focus)
-  if (gap?.source) {
+  if (b?.sources.includes(focus) && groups.mixer(b)) {
+    actions.append(sourceEffect(focus, { port: selectedPort(focus), describe: true }))
+  } else if (gap?.source) {
     actions.append(modInsert(gap.source, { index: gap.index }))
   } else if (gap) {
     const { owner, index } = gap

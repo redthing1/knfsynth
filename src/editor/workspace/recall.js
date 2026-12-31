@@ -5,6 +5,7 @@ import {
   eqBands,
   limits as patchLimits
 } from '../../knf/patch/catalog.js'
+import { separated } from '../model/outlets.js'
 import { performanceLanes } from '../model/pattern_lane.js'
 import { axes } from '../model/resonator.js'
 import { bendFields } from '../model/envelope_shape.js'
@@ -62,6 +63,7 @@ function capture(s, v, layout) {
     slots,
     detail: [...detail],
     ...(v.pages?.size ? { pages: [...v.pages] } : {}),
+    ...(v.bandPorts?.size ? { bandPorts: [...v.bandPorts] } : {}),
     collapsed: [...collapsed],
     strips,
     group,
@@ -120,6 +122,7 @@ function apply(s, v, r) {
     return selected
   }
   v.pages = pages(r)
+  v.bandPorts = new Set(ids(r.bandPorts).filter((id) => separated(s.byId.get(id))))
   v.collapsed = new Set(
     array(r.collapsed).filter(
       (id) => id === 'bus' || ['part', 'parallel'].includes(s.byId.get(id)?.kind)

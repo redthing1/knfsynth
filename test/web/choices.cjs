@@ -1211,7 +1211,7 @@ test('audition a processor on the partial group and keep the new path in a singl
   const drive = choice.commit()
   assert.deepEqual(s.p, proposed)
   const b = s.p.parts[0]
-  const path = groups.bandTarget(b, m)
+  const path = groups.destination(b, m, 'band')
   assert.deepEqual(path.fx, [drive])
   assert.equal(groups.destination(b, m), undefined)
   assert.deepEqual(media.open(media.pack(s.p)).patch, s.p)

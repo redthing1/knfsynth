@@ -1,4 +1,4 @@
-import { inputPorts, openPort, portName } from './ports.js'
+import { inputPorts, openPort, portLink, portName } from './ports.js'
 import { menu } from '../fabric/controls.js'
 import { symbol } from '../fabric/symbols.js'
 import { bandName, separated } from '../model/outlets.js'
@@ -114,6 +114,10 @@ function groupInput(lane) {
     choices.length === 1
       ? short(choices[0].name, name, choices[0].action, style)
       : menu('Go to input of ' + lane.name, choices, name, style)
+  if (owner.sources && choices.length === 1) {
+    const [{ node, band }] = members
+    portLink(jump, node, band)
+  }
   const change = icon(label, 'down', edit, 'change-input')
   const link = row('input-link', jump, change)
   link.dataset.lane = lane.id
@@ -141,14 +145,15 @@ export function returnInput(lane) {
 function directInputs(owner = editor.session.p) {
   const parts = inputPorts(owner).filter((port) => !port.output)
   if (!parts.length) return null
-  const buttons = parts.map((port) =>
-    short(
+  const buttons = parts.map((port) => {
+    const button = short(
       'Open ' + (owner.sources ? port.name : partName(port.node)),
       owner.sources ? port.name : shortName(port.node),
       () => openMember(owner, port),
       'node-button'
     )
-  )
+    return owner.sources ? portLink(button, port.node, port.band) : button
+  })
   const line = row('return-strip direct-parts', span('straight', 'Direct'), buttons)
   if (!owner.sources) return line
   return live(line, (n) => {
@@ -181,7 +186,7 @@ export function bandOutputs(m, b = part(m.id)) {
   const s = editor.session
   const primary = groups.destination(b, m)
   const isolated = separated(m)
-  const current = isolated ? groups.bandTarget(b, m) : primary
+  const current = isolated ? groups.destination(b, m, 'band') : primary
   const title = bandName(m)
   const output = current?.name || afterSources(b).name
   const options = []

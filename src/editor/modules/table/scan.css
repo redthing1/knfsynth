@@ -441,13 +441,3 @@
     font-size: 10px;
   }
 }
-
-.knf .source-tools .main-outlet,
-.knf .module[data-page='groupScan'] .source-tools .group-outlet {
-  display: contents;
-}
-.knf .source-tools .group-outlet,
-.knf .module[data-page='scan'] .source-tools .outlet-name,
-.knf .module[data-page='groupScan'] .source-tools .main-outlet {
-  display: none;
-}

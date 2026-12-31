@@ -1,7 +1,8 @@
 import { pressed, $, $$ } from '../fabric/elements.js'
 import { chain } from '../model/chain.js'
 import { audioTypes } from '../model/patch.js'
-import { part, editor, get } from './context.js'
+import { groups } from '../model/groups.js'
+import { part, editor, get, selectedPort } from './context.js'
 import { trackSurface } from './resize.js'
 import { into, editorRegion, showEditor } from './scroll.js'
 
@@ -87,11 +88,22 @@ function selected(heldPaths) {
   revealRoute(through, focus)
   // a lane may continue below a nested split. reveal the row containing
   // the actual processor, without scrolling first to every ancestor.
+  const outlet = selectedPort(focus)
+  const input = part(id)
+  const lane = input?.sources.includes(focus) && groups.destination(input, focus, outlet)
   const immediate = v.focus === id && through.at(-1)?.lane.id
-  for (const row of $$('.return-strip[data-lane],.feed-strip')) {
+  for (const row of $$('.return-strip[data-lane],.direct-parts,.feed-strip')) {
     const hit =
       immediate && row.dataset.lane === immediate && row.querySelector('[data-jump="' + id + '"]')
-    const current = row.dataset.feed === v.focus || row.dataset.lane === v.focus || !!hit
+    const direct =
+      !lane &&
+      row.classList.contains('direct-parts') &&
+      row.querySelector('[data-jump="' + id + '"]')
+    const current =
+      row.dataset.feed === v.focus ||
+      row.dataset.lane === (lane?.id || v.focus) ||
+      !!hit ||
+      !!direct
     row.classList.toggle('current', current)
     if (hit || (current && !row.classList.contains('continued'))) {
       // the lane header may be far above the control under the pointer.
@@ -99,9 +111,14 @@ function selected(heldPaths) {
       if (paths !== heldPaths) into(row, paths)
     }
   }
+  for (const crumb of $$('.path-crumb')) {
+    const onPath = crumb.dataset.lane === (lane?.id || immediate || v.focus)
+    if (onPath) crumb.setAttribute('aria-current', 'step')
+    else crumb.removeAttribute('aria-current')
+  }
   for (const n of $$('[data-keep]')) pressed(n, v.kept.includes(n.dataset.keep))
   for (const n of $$('[data-jump]')) {
-    pressed(n, n.dataset.jump === id)
+    pressed(n, n.dataset.jump === id && (!n.dataset.outlet || n.dataset.outlet === outlet))
     n.classList.toggle('pinned', v.kept.includes(n.dataset.jump))
     n.classList.toggle(
       'upstream',
@@ -118,7 +135,7 @@ function selected(heldPaths) {
   if (strip) {
     const current =
       $(`[data-feed="${v.focus}"],[data-lane="${v.focus}"]`, strip) ||
-      $('[data-jump="' + id + '"]', strip)
+      $('[data-jump="' + id + '"][aria-pressed="true"]', strip)
     const previous = $('[data-follow]', strip)
     if (previous) delete previous.dataset.follow
     if (current) current.dataset.follow = ''

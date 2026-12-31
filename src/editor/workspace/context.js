@@ -259,6 +259,16 @@ export function hasBand(m) {
   return !!bandName(m) && (m.kind !== 'table' || !!tableGroup(m))
 }
 
+// A split has two addresses even when both ends belong to one oscillator.
+export function selectedPort(m) {
+  if (!m || !separated(m)) return ''
+  if (!hasBand(m)) return 'rest'
+  const v = editor.view
+  const page = (v.together || v).pages.get(m.id)
+  if (page === 'scan' || page === 'groupScan') return page === 'scan' ? 'rest' : 'band'
+  return v.bandPorts.has(m.id) ? 'band' : 'rest'
+}
+
 export function tableGroupName(m, compact = false) {
   const band = tableGroup(m)
   return band ? (compact ? 'H ' : 'Group ') + harmonicRange(...band) : 'Group off'

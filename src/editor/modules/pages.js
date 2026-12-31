@@ -1,12 +1,14 @@
 import { isAudioDriver, tableTravel, groupPath, followScan, defs } from '../../knf/patch/catalog.js'
 import { span, short, pressed } from '../fabric/elements.js'
 import { pagesFor, pageForField } from '../model/pages.js'
+import { separated } from '../model/outlets.js'
 import { wiresAt } from '../model/oscillators.js'
 import { linkName } from '../workspace/driver.js'
 import { wires } from './wires.js'
 import { editor, val, part, pairedBody } from '../workspace/context.js'
 import { knob, segments } from '../workspace/controls.js'
 import { followBand, followRing } from '../workspace/listening.js'
+import { selectPort } from '../workspace/ports.js'
 import { live, refresh } from '../workspace/live.js'
 import { partStack } from './part_stack.js'
 import { unison } from './unison/editor.js'
@@ -111,8 +113,17 @@ export function modulePages(m, toneDials) {
         !!current
       )
     : segments('Edit ' + m.name, names, names[tabFor(pages[current])].name, (_, i) =>
-        show(last.get(tabs[i].id) ?? pages.indexOf(tabs[i]))
+        show(pageFor(tabs[i]))
       )
+
+  function pageFor(tab) {
+    if (tab.id === 'scan' && separated(m) && val(m, 'cycles').group) {
+      const group = editor.view.bandPorts.has(m.id)
+      return pages.findIndex((p) => p.id === (group ? 'groupScan' : 'scan'))
+    }
+    return last.get(tab.id) ?? pages.indexOf(tab)
+  }
+
   if (layout.toggle) badge(tab, m, pages[1].id)
   else {
     tab.classList.add('module-pages')
@@ -125,7 +136,6 @@ export function modulePages(m, toneDials) {
   function show(index, initial = false) {
     const page = pages[index]
     const section = page.parent || page.id
-    if (section === 'scan' && !initial) followBand(m, page.id === 'groupScan')
     if (layout.toggle) pressed(tab, !!index)
     last.set(section, index)
     if (!mounted[index]) {
@@ -146,6 +156,10 @@ export function modulePages(m, toneDials) {
     }
     if (m.kind === 'body' && !initial) followRing(m, mounted[index].body.partner?.())
     state.set(m.id, page.id)
+    if (section === 'scan' && !initial) {
+      if (separated(m)) selectPort(m, page.id === 'groupScan')
+      else followBand(m, page.id === 'groupScan')
+    }
     strip.parentElement.dataset.page = page.id
     if (depth) depth.hidden = page.id === 'wires'
     current = index

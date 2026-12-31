@@ -2015,6 +2015,16 @@
   min-width: 0;
   flex: 1 1 max-content;
 }
+.knf .source-paths > :is(.main-outlet, .group-outlet):not([hidden]) {
+  display: contents;
+}
+.knf .module:is([data-page='scan'], [data-page='groupScan']) .port-select {
+  display: none;
+}
+.knf .source-paths .port-select {
+  flex: none;
+  grid-template-columns: auto auto;
+}
 .knf .source-tools .kf-select {
   --knf-select-width: 73px;
 }
@@ -2052,6 +2062,17 @@
 }
 .knf .module.large .source-tools {
   padding-inline: 18px;
+}
+@container (width < 470px) {
+  .knf .source-tools:has(.port-select) :is(.kf-btn, .module-pages .segment) {
+    padding-inline: 3px;
+  }
+  .knf .module .source-tools:has(.port-select) {
+    padding-inline: 6px;
+  }
+  .knf .source-tools:has(.port-select) .module-pages .segment {
+    gap: 2px;
+  }
 }
 .knf .module.large .source-tools ~ .module-content {
   padding-block: 4px 1px;

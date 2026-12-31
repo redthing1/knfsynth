@@ -543,7 +543,7 @@ body {
   margin-left: auto;
 }
 #context .fx-caption {
-  max-width: min(110px, 14vw);
+  max-width: clamp(72px, 14vw, 110px);
   overflow: hidden;
   text-overflow: ellipsis;
 }

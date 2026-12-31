@@ -39,6 +39,22 @@ function read(data) {
   const v = state(s)
   return { s, v, layout: apply(s, v, view) }
 }
+test('the chosen harmonic outlet follows a comparison and stays out of the patch', () => {
+  const s = new Session(library.get('rill').open().patch)
+  const part = s.group[0]
+  const source = part.sources.find((m) => m.bandOutput)
+  const v = state(s)
+  v.focus = source.id
+  v.bandPorts = new Set([source.id, part.amp.id, 'missing'])
+  const before = copy(s.p)
+  const view = capture(s, v, 'Desk')
+  const saved = read(comparison(s, view))
+  a.deepEqual(saved.v.bandPorts, new Set([source.id]))
+  a.deepEqual(s.p, before)
+  a.equal(groups.destination(part, source).name, 'Wood')
+  a.equal(groups.destination(part, source, 'band').name, 'Glass')
+})
+
 const play = (p, d) =>
   renderNote(p, { keys: [d.key], pad: d.id, alt: true, frames: 18560, velocity: 115 })
 test('Save a comparison with both drum kits, alternate strokes, parked takes, one file per recording', () => {
