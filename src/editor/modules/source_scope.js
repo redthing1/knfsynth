@@ -3,6 +3,7 @@ import { icon, mark, pressed, row, short, span } from '../fabric/elements.js'
 import { scopeMode } from '../model/pages.js'
 import { incoming } from '../model/patch.js'
 import { editor, peakInUse, val } from '../workspace/context.js'
+import { plotAxes } from '../workspace/controls.js'
 import { live, refresh } from '../workspace/live.js'
 import { peakEditor } from './peak.js'
 import { sourceSpectrum } from './source_spectrum.js'
@@ -10,7 +11,7 @@ import { listenAcross } from '../workspace/listen_path.js'
 import { combEditor } from './table/comb.js'
 import { warpEditor } from './table/warp.js'
 
-export function sourceScope(plot, source, trace, before, clock) {
+export function sourceScope(plot, source, trace, before, clock, axes) {
   const id = source.id + '.scope'
   const pair = editor.view.together
   // the left editor already shows the locked waveform. keep the spectrum
@@ -62,6 +63,7 @@ export function sourceScope(plot, source, trace, before, clock) {
   const footer = row(
     'wave-caption',
     label,
+    !tools.length && plotAxes(source, ...axes),
     tools.map((t) => t.button),
     peak,
     spectrum

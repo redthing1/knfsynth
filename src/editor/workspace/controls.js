@@ -210,7 +210,7 @@ export function plotAxes(m, across, up, reading) {
     plotField(node, m, () => key)
     return dragAxis(node, m, name, key, key)
   }
-  return row('plot-axes', label(up, 'axis-y', '↕'), label(across, 'axis-x', '↔'), reading)
+  return row('plot-axes', label(across, 'axis-x', '↔'), label(up, 'axis-y', '↕'), reading)
 }
 
 // lock to the first deliberate direction so a long sweep on a small

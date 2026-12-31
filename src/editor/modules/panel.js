@@ -290,6 +290,8 @@ function toneDials(m, big) {
       return ['seek', ...(val(m, 'cycles').rows.length > 1 ? ['row'] : []), 'odd', 'warp']
     case 'formant':
       return ['centre', 'bandwidth', 'core']
+    case 'wrap':
+      return ['symmetry', 'turns', 'core']
     case 'wave':
       return big ? ['morph', 'tilt', 'odd', 'low', 'top'] : ['morph', 'tilt', 'odd']
     case 'bank': {
@@ -411,6 +413,12 @@ function moduleBody(m, big) {
     const preview = graphBlock.firstElementChild.compareShape
     graphBlock.append(row('cycles', namedStops(m, 'shape', stops, preview), big && sub))
     if (!big && sub) columns.push(sub)
+  }
+  if (m.kind === 'wrap') {
+    const preview = graphBlock.firstElementChild.compareShape
+    graphBlock.append(
+      row('cycles', namedStops(m, 'fold', defs.wrap.fold.labels, preview, { assigned: true }))
+    )
   }
   if (big && isOscillator(m)) columns.push(phaseStart(m))
   const mid = graphBlock ? row('module-content', graphBlock) : fieldDisplay(m, big)

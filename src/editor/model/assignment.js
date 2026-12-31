@@ -277,12 +277,16 @@ function groupUse(s, m, key) {
     return { idle: true, label: 'Raise Air' }
 }
 
+const wrapControl = (m, key) =>
+  m.kind === 'wrap' && (key === 'turns' || key === 'fold' || key === 'core')
+
 export function tracksUsage(m, key) {
   return (
     spreadControl(m, key) ||
     partialGroup(m, key) ||
     wallControl(m, key) ||
     (m.kind === 'phaser' && key === 'spread') ||
+    wrapControl(m, key) ||
     (key === 'level' && canDrive(m)) ||
     (m.kind === 'wire' && (key === 'depth' || Object.hasOwn(syncControls, key))) ||
     (isOscillator(m) &&
@@ -339,6 +343,14 @@ export function controlUse(s, m, key) {
   if (!isOscillator(m)) return
   if (key === 'subWave' && !hasLevel(s, m, 'sub') && !s.p.automation?.includes(m.id + '.sub'))
     return { idle: true, label: 'Raise Divide' }
+  if (wrapControl(m, key)) {
+    const fixed = (k, value) =>
+      s.val(m, k) === value &&
+      !s.p.automation?.includes(m.id + '.' + k) &&
+      inputRange(s, m, k, new Map(), true).every((v) => v === value)
+    if (key !== 'core' && fixed('core', 100)) return { idle: true, label: 'Lower Core' }
+    if (key !== 'turns' && fixed('turns', 1)) return { idle: true, label: 'Raise Drive' }
+  }
   if (key === 'charge' && !usesCharge(s, m))
     return { idle: true, label: 'Use Saw, Pulse or the added pulse' }
   if (key === 'duty' && !hasLevel(s, m, 'pulseMix'))

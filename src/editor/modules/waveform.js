@@ -44,22 +44,24 @@ export function waveform(m) {
     osc: ['shape', 'skew'],
     table: ['seek', rows ? 'row' : 'warp'],
     pulse: ['density', 'bend'],
+    wrap: ['symmetry', 'turns'],
     noise: ['tone', 'grain']
   }[m.kind]
   const a = param(m, x)
   const b = param(m, y)
   const g = canvas(a.name + ' ↔ · ' + b.name + ' ↕', 'waveform')
-  const scope = drawSource(g, m, { editing: true })
+  const scope = drawSource(g, m, { axes: [x, y], cycles: m.kind === 'wrap' ? 1 : 2 })
   axisTargets(g, m, x, y, scope)
-  if (m.kind === 'osc') {
+  if (m.kind === 'osc' || m.kind === 'wrap') {
+    const key = m.kind === 'osc' ? 'shape' : 'fold'
     g.compareSetting = (key, value) => {
       if (g.compare?.[key] === value) return
       g.compare = value == null ? null : { [key]: value }
       g.reactive()
     }
     g.compareShape = (value, patch, info) => {
-      const shape = info?.controls?.[m.id] ? signal(m, 'shape', info.controls) : value
-      g.compareSetting('shape', shape === val(m, 'shape') ? undefined : shape)
+      const shape = info?.controls?.[m.id] ? signal(m, key, info.controls) : value
+      g.compareSetting(key, shape === val(m, key) ? undefined : shape)
     }
   }
   drag(
@@ -98,13 +100,13 @@ export function wireDisplay(m, wire, inline = false) {
   return { plot, controls: sync?.controls, strike: strike?.button }
 }
 
-export function drawSource(g, m, { editing, wire, cycles = 2, sync, divide, strike }) {
+export function drawSource(g, m, { axes, wire, cycles = 2, sync, divide, strike }) {
   const owner = part(m.id)
   const view = oscillatorView(owner, m)
   const { coupled, driven, links, receivers } = view
   if (receivers.size) g.text('Before live input')
   const selected = wire || links.find((w) => w.id === editor.view.together?.receiver)
-  const input = selected || (editing && links.length === 1 && links[0])
+  const input = selected || (axes && links.length === 1 && links[0])
   const clock = input && linkMode(input).clock ? input : null
   const pulse = m.kind === 'pulse'
   const table = m.kind === 'table'
@@ -114,7 +116,7 @@ export function drawSource(g, m, { editing, wire, cycles = 2, sync, divide, stri
   const before = m.kind === 'noise' ? null : g.trace('base-line')
   const trace = g.trace()
   const motion = animated ? g.trace('motion-line') : null
-  const scope = editing && m.kind !== 'noise' ? sourceScope(g, m, trace, before, clock) : null
+  const scope = axes && m.kind !== 'noise' ? sourceScope(g, m, trace, before, clock, axes) : null
   if (driven && !wire) g.title += ' · Dashed before inputs'
 
   function frame(info, edited) {
@@ -135,6 +137,8 @@ export function drawSource(g, m, { editing, wire, cycles = 2, sync, divide, stri
       const inputs = f.inputs.map((node) => (node.id === skip ? { ...node, on: 0 } : node))
       f.dry = { inputs }
     } else if (driven) f.dry = { inputs: view.before(info) }
+    else if (scope && m.kind === 'wrap' && f.tone.turns > 1 && f.tone.core < 100)
+      f.dry = { tone: { ...f.tone, turns: 1 } }
     return f
   }
 
@@ -151,7 +155,14 @@ export function drawSource(g, m, { editing, wire, cycles = 2, sync, divide, stri
     const wave = math.waveform({ ...frame, periods, clock: divided ? null : clock?.from })
     const { samples, span, hz } = wave
     scale ??=
-      coupled || table || divided || tone.charge || tone.pulseMix || tone.sub || tone.peakGain
+      coupled ||
+      table ||
+      divided ||
+      m.kind === 'wrap' ||
+      tone.charge ||
+      tone.pulseMix ||
+      tone.sub ||
+      tone.peakGain
         ? fit(gain, samples)
         : gain
     const timing = sync

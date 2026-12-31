@@ -88,7 +88,7 @@
   color: var(--knf-gold);
 }
 .knf .source-out.unwired,
-.knf .setting .unwired:is(.kf-knob, .kf-number),
+.knf .setting .unwired:is(.kf-knob, .kf-number, .kf-group),
 .knf .pair:has(.unwired) .pair-name {
   opacity: 0.72;
 }
@@ -843,6 +843,23 @@
   gap: 3px;
   min-width: 0;
   justify-content: space-between;
+}
+.knf .wave-caption .plot-axes {
+  width: auto;
+  gap: 9px;
+  margin-inline: auto;
+  cursor: default;
+}
+.knf .wave-caption .plot-axes > :hover {
+  color: var(--knf-focus);
+}
+.plot.source-spectrum + .wave-caption .plot-axes {
+  display: none;
+}
+@container (width < 224px) {
+  .knf .wave-caption .plot-axes {
+    display: none;
+  }
 }
 .knf .wave-caption .icon {
   width: 18px;
@@ -1980,6 +1997,7 @@
   width: 100%;
   gap: 4px;
 }
+.knf .cycles > .setting,
 .knf .cycles .shapes {
   flex: 1;
   min-width: 0;

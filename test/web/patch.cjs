@@ -254,6 +254,25 @@ test('Duty is active on either side of zero and under negative pulse modulation'
   }
 })
 
+test('a moving Wrap edge can open from a plain triangle', () => {
+  const p = library.get('init').open().patch
+  const source = addSource(p, p.parts[0], 'wrap', { turns: 1, unison: 2 })
+  const link = addRoute(p, 'pressure', source, 'turns', 2)
+  const s = new Session(p)
+  const m = s.byId.get(source.id)
+  const idle = (key) => controlUse(s, m, key)?.label
+  a.equal(idle('fold'), undefined)
+  s.update(s.byId.get(link.id), 'on', 0)
+  a.equal(idle('fold'), 'Raise Drive')
+  a.equal(idle('core'), 'Raise Drive')
+  s.update(m, 'turns', 3)
+  s.update(m, 'core', 100)
+  a.equal(idle('turns'), 'Lower Core')
+  a.equal(idle('fold'), 'Lower Core')
+  a.equal(idle('detune'), undefined)
+  a.equal(idle('symmetry'), undefined)
+})
+
 test('Charge follows both the moving waveform and an added pulse', () => {
   const p = library.get('init').open().patch
   const osc = p.parts[0].sources[0]
