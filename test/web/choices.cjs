@@ -912,13 +912,157 @@ test('move a processor inside a nested branch and return through either join', (
 
   assert.deepEqual(
     options(fx).map((p) => p.owner),
-    [part, outer, lane, quiet]
+    [part, outer, lane, quiet, split]
   )
   assert.equal(path(outer).index, 1)
   moveChoice(s, fx, path(part)).commit()
   assert.deepEqual(s.p, before)
   s.undo()
   assert.deepEqual(s.p, middle.patch)
+})
+
+test('hear a new branch before moving an insert, then undo the move in one step', () => {
+  const s = sound('kiln')
+  const [shell] = s.group[0].fx
+  const rim = shell.lanes[1]
+  const [lip, fire] = rim.fx
+  const before = copy(s.p)
+  const path = chain.movePaths(s.p, fire).find((p) => p.newLane)
+  assert.deepEqual(path, chain.branchTarget(s.p, fire, shell))
+
+  const choice = moveChoice(s, fire, path)
+  const trial = choice.hear()
+  assert.deepEqual(s.p, before)
+  assert.ok(difference(play(before)(3072).samples, play(trial.patch)(3072).samples) > 1e-4)
+  assert.equal(choice.commit(), fire)
+  const lane = shell.lanes[3]
+  assert.equal(lane.name, path.newLane)
+  assert.equal(lane.level, chain.branchLevel)
+  assert.deepEqual(lane.fx, [fire])
+  assert.deepEqual(rim.fx, [lip])
+  assert.deepEqual(s.p, trial.patch)
+  assert.equal(s.state.past.at(-1).name, 'Move Fire · Shell › Rim → Shell › Branch 4')
+  s.undo()
+  assert.deepEqual(s.p, before)
+})
+
+test('changing splits leaves an empty return off, with its fader and assignments intact', () => {
+  const s = new Session(library.get('pincer').open().other)
+  const part = s.group[0]
+  const [pair] = part.fx
+  const [body, bite] = pair.lanes
+  const [filter] = bite.fx
+  assert.equal(chain.branchTarget(s.p, filter, pair), undefined)
+  const second = insertChoice(s, part, 'parallel').commit()
+  const link = route(s.p, 'velocity', bite, 'level', -10)
+  const before = copy(s.p)
+  const paths = chain.movePaths(s.p, filter).filter((p) => p.newLane)
+  assert.deepEqual(paths.map((p) => p.owner), [second])
+  const choice = moveChoice(s, filter, paths[0])
+  const trial = choice.hear()
+  assert.deepEqual(s.p, before)
+  choice.commit()
+  assert.deepEqual(s.p, trial.patch)
+  assert.deepEqual(second.lanes.at(-1).fx, [filter])
+  assert.deepEqual(bite.fx, [])
+  assert.equal(bite.on, 0)
+  assert.equal(bite.level, lookup(before, bite.id).level)
+  assert.deepEqual(body, lookup(before, body.id))
+  assert.equal(s.byId.get(link.to), bite)
+  assert.ok(s.p.links.includes(link))
+  const dry = copy(s.p)
+  lookup(dry, bite.id).on = 1
+  assert.ok(difference(play(dry)(3072).samples, play(s.p)(3072).samples) > 1e-4)
+  s.undo()
+  assert.deepEqual(s.p, before)
+})
+
+test('moving the only wet return keeps a signal through the original split', () => {
+  const s = sound('init')
+  const part = s.group[0]
+  const drive = insertChoice(s, part, 'drive').commit()
+  const first = s.edit('Wrap', (p) => chain.split(p, drive))
+  const next = insertChoice(s, part, 'parallel').commit()
+  const target = () => chain.branchTarget(s.p, drive, next)
+  const path = target()
+  assert.equal(path.empty.state, 'dry')
+  const choice = moveChoice(s, drive, path)
+  assert.ok(play(choice.hear().patch)(4096).samples.some((x) => Math.abs(x) > 1e-4))
+
+  first.lanes[1].level = 100
+  assert.equal(target().empty.state, 'off')
+  chain.divide(s.p, first, 1)
+  assert.equal(target().empty.state, 'dry')
+  first.lanes[0].input = 0
+  chain.branch(s.p, first, 1)
+  assert.equal(target().empty.state, 'off')
+})
+
+test('new destinations follow their split, inherit the input and respect the slot budget', () => {
+  const s = sound('init')
+  const part = s.group[0]
+  const outer = insertChoice(s, part, 'parallel').commit()
+  chain.divide(s.p, outer, 1)
+  const high = outer.lanes[1]
+  const nested = insertChoice(s, high, 'parallel').commit()
+  const fx = insertChoice(s, high, 'drive').commit()
+  const targets = () => chain.movePaths(s.p, fx).filter((p) => p.newLane)
+  assert.equal(chain.branchTarget(s.p, outer, nested), undefined)
+  const [inner, path] = targets()
+  assert.equal(inner.owner, nested)
+  assert.equal(inner.parent, high)
+  assert.equal(path.owner, outer)
+  assert.equal(path.input, 2)
+  const choice = moveChoice(s, fx, path)
+  const top = choice.hear()
+  path.input = 1
+  const low = choice.hear()
+  assert.ok(difference(play(top.patch)(4096).samples, play(low.patch)(4096).samples) > 1e-5)
+  choice.commit()
+  assert.equal(outer.lanes.at(-1).input, 1)
+  assert.equal(high.input, 2)
+  assert.deepEqual(s.p, low.patch)
+
+  nested.mix = 0
+  const muted = moveChoice(s, fx, targets()[0]).hear()
+  const added = lookup(muted.patch, nested.id).lanes.at(-1)
+  assert.equal(muted.monitor, added.id)
+  assert.ok(play(muted.patch, added)(4096).samples.some((x) => Math.abs(x) > 1e-4))
+  while (chain.freeSlots(s.p, part) > 0) chain.addPath(s.p, outer)
+  assert.deepEqual(targets(), [])
+})
+
+test('a moved return keeps both the shared processor and the stroke-specific input', () => {
+  const s = sound('kit')
+  const wires = s.p.parts.find((b) => b.name === 'Wires')
+  const split = insertChoice(s, wires, 'parallel').commit()
+  chain.divide(s.p, split, 1)
+  const high = split.lanes[1]
+  insertChoice(s, high, 'edge').commit()
+  const shared = insertChoice(s, high, 'filter').commit()
+  s.select(wires.pad, 'B')
+  const local = insertChoice(s, high, 'drive').commit()
+  const move = (node) => {
+    const path = chain.branchTarget(s.p, node, split, s.local)
+    path.input = 1
+    moveChoice(s, node, path).commit()
+    return split.lanes.at(-1)
+  }
+  const strike = () =>
+    renderNote(s.p, { keys: [s.padData.key], pad: wires.pad, alt: false, frames: 4800 })
+  const before = strike()
+  const one = move(local)
+  assert.deepEqual(strike(), before)
+  split.on = 0
+  const both = move(shared)
+  split.on = 1
+  assert.equal(s.val(one, 'on'), 1)
+  assert.equal(s.val(both, 'on'), 1)
+  assert.equal(s.val(both, 'input'), 1)
+  s.select(wires.pad, 'A')
+  assert.equal(s.val(one, 'on'), 0)
+  assert.equal(s.val(both, 'on'), 1)
+  assert.equal(s.val(both, 'input'), 2)
 })
 
 test('compare both sides of a split on the monitored branch without duplicating the insert', () => {

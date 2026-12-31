@@ -147,11 +147,61 @@ function insertPaths(p, part, place) {
   return { paths, splits }
 }
 
+// Keep the old fader and its assignments. An emptied return goes dry when
+// muting it would cut off the only route for that input, e.g. a 100/0 pair.
+function emptiedBranch(p, { stage, lane }, pad, scope) {
+  function power(stroke) {
+    const value = (m, key) => read(p, m, key, stroke)
+    if (!value(lane, 'on')) return 0
+
+    const port = (m) => value(stage, 'type') && value(m, 'input')
+    const live = stage.lanes.filter(
+      (m) => m !== lane && value(m, 'on') && value(m, 'level')
+    )
+    const inputs = new Set(live.map(port))
+    const whole = inputs.has(0) || (inputs.has(1) && inputs.has(2))
+    return Number(!whole && !inputs.has(port(lane)))
+  }
+
+  const strokes = pad ? [pad + 'A', pad + 'B'].map((key) => [key, power(key)]) : []
+  return { lane, on: power(), strokes, state: power(scope) ? 'dry' : 'off' }
+}
+
+function branchTarget(p, node, stage, scope, from = locate(p, node)) {
+  if (stage?.kind !== 'parallel' || stage === node || !movable(node)) return
+  const target = locate(p, stage)
+  if (!from || !target || contains(node, target.fx)) return
+  if (!fits(p, target.part, node, { from: from.part, extra: 1 })) return
+
+  const current = from.through.at(-1)
+  const single = current?.stage.kind === 'parallel' && from.fx.length === 1
+  if (single && current.stage === stage) return
+  const inlet = from.through.find((step) => step.stage === stage)?.lane
+  return {
+    owner: stage,
+    parent: target.through.at(-1)?.lane,
+    newLane: branchName(p, stage),
+    from,
+    empty: single && emptiedBranch(p, current, from.part?.pad, scope),
+    inlet,
+    input: inlet ? read(p, inlet, 'input', scope) : 0
+  }
+}
+
 function movePaths(p, node, place = locate(p, node), scope = '') {
   const { part } = place
   const owner = place.through.at(-1)?.lane || part
-  const { paths: locations } = insertPaths(p, part, { owner })
+  const { paths: locations, splits } = insertPaths(p, part, { owner })
   const paths = locations.filter((path) => !contains(node, stagesAt(p, path)))
+
+  // Keep a split's new destination beside its existing branches, including
+  // when the final branch contains a split of its own.
+  for (const { owner: stage } of splits) {
+    const extra = branchTarget(p, node, stage, scope, place)
+    if (!extra) continue
+    const last = paths.findLastIndex(({ owner }) => owner?.fx && contains(stage, owner.fx))
+    paths.splice(last + 1, 0, extra)
+  }
   if (part && modCompatible(node)) {
     const outputs = modOutputs(p, part, scope)
     for (const m of part.sources) {
@@ -488,6 +538,7 @@ export const chain = {
   isolate,
   parallelAt,
   branchGap,
+  branchTarget,
   insertPaths,
   movePaths,
   move,

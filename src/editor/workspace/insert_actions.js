@@ -2,9 +2,11 @@ import { groupSources, inputActions } from './groups.js'
 import { cmd, short } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
 import { chain } from '../model/chain.js'
+import { moveChoice } from '../model/choices.js'
 import { setTap } from '../model/mod_path.js'
 import { groups } from '../model/groups.js'
 import { clean, remove } from '../model/compose.js'
+import { acceptChoice } from './audition.js'
 import { captureBalance } from './strip.js'
 import { editGroup } from './group_picker.js'
 import { changeOrder, rename } from './commands.js'
@@ -287,28 +289,15 @@ function insertDrop(node, target, pointer) {
   const p = s.p
   const source = part(node.id)
   if (keys.newLane) {
-    if (node.kind === 'amp') return
     const stage = get(keys.newLane)
-    if (
-      !stage ||
-      stage === node ||
-      !chain.fits(p, part(stage.id), node, { from: source, extra: 1 }) ||
-      chain.contains(node, chain.locate(p, stage).fx)
-    )
-      return
+    const path = chain.branchTarget(p, node, stage, s.local)
+    if (!path) return
+    const stroke = source?.pad && s.local && !part(stage.id) ? ' · ' + strokeLabel(s) : ''
+    const choice = moveChoice(s, node, path)
     return {
       element: spot,
-      label:
-        node.name +
-        ' → ' +
-        stage.name +
-        ' · New branch' +
-        (source?.pad && s.local && !part(stage.id) ? ' · ' + strokeLabel(s) : ''),
-      commit: () =>
-        edit('Move to new path', (patch) => {
-          const lane = chain.branch(patch, stage)
-          return chain.move(patch, node, lane.fx, undefined, s.local)
-        })
+      label: node.name + ' → ' + choice.target + stroke,
+      commit: () => acceptChoice(() => choice, (m) => open(m.id))
     }
   }
 

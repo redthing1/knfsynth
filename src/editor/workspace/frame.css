@@ -1000,7 +1000,7 @@ body {
 .move-picker .move-path .fx-neighbour {
   max-width: none;
 }
-.move-picker .move-path .fx-neighbour:not(:last-child) {
+.move-picker .move-path .fx-neighbour:has(~ .fx-neighbour) {
   flex-shrink: 0;
   max-width: 24%;
   color: var(--knf-muted);
@@ -1009,8 +1009,23 @@ body {
   min-height: 16px;
   padding: 0;
 }
+.move-picker .move-share {
+  color: var(--knf-signal);
+  flex: none;
+}
+.move-picker .move-empty {
+  flex: 0 0 100%;
+  justify-content: center;
+  gap: 3px;
+  color: var(--knf-muted);
+  font-size: var(--knf-compact);
+}
+.move-picker .move-steps:empty {
+  display: none;
+}
 .move-picker .move-steps {
   width: 56px;
+  flex-wrap: wrap;
   gap: 2px;
 }
 .move-picker .move-steps .kf-btn {

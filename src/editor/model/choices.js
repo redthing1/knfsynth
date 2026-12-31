@@ -6,6 +6,7 @@ import {
   impactSources,
   limits,
   defs,
+  feedbackPaths,
   grainRead,
   labels,
   modStop,
@@ -102,7 +103,8 @@ export function preview(session, owner, apply, { group, before } = {}) {
   const padId = (sources.find((b) => b.pad === session.pad) || sources[0])?.pad ?? session.pad
   const pad = patch.pads.find((d) => d.id === padId)
   const parts = sources.filter((b) => b.pad === padId)
-  const candidate = { patch: validate(patch), pad, parts, scope: session.scope, monitor: before?.id }
+  const monitor = before?.tap ? before.tap(patch) : before?.id
+  const candidate = { patch: validate(patch), pad, parts, scope: session.scope, monitor }
   // A single press should reach the last tap, even on a two-second delay.
   if (item?.kind === 'echo') candidate.listenMs = echoLimit + 350
   return candidate
@@ -586,19 +588,14 @@ function insertTarget(p, owner, source) {
   return node
 }
 
-function processorChoice(
-  s,
-  target,
-  action,
-  { index, band, parallel, division, input, source, pin },
-  make
-) {
+function processorChoice(s, target, action, place, make) {
   const owner = s.owners.get(target?.id)
+  const { index, band, parallel, division, source, pin } = place
   const apply = (p) => {
     if (source && (parallel || band)) throw Error('Keep the modulation path in series')
     let at = insertTarget(p, target, source)
     if (at?.kind === 'parallel') {
-      const lane = s.localize(chain.branch(p, at, input), owner?.pad, p)
+      const lane = s.localize(chain.branch(p, at, place.input), owner?.pad, p)
       return make(p, lane, index)
     }
     if (owner?.sources.includes(target)) {
@@ -619,7 +616,15 @@ function processorChoice(
     if (extend) setTap(lookup(p, pin.id), node.id)
     return node
   }
-  return choice(s, owner, action, apply, destination(s, target))
+  const route = destination(s, target)
+  if (target?.kind === 'parallel' && (!s.val(target, 'on') || !s.val(target, 'mix'))) {
+    // A muted split needs a tap on the new return. Its id exists only in the preview.
+    route.before = {
+      name: chain.branchName(s.p, target),
+      tap: (p) => lookup(p, target.id).lanes.at(-1).id
+    }
+  }
+  return choice(s, owner, action, apply, route)
 }
 
 export function imprintChoice(s, source, target, pair) {
@@ -786,7 +791,54 @@ export function pasteChoice(s, target, bundle, place) {
   return insertChoice(s, target, bundle, place, 'Paste')
 }
 
+// A move carries the existing processor's strokes. Otherwise moving a shared
+// effect while editing B loses it on A, or a B-only insert adds dry signal to A.
+function moveStrokes(s, p, { from, owner, inlet, input }, lane) {
+  const pad = from.part?.pad
+  if (!pad || pad !== s.owners.get(owner.id)?.pad) return
+  // A mixer that still encloses the new branch supplies its own power.
+  const common = new Set([owner])
+  for (const step of chain.path(s.p, owner)) common.add(step.stage).add(step.lane)
+  const active = (scope) => {
+    const on = (m) => common.has(m) || read(p, m, 'on', scope)
+    return Number(on(from.stage) && from.through.every(({ stage, lane }) => on(stage) && on(lane)))
+  }
+
+  lane.on = active()
+  if (inlet && s.local) lane.input = inlet.input
+  for (const scope of [pad + 'A', pad + 'B']) {
+    write(p, lane, 'on', active(scope), scope)
+    if (!inlet) continue
+    const old = read(p, inlet, 'input', scope)
+    if (scope === s.local) write(p, lane, 'input', input, scope)
+    else if (old !== inlet.input) write(p, lane, 'input', old, scope)
+  }
+}
+
+function branchMove(s, node, path) {
+  const { owner: stage, newLane, from, empty } = path
+  const prior = from.through.at(-1)
+  const where = prior
+    ? prior.stage.name + ' › ' + (feedbackPaths[prior.stage.kind] || prior.lane.name)
+    : from.source?.name || from.part?.name || 'Shared'
+  const old = empty ? ' · ' + empty.lane.name + ' ' + empty.state : ''
+  const target = stage.name + ' › ' + newLane + old
+  const name = 'Move ' + node.name + ' · ' + where + ' → ' + target
+
+  const edit = processorChoice(s, stage, name, path, (p, lane) => {
+    moveStrokes(s, p, path, lane)
+    if (empty) {
+      const left = lookup(p, empty.lane.id)
+      left.on = empty.on
+      for (const [scope, on] of empty.strokes) write(p, left, 'on', on, scope)
+    }
+    return chain.move(p, lookup(p, node.id), lane.fx, undefined, s.local)
+  })
+  return { ...edit, node, path, target, gap: path, current: () => false }
+}
+
 export function moveChoice(s, node, path) {
+  if (path.newLane) return branchMove(s, node, path)
   const owner = s.owners.get(path.owner?.id)
   const order = chain.orderAt(s.p, path)
   const original = order.indexOf(node)
@@ -794,18 +846,21 @@ export function moveChoice(s, node, path) {
 
   // the picker shows gaps with the processor lifted out. a drop
   // still addresses the original order, like dragging on the strip.
+  const gap = () => (original >= 0 && original < path.index ? path.index + 1 : path.index)
   const apply = (p) => {
     if (current()) return
-    const gap = original >= 0 && original < path.index ? path.index + 1 : path.index
     const target = insertTarget(p, path.owner, path.source)
     const to = path.source ? target : target?.fx || p.bus
-    return chain.move(p, lookup(p, node.id), to, gap, s.local)
+    return chain.move(p, lookup(p, node.id), to, gap(), s.local)
   }
   const edit = choice(s, owner, 'Move ' + node.name, apply, destination(s, path.owner))
   return {
     ...edit,
     node,
     path,
+    get gap() {
+      return { ...path, index: gap() }
+    },
     order: order.filter((m) => m !== node),
     current,
     commit: () => (current() ? undefined : edit.commit())

@@ -119,11 +119,14 @@ function fork({ owner, division, input }, node, choose) {
   return div('fx-fork', span('unchanged', neighbour(other)), added)
 }
 
-function route(target, [from, to], position, node, choose) {
-  const split = target.parallel || target.owner?.kind === 'parallel'
-  const middle = split ? fork(target, node, choose) : node
+function signalLine([from, to], middle) {
   const edge = () => span('connector', '›')
-  const line = row('fx-route', neighbour(from), edge(), middle, edge(), neighbour(to))
+  return row('fx-route', neighbour(from), edge(), middle, edge(), neighbour(to))
+}
+
+function route(target, ends, position, node, choose) {
+  const split = target.parallel || target.owner?.kind === 'parallel'
+  const line = signalLine(ends, split ? fork(target, node, choose) : node)
   if (position) {
     line.prepend(position.earlier, gap())
     line.append(gap(), position.later)
@@ -168,23 +171,26 @@ function placements(place, room) {
   return choices
 }
 
-function gapControls(order, index, move) {
-  const first = Number(order[0]?.kind === 'groups')
-  if (order.length <= first) return
-
-  function step(delta, icon, label, preposition) {
-    const disabled = index + delta < first || index + delta > order.length
-    const target = order[delta < 0 ? index - 1 : index]
-    const name = disabled ? label : label + ' · ' + preposition + ' ' + target.name
-    return button(name, { icon, disabled, action: () => move(index + delta, delta) })
+function stepControls(index, first, last, move, label) {
+  if (last <= first) return
+  function step(delta, icon) {
+    const next = index + delta
+    const disabled = next < first || next > last
+    return button(label(delta, disabled), { icon, disabled, action: () => move(next, delta) })
   }
-  return {
-    earlier: step(-1, 'prev', 'Earlier', 'before'),
-    later: step(1, 'next', 'Later', 'after')
-  }
+  return { earlier: step(-1, 'prev'), later: step(1, 'next') }
 }
 
-function pathNames({ owner, parent, stage, source }) {
+function gapControls(order, index, move) {
+  const first = Number(order[0]?.kind === 'groups')
+  return stepControls(index, first, order.length, move, (delta, disabled) => {
+    if (delta < 0) return disabled ? 'Earlier' : 'Earlier · before ' + order[index - 1].name
+    return disabled ? 'Later' : 'Later · after ' + order[index].name
+  })
+}
+
+function pathNames({ owner, parent, stage, source, newLane }) {
+  if (newLane) return [parent?.name, owner.name, '+ ' + newLane].filter(Boolean)
   if (source) return [source.name, 'Mod FX']
   const feedback = feedbackPaths[owner?.kind]
   if (feedback) return [parent?.name, owner.name, feedback].filter(Boolean)
@@ -204,39 +210,64 @@ function pathItem(p, path, active, choose) {
 }
 
 // each destination remembers its own gap while comparing positions.
-function movePosition(item) {
+function movePosition(item, mark) {
   const { node, path, order, current } = item.choice
-  const part = editor.session.owners.get(path.owner?.id)
+  const s = editor.session
+  const part = s.owners.get(path.owner?.id)
+  const ports = path.newLane && s.branchInputs(path.owner)
   const key = $('.menu-item', item.tool.parentElement)
   const names = pathNames(path)
+  const shown = path.newLane ? names.slice(-2) : names
   const title = row(
     'move-path',
-    names.flatMap((name, i) => [i > 0 && span('connector', '›'), neighbour(name)])
+    shown.flatMap((name, i) => [i > 0 && span('connector', '›'), neighbour(name)])
   )
+  const share = path.newLane && chain.branchLevel + '%'
+  if (share) title.append(span('move-share', share))
+  const { empty } = path
   const steps = row('move-steps')
   const slot = span('fx-slot', node.name)
   item.tool.before(steps)
 
   function show(index) {
-    path.index = index
-    const ends = neighbours(path, part, item.choice)
-    const line = route(path, ends, null, slot)
+    let ends
+    if (path.newLane) {
+      path.input = index
+      const source = ports[index] || splitInput(s.p, path.owner, node)
+      ends = [source, outputName(path.owner)]
+      buttons = stepControls(index, 0, ports.length - 1, change, (delta) =>
+        'Input · ' + (ports[index + delta] || ports[index])
+      )
+    } else {
+      path.index = index
+      ends = neighbours(path, part, item.choice)
+      buttons = gapControls(order, index, change)
+    }
+    const line = signalLine(ends, slot)
     if (current()) line.append(symbol('check'))
     key.setAttribute('aria-current', current())
     key.replaceChildren(title, line)
-    const label = [ends[0], node.name, ends[1]].join(' › ')
+    const label = [
+      [ends[0], node.name, ends[1]].join(' › '),
+      share,
+      empty && empty.lane.name + ' ' + empty.state
+    ]
+      .filter(Boolean)
+      .join(' · ')
     key.title = item.name + ' · ' + label
     key.setAttribute('aria-description', label)
-    buttons = gapControls(order, index, change)
-    if (!buttons) return
-    const { earlier, later } = buttons
-    earlier.tabIndex = later.tabIndex = -1
-    steps.replaceChildren(earlier, later)
+    if (buttons) {
+      const { earlier, later } = buttons
+      earlier.tabIndex = later.tabIndex = -1
+      steps.replaceChildren(earlier, later)
+    }
+    if (empty) steps.prepend(row('move-empty', neighbour(empty.lane.name), span('', empty.state)))
   }
 
   function change(index) {
     show(index)
     key.focus({ preventScroll: true })
+    mark(item)
     item.trial.refresh()
   }
 
@@ -249,7 +280,7 @@ function movePosition(item) {
     e.stopPropagation()
     step.click()
   }
-  show(path.index ?? order.length)
+  show(path.newLane ? path.input : path.index ?? order.length)
 }
 
 export function chooseMove(anchor, node, paths) {
@@ -262,10 +293,16 @@ export function chooseMove(anchor, node, paths) {
     item.trial.loop = loop
     return { ...item, choice }
   })
+  let clear
+  function mark(item) {
+    clear?.()
+    clear = highlightGap(editor.session.p, item.choice.gap)
+  }
   const focus = items.findIndex((item) => item.choice.current())
-  entries(list, name, items, { focus })
-  items.forEach(movePosition)
-  showPicker(anchor, name, null, list)
+  entries(list, name, items, { focus, visit: mark })
+  for (const item of items) movePosition(item, mark)
+  const popup = showPicker(anchor, name, null, list)
+  popup.addEventListener('close', () => clear?.(), { once: true })
 }
 
 // the strip, the mixer and the map can show the same insertion point.
