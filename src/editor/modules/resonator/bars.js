@@ -1,9 +1,23 @@
 import { limits } from '../../../knf/patch/catalog.js'
-import { freq } from '../../fabric/parameter.js'
+import { div, span } from '../../fabric/elements.js'
+import { notes } from '../../model/notes.js'
+import { freq, midi } from '../../fabric/parameter.js'
 import { svg } from '../../fabric/plot.js'
 import { clamp } from '../../model/patch.js'
 import { drag } from '../../workspace/controls.js'
 import { read } from '../../workspace/readout.js'
+
+export function barNames(plot) {
+  const keys = Array.from({ length: limits.modes }, () => span(''))
+  plot.prepend(div('strike-notes', keys))
+  return (rings, index) => {
+    rings.forEach((ring, i) => {
+      const note = midi(Math.round(notes.pitch(ring.frequency)))
+      if (keys[i].textContent !== note) keys[i].textContent = note
+      keys[i].classList.toggle('current', i === index)
+    })
+  }
+}
 
 export function ringBars(plot, picker) {
   const width = 360 / limits.modes

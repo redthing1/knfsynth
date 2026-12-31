@@ -1,5 +1,5 @@
 import { math } from '../../../host/wasm/module.js'
-import { limits, fields } from '../../../knf/patch/catalog.js'
+import { limits, fields, strikeMaps } from '../../../knf/patch/catalog.js'
 import { cmd, row, span } from '../../fabric/elements.js'
 import { onContext, openCommands } from '../../fabric/menu.js'
 import { freq, ms } from '../../fabric/parameter.js'
@@ -7,16 +7,24 @@ import { canvas, svg } from '../../fabric/plot.js'
 import { drawingButton, drawingCommand } from '../../library/browser.js'
 import { clamp } from '../../model/patch.js'
 import { notes } from '../../model/notes.js'
-import { axes, copyRing, modeUnits, pasteRing } from '../../model/resonator.js'
+import {
+  axes,
+  barTuning,
+  copyRing,
+  modeUnits,
+  pasteRing,
+  strikeName
+} from '../../model/resonator.js'
 import { fromResonator } from '../../workspace/capture.js'
 import { editor, part, signal, val, soundingPitch } from '../../workspace/context.js'
 import { choice, segments } from '../../workspace/controls.js'
 import { tap } from '../../workspace/listening.js'
 import { activePlot, live, refresh } from '../../workspace/live.js'
 import { read } from '../../workspace/readout.js'
-import { drawBars, drawingNumber, tuningScale } from '../drawing.js'
+import { barTop as y, drawBars, drawingNumber, tuningScale } from '../drawing.js'
 import { pitchRuler } from '../pitch.js'
 import { ringItems, ringLabel } from '../ring.js'
+import { barNames } from './bars.js'
 import { modePicker } from './selection.js'
 
 const count = limits.modes
@@ -166,24 +174,30 @@ export function resonator(m) {
     return { bar, mark }
   })
   const baseline = plot.trace('base-line')
-  const y = (h) => 98 - 96 * h
-  let measured
+  const names = barNames(plot)
+  let measured, tuning
 
   function paint(info) {
     measured = measure(m, info)
     legend.show(v.mode, measured.rows[v.i])
-    const field = values[v.mode]
-    const floor = v.mode === 'Tune' ? 50 : 98
-    if (!info) {
-      band.setAttribute('x', v.i * width)
-      const neutral = y(field.position(field.home))
-      baseline(v.mode === 'Level' ? '' : 'M0 ' + neutral + 'h360')
-    }
     if (info && v.mode === 'Tune') return
     const shape = data()
+    const field = values[v.mode]
+    if (!info) {
+      tuning =
+        v.mode === 'Tune' && strikeName(measured.model) === strikeMaps.bars
+          ? barTuning(shape, measured.rows)
+          : null
+      plot.classList.toggle('tuned', !!tuning)
+      if (tuning) names(measured.rows, v.i)
+      band.setAttribute('x', v.i * width)
+      const neutral = y(field.position(field.home))
+      baseline(v.mode === 'Level' || tuning ? '' : 'M0 ' + neutral + 'h360')
+    }
+    const floor = v.mode === 'Tune' && !tuning ? 50 : 98
     for (const [i, { bar, mark }] of bars.entries()) {
       const value = field.get(shape, i)
-      const pos = y(field.position(value))
+      const pos = y(tuning ? tuning.position(value, i) : field.position(value))
       if (!info) {
         bar.setAttribute('y', Math.min(floor, pos))
         bar.setAttribute('height', Math.max(1, Math.abs(pos - floor)))
@@ -207,8 +221,12 @@ export function resonator(m) {
     label: 'Shape resonances',
     count,
     select: choose,
-    inspect: (i) => read('Mode ' + (i + 1), ringLabel(ring(i))),
-    brush: (i) => ({ ...values[v.mode], initial: values[v.mode].get(data(), i) })
+    inspect(i) {
+      const r = ring(i)
+      if (tuning) read('Bar ' + (i + 1), notes.format(r.frequency), ms(r.duration))
+      else read('Mode ' + (i + 1), ringLabel(r))
+    },
+    brush: (i) => ({ ...values[v.mode], ...tuning, initial: values[v.mode].get(data(), i) })
   })
   context(m, plot, v, choose)
   const ruler = pitchRuler(m, {
@@ -217,9 +235,13 @@ export function resonator(m) {
     key: 'cents',
     index: () => v.i,
     measure() {
-      const { rows } = measure(m)
+      const { rows, model } = measure(m)
+      const bank = strikeName(model) === strikeMaps.bars
       return {
-        tones: rows.map((r) => ({ frequency: r.frequency, height: Math.sqrt(clamp(r.level)) }))
+        tones: rows.map((r, i) => ({
+          frequency: r.frequency,
+          height: Math.sqrt(clamp(bank ? model.modes.levels[i] : r.level))
+        }))
       }
     }
   })

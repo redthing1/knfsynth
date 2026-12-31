@@ -1,7 +1,6 @@
 import { math } from '../../../host/wasm/module.js'
 import { limits, strikeMaps } from '../../../knf/patch/catalog.js'
-import { cmd, div, span } from '../../fabric/elements.js'
-import { midi } from '../../fabric/parameter.js'
+import { cmd } from '../../fabric/elements.js'
 import { plotPoint } from '../../fabric/plot.js'
 import { notes } from '../../model/notes.js'
 import { clamp } from '../../model/patch.js'
@@ -9,6 +8,7 @@ import { across, along, contactNodes, snapPosition, surfaceWidth } from '../../m
 import { param } from '../../workspace/context.js'
 import { drag, plotField } from '../../workspace/controls.js'
 import { read } from '../../workspace/readout.js'
+import { barNames } from './bars.js'
 
 const rail = 0.09
 const x = (position) => (360 * across(position)).toFixed(2)
@@ -49,18 +49,6 @@ function surface(plot) {
       trace(last.width ? curve(math.strikeProfile(model, i, 241, partner), signed) : last.bare)
     }
     return last.stops
-  }
-}
-
-function barNames(plot) {
-  const keys = Array.from({ length: limits.modes }, () => span(''))
-  plot.prepend(div('strike-notes', keys))
-  return (rings, index) => {
-    rings.forEach((ring, i) => {
-      const note = midi(Math.round(notes.pitch(ring.frequency)))
-      if (keys[i].textContent !== note) keys[i].textContent = note
-      keys[i].classList.toggle('current', i === index)
-    })
   }
 }
 

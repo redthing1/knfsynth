@@ -94,7 +94,7 @@ export function drawBars(m, plot, { label, count, select, inspect, brush }) {
           const value =
             a.fine && !tool.mask
               ? clamp(tool.initial - q.dy * 0.1 * (tool.max - tool.min), tool.min, tool.max)
-              : tool.value(fraction)
+              : tool.value(fraction, j)
           tool.set(drawing, j, value)
         }
         tool.finish?.(drawing, preview)

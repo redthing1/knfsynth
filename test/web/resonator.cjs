@@ -13,6 +13,7 @@ const { copy, lookup } = require('../../src/editor/model/patch.js')
 const { notes } = require('../../src/editor/model/notes.js')
 const { Parameter } = require('../../src/editor/fabric/parameter.js')
 const {
+  barTuning,
   modeUnits,
   copyRing,
   pasteRing,
@@ -85,6 +86,34 @@ test('a point strike and a fingertip find the same nodes on every surface', () =
   assert.ok(string[2].strike < 0 && string[2].strike > -0.2)
   assert.equal(string[2].strike, math.strikeProfile(m, 2, 241, true)[120])
   assert.ok(math.resonances(m)[1].strike > 0.7)
+})
+
+test('a rising tune draws a rising line and keeps its pitch scale as bars move', () => {
+  const m = create('body', 'n1', 'Bars', { mode: 2, tune: math.hz(60), stretch: 0 })
+  const rows = math.resonances(m)
+  const view = barTuning(m.modes, rows)
+  let previous = 0
+  for (const [i, semitones] of [0, 2, 4, 5, 7, 9, 11, 12].entries()) {
+    const cents = 100 * (60 + semitones - notes.pitch(rows[i].frequency))
+    const y = view.position(cents, i)
+    assert.ok(y > previous)
+    previous = y
+    const at = view.value(y, i)
+    assert.ok(Math.abs(at - cents) < 1e-5)
+    m.modes.cents[i] = at
+  }
+  const moved = barTuning(m.modes, math.resonances(m))
+  for (const [i, row] of rows.entries()) {
+    assert.equal(moved.position(0, i), view.position(0, i))
+    for (const h of [0, 1]) {
+      const offset = moved.value(h, i)
+      assert.ok(Math.abs(offset) <= limits.modeCents)
+      const key = notes.pitch(row.frequency) + offset / 100
+      assert.ok(Math.abs(key - Math.round(key)) < 1e-7)
+    }
+  }
+  assert.equal(moved.value(0, 0), -limits.modeCents)
+  assert.equal(moved.value(1, 0), limits.modeCents)
 })
 
 test('Bars divides one strike across the modes under the mallet, including the edges', () => {

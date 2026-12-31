@@ -1,13 +1,30 @@
 import { limits, defs } from '../../knf/patch/catalog.js'
 import { scaledUnit } from '../fabric/parameter.js'
 import { notes } from './notes.js'
-import { copy } from './patch.js'
+import { clamp, copy } from './patch.js'
 import { fitRing } from './ring.js'
 
+export const strikeName = (model) => defs.body.strikeMap.options[model.strikeMap]
 export const axes = ['Level', 'Tune', 'Ring']
 
 export function modeShape(levels = [1, 0.82, 0.63, 0.56, 0.47, 0.39, 0.3, 0.23]) {
   return { levels, cents: Array(limits.modes).fill(0), lengths: Array(limits.modes).fill(1) }
+}
+
+// Bars share a pitch axis. Its ends depend on the body, not the drawing,
+// so changing the highest note can't move the next one under the finger.
+export function barTuning(drawing, rows) {
+  const base = rows.map((r, i) => notes.naturalKey(r.frequency, drawing.cents[i]))
+  const octave = limits.modeCents / 100
+  const low = Math.floor(Math.min(...base) - octave)
+  const span = Math.ceil(Math.max(...base) + octave) - low
+  const position = (cents, i) => (base[i] + cents / 100 - low) / span
+  const value = (height, i) => {
+    const key = Math.round(low + height * span)
+    const at = clamp(key, ...notes.keyRange(base[i], limits.modeCents))
+    return (at - base[i]) * 100
+  }
+  return { position, value }
 }
 
 export function modeUnits(axis, drawing, index, ring) {

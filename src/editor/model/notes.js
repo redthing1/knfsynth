@@ -37,6 +37,10 @@ function formatKey(pitch) {
 
 const pitch = (hz) => 69 + 12 * Math.log2(hz / math.hz(69))
 
+// Keep the keys at the exact ends of an octave despite rounding in Hz.
+const naturalKey = (hz, cents) => Number((pitch(hz) - cents / 100).toFixed(7))
+const keyRange = (base, cents) => [Math.ceil(base - cents / 100), Math.floor(base + cents / 100)]
+
 function format(hz) {
   return hz > 0 ? formatKey(pitch(hz)) : ''
 }
@@ -65,4 +69,4 @@ function detuning(hz, offset) {
   }
 }
 
-export const notes = { parse, format, entry, formatKey, pitch, detuning }
+export const notes = { parse, format, entry, formatKey, pitch, detuning, naturalKey, keyRange }

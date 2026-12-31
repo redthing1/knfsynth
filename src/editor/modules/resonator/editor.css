@@ -316,7 +316,11 @@
 .strike-notes {
   display: none;
 }
-.strike-bank .strike-notes {
+.mode-bars.tuned {
+  margin-bottom: 13px;
+}
+.strike-bank .strike-notes,
+.mode-bars.tuned .strike-notes {
   display: flex;
   position: absolute;
   inset: 0 2.5%;
@@ -325,10 +329,16 @@
   font-size: 11px;
   gap: 1px;
 }
+.mode-bars.tuned .strike-notes {
+  inset: 100% 0 auto;
+  line-height: 13px;
+}
 .strike-notes span {
   flex: 1;
   display: grid;
   place-items: end center;
+}
+.strike-bank .strike-notes span {
   background: var(--knf-row);
 }
 .strike-notes .current {

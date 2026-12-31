@@ -4,7 +4,7 @@ import { onContext, openCommands } from '../../fabric/menu.js'
 import { freq, ms } from '../../fabric/parameter.js'
 import { canvas } from '../../fabric/plot.js'
 import { notes } from '../../model/notes.js'
-import { axes } from '../../model/resonator.js'
+import { axes, strikeName } from '../../model/resonator.js'
 import { pairedBody } from '../../workspace/context.js'
 import { choice } from '../../workspace/controls.js'
 import { activePlot, live } from '../../workspace/live.js'
@@ -46,7 +46,7 @@ export function strike(m) {
     const energy = info?.ringing?.[m.id]
     feed = b ? model.aim / 100 : 1 - model.aim / 100
     indirect = !feed && model.coupling ? (b ? 'via A' : 'via B') : ''
-    const mapName = defs.body.strikeMap.options[model.strikeMap]
+    const mapName = strikeName(model)
     const bank = mapName === strikeMaps.bars
     plots.classList.toggle('strike-bank', bank)
     position(model, rings, b, geometry, mapName)

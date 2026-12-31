@@ -21,7 +21,7 @@ export function pitchRuler(m, { label, range, key, index, measure }) {
   const dot = plot.handle('Tune')
   const travel = 2 * (range + 100)
   const position = (cents) => 0.5 + cents / travel
-  const keyRange = (base) => [Math.ceil(base - range / 100), Math.floor(base + range / 100)]
+  const keyRange = (base) => notes.keyRange(base, range)
   const offsets = () => val(m, shapes[m.kind].key)[key]
   const put = (i, v) =>
     editor.session.reshape(m, (drawing) => {
@@ -60,8 +60,7 @@ export function pitchRuler(m, { label, range, key, index, measure }) {
     const cents = offsets()[i]
     const hz = tones[i].frequency
     const x = position(cents)
-    // Keep an exact octave key even when cents were obtained by division.
-    base = Number((notes.pitch(hz) - cents / 100).toFixed(7))
+    base = notes.naturalKey(hz, cents)
     const note = base + cents / 100
     const tone = (x, y) => plotPoint(x, split, true) + plotPoint(x, y, false)
     let others = ''
