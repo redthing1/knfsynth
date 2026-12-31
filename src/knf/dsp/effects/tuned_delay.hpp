@@ -2,6 +2,7 @@
 
 #include "knf/dsp/block.hpp"
 #include "knf/dsp/effects/lagrange.hpp"
+#include "knf/dsp/signal.hpp"
 #include "knf/patch/catalog.hpp"
 
 #include <bit>
@@ -89,7 +90,7 @@ public:
   }
 
   static double period(const control_values& m, double key, double rate) noexcept {
-    return period(m.tune() * std::exp2((key - 60) * m.key() / 1200), rate);
+    return period(m.tune() * signal::key_ratio(key, m.key()), rate);
   }
 
   void reset() noexcept {

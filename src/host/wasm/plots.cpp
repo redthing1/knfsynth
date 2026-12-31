@@ -132,6 +132,10 @@ double* parameters() KNF_EXPORT(parameters) {
   return input.data();
 }
 
+double key_ratio(double key, double tracking) KNF_EXPORT(key_ratio) {
+  return signal::key_ratio(key, tracking);
+}
+
 double frequency(double key) KNF_EXPORT(hz) {
   return signal::hz(key);
 }

@@ -26,7 +26,7 @@ double resonance::duration() const noexcept {
 }
 
 resonator_tuning::resonator_tuning(const control_values& m, double key) noexcept
-    : pitch(m.tune() * std::exp2((key - 60) * m.key() / 1200)), stretch(m.stretch()),
+    : pitch(m.tune() * signal::key_ratio(key, m.key())), stretch(m.stretch()),
       damping(m.damp()), decay(m.decay()), geometry(surface(unsigned(m.mode()))),
       touch(modal_touch::point(m.press() * .01, m.spot() * .01, m.breadth() * .01)) {}
 

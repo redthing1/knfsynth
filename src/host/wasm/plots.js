@@ -669,6 +669,7 @@ export function plots(api) {
     room,
     spectrum,
     hz: api.hz,
+    keyRatio: api.key_ratio,
     db: api.gain,
     sin: api.sine,
     frac: api.frac,

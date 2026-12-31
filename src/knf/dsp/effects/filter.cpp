@@ -62,7 +62,7 @@ struct dip_axis {
 } // namespace
 
 double cutoff(const control_values& settings, double key, double rate) noexcept {
-  const double tracking = std::exp2((key - 60) * settings.key() / 1200);
+  const double tracking = signal::key_ratio(key, settings.key());
   return std::clamp(settings.cut() * tracking, 18., rate * frequency_limit);
 }
 

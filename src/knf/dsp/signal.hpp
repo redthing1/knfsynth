@@ -97,6 +97,10 @@ inline double fraction(double x) noexcept {
   return x - std::floor(x);
 }
 
+inline double key_ratio(double key, double tracking) noexcept {
+  return std::exp2((key - 60) * tracking / 1200);
+}
+
 inline double hz(double key) noexcept {
   return 440 * std::exp2((key - 69.) / 12.);
 }
