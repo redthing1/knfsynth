@@ -71,7 +71,8 @@ function unheld(m, e) {
   return math.lfo(m, math.clockTime(patch.seq, e, bpm) / math.duration(patch, m, bpm))
 }
 const sampled = (m, e) => e.holds[m.id] ?? unheld(m, e)
-const label = (m, value) => (m.kind === 'macro' ? fmt(value * 100, 1) + ' %' : fmt(value, 3))
+export const holdLabel = (m, value) =>
+  m.kind === 'macro' ? fmt(value * 100, 1) + ' %' : fmt(value, 3)
 
 function toggleHold(m, e) {
   const value = unheld(m, e)
@@ -103,7 +104,7 @@ export function holdParameter(m, index, free, value, apply) {
     settle: () => s.finish(true)
   })
   field.onValue((p, external) => {
-    if (!external) apply(p.value / scale)
+    if (!external) apply?.(p.value / scale)
   })
   return field
 }
@@ -142,7 +143,7 @@ function movement(m, seq) {
         y(math.lfo(m, (t - 0.5 / seq.steps) * cycles))
       )
     },
-    label: (e) => label(m, sampled(m, e)),
+    label: (e) => holdLabel(m, sampled(m, e)),
     held: (e) => m.id in e.holds,
     set: (e, value) => write(m, e, value),
     control: (e) => holdControl(m, e),

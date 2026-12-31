@@ -218,6 +218,21 @@
   background-color: var(--knf-row);
   box-shadow: none;
 }
+.repeat-marks {
+  position: absolute;
+  inset: 2px 2px 3px auto;
+  width: 4px;
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+.repeat-marks > span {
+  flex: 1;
+  background-color: var(--ink);
+}
+.repeat-actions :not([data-action='hit']) .repeat-marks {
+  opacity: 0.5;
+}
 .knf .repeat-actions .kf-btn.current {
   background-color: var(--repeat-track);
   color: var(--knf-ink);

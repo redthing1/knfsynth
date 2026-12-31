@@ -10,7 +10,82 @@ import { live } from '../workspace/live.js'
 import { editRepeat } from '../workspace/navigation.js'
 import { drawSteps } from './draw_steps.js'
 import { cells } from './repeat_lanes.js'
-import { holdParameter } from './strike_values.js'
+import { holdLabel, holdParameter } from './strike_values.js'
+
+const follow = (source) => (source.kind === 'macro' ? source.value * 0.01 : 0)
+
+function write(rule, i, id, value) {
+  const { session } = editor
+  if (session.byId.get(rule.id) !== rule || rule.grid[i].holds?.[id] === value) return
+  session.reshape(rule, (grid) => repeat.hold(grid[i], id, value))
+}
+
+// Notes and Played refer to the same attack. Accents have their own clock.
+function hitValues(rule, targets) {
+  const held = (i) => targets.filter(({ source }) => rule.grid[i].holds?.[source.id] != null)
+  const hit = (i) => rule.grid[i].action === 'hit'
+
+  function enter(button, i, source) {
+    const field = holdParameter(source, i, follow(source), rule.grid[i].holds?.[source.id])
+    entry(button, field, (v) => {
+      write(rule, i, source.id, v / field.max)
+      editRepeat(rule, source)
+    })
+  }
+
+  function drop(element, i) {
+    element.dataset.sourceDrop = ''
+    element.sourceDrop = (m) => {
+      const target = targets.find((t) => t.source.id === m.id)
+      if (!target || (i != null && !(target.active && hit(i)))) return
+      const { source } = target
+      return {
+        element,
+        label: source.name + ' → ' + (i == null ? rule.name : 'Step ' + (i + 1)),
+        commit: () => (i == null ? editRepeat(rule, source) : enter(element, i, source))
+      }
+    }
+    return element
+  }
+
+  function commands(button, i) {
+    const items = held(i)
+    if (!items.length) return []
+    const values = items.map(({ source, active }) => {
+      const amount = holdLabel(source, rule.grid[i].holds[source.id])
+      if (!active || !hit(i))
+        return { ...cmd('Free ' + source.name, () => write(rule, i, source.id)), hint: amount }
+      return { ...cmd(source.name + '…', () => enter(button, i, source)), hint: amount }
+    })
+    values[0].separate = true
+    if (items.length > 1 || (hit(i) && items[0].active))
+      values.push(
+        cmd(items.length > 1 ? 'Free step values' : 'Free ' + items[0].source.name, () =>
+          editor.session.reshape(rule, (grid) => {
+            delete grid[i].holds
+          })
+        )
+      )
+    return values
+  }
+
+  function marks(button, i) {
+    const strip = span('repeat-marks')
+    let shown = []
+    button.append(strip)
+    return () => {
+      const items = held(i)
+      if (items.length !== shown.length || items.some((item, j) => item !== shown[j])) {
+        shown = items
+        strip.replaceChildren(...items.map(({ source }) => tint(span(''), source)))
+      }
+      return items.map(
+        ({ source }) => source.name + ' ' + holdLabel(source, rule.grid[i].holds[source.id])
+      )
+    }
+  }
+  return { drop, commands, marks }
+}
 
 function holdLane(rule, { source, active }, count, width) {
   const { session } = editor
@@ -21,16 +96,13 @@ function holdLane(rule, { source, active }, count, width) {
   const controls = []
   const at = (i) => rule.grid[i].holds?.[id]
   const enabled = (i) => active && rule.grid[i].action === 'hit'
-  const free = () => (macro ? source.value * 0.01 : 0)
-  const write = (i, value) => {
-    if (at(i) === value || session.byId.get(rule.id) !== rule) return
-    session.reshape(rule, (grid) => repeat.hold(grid[i], id, value))
-  }
+  const free = () => follow(source)
+  const set = (i, value) => write(rule, i, id, value)
 
   cells(lane, count, width, (i) => {
     const control = holdParameter(source, i, free(), at(i), (v) => {
       session.touch('Set ' + name)
-      write(i, v)
+      set(i, v)
     })
     const field = number(control, { format: (v) => fmt(v, macro ? 1 : 2) })
     const column = div('accent-bar', span('accent-fill'), field)
@@ -39,7 +111,7 @@ function holdLane(rule, { source, active }, count, width) {
       if (e.key !== 'Backspace' && e.key !== 'Delete') return
       e.preventDefault()
       e.stopPropagation()
-      write(i)
+      set(i)
     })
     return live(column, (n) => {
       const value = at(i)
@@ -63,9 +135,9 @@ function holdLane(rule, { source, active }, count, width) {
     const control = field.parameter
     const items = []
     if (enabled(i))
-      items.push(cmd('Enter value…', () => entry(field, control, (v) => write(i, v / control.max))))
-    if (at(i) != null) items.push(cmd('Free ' + name, () => write(i)))
-    else if (macro && enabled(i)) items.push(cmd('Hold ' + name, () => write(i, free())))
+      items.push(cmd('Enter value…', () => entry(field, control, (v) => set(i, v / control.max))))
+    if (at(i) != null) items.push(cmd('Free ' + name, () => set(i)))
+    else if (macro && enabled(i)) items.push(cmd('Hold ' + name, () => set(i, free())))
     if (items.length) return openCommands(column, control.name, items, point)
   })
 
@@ -96,23 +168,13 @@ export function repeatHolds(rule) {
   const { session, view } = editor
   const targets = repeat.holdTargets(session.p, rule)
   if (!targets.length) return {}
+  const hits = hitValues(rule, targets)
   const choice = view.repeatValues?.[rule.id]
   const selected =
     targets.find((t) => t.source.id === choice?.id) || targets.find((t) => t.saved) || targets[0]
   const visible = choice?.visible ?? selected.saved
   const { source } = selected
-  const drop = (element) => {
-    element.dataset.sourceDrop = ''
-    element.sourceDrop = (m) => {
-      if (!targets.some((t) => t.source.id === m.id)) return
-      return {
-        element,
-        label: m.name + ' → ' + rule.name,
-        commit: () => editRepeat(rule, m)
-      }
-    }
-    return element
-  }
+  const { drop } = hits
   const toggle = short('Hold a control on individual hits', 'Values', () =>
     editRepeat(rule, source, !visible)
   )
@@ -153,11 +215,11 @@ export function repeatHolds(rule) {
   const picker = (button) =>
     onContext(button, (_, point) => openCommands(button, 'Step values', list(), point))
   picker(toggle)
-  if (!visible) return { toggle }
+  if (!visible) return { hits, toggle }
 
   const label = drop(menu('Step values', list, span('', source.name), 'flat repeat-control'))
   picker(label)
   label.prepend(marker(color(source)))
   label.append(symbol('down'))
-  return { toggle, label, lane: (n, w) => drop(holdLane(rule, selected, n, w)) }
+  return { hits, toggle, label, lane: (n, w) => drop(holdLane(rule, selected, n, w)) }
 }

@@ -49,7 +49,7 @@ function receives(part, { pad, alt }) {
   return partEnabled(part, editor.session.p.local[scope])
 }
 
-function played(m, targets) {
+function played(m, targets, hits) {
   const label = span('repeat-result')
   const notes = div('repeat-output')
   const source = (take) => get(take.pad)?.name || midi(take.root)
@@ -85,6 +85,7 @@ function played(m, targets) {
     const edit = () => entry(cell, accents.params[index()])
     const cell = short('', [span('repeat-from'), span('')], edit, 'flat')
     listenOnHold(listenLabel(cell, m))
+    hits?.drop(cell, step)
     cell.dataset.band = 'step'
     cell.listenAt = () => {
       const play = () => auditionHit(cell.chord)
@@ -100,7 +101,9 @@ function played(m, targets) {
     cell.setAttribute('aria-haspopup', 'dialog')
     onContext(cell, (_, point) => {
       const i = index()
-      return valueMenu(cell, startHere(m, 'accents', i), point, accents.params[i])
+      const choices = hits?.commands(cell, step) || []
+      choices.push(...startHere(m, 'accents', i))
+      return valueMenu(cell, choices, point, accents.params[i])
     })
     cell.onfocus = cell.onpointerdown = () => inspect(cell)
     cell.onpointerenter = cell.onpointermove = (e) => {

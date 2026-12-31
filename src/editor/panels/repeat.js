@@ -7,6 +7,7 @@ import {
   head,
   panel,
   marker,
+  mark,
   gap,
   pressed,
   $,
@@ -194,7 +195,7 @@ function settings(m) {
   )
 }
 
-function actionLane(m, count, width) {
+function actionLane(m, count, width, hits) {
   const lane = div('repeat-actions')
   const next = (i, tie) =>
     m.grid[i].action === (tie ? 'tie' : 'rest') ? 'hit' : tie ? 'tie' : 'rest'
@@ -206,20 +207,23 @@ function actionLane(m, count, width) {
     const b = short('Step ' + (i + 1), String(i + 1), (e) => {
       if (!e.detail) set(i, next(i, e.shiftKey))
     })
+    hits?.drop(b, i)
+    const values = hits?.marks(b, i)
     onContext(b, (_, point) => {
       const actions = ['hit', 'rest', 'tie']
       const choices = ['Hit', 'Rest', 'Tie to previous'].map((name, j) => ({
         ...cmd(name, () => set(i, actions[j])),
         current: m.grid[i].action === actions[j]
       }))
+      if (hits) choices.push(...hits.commands(b, i))
       return openCommands(b, 'Step ' + (i + 1), [...choices, ...startHere(m, 'notes', i)], point)
     })
     return live(b, (n) => {
       const state = m.grid[i].action
       n.dataset.action = state
       pressed(n, state !== 'rest')
-      n.title = 'Step ' + (i + 1) + ' · ' + state + ' · Shift to tie'
-      n.setAttribute('aria-label', 'Step ' + (i + 1) + ' · ' + state)
+      const held = values?.() || []
+      mark(n, ['Step ' + (i + 1), state, ...held, 'Shift to tie'].join(' · '))
     })
   })
   const slot = (x) => columnAt(x, width)
@@ -327,7 +331,7 @@ function tracks(m, result, holds) {
     const accents = accentLane(m, levels, width)
     result.fill(notes, width, accents)
     rows = [
-      actionLane(m, notes, width),
+      actionLane(m, notes, width, holds.hits),
       pickLane(m, notes, width),
       values(m, notes, width, 'pitch'),
       values(m, notes, width, 'offset'),
@@ -375,8 +379,8 @@ function repeatEditor() {
   const m = selected?.kind === 'repeat' ? selected : get(s.recentPart?.rule) || rules()[0]
   v.rule = m.id
   const targets = partTargets(m)
-  const result = played(m, targets)
   const holds = repeatHolds(m)
+  const result = played(m, targets, holds.hits)
   const scroll = div(
     'repeat-scroll',
     labels(m, result.label, holds.label),
