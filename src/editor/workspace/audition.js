@@ -1,7 +1,7 @@
 import { pressed, textButton as viewButton } from '../fabric/elements.js'
 import { captureDrag, holdTime } from '../fabric/input.js'
 import { symbol } from '../fabric/symbols.js'
-import { clamp, partEnabled, read } from '../model/patch.js'
+import { ranges } from '../model/ranges.js'
 import { say } from './messages.js'
 import { editor, get, part, referenceKey } from './context.js'
 
@@ -27,27 +27,11 @@ function ownAudition(stop, draw, { tapped, live } = {}) {
   }
 }
 
-function previewNote({ patch, pad, parts, key = pad?.key ?? editor.view.note }, alt) {
+function previewNote(candidate, alt) {
+  const { pad, key = pad?.key ?? editor.view.note } = candidate
   const v = pad ? (alt ? 62 : 112) : alt ? 52 : editor.view.rangeVel
-  const note = { id: 'audition', key, v, pad: pad?.id || '', alt, whenIdle: true }
-  const scope = pad ? pad.id + (alt ? 'B' : 'A') : ''
-
-  // keep the played pitch before matching touch. both coordinates must
-  // belong to the same active range on the stroke we're about to hear.
-  let best = Infinity
-  for (const b of parts) {
-    if (!partEnabled(b, patch.local[scope])) continue
-    const pitch = pad ? key : clamp(key, b.keyLow, b.keyHigh)
-    const velocity = clamp(v, read(patch, b, 'velLow', scope), read(patch, b, 'velHigh', scope))
-    const distance = 128 * Math.abs(pitch - key) + Math.abs(velocity - v)
-    if (distance >= best) continue
-
-    note.key = pitch
-    note.v = velocity
-    best = distance
-    if (!distance) break
-  }
-  return note
+  const point = ranges.nearest(candidate, key, v, alt)
+  return { id: 'audition', ...point, pad: pad?.id || '', alt, whenIdle: true }
 }
 
 // A pitch key plays the instrument as edited, including the current solo.

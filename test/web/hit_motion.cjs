@@ -10,7 +10,9 @@ const {
   replace,
   route
 } = require('../../src/editor/model/compose.js')
-const { scalingChoice } = require('../../src/editor/model/choices.js')
+const { scalingChoice, connectionChoice } = require('../../src/editor/model/choices.js')
+const { ranges } = require('../../src/editor/model/ranges.js')
+const { write } = require('../../src/editor/model/patch.js')
 const {
   hitChoice,
   hitSources,
@@ -242,6 +244,8 @@ test('Starting at the dial hears a silent hand across parts, on this pad and str
   const shell = addPart(p, 'osc', 'Shell', rim.id)
   const stick = addPart(p, 'contact', 'Stick', rim.id, { level: 0 })
   const foot = addPart(p, 'dust', 'Foot', kick.id)
+  shell.velHigh = 99
+  write(p, stick, 'velLow', 87, rim.id + 'B')
   const s = new Session(p)
   s.select(rim.id, 'B')
   const before = structuredClone(s.p)
@@ -256,10 +260,9 @@ test('Starting at the dial hears a silent hand across parts, on this pad and str
     )
     const trial = make(kind, hands[0])
     const heard = trial.hear()
-    assert.deepEqual(
-      heard.parts.map((b) => b.id),
-      [shell.id, stick.id]
-    )
+    assert.equal(heard.player.id, stick.id)
+    assert.deepEqual(ranges.nearest(heard, 48, 62, true), { key: 48, v: 87 })
+    assert.deepEqual(ranges.nearest(heard, 48, 112, false), { key: 48, v: 99 })
     assert.equal(heard.scope, 'B')
     assert.deepEqual(s.p, before)
     const link = trial.commit()
@@ -276,6 +279,20 @@ test('Starting at the dial hears a silent hand across parts, on this pad and str
     assert.deepEqual(s.p, before)
     s.select(rim.id, 'B')
   }
+})
+
+test('Preview a connected player and receiver where both sound on a split keyboard', () => {
+  const { p, snap, tone } = instrument([0])
+  const [speaker, hand] = p.parts
+  Object.assign(speaker, { keyHigh: 60, velLow: 42 })
+  Object.assign(hand, { keyLow: 58, velHigh: 69 })
+  addPart(p, 'noise', 'Unrelated')
+  const s = new Session(p)
+  const trial = connectionChoice(s, snap.id, tone.id, 'pitch').hear()
+  assert.deepEqual(ranges.nearest(trial, 48, 94), { key: 58, v: 69 })
+  assert.deepEqual(ranges.nearest(trial, 68, 24), { key: 60, v: 42 })
+  trial.player.keyLow = 63
+  assert.deepEqual(ranges.nearest(trial, 68, 24), { key: 60, v: 42 })
 })
 
 test('Use just the strikes that launch the contour for depth and reuse a matching reader', () => {

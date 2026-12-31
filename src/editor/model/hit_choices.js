@@ -71,8 +71,6 @@ export function hitStrength(s, link) {
 export function hitResponse(s, hand, kind, to, key, amount) {
   if (!hitClocks[kind] || !hitSources(s, to).some((m) => m.id === hand?.id))
     throw Error('Choose a hit source on this key')
-  const path = destination(s, s.byId.get(to))
-  path.forPad = s.owners.get(hand.id).pad
   return choice(
     s,
     s.owners.get(to),
@@ -82,7 +80,7 @@ export function hitResponse(s, hand, kind, to, key, amount) {
       playHits(source, hand)
       return s.newConnection(source, to, key, p, amount)
     },
-    path
+    destination(s, s.byId.get(to))
   )
 }
 

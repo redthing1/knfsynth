@@ -4,6 +4,7 @@ import {
   feedbackPaths,
   labels,
   modStop,
+  readsHits,
   variationModes,
   stepCells,
   eqBands,
@@ -87,20 +88,35 @@ function inputs(s, patch, group) {
 
 // the candidate and the committed edit go through the same patch operation.
 // only listening needs a copy. the live session owns undo, ids and local scope.
-export function preview(session, owner, apply, { group, before, forPad } = {}) {
+export function preview(session, owner, apply, { group, before } = {}) {
   const patch = copy(session.p)
   const part = owner && patch.parts.find((b) => b.id === owner.id)
   const item = apply(patch, part)
-  const sources = forPad != null ? patch.parts : part ? [part] : inputs(session, patch, group)
+  const sources = part ? [part] : inputs(session, patch, group)
+  const player = previewPlayer(patch, item)
   const padId =
-    forPad ?? (sources.find((b) => b.pad === session.pad) || sources[0])?.pad ?? session.pad
+    part?.pad ??
+    player?.pad ??
+    (sources.find((b) => b.pad === session.pad) || sources[0])?.pad ??
+    session.pad
   const pad = patch.pads.find((d) => d.id === padId)
   const parts = sources.filter((b) => b.pad === padId)
   const monitor = before?.tap ? before.tap(patch) : before?.id
   const candidate = { patch: validate(patch), pad, parts, scope: session.scope, monitor }
+  if (player) candidate.player = player
   // A single press should reach the last tap, even on a two-second delay.
   if (item?.kind === 'echo') candidate.listenMs = echoLimit + 350
   return candidate
+}
+
+function previewPlayer(patch, item) {
+  const reader =
+    item?.kind === 'route'
+      ? patch.mods.find(
+          (m) => (m.id === item.from || m.id === item.via) && m.triggerFrom && readsHits(m)
+        )
+      : readsHits(item) && item
+  if (reader) return patch.parts.find((b) => b.sources.some((m) => m.id === reader.triggerFrom))
 }
 
 export function previewAt(s, target, apply) {
@@ -191,7 +207,9 @@ export function connectionChoice(s, from, to, key) {
   const current = !!existing && !!s.val(existing, 'on')
   function apply(p) {
     if (!existing) return s.newConnection(from, to, key, p)
-    if (!current) write(p, lookup(p, existing.id), 'on', 1, s.scopeFor(existing))
+    const link = lookup(p, existing.id)
+    if (!current) write(p, link, 'on', 1, s.scopeFor(existing))
+    return link
   }
   return {
     current,

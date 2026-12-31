@@ -1,5 +1,45 @@
 import { defs } from '../../knf/patch/catalog.js'
-import { read, clamp, address } from './patch.js'
+import { read, clamp, address, partEnabled } from './patch.js'
+
+// Prefer pitch over touch, but keep both inside the same sounding part.
+// A silent player in another part also needs to receive the note.
+function nearest({ patch, pad, parts, player }, key, v, alt) {
+  const scope = pad ? pad.id + (alt ? 'B' : 'A') : ''
+  const enabled = (b) => partEnabled(b, patch.local[scope])
+  function zone(b) {
+    return {
+      left: pad ? key : b.keyLow,
+      right: pad ? key : b.keyHigh,
+      bottom: read(patch, b, 'velLow', scope),
+      top: read(patch, b, 'velHigh', scope)
+    }
+  }
+  function point(limit) {
+    let best = Infinity,
+      result
+    for (const b of parts) {
+      if (!enabled(b)) continue
+      const z = zone(b)
+      if (limit) {
+        z.left = Math.max(z.left, limit.left)
+        z.right = Math.min(z.right, limit.right)
+        z.bottom = Math.max(z.bottom, limit.bottom)
+        z.top = Math.min(z.top, limit.top)
+        if (z.left > z.right || z.bottom > z.top) continue
+      }
+      const pitch = clamp(key, z.left, z.right)
+      const velocity = clamp(v, z.bottom, z.top)
+      const distance = 128 * Math.abs(pitch - key) + Math.abs(velocity - v)
+      if (distance >= best) continue
+      result = { key: pitch, v: velocity }
+      best = distance
+      if (!distance) break
+    }
+    return result
+  }
+  const required = player && enabled(player) ? zone(player) : undefined
+  return (required && point(required)) ?? point() ?? { key, v }
+}
 
 // Ranges apply to every part. The same constraints govern the plot, dials,
 // keyboard entry and a kept control on Strip.
@@ -147,4 +187,4 @@ function restore(p, b, k, scope) {
   if (k.endsWith('High') ? v > b[k] : v < b[k]) delete map[address(b, other)]
 }
 
-export const ranges = { bind, edges, axis, limits, restore, thresholds, pitched }
+export const ranges = { bind, edges, axis, limits, restore, thresholds, pitched, nearest }
