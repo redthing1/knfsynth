@@ -10,6 +10,7 @@ import { div, row, span, $ } from '../../fabric/elements.js'
 import { Parameter, freq } from '../../fabric/parameter.js'
 import { canvas, fill } from '../../fabric/plot.js'
 import { clamp, incoming } from '../../model/patch.js'
+import { pitchOffset } from '../../model/spectrum.js'
 import {
   val,
   param,
@@ -155,6 +156,7 @@ export function filterBody(m, big) {
   const base = g.trace('base-line')
   const area = g.trace('shade')
   const line = g.trace()
+  const tick = g.trace('filter-tick')
   const point = g.handle()
   const cut = param(m, 'cut')
   const lift = rise && liftHandle(g, m, cut)
@@ -166,27 +168,32 @@ export function filterBody(m, big) {
   const resonance = param(m, 'q')
   const targets = incoming(editor.session.p, m.id)
   if (targets.length) tint(g, getSource(targets[0].from))
-  let saved
+  let saved, corner, scale
   function paint(controls, key = soundingPitch(part(m.id)), played) {
     const rate = editor.audio?.sampleRate || 48000
     const model = { kind: m.kind, driver: m.driver }
     for (const k of fields[m.kind]) {
       model[k] = k === 'on' ? 1 : signal(m, k, controls)
     }
-    const { path, tuning } = response(model, key, rate, cut, inspect, played)
+    const { path, tuning, corner: current } = response(model, key, rate, cut, inspect, played)
     compare.update(model, key, rate)
     if (!controls) saved = path
     base(controls ? saved : '')
     line(path)
     area(fill(path))
     const height = 0.91 - 0.82 * resonance.fraction()
-    if (vowel && vowel.draw()) {
+    const formants = vowel && vowel.draw()
+    corner = formants ? undefined : current
+    scale = formants ? 1 : pitchOffset(cut, key, (k) => model[k]).scale
+    tick(corner?.path || '')
+    if (formants) {
       point.element.hidden = true
       g.text(freq(tuning.cutoff) + ' · ' + freq(tuning.second))
     } else {
       if (!dip) point(cut.fraction(), height)
       else if (!controls) dip.draw(model, tuning, key, rate, height)
-      g.text(pitch(cut, tuning))
+      const from = corner ? freq(cut.value) + ' → ' : ''
+      g.text(from + pitch(cut, tuning))
       if (lift) lift.draw(rate, height)
     }
   }
@@ -197,7 +204,7 @@ export function filterBody(m, big) {
     (start) => {
       const peak = secondary && secondary.hit(start)
       if (peak) return secondary.move(peak)
-      return filterDrag({ m, cut, q: resonance }, start)
+      return filterDrag({ m, cut, q: resonance, corner, scale }, start)
     },
     (point, move) => move(point)
   )

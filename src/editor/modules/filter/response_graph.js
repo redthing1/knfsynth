@@ -15,7 +15,7 @@ import {
   frequencyGrid,
   responseShape,
   responsePlot,
-  responseTick,
+  playedCorner,
   filterDrag,
   probe,
   ringing
@@ -185,8 +185,6 @@ export function responseGraph(path) {
     }
     const grid = frequencyGrid(axis, points, rate, 244)
     const tuning = tunings.get(focus.m)
-    const x = tuning && axis.fraction(tuning.cutoff)
-    const moving = tuning && info && Math.abs(x - axis.fraction(focus.cut.value)) > 0.035
     const active = new Set()
     let selected, mark
     const combined = responseOf(
@@ -201,7 +199,7 @@ export function responseGraph(path) {
           : math.filterStage(models.get(m), grid.hz, pitch, rate, info?.cutoff?.[m.id])
         if (m === focus.m) {
           selected = responseShape(plot, grid, stage.curve).line
-          if (moving) mark = responseTick(grid, stage.curve, x)
+          mark = playedCorner(grid, stage.curve, axis, focus.cut, tuning)
         }
         return stage
       },
@@ -210,7 +208,7 @@ export function responseGraph(path) {
 
     drawResult(grid, combined)
     reference(selected || '')
-    tick(mark || '')
+    tick(mark?.path || '')
     inspect(grid, combined)
 
     for (const c of controls) {

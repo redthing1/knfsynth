@@ -15,7 +15,8 @@ const {
 const { plotHandles } = require('../../src/editor/modules/handles.js')
 const { combPoints } = require('../../src/editor/modules/filter/comb.js')
 const { meshPoints } = require('../../src/editor/modules/filter/mesh.js')
-const { responseHeight } = require('../../src/editor/modules/filter/curve.js')
+const { editor } = require('../../src/editor/workspace/context.js')
+const { filterDrag, response, responseHeight } = require('../../src/editor/modules/filter/curve.js')
 const { build } = require('../../src/editor/model/create.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { addPart } = require('../../src/editor/model/compose.js')
@@ -77,6 +78,36 @@ test('a frozen frequency sets the sounding cutoff, preserving tracking and modul
     ),
     undefined
   )
+})
+
+test('grabbing the played corner preserves resonance and placing it respects tracking', () => {
+  const p = build('Tracked')
+  const m = insert(p, addPart(p), 'edge', { key: 100, cut: 1100, q: 65 })
+  const s = new Session(p)
+  const cut = s.param(m, 'cut')
+  const q = s.param(m, 'q')
+  const { corner } = response(m, 48, 48000, cut)
+  assert.equal(corner.x, cut.fraction(550))
+
+  const { scale } = pitchOffset(cut, 48, (key) => m[key])
+  const grab = (point) =>
+    filterDrag({ m, cut, q, corner, scale }, { w: 320, h: 100, ev: {}, ...point })
+  const move = (dx) => ({ travel: () => ({ dx, dy: 0, stepX: dx, stepY: 0 }) })
+  const previous = editor.current
+  editor.current = { s }
+  try {
+    const slide = grab(corner)
+    slide(move(0))
+    assert.equal(cut.value, 1100)
+    slide(move(cut.fraction(2200) - cut.fraction(1100)))
+    assert.ok(Math.abs(cut.value - 2200) < 1e-6)
+    assert.equal(q.value, 65)
+    grab({ x: cut.fraction(165), y: 0.5 })(move(0))
+    assert.ok(Math.abs(cut.value - 330) < 1e-6)
+    assert.equal(q.value, 50)
+  } finally {
+    editor.current = previous
+  }
 })
 
 test('steering a line of Mesh from a measured peak leaves the others alone', () => {

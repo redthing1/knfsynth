@@ -41,11 +41,16 @@ export function responseHeight(level) {
 
 const gainAt = (values, i) => Math.hypot(values[2 * i], values[2 * i + 1])
 
-export function responseTick(grid, values, x) {
+// keep the edited value still. mark the sounding corner on the curve itself.
+export function playedCorner(grid, values, axis, field, tuning) {
+  if (!tuning) return
+  const x = axis.fraction(tuning.cutoff)
+  if (Math.abs(x - axis.fraction(field.value)) < 0.035) return
   const i = grid.x.indexOf(x)
-  if (i < 0) return ''
+  if (i < 0) return
   const y = responseHeight(gainAt(values, i))
-  return 'M' + (360 * x).toFixed(2) + ' ' + (100 * y - 2.5).toFixed(2) + 'v5'
+  const path = 'M' + (360 * x).toFixed(2) + ' ' + (100 * y - 3).toFixed(2) + 'v6'
+  return { x, y, path }
 }
 
 export function responseLine(grid, values, height = responseHeight, open = false) {
@@ -119,7 +124,8 @@ export function response(model, key, rate, cut, inspect, played) {
   const grid = frequencyGrid(cut, [peak], rate, 148)
   const levels = math.filterCurve(model, grid.hz, key, rate, played)
   inspect?.(grid, levels)
-  return { path: responseLine(grid, levels), tuning }
+  const corner = playedCorner(grid, levels, cut, cut, tuning)
+  return { path: responseLine(grid, levels), tuning, corner }
 }
 
 export function ringing(plot) {
@@ -134,7 +140,7 @@ export function ringing(plot) {
   }
 }
 
-export function filterDrag({ m, cut, q, axis = cut }, start) {
+export function filterDrag({ m, cut, q, axis = cut, corner, scale = 1 }, start) {
   let x = axis.fraction(cut.value),
     y = q.fraction()
   let place = false
@@ -143,8 +149,11 @@ export function filterDrag({ m, cut, q, axis = cut }, start) {
   if (start && !start.ev.shiftKey) {
     const dx = (start.x - x) * start.w
     const dy = (start.y - 0.91 + 0.82 * y) * start.h
-    if (Math.hypot(dx, dy) > 9) {
-      x = start.x
+    const atCorner =
+      corner && Math.hypot((start.x - corner.x) * start.w, (start.y - corner.y) * start.h) <= 11
+    if (!atCorner && Math.hypot(dx, dy) > 9) {
+      // place the corner we hear, keeping the pitch offset at pointer down.
+      x = scale === 1 ? start.x : axis.fraction(axis.at(start.x) / scale)
       y = (0.91 - start.y) / 0.82
       place = true
     }
