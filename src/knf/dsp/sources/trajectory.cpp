@@ -15,7 +15,7 @@ constexpr auto radius = phase_projection::radius;
 constexpr auto taps = phase_projection::taps;
 
 struct prediction {
-  double cosine, curvature;
+  double factor, lag, curvature;
   double confidence;
   bool needed;
   double velocity, acceleration;
@@ -33,15 +33,49 @@ prediction fit(phase_projection& state, double step, projection_band band) noexc
   // (x[n] + x[n-2])/2 = cos(w) x[n-1]. undo the filter to predict
   // the next increment in the original clock.
   const double middle = .5 * (displacement + state.prior);
+  const double prior = state.power;
+  const double cross = state.adjacent;
+  state.adjacent = .5 * cross + state.last * displacement;
   state.power = state.power * .5 + state.last * state.last;
-  state.product = state.product * .5 + state.last * middle;
   state.total = state.total * .5 + middle * middle;
 
+  // average the two adjacent products to get the product with middle.
+  // keeping them separate also lets us measure a change in depth.
+  constexpr double limit = .98;
+  const double product = .5 * (cross + state.adjacent);
   const double power = state.power + 1.e-20;
-  const double cosine = std::clamp(state.product / power, -.98, 1.);
-  const double error = state.total - cosine * (2 * state.product - cosine * state.power);
-  const double next = (2 * cosine - memory) * displacement - state.last;
-  const double curvature = next - step;
+  const double cosine = std::clamp(product / power, -limit, 1.);
+  double error = state.total - cosine * (2 * product - cosine * state.power);
+
+  // a depth sweep or a detuned pair can change level within the window.
+  // a local gain r per sample gives middle = r cos(w) x[n-1] + d x[n-2],
+  // where d = (1-r*r)/2. skip roundoff and clearly non-tonal inputs.
+  double factor = cosine, lag = 1;
+  const double noise = power * 1.e-10 + 1.e-14;
+  if (band.follow_depth && cosine < .9 && error > noise && error < .01 * power) {
+    // fit only the part of x[n-2] independent of x[n-1]. recover its
+    // product with middle from the difference of the endpoint powers.
+    const double current = .5 * state.power + displacement * displacement;
+    const double overlap = cross / power;
+    const double variance = prior - cross * overlap;
+    const double residual = state.total + .25 * (prior - current) - cosine * cross;
+
+    // a short arc of a slow driver poorly separates pitch from gain.
+    // fade in as the window covers a turn. bound growth near beat nulls.
+    const double mix = signal::smoothstep(signal::unit(10 * (.9 - cosine)));
+    const double d = std::clamp(mix * residual / std::max(variance, 1.e-15), -.04, .04);
+    const double fitted = cosine - d * overlap;
+    const double square = 1 - 2 * d;
+
+    // keep the same margin from nyquist as the steady fit.
+    if (fitted * fitted < limit * limit * square) {
+      lag = square;
+      factor = fitted;
+      error -= d * (2 * residual - d * variance);
+    }
+  }
+  const double next = (2 * factor - memory) * displacement - lag * state.last;
+  const double curvature = next - lag * step;
   const double sum = step + previous;
   const double change = step - previous;
   state.prior = state.last;
@@ -70,7 +104,7 @@ prediction fit(phase_projection& state, double step, projection_band band) noexc
     const double high = (band.step + speed) * band.partials + 4 * chord / signal::tau;
     needed = high > (state.fill && band.partials > 1 ? .4 : .45);
   }
-  return {cosine, curvature, confidence, needed, velocity, acceleration};
+  return {factor, lag, curvature, confidence, needed, velocity, acceleration};
 }
 
 } // namespace
@@ -78,7 +112,7 @@ prediction fit(phase_projection& state, double step, projection_band band) noexc
 void projected_cycle::frame::trace(
     phase_projection& state, double step, projection_band band
 ) noexcept {
-  auto [cosine, curvature, confidence, needed, speed, change] = fit(state, step, band);
+  auto [factor, lag, curvature, confidence, needed, speed, change] = fit(state, step, band);
   integrated = false;
 
   // prime a full window, then crossfade within one more radius.
@@ -102,27 +136,35 @@ void projected_cycle::frame::trace(
   // relative to the sample's actual clock, which is never advanced here.
   double a = -step, b = 0;
   for (unsigned i = 0; i < radius; ++i) {
-    const double next = 2 * cosine * b - a + curvature;
+    const double next = 2 * factor * b - lag * a + curvature;
     a = b;
     b = next;
   }
 
+  // halve the interval of the same recurrence. lag is r squared,
+  // so the half-angle identity gives the new r cos(w) directly.
+  const auto halve = [&] {
+    if (lag != 1.) {
+      lag = std::sqrt(lag);
+    }
+    factor = std::sqrt(.5 * (lag + factor));
+    curvature /= 1 + lag + 2 * factor;
+  };
   points.front() = a;
   points.back() = b;
   for (unsigned n = divisions; n > 1; n /= 2) {
-    cosine = std::sqrt(.5 + .5 * cosine);
-    curvature *= .5 / (1 + cosine);
+    halve();
     for (unsigned j = 0; j < divisions; j += n) {
-      points[j + n / 2] = (points[j] + points[j + n] - curvature) * (.5 / cosine);
+      points[j + n / 2] = (lag * points[j] + points[j + n] - curvature) * (.5 / factor);
     }
   }
 
   // each quadratic agrees at both ends and at its midpoint.
-  const double half = std::sqrt(.5 + .5 * cosine);
-  const double scale = 1 / (half * (1 + half));
+  halve();
+  const double scale = 2 / factor;
   for (unsigned j = 0; j < divisions; ++j) {
     const double x = points[j], y = points[j + 1];
-    const double bend = ((cosine - 1) * (x + y) + curvature) * scale;
+    const double bend = ((factor - lag) * x + (factor - 1) * y + curvature) * scale;
     bends[j] = bend;
 
     // the velocity on a quadratic arc reaches its extrema at the ends.

@@ -40,6 +40,7 @@ struct cycle_corner {
 
 struct projection_band {
   double step{}, partials{1};
+  bool follow_depth{};
 
   // the highest carrier and the partial most sensitive to modulation
   // may belong to different members. bound the two terms independently.
@@ -63,7 +64,7 @@ struct phase_projection {
 
   tail full, detail;
   bool split{};
-  double last{}, prior{}, power{}, product{}, total{};
+  double last{}, prior{}, power{}, adjacent{}, total{};
   unsigned fill{};
 };
 

@@ -8,6 +8,7 @@
 #include <array>
 #include <cmath>
 #include <initializer_list>
+#include <span>
 
 namespace {
 using namespace knf;
@@ -38,7 +39,7 @@ spectrum reference(const auto& wave, unsigned divisions = 1) {
   return bins;
 }
 
-void compare(spectrum& played, const spectrum& target, unsigned turns) {
+void compare(spectrum& played, std::span<const fft::bin> target, unsigned turns) {
   fft::forward(played);
   double power = 0, error = 0;
   for (unsigned i = 0; i <= size * 3 / 8; ++i) {
@@ -50,6 +51,48 @@ void compare(spectrum& played, const spectrum& target, unsigned turns) {
   }
   CHECK(power > .001);
   CHECK(error < 1.e-4 * power);
+}
+
+void moving_depth() {
+  constexpr unsigned turns = 173;
+  auto m = defaults(module_kind::osc);
+  m[param::width] = m[param::shape] = 0;
+  m[param::phase] = start_phase * 100;
+
+  // keep the carrier and all the sidebands in phase with an eightfold
+  // reference, including the slow beat from a second driver.
+  for (bool pair : {false, true}) {
+    const auto drive = [pair](double t) {
+      const double phase = 2 * turns * signal::tau * t;
+      if (pair) {
+        return .65 * std::sin(phase) + .24 * std::sin(phase + 3 * signal::tau * t);
+      }
+      return (.58 + .31 * std::sin(2 * signal::tau * t)) * std::sin(phase);
+    };
+    std::array<fft::bin, 8 * size> target{};
+    for (unsigned i = 0; i < target.size(); ++i) {
+      const double t = double(i) / target.size();
+      const double phase = start_phase + turns * t + drive(t);
+      target[i].real = float(std::sin(signal::tau * phase) / target.size());
+    }
+    fft::forward(target);
+
+    oscillator_bank bank;
+    source_output out{};
+    source_input input;
+    spectrum played{};
+    for (unsigned start = 0; start < 2 * size; start += quantum) {
+      input.clear(quantum);
+      for (unsigned i = 0; i < quantum; ++i) {
+        input.phase[i] = float(drive(double(start + i) / size));
+      }
+      bank.render({m, {}}, {rate, rate * turns / size, 0, quantum}, &input, out);
+      for (unsigned i = 0; i < quantum; ++i) {
+        played[start % size + i].real = out.audio[i] / size;
+      }
+    }
+    compare(played, target, 1);
+  }
 }
 
 void check_cycle(
@@ -243,6 +286,7 @@ void split_harmonics() {
 } // namespace
 
 void check_projected_cycle() {
+  moving_depth();
   warped_table();
 
   // sweep through nyquist at each order, then sit inside each transition.
