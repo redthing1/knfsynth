@@ -48,6 +48,26 @@
   border-bottom: 2px solid var(--knf-grid);
   padding-bottom: 2px;
 }
+.knf .filter-graphs {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  align-items: stretch;
+  gap: 7px;
+  container-type: inline-size;
+}
+.filter-graphs .plot.filter {
+  min-width: 0;
+}
+.filter-graphs .cell-current {
+  flex: 0 0 clamp(72px, 26%, 102px);
+  --grid-x: 25%;
+}
+@container (width < 235px) {
+  .filter-graphs .cell-current {
+    display: none;
+  }
+}
 .knf .filter-tools {
   width: 100%;
   gap: 4px;

@@ -125,6 +125,29 @@ test('The filter reports input and internal attenuation independently', () => {
     a.ok(quiet > 0 && quiet < driven / 4 && driven < 16)
   }
 })
+test('Transistor shows the measured cell range and mirrors its current with Bias', () => {
+  const span = 4
+  for (const cells of [0, 58, 100]) {
+    const m = { cells, bias: 0 }
+    const neutral = math.transistorCurve(m, span).slice()
+    const high = math.transistorCurve({ ...m, bias: 100 }, span).slice()
+    const low = math.transistorCurve({ ...m, bias: -100 }, span)
+    const mid = (neutral.length - 1) / 2
+    a.equal(high[mid], 0)
+    a.equal(math.transistorPeak(m, 0), 0)
+    for (let i = 1; i <= mid; i++) {
+      a.ok(high[mid + i] < neutral[mid + i])
+      a.ok(neutral[mid + i] < low[mid + i])
+      a.equal(low[mid - i], -high[mid + i])
+      a.ok(high[mid + i] > high[mid + i - 1])
+
+      const voltage = (i / mid) * span
+      const loss = 20 * Math.log10(voltage / neutral[mid + i])
+      a.ok(Math.abs(math.transistorPeak(m, loss) - voltage) < 0.0001)
+    }
+  }
+})
+
 test('Edge plots include the resampler phase, and the Clip tap moves attenuation out of the loop', () => {
   for (const type of [0, 1]) {
     const m = create('edge', 'n1', 'Test', { type, cut: 5300, q: 66, clip: 64, mix: 58, push: 16 })

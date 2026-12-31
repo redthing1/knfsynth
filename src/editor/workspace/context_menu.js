@@ -26,7 +26,7 @@ function parameterActions(p) {
   const s = editor.session
 
   const actions = []
-  if (['trim', 'push', 'cells', 'cut', 'drive', 'mix'].includes(key)) {
+  if (['trim', 'push', 'cells', 'bias', 'cut', 'drive', 'mix'].includes(key)) {
     const match = matchLevel(m)
     if (match) actions.push(match)
   }

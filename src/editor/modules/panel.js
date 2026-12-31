@@ -338,8 +338,8 @@ function dials(m, big) {
         : ['cut', 'q', 'load', 'bias', 'clip', 'mix']
     case 'transistor':
       return big
-        ? ['cut', 'q', 'feedback', 'bass', 'key', 'mix']
-        : ['cut', 'q', 'feedback', 'key', 'mix']
+        ? ['cut', 'q', 'feedback', 'bias', 'bass', 'key', 'mix']
+        : ['cut', 'q', 'feedback', 'bias', 'key', 'mix']
     case 'ladder':
     case 'cascade':
     case 'diode':

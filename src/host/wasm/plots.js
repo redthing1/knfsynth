@@ -707,6 +707,17 @@ export function plots(api) {
       const count = 121
       return new Float32Array(buffer, api.compression(count, low, high), count)
     },
+    transistorCurve(m, span) {
+      bind()
+      set('transistor', m)
+      const count = 97
+      return new Float32Array(buffer, api.transistor_curve(count, span), count)
+    },
+    transistorPeak(m, loss) {
+      bind()
+      set('transistor', m)
+      return api.transistor_peak(loss)
+    },
     driveScale(m) {
       bind()
       set('drive', m)

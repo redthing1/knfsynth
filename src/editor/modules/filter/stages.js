@@ -10,26 +10,33 @@ import { say } from '../../workspace/messages.js'
 import { inspectCandidates } from '../../workspace/model_comparison.js'
 import { read } from '../../workspace/readout.js'
 
+export function holdPeak() {
+  let peak = 0,
+    at = 0
+  // a pluck can be over in a single frame. let the peak fall away after 100 ms.
+  return (info, level) => {
+    const elapsed = info.seconds - at
+    // don't let the full drive mask a quieter trial.
+    const fall = info.preview ? 9 : 2.5
+    const held = elapsed < 0 ? 0 : peak - fall * Math.max(0, elapsed - 0.1)
+    if (level >= held) {
+      peak = level
+      at = info.seconds
+    }
+    return Math.max(level, held)
+  }
+}
+
 function attenuation(m, label, key, description, range = 24) {
   const meter = span('saturation')
   label.title = description + ' · 0–' + range + ' dB'
   label.classList.add('pre-gain')
   label.append(meter)
-  let peak = 0,
-    at = 0
+  const hold = holdPeak()
   return motion(label, (info) => {
-    // a pluck can be over in a single frame. give light compression
-    // enough travel on the short scale, then let the peak fall away.
+    // give light compression some travel on the short scale.
     const loss = Math.sqrt(clamp((info[key]?.[m.id] || 0) / range))
-    const elapsed = info.seconds - at
-    // don't let the full drive mask a quieter trial.
-    const fall = info.preview ? 9 : 2.5
-    const held = elapsed < 0 ? 0 : peak - fall * Math.max(0, elapsed - 0.1)
-    if (loss >= held) {
-      peak = loss
-      at = info.seconds
-    }
-    meter.style.width = Math.round(100 * Math.max(loss, held)) + '%'
+    meter.style.width = Math.round(100 * hold(info, loss)) + '%'
   })
 }
 

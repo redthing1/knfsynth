@@ -4,6 +4,7 @@ import { comparison } from './comparison.js'
 import { filterGrips } from './grips.js'
 import { vowelFields } from './vowel.js'
 import { filterInput } from './input.js'
+import { cellCurrent } from './current.js'
 import { circuitMeters, driveStages } from './stages.js'
 import { defs, fields, filterEngines, labels } from '../../../knf/patch/catalog.js'
 import { group, select } from '../../fabric/controls.js'
@@ -153,7 +154,8 @@ export function filterBody(m, big) {
     travel('M' + x(range.low) + ' 0H' + x(range.high) + 'V100H' + x(range.low) + 'Z')
   })
 
-  const display = div('display', g)
+  const plots = m.kind === 'transistor' ? row('filter-graphs', g, cellCurrent(m)) : g
+  const display = div('display', plots)
   const input = filterInput(m)
   if (big || input) {
     const types = big && models(m, compare.model)

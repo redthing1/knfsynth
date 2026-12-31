@@ -25,6 +25,7 @@
 #include "knf/dsp/effects/snare.hpp"
 #include "knf/dsp/effects/string.hpp"
 #include "knf/dsp/effects/trails.hpp"
+#include "knf/dsp/effects/transistor.hpp"
 #include "knf/dsp/follower.hpp"
 #include "knf/dsp/peak.hpp"
 #include "knf/dsp/sources/bow.hpp"
@@ -881,6 +882,22 @@ const float* compression(unsigned samples, double low, double high) KNF_EXPORT(c
     wave.buffer[i] = float(input - curve.reduction(input));
   }
   return wave.buffer.data();
+}
+
+const float* transistor_curve(unsigned samples, double span) KNF_EXPORT(transistor_curve) {
+  if (samples < 2 || samples > wave.buffer.size()) {
+    return nullptr;
+  }
+  const auto m = read(module_kind::transistor);
+  for (unsigned i = 0; i < samples; ++i) {
+    const double voltage = span * (2.0 * i / (samples - 1) - 1);
+    wave.buffer[i] = float(dsp::transistor_current(m, voltage));
+  }
+  return wave.buffer.data();
+}
+
+double transistor_peak(double loss) KNF_EXPORT(transistor_peak) {
+  return dsp::transistor_voltage(read(module_kind::transistor), loss);
 }
 
 double drive_scale() KNF_EXPORT(drive_scale) {

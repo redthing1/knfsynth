@@ -1,44 +1,16 @@
 import { chebyshevDrive, driveHarmonics } from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
 import { div, row } from '../fabric/elements.js'
-import { canvas, plotPoint } from '../fabric/plot.js'
-import { clamp } from '../model/patch.js'
+import { canvas } from '../fabric/plot.js'
 import { val } from '../workspace/context.js'
 import { dragAxis } from '../workspace/controls.js'
 import { live, motion, plotChanges, refresh } from '../workspace/live.js'
 import { driveWeights } from './drive_weights.js'
-
-function excursion(g) {
-  const band = g.trace('shade')
-  const heard = g.trace('played')
-  let left, right
-  function show(range, span) {
-    const x = (value) => clamp(0.5 + (0.5 * value) / span)
-    const a = range ? x(range.low) : 0
-    const b = range ? x(range.high) : 0
-    if (left === a && right === b) return
-    left = a
-    right = b
-    band(a < b ? 'M' + a * 360 + ' 0H' + b * 360 + 'V100H' + a * 360 + 'Z' : '')
-    heard.element.style.clipPath = 'inset(0 ' + (100 - b * 100) + '% 0 ' + a * 100 + '%)'
-  }
-  show(null, 1)
-  return { heard, show }
-}
-
-function curve(samples, scale) {
-  let path = ''
-  for (let i = 0; i < samples.length; ++i)
-    path += plotPoint(i / (samples.length - 1), 0.5 - scale * samples[i])
-  return path
-}
+import { transferCurve } from './transfer.js'
 
 function transfer(m) {
   const g = canvas('Input ↔ · Mix ↕', 'bipolar transfer')
-  const dry = g.trace('gate-line')
-  const line = g.trace()
-  const played = excursion(g)
-  const ghost = g.trace('compared-response')
+  const plot = transferCurve(g)
   let other,
     range,
     lastFrame,
@@ -56,22 +28,14 @@ function transfer(m) {
     // the next call borrows the same wasm buffer.
     const shape = other ? current.slice() : current
     const preview = other && math.drive({ ...model, ...other }, reference, span)
-    let limit = 1
-    for (const value of shape) limit = Math.max(limit, Math.abs(value))
-    if (preview) for (const value of preview) limit = Math.max(limit, Math.abs(value))
-    const scale = 0.45 / limit
-    dry('M0 ' + (50 + 100 * scale * span) + 'L360 ' + (50 - 100 * scale * span))
-    const path = curve(shape, scale)
-    line(path)
-    played.heard(path)
-    ghost(preview ? curve(preview, scale) : '')
+    plot.draw(span, shape, preview)
   })
   function update(info) {
     lastFrame = info
     range = info?.excursion?.[m.id]
     const peak = range && val(m, 'type') === chebyshevDrive ? Math.max(-range.low, range.high) : 0
     draw(info, peak)
-    played.show(range, span)
+    plot.show(range, span)
   }
   live(g, () => update())
   motion(g, update)
@@ -80,7 +44,7 @@ function transfer(m) {
   function compare(values) {
     other = values
     draw(lastFrame, other || null)
-    played.show(range, span)
+    plot.show(range, span)
   }
   return { g, compare }
 }
