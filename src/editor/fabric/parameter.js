@@ -154,6 +154,7 @@ class Parameter {
   compact(v = this.value) {
     if (this.#compact) return this.#compact(v)
     if (this.#formatter || this.options || Math.abs(v) < 100) return this.format(v)
+    if (this.unit === 'ct') return quantity(Math.round(v), this)
     if (this.unit === 'Hz') return freq(Number(v.toPrecision(3)))
     if (this.unit === 'ms') return ms(Number(v.toPrecision(3)))
     return this.format(v)

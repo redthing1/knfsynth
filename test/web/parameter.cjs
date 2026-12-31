@@ -36,6 +36,20 @@ test('small fields abbreviate long times and frequencies without rounding the ed
   }
 })
 
+test('a large tuning offset fits on one line and keeps the cents on entry', () => {
+  const p = new Parameter({
+    name: 'Tune',
+    unit: 'ct',
+    digits: 2,
+    initial: -438.95,
+    min: -1200,
+    max: 1200
+  })
+  assert.equal(p.compact(), '-439 ct')
+  assert.equal(p.parse(p.format()), -438.95)
+  assert.equal(p.compact(-12.5), '-12.5 ct')
+})
+
 test('linear, bipolar and logarithmic controls round-trip native values', () => {
   for (const config of [
     { min: 0, max: 1 },
