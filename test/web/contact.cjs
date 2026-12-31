@@ -360,6 +360,7 @@ test('A local stroke can bend its roll without moving a neighbour or unstacking 
   delete s.p.local[s.local][m.id + '.contacts']
   m.contacts = [230, 72, 72, 12, 72, 98].map((at, i) => ({ ...hit, at, level: 0.1 * i }))
   const expected = structuredClone(m.contacts)
+  m.spacing = 3
   const pick = [0, 1, 2, 3]
   const row = contactTiming(s, m, pick)
   const edit = row.edit(row.move({ even: true }))
@@ -367,6 +368,7 @@ test('A local stroke can bend its roll without moving a neighbour or unstacking 
   expected[1].at = expected[2].at = 121
   assert.deepEqual(edit.drawing, expected)
   assert.deepEqual(heard.patch.local[s.local][m.id + '.contacts'], expected)
+  assert.equal(heard.listenMs,1190)
   assert.equal(s.val(m, 'contacts')[1].at, 72)
   edit.commit()
   assert.deepEqual(s.p, heard.patch)

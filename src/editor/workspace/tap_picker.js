@@ -5,7 +5,7 @@ import { svg } from '../fabric/plot.js'
 import { hitRule } from '../model/hit_pattern.js'
 import { pitchRows, stepPitches } from '../model/pitch_rows.js'
 import { tuningScales } from '../model/scales.js'
-import { soundingTaps, tapTunes } from '../model/tap_rows.js'
+import { soundingTaps, tapTiming, tapTunes } from '../model/tap_rows.js'
 import { drawingChoice } from '../model/choices.js'
 import { tapRhythms, rhythmLevels, roomRhythm, strikeRhythms } from '../model/tap_rhythm.js'
 import { handStrikes } from '../modules/hit_rows.js'
@@ -13,7 +13,8 @@ import { editor, hitTargets, param } from './context.js'
 import { segments } from './controls.js'
 import { endAudition } from './audition.js'
 import { moduleItem } from './module_items.js'
-import { entries, showPicker } from './module_picker.js'
+import { entries, pickerContent, showPicker } from './module_picker.js'
+import { editTiming } from './strike_timing.js'
 import { openField } from './navigation.js'
 
 function thumbnail(points, melody) {
@@ -102,7 +103,9 @@ export function chooseTaps(anchor, delay) {
   const tabs = []
   if (bars.length) tabs.push('Pattern')
   if (modules.length) tabs.push('Modules')
+  const timing = taps.length > 1 && tapTiming(taps)
   if (taps.length > 1) tabs.push('Tune')
+  if (timing) tabs.push('Timing')
   if (!tabs.length) return
 
   function item(name, values, hint) {
@@ -145,6 +148,7 @@ export function chooseTaps(anchor, delay) {
     bars.findIndex((bar) => step >= bar.start && step < bar.end)
   )
   let tab = modules.some((m) => m.current) ? 'Modules' : tabs[0]
+  let roll
   const list = div('')
   const title = span('')
   const back = icon('Previous bar', 'prev', () => draw(tab, index - 1))
@@ -159,8 +163,13 @@ export function chooseTaps(anchor, delay) {
     tab = next
     index = barIndex
     const tuning = tab === 'Tune'
-    target.textContent = tuning ? 'Pitch only' : '→ ' + param(delay, 'time').format()
-    ruler.hidden = tab === 'Modules' || bars.length <= 1
+    target.textContent = tuning ? 'Pitch only' : param(delay, 'time').format()
+    ruler.hidden = tab === 'Modules' || tab === 'Timing' || bars.length <= 1
+    if (tab === 'Timing') {
+      const edit = (changes) => drawingChoice(s, delay, 'Time taps', timing.values(changes)).choice
+      roll ??= editTiming(timing, edit)
+      return pickerContent(list, roll)
+    }
     if (tab === 'Modules') return entries(list, tapTitle, modules)
     back.disabled = index === 0
     forward.disabled = index === bars.length - 1

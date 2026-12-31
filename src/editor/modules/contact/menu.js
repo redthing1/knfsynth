@@ -1,8 +1,12 @@
 import { limits, contactPoint } from '../../../knf/patch/catalog.js'
-import { cmd } from '../../fabric/elements.js'
+import { cmd, head } from '../../fabric/elements.js'
 import { openCommands } from '../../fabric/menu.js'
 import { drawingCommand } from '../../library/browser.js'
 import { bounceRoom } from '../../model/contact_bounce.js'
+import { contactTiming } from '../../model/contact_edit.js'
+import { editor } from '../../workspace/context.js'
+import { dialog } from '../../workspace/messages.js'
+import { editTiming } from '../../workspace/strike_timing.js'
 import { listen } from '../../workspace/listening.js'
 import { bounceContacts } from './bounce.js'
 import { clipboardItems } from './clipboard.js'
@@ -20,6 +24,19 @@ import {
   selected
 } from './state.js'
 
+export const timingName = (m) => (raking(m) ? 'Spacing' : 'Timing')
+
+export function timingAction(m) {
+  const indices = selected(m)
+  const timing = contactTiming(editor.session, m, indices)
+  if (!timing) return
+  const title = timingName(m)
+  const count = indices.length === 1 ? points(m).length : indices.length
+  const open = () =>
+    dialog(title, head('', title + ' · ' + count + ' contacts'), editTiming(timing))
+  return cmd(title + '…', open)
+}
+
 export function contactMenu(m, receiver, i, lane, pos, at) {
   const rake = raking(m)
   const spot =
@@ -34,6 +51,8 @@ export function contactMenu(m, receiver, i, lane, pos, at) {
     )
   ]
   if (n === 1) commands.push(...editSteps(m, i))
+  const timing = timingAction(m)
+  if (timing) commands.push(timing)
   commands.push(...clipboardItems(m, spot), drawingCommand(m))
   if (count < limits.contacts) {
     if (spot != null) {

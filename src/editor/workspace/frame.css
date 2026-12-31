@@ -787,6 +787,26 @@ body {
   color: var(--knf-muted);
   border-bottom: 1px solid var(--knf-grid);
 }
+.roll-editor {
+  display: grid;
+  gap: 8px;
+  width: min(294px, 83vw);
+  padding: 6px;
+  font-size: var(--knf-compact);
+  --knf-number-width: 50px;
+}
+.knf .roll-editor .pair {
+  gap: 3px;
+}
+.plot.roll-timing {
+  height: 82px;
+  cursor: ew-resize;
+  background: var(--knf-bar);
+  --ink: var(--knf-signal);
+}
+.roll-timing .node.chosen {
+  box-shadow: 0 0 0 5px var(--knf-grid);
+}
 .module-picker .add-as {
   gap: 5px;
   padding: 2px 3px 5px;

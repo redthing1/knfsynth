@@ -14,6 +14,10 @@ export function entries(list, name, options, layout) {
     },
     layout
   )
+  pickerContent(list, items)
+}
+
+export function pickerContent(list, items) {
   list.replaceChildren(items)
   list.fitMenu = items.fitMenu
   // Refit against the whole window. Near the right edge the old left

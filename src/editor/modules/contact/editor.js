@@ -18,11 +18,9 @@ import { drawingNumber } from '../drawing.js'
 import { hitControls } from '../hit_picker.js'
 import {
   contactDials,
-  contactShapes,
   current,
   index,
   name,
-  performance,
   rename,
   raking,
   selected,
@@ -31,6 +29,7 @@ import {
 } from './state.js'
 import { rakeStrip } from './rake.js'
 import { groupFields } from './group.js'
+import { timingAction, timingName } from './menu.js'
 import { timeline } from './timeline.js'
 import { overview } from './wave.js'
 import { pitchGraph } from './pitch.js'
@@ -91,17 +90,7 @@ function playback(m) {
   const take = receiver === m ? null : receiver
   const playing = () => editor.playing || input.held
   const trial = audition(
-    () => {
-      const hits = selected(m)
-      const active = playing()
-      const result = strikeContacts(editor.session, m, receiver, hits, active)
-      if (!active && result.band === 'strike') {
-        const rows = contactShapes(m, performance(m))
-        const last = Math.max(...hits.map((i) => rows[i].at))
-        if (last > 500) result.listenMs = last + 500
-      }
-      return result
-    },
+    () => strikeContacts(editor.session, m, receiver, selected(m), playing()),
     (error) => say(error.message)
   )
   // A strike keeps the same controls and routes. Let the meters show
@@ -140,6 +129,9 @@ function detail(m, sound) {
   const { receiver, picker, take, button } = sound
   const title = short('Rename contact', '', () => rename(m), 'flat contact-title')
   const count = span('contact-title')
+  const timing = short(timingName(m) + ' for selected contacts', timingName(m) + '…', () =>
+    timingAction(m)?.action()
+  )
   const tools = row(
     'contact-actions',
     title,
@@ -147,6 +139,7 @@ function detail(m, sound) {
     tap(receiver, 'contact'),
     picker,
     gap(),
+    timing,
     button
   )
   const body = div('contact-inspect')
@@ -156,6 +149,9 @@ function detail(m, sound) {
     const indices = selected(m)
     const group = indices.length > 1
     if (group || take) selection = capture(points(m), indices, raking(m))
+    timing.hidden = indices.length < 3
+    if (!timing.hidden)
+      timing.disabled = new Set(selection.places || selection.rows.map((p) => p.at)).size < 3
     if (previous === indices && pitched === sound.pitched()) return
     previous = indices
     pitched = sound.pitched()

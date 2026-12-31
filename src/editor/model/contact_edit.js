@@ -1,15 +1,29 @@
+import { math } from '../../host/wasm/module.js'
 import { preview } from './preview.js'
 import { strikeTiming } from './strike_timing.js'
 import { contact } from './contact.js'
 import { anchor, placeGroup, positions } from './contact_surface.js'
-import { copy, lookup, write } from './patch.js'
+import { copy, lookup, read, write } from './patch.js'
 
 // Listen after the player has counted the crossings in their actual order.
 function contactTrial(s, m, before, indices, apply) {
-  const trial = preview(s, s.owners.get(m.id), apply, { before })
+  const owner = s.owners.get(m.id)
+  const trial = preview(s, owner, apply, { before })
   if (before && indices) {
     trial.band = 'contact'
     trial.index = indices
+  }
+  // A single tap should reach the last strike, including a newly drawn tail.
+  // Measure the audition patch: a solo strike can start earlier than its row.
+  const hand = lookup(trial.patch, m.id)
+  const value = (k) => read(trial.patch, hand, k, s.scopeFor(m))
+  if (!value('clock')) {
+    const rows = value('contacts')
+    const last = (trial.index || [...rows.keys()]).reduce((ms, i) => Math.max(ms, rows[i].at), 0)
+    const model = { spacing: value('spacing'), stretch: value('stretch') }
+    const { at } = math.contact(model, { at: last }, 60, s.val(owner.amp, 'duration'))
+    const end = s.val(owner.amp, 'wait') + at
+    if (end > 500) trial.listenMs = end + 500
   }
   return trial
 }
