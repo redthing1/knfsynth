@@ -9,10 +9,11 @@ const scales = [
   ['Minor triad', [0, 3, 7]]
 ]
 
-// Take the intervals from the lowest written pitch. On a kit, only the
-// selected pad's pitch matters. The other MIDI keys are different pads.
+// Drum MIDI keys select pads. The pitch lane holds the written intervals.
+export const writtenPitch = (event) => (event.pad ? event.pitch : event.key)
+
 export function noteSets(events = [], pad = '') {
-  const pitches = events.filter((e) => (e.pad || '') === pad).map((e) => (pad ? e.pitch : e.key))
+  const pitches = events.filter((e) => (e.pad || '') === pad).map(writtenPitch)
   if (!pitches.length) return scales
   const root = Math.min(...pitches)
   const notes = [...new Set(pitches.map((n) => (n - root) % 12))].sort((a, b) => a - b)

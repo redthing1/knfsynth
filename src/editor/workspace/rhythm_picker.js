@@ -110,9 +110,9 @@ export function chooseRhythm(anchor, delay) {
       const { first, end, points } = phrase
       const range = first === bar.start && end === bar.end ? '' : ' · ' + (first + 1) + '–' + end
       const rhythm = itemFor(phrase, phrase.name + range)
-      return points.some((p) => p.tune)
-        ? [rhythm, itemFor(phrase, 'Melody' + range, true)]
-        : [rhythm]
+      if (!points.some((p) => p.tune)) return [rhythm]
+      const melody = s.p.pads.length ? phrase.name + ' · Melody' : 'Melody'
+      return [rhythm, itemFor(phrase, melody + range, true)]
     })
     entries(list, rhythmTitle, items)
   }

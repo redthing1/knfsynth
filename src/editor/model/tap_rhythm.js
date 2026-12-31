@@ -1,6 +1,7 @@
 import { math } from '../../host/wasm/module.js'
 import { defs, delayTaps } from '../../knf/patch/catalog.js'
 import { cycleSteps, meterOf, signature } from './meter.js'
+import { writtenPitch } from './scales.js'
 
 function balance(points) {
   const norm = Math.hypot(...points.map((p) => p.level))
@@ -123,13 +124,13 @@ export function tapRhythms({ seq, pads }) {
     if (!events.length) return
     const length = end - first
     // The first written note is the reference, even when it wraps to End.
-    const root = events[0].key
+    const root = writtenPitch(events[0])
     const points = events.map((e) => {
       // The downbeat belongs to End. A slightly early downbeat falls
       // just before it, including swing carried across an odd-length bar.
       const time = math.clockTime(seq, e) / step - first
       const at = Math.abs(time) < 1e-8 ? 100 : 100 * ((time < 0 ? length + time : time) / length)
-      const tune = pads.length || root == null ? 0 : interval(e.key, root)
+      const tune = root == null ? 0 : interval(writtenPitch(e), root)
       return { at, level: e.v, tune }
     })
     // Leave every strike available, even on a continuous roll.

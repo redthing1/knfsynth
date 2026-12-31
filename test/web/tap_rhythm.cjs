@@ -136,6 +136,18 @@ test('One trip fits the written bar, including the swing of an odd-length pickup
   assert.equal(second.tapLevel8, 0)
 })
 
+test('a pitched drum lends its own intervals without playing the other pads as notes', () => {
+  const p = library.get('metro').open().patch
+  const [tom, hat] = p.pads
+  const hit = (pad, step, pitch) => ({ ...note(step, 100), key: pad.key, pad: pad.id, pitch })
+  p.seq.events = [hit(tom, 0, -3), hit(hat, 1, 0), hit(tom, 3, 4), hit(tom, 7, -8), hit(hat, 8, 0)]
+  const [{ phrases }] = tapRhythms(p)
+  const melody = rhythmLevels(phrases[0], true)
+  assert.deepEqual([melody.tapTune1, melody.tapTune2, melody.tapTune8], [7, -5, 0])
+  assert.equal(rhythmLevels(phrases[0]).tapTune1, 0)
+  assert.ok(phrases[1].points.every((p) => p.tune === 0))
+})
+
 test('Melody tunes from the first accent before wrapping the downbeat to End', () => {
   const seq = {
     bpm: 125,
