@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const { math, library } = require('./setup.cjs')
 const { limits } = require('../../src/knf/patch/catalog.js')
 const { filterPath, responseOf } = require('../../src/editor/model/filter_path.js')
-const { SpectrumHistory } = require('../../src/editor/model/spectrum_history.js')
+const { frequencyAt, stepPeak, SpectrumHistory } = require('../../src/editor/model/spectrum.js')
 const { plotHandles } = require('../../src/editor/modules/handles.js')
 const { meshPoints } = require('../../src/editor/modules/filter/mesh.js')
 const { responseHeight } = require('../../src/editor/modules/filter/curve.js')
@@ -14,6 +14,19 @@ const { addPart } = require('../../src/editor/model/compose.js')
 const { chain, insert } = require('../../src/editor/model/chain.js')
 const { measure } = require('./support/response.cjs')
 const { difference, play } = require('./support/stereo.cjs')
+
+test('peak stepping follows the heard trace, skips side lobes and stops at the ends', () => {
+  const input = [0, 0.5, 0, 0.0008, 0, 0.1, 0]
+  const output = [0, 0.5, 0, 0.2, 0, 0, 0]
+  const low = frequencyAt(1 / 6),
+    high = frequencyAt(5 / 6)
+  assert.equal(stepPeak(input, low, 1), high)
+  assert.equal(stepPeak(output, low, 1), frequencyAt(0.5))
+  assert.equal(stepPeak(input, high, -1), low)
+  assert.equal(stepPeak(input, high, 1), high)
+  assert.equal(stepPeak([0, 0.00001, 0], 20, 1), 20)
+  assert.equal(stepPeak(null, 300, -1), 300)
+})
 
 test('spectrum history follows audio time and keeps a short strike through silence', () => {
   const history = new SpectrumHistory()

@@ -108,7 +108,7 @@ export function followMonitor(m, choices, next) {
   if (band !== next) listen(m.id, next)
 }
 
-function compare(press, cancel) {
+function compare({ press, cancel, shift }) {
   endTap?.()
   const s = editor.session
   const { monitor: old, band: oldBand } = s
@@ -116,8 +116,9 @@ function compare(press, cancel) {
   const hear = (id, band, detail) => {
     if (editor.session !== s) return
     // a spectrum cursor is a temporary filter, with no patch selection to restore.
-    if (band === 'peak' && detail) {
+    if (detail && (band === 'peak' || band === 'frequency' || band === 'frequencyIn')) {
       detail.select(detail.value)
+      if (s.monitor === id && s.band === band) return editor.audio.listen(id, band, detail.value)
       return monitor(id, band, detail.value)
     }
     if (detail?.select) {
@@ -133,7 +134,7 @@ function compare(press, cancel) {
     if (s.monitor !== id || s.band !== band) monitor(id, band)
   }
   endTap = cancel ?? (() => finish(false))
-  const stop = followPath(press, hear, endTap)
+  const stop = followPath(press, hear, endTap, shift)
 
   function finish(latched) {
     endTap = null
@@ -146,8 +147,8 @@ function compare(press, cancel) {
   return finish
 }
 
-export function listenAlong() {
-  if (!endTap) compare()
+export function listenAlong(shift) {
+  if (!endTap) compare({ shift })
 }
 
 export function cancelListen() {
@@ -157,7 +158,7 @@ export function cancelListen() {
 }
 
 function pressTap(e) {
-  if (e.isPrimary) pressLatch(e, (cancel) => compare(e, cancel))
+  if (e.isPrimary) pressLatch(e, (cancel) => compare({ press: e, cancel }))
 }
 
 function tapName(m, band) {
@@ -176,6 +177,8 @@ function tapName(m, band) {
     return m.kind === 'take' ? 'Selected grains · ' + m.name : 'Selected contacts'
   if (band === 'partial') return 'Selected partial'
   if (band === 'peak') return m.name + ' · Spectrum'
+  if (band === 'frequencyIn') return m.name + ' · In'
+  if (band === 'frequency') return m.name + ' · Out'
   if (m.kind === 'feed') return 'Send → ' + get(m.to).name
   if (m.kind === 'part') return m.name + ' · Part out'
   if (m.kind === 'pad') return m.name + ' · Pad out'

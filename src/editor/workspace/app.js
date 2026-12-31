@@ -319,7 +319,7 @@ function listen() {
     }
     if (k === 'm' && !editor.session.pending) {
       e.preventDefault()
-      listenAlong()
+      listenAlong(e.shiftKey)
       return
     }
     if (k === 'v') {

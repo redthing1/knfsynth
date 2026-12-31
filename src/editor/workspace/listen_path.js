@@ -29,22 +29,24 @@ export function listenLabel(label, source) {
 export function listenAcross(el, m, band, pick) {
   const multiple = Array.isArray(band)
   if (multiple) pick = { ...pick, outlets: band }
+  // an overlay can temporarily replace what the graph underneath hears.
+  const previous = el.listenAt
+  const priorBand = el.dataset.band
   let hover
   function enable(on) {
-    el.classList.toggle('listen-across', on)
-    if (on) {
-      el.dataset.listen = m.id
-      if (!multiple) el.dataset.band = band
-    } else {
-      delete el.dataset.listen
-      delete el.dataset.band
-      hover = null
-    }
+    el.listenAt = on ? locate : previous
+    el.classList.toggle('listen-across', !!el.listenAt)
+    if (el.listenAt) el.dataset.listen = m.id
+    else delete el.dataset.listen
+    const outlet = on ? (multiple ? undefined : band) : previous && priorBand
+    if (outlet) el.dataset.band = outlet
+    else delete el.dataset.band
+    if (!on) hover = null
   }
   el.addEventListener('pointermove', ({ clientX, clientY }) => {
     hover = { clientX, clientY }
   })
-  el.listenAt = (point = hover) => {
+  function locate(point = hover) {
     if (Object.hasOwn(pick, 'value')) return pick
     if (!point) return { ...pick, value: pick.current() }
     const box = el.getBoundingClientRect()
@@ -105,15 +107,22 @@ function adjacent({ label, id }, direction) {
 
 // pointer capture stays with the original headphones. gaps between
 // labels keep the last signal so crossing a long path doesn't chatter.
-export function followPath(press, hear, cancel) {
+export function followPath(press, hear, cancel, shift = press?.shiftKey) {
   const controller = new AbortController()
   const options = { capture: true, signal: controller.signal }
-  let current
+  let current, focus
   let moved = false
 
   function visit(point) {
     if (!point) return false
-    if (current?.label === point.label && current.detail?.value === point.detail?.value) return true
+    focus = point
+    if (shift && point.detail?.before) point = { ...point, ...point.detail.before }
+    if (
+      current?.label === point.label &&
+      current.band === point.band &&
+      current.detail?.value === point.detail?.value
+    )
+      return true
     if (current) {
       current.label.removeAttribute('data-heard')
       moved = true
@@ -128,13 +137,27 @@ export function followPath(press, hear, cancel) {
     visit(pointAt(press ? document.elementFromPoint(e.clientX, e.clientY) : e.target, e))
   }
 
+  function side(e) {
+    if (e.key !== 'Shift') return
+    shift = e.type === 'keydown'
+    if (focus?.detail?.before) visit(focus)
+  }
+
   function step(e) {
-    if (e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return
+    if (e.altKey || e.metaKey || e.ctrlKey) return
     const direction = { ArrowLeft: -1, ArrowRight: 1 }[e.key]
     if (!direction) return
+    const detail = focus?.detail
+    if (detail?.step) {
+      e.preventDefault()
+      e.stopPropagation()
+      const value = detail.step(detail.value, direction, shift)
+      visit({ ...focus, detail: { ...detail, value } })
+      return
+    }
+    if (e.shiftKey) return
     // a graph can expose several signals at one pointer location. step
     // through the ones it shows, in display order, before leaving the graph.
-    const detail = current?.detail
     const order = detail?.order?.() ?? detail?.outlets?.keys()
     if (order) {
       e.preventDefault()
@@ -175,6 +198,8 @@ export function followPath(press, hear, cancel) {
       options
     )
   }
+  window.addEventListener('keydown', side, options)
+  window.addEventListener('keyup', side, options)
   window.addEventListener('pointermove', move, options)
 
   return () => {

@@ -1,3 +1,22 @@
+const audible = 0.00025
+export const frequencyAt = (x) => 20 * 1000 ** x
+export const frequencyPosition = (hz) => Math.log(hz / 20) / Math.log(1000)
+
+// walk the trace on the side being heard. ignore ripples below the noise
+// floor and the side lobes of a single loud tone.
+export function stepPeak(values, hz, direction) {
+  if (!values || values.length < 2 || !direction) return hz
+  const floor = Math.max(audible, Math.max(...values) * 0.006)
+  const end = values.length - 1
+  const index = Math.round(frequencyPosition(hz) * end)
+  for (let i = index + direction; i >= 0 && i <= end; i += direction) {
+    const level = values[i]
+    if (level < floor || level <= (values[i - 1] ?? 0) || level < (values[i + 1] ?? 0)) continue
+    return frequencyAt(i / end)
+  }
+  return hz
+}
+
 // retain the last two seconds of audible frames. the audio clock can jump
 // when a new patch arrives, and a long rest should leave the last hit intact.
 export class SpectrumHistory {
@@ -39,7 +58,7 @@ export class SpectrumHistory {
     for (let i = 0; data && i < data.input.length; i++) {
       peak = Math.max(peak, data.input[i], data.output[i])
     }
-    this.sounding = peak >= 0.00025
+    this.sounding = peak >= audible
     if (!this.sounding || last?.time === time) return false
 
     if (last && (time < last.time || time - last.time > 0.35)) this.frames.length = 0

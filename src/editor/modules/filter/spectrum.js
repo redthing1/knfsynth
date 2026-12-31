@@ -3,7 +3,11 @@ import { freq } from '../../fabric/parameter.js'
 import { fill, plotPoint } from '../../fabric/plot.js'
 import { editor, part } from '../../workspace/context.js'
 import { live, motion, refresh, focusMeters } from '../../workspace/live.js'
+import { frequencyAt, frequencyPosition, stepPeak } from '../../model/spectrum.js'
+import { listenAcross } from '../../workspace/listen_path.js'
 import { inspectSpectrum } from './history.js'
+
+const sweepHint = 'Hold M to sweep · Shift for input · ← → peaks'
 
 // the combined graph follows the new ends when filters move or split.
 function scope(target) {
@@ -26,6 +30,7 @@ export function spectrumButton(target) {
     },
     'icon spectrum-button'
   )
+  button.title += ' · ' + sweepHint
   return live(button, () => pressed(button, active()))
 }
 
@@ -48,7 +53,7 @@ function label(name, values, index) {
 
 // attach only to a logarithmic 20 Hz – 20 kHz plot. its editable response
 // stays in front and the usual probe supplies the pointer position.
-export function spectrumOverlay(plot, target, repaint) {
+export function spectrumOverlay(plot, target, repaint, select) {
   const input = span('signal-in')
   const output = span('signal-out')
   const hz = span('')
@@ -57,6 +62,29 @@ export function spectrumOverlay(plot, target, repaint) {
   let offset = ''
   const range = scope(target)
   plot.spectrum = range
+  let listen, title
+
+  function sweep(active) {
+    if (active === plot.classList.contains('measuring')) return
+    plot.classList.toggle('measuring', active)
+    if (active) {
+      title = plot.title
+      plot.title = title + ' · ' + sweepHint
+      listen ??= listenAcross(plot, { id: range.last }, 'frequency', {
+        before: { id: range.first, band: 'frequencyIn' },
+        at: frequencyAt,
+        current: () => {
+          const values = current?.output
+          if (!values) return frequencyAt(0.5)
+          return frequencyAt(values.indexOf(Math.max(...values)) / (values.length - 1))
+        },
+        select: (hz) => select(frequencyPosition(hz)),
+        step: (hz, direction, before) =>
+          stepPeak(before ? current?.input : current?.output, hz, direction)
+      })
+    } else plot.title = title
+    listen(active)
+  }
 
   function update(data) {
     if (current === data) return
@@ -100,7 +128,7 @@ export function spectrumOverlay(plot, target, repaint) {
 
   return (value, x) => {
     const active = editor.view.spectrum === range.key
-    plot.classList.toggle('measuring', active)
+    sweep(active)
     if (!active) {
       history?.node.remove()
       history = undefined
@@ -110,7 +138,7 @@ export function spectrumOverlay(plot, target, repaint) {
       return false
     }
     const index = x == null || !current ? null : Math.round(x * (current.input.length - 1))
-    const frequency = x == null ? offset : freq(20 * 1000 ** x)
+    const frequency = x == null ? offset : freq(frequencyAt(x))
     const before = label('In', current?.input, index)
     const after = label('Out', current?.output, index)
     if (hz.textContent !== frequency) hz.textContent = frequency

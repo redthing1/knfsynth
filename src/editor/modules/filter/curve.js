@@ -161,18 +161,25 @@ export function probe(plot, target, handle, height = responseHeight) {
   const mark = plot.trace('reading')
   const value = span('plot-reading')
   plot.append(value)
-  let grid, levels, delays, x, over
-  const spectrum = target && spectrumOverlay(plot, target, paint)
+  let grid, levels, delays, pointer, over, cursor
+  const spectrum =
+    target &&
+    spectrumOverlay(plot, target, paint, (x) => {
+      cursor = x
+      paint()
+    })
   if (target) live(value, paint)
   function paint() {
-    if (over) {
+    const listening = plot.hasAttribute('data-heard') && plot.classList.contains('measuring')
+    const x = listening ? cursor : pointer
+    const hidden = x == null || !grid || x > grid.x.at(-1)
+    const measuring = spectrum?.(value, hidden ? null : x)
+    if (over && !listening) {
       value.hidden = false
       value.classList.toggle('left', x > 0.6)
       value.textContent = handle.text(over)
       return mark('')
     }
-    const hidden = x == null || !grid || x > grid.x.at(-1)
-    const measuring = spectrum?.(value, hidden ? null : x)
     value.hidden = hidden && !measuring
     value.classList.toggle('left', !hidden && x > 0.6)
     if (hidden) return mark('')
@@ -189,15 +196,20 @@ export function probe(plot, target, handle, height = responseHeight) {
   }
   plot.addEventListener('pointermove', (e) => {
     const rect = plot.getBoundingClientRect()
-    x = e.buttons ? null : (e.clientX - rect.left) / rect.width
+    pointer = e.buttons ? null : (e.clientX - rect.left) / rect.width
     over =
-      x !== null &&
+      pointer !== null &&
       handle &&
-      handle.hit({ x, y: (e.clientY - rect.top) / rect.height, w: rect.width, h: rect.height })
+      handle.hit({
+        x: pointer,
+        y: (e.clientY - rect.top) / rect.height,
+        w: rect.width,
+        h: rect.height
+      })
     paint()
   })
   const hide = () => {
-    x = null
+    pointer = null
     over = false
     paint()
   }

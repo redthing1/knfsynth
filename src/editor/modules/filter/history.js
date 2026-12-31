@@ -2,7 +2,7 @@ import { icon, mark, row, span } from '../../fabric/elements.js'
 import { captureDrag } from '../../fabric/input.js'
 import { svg } from '../../fabric/plot.js'
 import { symbol } from '../../fabric/symbols.js'
-import { SpectrumHistory } from '../../model/spectrum_history.js'
+import { SpectrumHistory } from '../../model/spectrum.js'
 
 export function inspectSpectrum(show) {
   const history = new SpectrumHistory()

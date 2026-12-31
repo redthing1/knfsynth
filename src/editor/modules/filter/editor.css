@@ -135,6 +135,21 @@
   color: var(--knf-gold);
   border-bottom: 1px solid;
 }
+.plot.measuring[data-heard='frequency'] .signal-in,
+.plot.measuring[data-heard='frequencyIn'] :is(.signal-out, .signal-after) {
+  opacity: 0.5;
+}
+.plot.measuring[data-heard='frequencyIn'] .signal-before {
+  stroke-width: 1.5;
+  opacity: 1;
+}
+.plot.measuring[data-heard] .reading {
+  stroke: var(--knf-gold);
+  opacity: 1;
+}
+.plot.measuring[data-heard='frequencyIn'] .reading {
+  stroke: var(--knf-label);
+}
 .plot .ring-pitch {
   stroke: var(--knf-gold);
   stroke-dasharray: 2 3;
