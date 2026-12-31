@@ -12,12 +12,7 @@ export function measure(m, info, cursor) {
   for (const k of fields.bank) model[k] = signal(m, k, info?.controls)
   const pitch = soundingPitch(part(m.id), info)
   const time = model.stagger && model.partials.points.length > 1 ? cursor : undefined
-  return {
-    ...math.partials(model, pitch, time),
-    life: model.life,
-    air: model.air,
-    airWidth: model.airWidth
-  }
+  return math.partials(model, pitch, time)
 }
 
 const row = (i, n) => 1 - (i + 0.5) / n

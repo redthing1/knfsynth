@@ -1,6 +1,7 @@
 import { limits } from '../../../knf/patch/catalog.js'
 import { $ } from '../../fabric/elements.js'
 import { ms } from '../../fabric/parameter.js'
+import { bank } from '../../model/bank.js'
 import { clamp } from '../../model/patch.js'
 import { editor, val, partialSelection } from '../../workspace/context.js'
 import { listenAcross } from '../../workspace/listen_path.js'
@@ -54,10 +55,7 @@ const ring = {
   home: held,
   get: (m, i) => data(m).rings?.[i] || held,
   set(x, _, i, v) {
-    if (!x.rings && v > max) return
-    if (!x.rings) x.rings = Array(x.group.length).fill(0)
-    x.rings[i] = v > max ? 0 : v
-    if (v > max && !x.rings.some(Boolean)) delete x.rings
+    bank.setRing(x, i, v > max ? 0 : v)
   },
   position: (v) => Math.log(v) / Math.log(held),
   value: (h) => held ** h,
@@ -96,7 +94,7 @@ const values = {
     value: (h) => 360 * (h - 0.5)
   },
   Tune: {
-    ...tuningScale(1200),
+    ...tuningScale(limits.modeCents),
     get: (m, i) => data(m).offsets[i],
     set: (x, f, i, v) => (x.offsets[i] = v)
   },

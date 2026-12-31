@@ -9,7 +9,8 @@ const {
   tracksUsage
 } = require('../../src/editor/model/assignment.js')
 const { Session } = require('../../src/editor/model/session.js')
-const { partials, build } = require('../../src/editor/model/create.js')
+const { partials, build, create } = require('../../src/editor/model/create.js')
+const { copyRing, pasteRing } = require('../../src/editor/model/resonator.js')
 const { addMod, addPart, route, insert } = require('../../src/editor/model/compose.js')
 const { bank } = require('../../src/editor/model/bank.js')
 const { notes } = require('../../src/editor/model/notes.js')
@@ -35,6 +36,40 @@ function experiment(n = 32, over = {}) {
   return { p, b, m: b.sources[0], x }
 }
 const rms = (w) => Math.sqrt(w.reduce((s, x) => s + x * x, 0) / w.length)
+
+test('One resonance travels through a shifted, lengthened group and back', () => {
+  const shell = create('body', 'n1', 'Shell', { tune: 430, decay: 850, mode: 0, damp: 0 })
+  const rows = math.resonances(shell)
+  const ring = copyRing(shell.modes, rows, 0)
+  const { x, m } = experiment(8, { window: 0, stretch: 30, tune: -12, life: 2 })
+  bank.insert(x.points, 0)
+  const at = (partials) => math.partials({ ...m, partials }, 69)
+  assert.equal(bank.copyRing(x, 1, at(x), 1), undefined)
+  const { i, partials: y } = bank.pasteRing(x, 1, at(x), 1, ring)
+  assert.equal(i, 1)
+  assert.equal(x.rings, undefined)
+  assert.equal(y.rings[i], ring.duration / 2)
+  assert.deepEqual(y.points[0], x.points[0])
+  assert.deepEqual(y.points[1].phases, x.points[1].phases)
+  assert.equal(y.points[1].levels[i], ring.level)
+  const back = bank.copyRing(y, 1, at(y), i)
+  const { modes } = pasteRing(shell.modes, rows, 0, back)
+  assert.ok(Math.abs(modes.cents[0]) < 1e-8)
+  assert.ok(Math.abs(modes.lengths[0] - 1) < 1e-8)
+  bank.setRing(y, i, 0)
+  assert.deepEqual(y.rings, undefined)
+})
+
+test('A moving band uses the underlying partial and cannot silently shorten a long ring', () => {
+  const { x, m } = experiment(8, { centre: 2, tune: -12, life: 2 })
+  const region = math.partials(m, 69)
+  const ring = { frequency: 880, duration: 420, level: 0.3 }
+  const { i, partials: y } = bank.pasteRing(x, 0, region, 7, ring)
+  assert.equal(i, 1)
+  assert.ok(Math.abs(y.offsets[i]) < 1e-8)
+  assert.equal(y.rings[i], ring.duration)
+  assert.equal(bank.pasteRing(x, 0, region, 1, { ...ring, duration: 26000 }), undefined)
+})
 
 test('tune a partial by note or frequency, keeping the pad, stretch and group shift', () => {
   const { x, m } = experiment(8, { window: 0, pitch: 1, stretch: 30, tune: -12 })

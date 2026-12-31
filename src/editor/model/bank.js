@@ -1,4 +1,5 @@
 import { notes } from './notes.js'
+import { fitRing } from './ring.js'
 import { divideOutputs } from './outlets.js'
 import { math } from '../../host/wasm/module.js'
 import { limits } from '../../knf/patch/catalog.js'
@@ -26,13 +27,43 @@ function strongest({ points }) {
 
 // a fixed group transposes a whole tone. a band can split that tone
 // between two pitches, so keep its input as a stable tuning reference.
+const fixedGroup = (region, i) => !region.radius && region.weights[i]
+
 function frequency(region, i) {
-  const { fundamental, ratios, weights, radius, transpose } = region
-  return fundamental * ratios[i] * (!radius && weights[i] ? transpose : 1)
+  return region.fundamental * region.ratios[i] * (fixedGroup(region, i) ? region.transpose : 1)
 }
 
 function tuning(x, i, region) {
   return notes.detuning(frequency(region, i), x.offsets[i])
+}
+
+function setRing(x, i, value) {
+  if (!x.rings && !value) return
+  x.rings ??= repeat(x.group.length)
+  x.rings[i] = value
+  if (!value && !x.rings.some(Boolean)) delete x.rings
+}
+
+const life = (region, i) => (fixedGroup(region, i) ? region.life : 1)
+
+function copyRing(x, frame, region, i) {
+  const level = x.points[frame].levels[i]
+  if (!level || !x.rings?.[i]) return
+  return { frequency: frequency(region, i), duration: x.rings[i] * life(region, i), level }
+}
+
+function pasteRing(x, frame, region, selected, ring) {
+  const fit = fitRing(x.offsets, selected, 1, limits.partialRing, (i) => ({
+    cents: tuning(x, i, region).from(ring.frequency),
+    length: ring.duration / life(region, i)
+  }))
+  if (!fit) return
+  const { i, cents, length } = fit
+  const partials = copy(x)
+  partials.offsets[i] = cents
+  partials.points[frame].levels[i] = ring.level
+  setRing(partials, i, length)
+  return { i, partials }
 }
 
 function fieldBands(points, t) {
@@ -155,6 +186,9 @@ export const bank = {
   strongest,
   frequency,
   tuning,
+  setRing,
+  copyRing,
+  pasteRing,
   resize,
   insert,
   mask,

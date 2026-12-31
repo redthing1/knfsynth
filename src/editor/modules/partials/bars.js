@@ -11,6 +11,7 @@ import { read } from '../../workspace/readout.js'
 import { barTop, drawBars } from '../drawing.js'
 import { fieldIndex } from '../field.js'
 import { harmonicAxis } from '../harmonic_axis.js'
+import { ringItems } from '../ring.js'
 import { regionPlot } from './region.js'
 import { barScale } from './scale.js'
 import { measure } from './playback.js'
@@ -20,6 +21,7 @@ import {
   frame,
   index,
   choose,
+  reveal,
   height,
   number,
   values,
@@ -34,10 +36,26 @@ function actions(m, plot, iAt) {
     const { mode } = state(m)
     const f = fieldIndex(m)
     const edit = (label, apply) => cmd(label, () => editor.session.reshape(m, apply))
-    const group = data(m).group
-    const items = [
+    const x = data(m)
+    const { group } = x
+    const items = []
+    if (mode === 'Level' || mode === 'Tune' || mode === 'Ring') {
+      const region = measure(m)
+      items.push(
+        ...ringItems(m, i, {
+          read: (j) => bank.copyRing(x, f, region, j),
+          place: (ring) => bank.pasteRing(x, f, region, i, ring),
+          frame: x.points.length > 1 ? x.points[f] : undefined,
+          choose(j) {
+            choose(m, j)
+            reveal(m, j)
+          }
+        })
+      )
+    }
+    items.push(
       edit((group[i] ? 'Remove from' : 'Add to') + ' group', (x) => (x.group[i] = 1 - group[i]))
-    ]
+    )
     const tool = values[mode]
     if (tool) {
       items.push(edit('Reset ' + mode.toLowerCase(), (x) => tool.set(x, x.points[f], i, tool.home)))

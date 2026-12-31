@@ -7,17 +7,15 @@ import { canvas, svg } from '../../fabric/plot.js'
 import { clamp } from '../../model/patch.js'
 import { notes } from '../../model/notes.js'
 import { axes, copyRing, modeUnits, pasteRing } from '../../model/resonator.js'
-import { drawingChoice, listenAlone } from '../../model/choices.js'
-import { audibleItem, audition } from '../../workspace/audition.js'
 import { fromResonator } from '../../workspace/capture.js'
-import { clipboard, editor, part, signal, val, soundingPitch } from '../../workspace/context.js'
+import { editor, part, signal, val, soundingPitch } from '../../workspace/context.js'
 import { choice, segments } from '../../workspace/controls.js'
 import { tap } from '../../workspace/listening.js'
 import { activePlot, live, refresh } from '../../workspace/live.js'
-import { say } from '../../workspace/messages.js'
 import { read } from '../../workspace/readout.js'
 import { drawBars, drawingNumber, tuningScale } from '../drawing.js'
 import { pitchRuler } from '../pitch.js'
+import { ringItems, ringLabel } from '../ring.js'
 import { modePicker } from './selection.js'
 
 const count = limits.modes
@@ -62,10 +60,6 @@ export function measure(m, info, pair = false, strikeMap) {
   const rows = math.resonances(model, key)
   const other = pair ? math.resonances(model, key, true) : null
   return { rows, other, decay: model.decay, model }
-}
-
-function details(ring) {
-  return freq(ring.frequency) + ' · ' + ms(ring.duration)
 }
 
 function indicator() {
@@ -120,50 +114,11 @@ function toolbar(m, v, index, description, ring) {
   )
 }
 
-function ringItems(m, i, choose) {
-  const { rows, model } = measure(m)
-  const here = copyRing(model.modes, rows, i)
-  const items = []
-  if (here.level) {
-    const copy = cmd('Copy ring', () => {
-      clipboard.ring = here
-      say(freq(here.frequency) + ' copied')
-    })
-    copy.hint = details(here)
-    copy.tool = audition(
-      () => ({ ...listenAlone(editor.session, m, {}), band: 'mode', index: i }),
-      (e) => say(e.message),
-      'Hear ring alone'
-    ).button
-    items.push(copy)
-  }
-  const ring = clipboard.ring
-  if (
-    !ring ||
-    (ring.frequency === here.frequency &&
-      ring.duration === here.duration &&
-      ring.level === here.level)
-  )
-    return items
-  const fit = pasteRing(model.modes, rows, i, ring)
-  if (!fit) {
-    const item = cmd('Paste ring', () => say('No mode fits ' + details(ring)))
-    item.hint = 'Out of range'
-    items.push(item)
-  } else {
-    const title = fit.i === i ? 'Paste ring' : 'Paste on #' + (fit.i + 1)
-    const make = () => drawingChoice(editor.session, m, title, { modes: fit.modes }).choice
-    const item = audibleItem(title, make, () => choose(fit.i))
-    item.hint = details(ring)
-    items.push(item)
-  }
-  return items
-}
-
 function context(m, plot, v, choose) {
   onContext(plot, (_, point) => {
     const rect = plot.getBoundingClientRect()
     if (point) choose(clamp(Math.floor((count * (point.x - rect.left)) / rect.width), 0, count - 1))
+    const { rows, model } = measure(m)
     const label = 'Mode ' + (v.i + 1)
     const field = values[v.mode]
     const reset = (name, change) => cmd(name, () => editor.session.reshape(m, change))
@@ -171,7 +126,11 @@ function context(m, plot, v, choose) {
       plot,
       label,
       [
-        ...ringItems(m, v.i, choose),
+        ...ringItems(m, v.i, {
+          read: (j) => copyRing(model.modes, rows, j),
+          place: (ring) => pasteRing(model.modes, rows, v.i, ring),
+          choose
+        }),
         reset('Reset ' + label + ' · ' + v.mode, (x) => field.set(x, v.i, field.home)),
         reset('Reset all · ' + v.mode, (x) => {
           for (let i = 0; i < count; ++i) field.set(x, i, field.home)
@@ -240,7 +199,7 @@ export function resonator(m) {
     label: 'Shape resonances',
     count,
     select: choose,
-    inspect: (i) => read('Mode ' + (i + 1), details(ring(i))),
+    inspect: (i) => read('Mode ' + (i + 1), ringLabel(ring(i))),
     brush: (i) => ({ ...values[v.mode], initial: values[v.mode].get(data(), i) })
   })
   context(m, plot, v, choose)

@@ -1,7 +1,8 @@
 import { limits, defs } from '../../knf/patch/catalog.js'
 import { scaledUnit } from '../fabric/parameter.js'
 import { notes } from './notes.js'
-import { clamp, copy } from './patch.js'
+import { copy } from './patch.js'
+import { fitRing } from './ring.js'
 
 export const axes = ['Level', 'Tune', 'Ring']
 
@@ -31,24 +32,21 @@ export function copyRing(drawing, rows, i) {
 }
 
 export function pasteRing(drawing, rows, selected, ring) {
-  let best
-  for (const [i, row] of rows.entries()) {
-    const cents = modeUnits('Tune', drawing, i, row).from(ring.frequency)
-    const length = modeUnits('Ring', drawing, i, row).from(ring.duration) / 100
-    const distance = Math.abs(cents - drawing.cents[i])
-    if (
-      Math.abs(cents) > limits.modeCents + 1e-8 ||
-      !(length >= 1 / limits.modeShorten - 1e-8 && length <= limits.modeLengthen + 1e-8)
-    )
-      continue
-    if (i === selected || !best || distance < best.distance) best = { i, cents, length, distance }
-    if (i === selected) break
-  }
-  if (!best) return
-  const { i, cents, length } = best
+  const fit = fitRing(
+    drawing.cents,
+    selected,
+    1 / limits.modeShorten,
+    limits.modeLengthen,
+    (i) => ({
+      cents: modeUnits('Tune', drawing, i, rows[i]).from(ring.frequency),
+      length: modeUnits('Ring', drawing, i, rows[i]).from(ring.duration) / 100
+    })
+  )
+  if (!fit) return
+  const { i, cents, length } = fit
   const modes = copy(drawing)
-  modes.cents[i] = clamp(cents, -limits.modeCents, limits.modeCents)
-  modes.lengths[i] = clamp(length, 1 / limits.modeShorten, limits.modeLengthen)
+  modes.cents[i] = cents
+  modes.lengths[i] = length
   modes.levels[i] = ring.level
   return { modes, i }
 }

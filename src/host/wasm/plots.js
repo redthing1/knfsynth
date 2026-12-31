@@ -829,7 +829,21 @@ export function plots(api) {
       const weights = view.slice(6 + n, 6 + 2 * n)
       const pans = view.slice(6 + 2 * n, 6 + 3 * n)
       const times = t == null ? undefined : view.slice(6 + 3 * n)
-      return { fundamental, transpose, gain, centre, radius, scale, ratios, weights, pans, times }
+      return {
+        fundamental,
+        transpose,
+        gain,
+        centre,
+        radius,
+        scale,
+        ratios,
+        weights,
+        pans,
+        times,
+        life: m.life,
+        air: m.air,
+        airWidth: m.airWidth
+      }
     },
     duration(p, m, bpm = p.seq.bpm) {
       set('lfo', m)

@@ -52,7 +52,8 @@ bool valid(const partial_bank& bank) noexcept {
   if (!count || count > partial_bank::capacity || bank.offsets.size() != count) {
     return false;
   }
-  if (!within(bank.offsets, -1200, 1200) || !within(bank.group, 0, 1) ||
+  constexpr double cents = limits::mode_cents;
+  if (!within(bank.offsets, -cents, cents) || !within(bank.group, 0, 1) ||
       !ordered(bank.points)) {
     return false;
   }
