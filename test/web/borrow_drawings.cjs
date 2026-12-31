@@ -1,7 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
 const test = require('node:test')
-const { library } = require('./setup.cjs')
+const { library, renderNote } = require('./setup.cjs')
 const { drawingCandidates } = require('../../src/editor/library/collection.js')
 const { borrowDrawing, captureDrawing } = require('../../src/editor/model/drawings.js')
 const { copy, lookup, read } = require('../../src/editor/model/patch.js')
@@ -89,4 +89,51 @@ test('a shared drawing replaces both strokes and leaves local performance settin
   assert.equal(read(s.p, head, 'damp', local), shell.drawing.damp)
   delete before[head.id + '.damp']
   assert.deepEqual(s.p.local[local], before)
+})
+
+test('borrow just the ring times, leaving pitches and levels independent', () => {
+  const s = sound('palm')
+  const head = lookup(s.p, 'n9')
+  const shell = take(sound('porcelain'), 'n9')
+  const before = copy(head)
+  const ring = borrowDrawing(s, head, shell, 'Ring')
+  const { patch } = ring.hear()
+  ring.commit()
+  assert.deepEqual(s.p, patch)
+  assert.deepEqual(head, {
+    ...before,
+    damp: shell.drawing.damp,
+    modes: { ...before.modes, lengths: shell.drawing.modes.lengths }
+  })
+  assert.ok(borrowDrawing(s, head, shell, 'Ring').current)
+  const levels = copy(head.modes.levels)
+  borrowDrawing(s, head, shell, 'Tune').commit()
+  assert.equal(head.mode, shell.drawing.mode)
+  assert.deepEqual(head.modes.levels, levels)
+  assert.deepEqual(head.modes.cents, shell.drawing.modes.cents)
+  borrowDrawing(s, head, shell, 'Level').commit()
+  assert.deepEqual(head.modes, shell.drawing.modes)
+})
+
+test('fit the same hand to two different lengths and play the edit as heard', () => {
+  const s = sound('palm')
+  const hand = lookup(s.p, 'n8')
+  const original = copy(s.p)
+  const pattern = take(sound('cork'), 'n3')
+  const fit = borrowDrawing(s, hand, pattern, 'Fit time')
+  const { patch } = fit.hear()
+  const hit = (p, alt) => renderNote(p, { keys: [48], pad: s.pad, alt, frames: 4096 })
+  const end = (rows) => Math.max(...rows.map((p) => p.at + p.rise + p.decay))
+  fit.commit()
+  for (const side of ['A', 'B']) {
+    const contacts = (p) => read(p, lookup(p, hand.id), 'contacts', s.pad + side)
+    const newer = contacts(s.p)
+    assert.equal(newer.length, pattern.drawing.contacts.length)
+    assert.ok(Math.abs(end(newer) - end(contacts(original))) < 1e-6)
+    const edited = hit(s.p, side === 'B')
+    assert.notDeepEqual(edited, hit(original, side === 'B'))
+    assert.deepEqual(edited, hit(patch, side === 'B'))
+  }
+  s.undo()
+  assert.deepEqual(s.p, original)
 })
