@@ -107,6 +107,7 @@ result prepare(std::string_view bytes, const recordings& available, drawing_cach
   detail::json packet(bytes);
   const auto root = packet.root();
   detail::assets media{available, {}};
+  media.parked_outlets_only = true;
   if (const auto* error = detail::read_tables(detail::get(root, "drawings"), media, cache)) {
     return {{}, error};
   }

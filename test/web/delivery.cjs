@@ -1,10 +1,11 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { wasmModule, library } = require('./setup.cjs')
-const { addPart, addSource } = require('../../src/editor/model/compose.js')
+const { wasmModule, library, renderNote } = require('./setup.cjs')
+const { addPart, addSource, replace } = require('../../src/editor/model/compose.js')
 const { build } = require('../../src/editor/model/create.js')
-const { media } = require('../../src/editor/model/material.js')
+const { media, validate } = require('../../src/editor/model/material.js')
+const { addWire } = require('../../src/editor/model/oscillators.js')
 const { playback } = require('../../src/host/playback.js')
 const { delivery } = require('../../src/host/wasm/delivery.js')
 const { encodeTo } = require('../../src/host/wasm/messages.js')
@@ -30,6 +31,27 @@ function player() {
   }
   return { inbox, render, errors, run, send: encodeTo(inbox.receive) }
 }
+
+test('the player only needs the outlet of a parked model while the file keeps its drawing', () => {
+  const p = build('Carrier')
+  const part = addPart(p)
+  const tone = part.sources[0]
+  const table = addSource(p, part, 'table', { level: 0 })
+  addWire(p, part, table, tone, { depth: 28 })
+  const note = () => renderNote(p, { keys: [60], frames: 2048 })
+  const original = note()
+
+  replace(p, table, 'noise')
+  const parked = JSON.parse(programEncoder()(p).body).patch.parts[0].sources[1].variants.table
+  assert.deepEqual(parked, { kind: 'table', id: table.id })
+  assert.notDeepEqual(note(), original)
+
+  const saved = media.open(media.pack(p)).patch
+  delete saved.parts[0].sources[1].variants.table.cycles
+  assert.throws(() => validate(saved))
+  replace(p, table, 'table')
+  assert.deepEqual(note(), original)
+})
 
 test('a replacement becomes audible only when its whole recording has arrived', () => {
   const { inbox, render, errors, run, send } = player()

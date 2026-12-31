@@ -262,6 +262,12 @@ void side::variants(
       return;
     }
 
+    // A worklet packet carries only the id and type of each parked
+    // model. Opening or saving a document always checks the whole model.
+    if (media->parked_outlets_only) {
+      return;
+    }
+
     overrides changes;
     read_local(get(data, "locals"), changes);
     module_spec model(kind, identity);

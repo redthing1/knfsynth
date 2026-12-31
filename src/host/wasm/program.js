@@ -1,14 +1,6 @@
 import { sameTable, tableSource } from './tables.js'
 import { frameCount } from '../../knf/patch/cycles.js'
-import {
-  audioDrivers,
-  impactSources,
-  isOscillator,
-  isAudioDriver,
-  motionOutputs,
-  oscillators,
-  shapes
-} from '../../knf/patch/catalog.js'
+import { shapes } from '../../knf/patch/catalog.js'
 
 // A drawing can sit on a module or on a pad stroke as "n42.partials".
 const tables = new Map(['bank', 'field', 'table'].map((kind) => [shapes[kind].key, kind]))
@@ -18,13 +10,6 @@ function programEncoder(prepare) {
   let previous = new Map()
 
   return (patch, restart) => {
-    const triggers = new Set(),
-      signals = new Set()
-    for (const part of patch.parts) {
-      for (const source of part.sources) if (source.triggerFrom) triggers.add(source.triggerFrom)
-      for (const wire of part.wires || []) if (wire.outlet === 'audio') signals.add(wire.from)
-    }
-
     const current = new Map()
     const drawings = []
     const batches = []
@@ -72,15 +57,11 @@ function programEncoder(prepare) {
     function live(key, value) {
       if (key === 'views' || key === 'automation') return
       if (key === 'variants') {
-        // Keep parked outputs while a live receiver refers to them.
-        const ports = Object.entries(value).filter(
-          ([kind]) =>
-            motionOutputs[kind] ||
-            (triggers.has(this.id) && impactSources.includes(kind)) ||
-            (!isOscillator(this) && oscillators.includes(kind)) ||
-            (signals.has(this.id) && !isAudioDriver(this) && audioDrivers.includes(kind))
+        // The player needs the types of parked outlets. Their material
+        // stays in the editor until that model becomes active again.
+        return Object.fromEntries(
+          Object.entries(value).map(([key, { id, kind }]) => [key, { id, kind }])
         )
-        return ports.length ? Object.fromEntries(ports) : undefined
       }
       if (!value || typeof value !== 'object') return value
 

@@ -19,6 +19,7 @@ struct assets {
   std::span<const drawing_data> drawings{};
   const table_cache* previous{};
   cycle_rows cycles{};
+  bool parked_outlets_only{};
 
   recording_ptr resolve(reader&, value);
 };
