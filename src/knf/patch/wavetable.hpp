@@ -2,6 +2,7 @@
 
 #include "knf/patch/catalog.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <memory>
@@ -85,6 +86,23 @@ public:
 
     layout() = default;
     layout(unsigned samples, table_group);
+
+    struct pass {
+      const band* wide;
+      double blend;
+    };
+
+    // cross into the next narrower band before its predecessor aliases.
+    pass available(double room, unsigned highest) const noexcept {
+      auto* wide = &full.back();
+      while (wide != full.data() && wide->harmonics > room) {
+        --wide;
+      }
+      const double blend = wide == full.data() || wide[-1].harmonics >= highest
+                               ? 0.
+                               : std::clamp(1 - 5 * (room / wide->harmonics - 1), 0., 1.);
+      return {wide, blend};
+    }
   };
 
   const layout& storage() const noexcept {

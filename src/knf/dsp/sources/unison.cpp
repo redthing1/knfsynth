@@ -468,6 +468,12 @@ void oscillator_bank::play(
     cycle.emplace(controls, slice.frames, speed, projected.active() ? &projected : nullptr);
   }
 
+  std::optional<operator_wave> op;
+  if (m.kind() == module_kind::fmo) {
+    predict([&](oscillator_rates rates) { return operator_wave::range(m, rates.side_rate); });
+    op.emplace(feedback, m, slice, !active, speed, projected.active() ? &projected : nullptr);
+  }
+
   std::optional<wrap_wave> wrapped;
   if (m.kind() == module_kind::wrap) {
     predict([](oscillator_rates) { return projection_band{}; });
@@ -506,6 +512,7 @@ void oscillator_bank::play(
       .events = events.input ? &events : nullptr,
       .pulse = pulse ? &*pulse : nullptr,
       .wrapped = wrapped ? &*wrapped : nullptr,
+      .op = op ? &*op : nullptr,
       .trace =
           table_motion{
               m.kind() == module_kind::table ? speed : std::span<const phase_motion>{}

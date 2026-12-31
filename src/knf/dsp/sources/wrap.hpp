@@ -45,24 +45,9 @@ public:
       const projected_cycle*
   ) noexcept;
 
-  struct member {
-    const wrap_wave& wave;
-    projected_cycle::voice send;
-    double spread;
-
-    double sample(double p, double step, unsigned i, double weight) const noexcept;
-
-    double operator()(double p, double step, unsigned i) const noexcept {
-      return sample(p, step, i, 1.);
-    }
-
-    std::array<double, 2> operator()(
-        std::array<double, 2> p, std::array<double, 2> rate, unsigned i
-    ) const noexcept {
-      const double side = spread * .5;
-      return {sample(p[0], rate[0], i, 1 - side), sample(p[1], rate[1], i, side)};
-    }
-  };
+  double sample(
+      double phase, double step, unsigned i, const projected_cycle::voice&, double weight
+  ) const noexcept;
 };
 
 } // namespace knf::dsp

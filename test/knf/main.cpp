@@ -25,6 +25,7 @@ void check_receive();
 void check_sources();
 void check_source_peak();
 void check_formant();
+void check_operator();
 void check_wrap();
 void check_projected_cycle();
 void check_wavetable();
@@ -58,6 +59,7 @@ int main() {
   check_sources();
   check_source_peak();
   check_formant();
+  check_operator();
   check_wrap();
   check_projected_cycle();
   check_wavetable();

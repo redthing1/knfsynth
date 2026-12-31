@@ -15,6 +15,10 @@ void source_voices::prepare(module_kind kind, unsigned count, table_workspace* w
     edits->notes.resize(count);
     edits->workspace = workspace;
     break;
+  case module_kind::fmo:
+    operator_wave::prepare();
+    engines.prepare<oscillator_bank>(count);
+    break;
   case module_kind::pulse:
     engines.prepare<oscillator_bank>(count);
     pulses = std::make_unique<pulse_spectrum>();

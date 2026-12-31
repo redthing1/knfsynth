@@ -2,6 +2,7 @@
 #include "host/monitor.hpp"
 #include "host/wasm/export.hpp"
 #include "host/wasm/tables.hpp"
+#include "knf/dsp/sources/operator.hpp"
 #include "knf/math/spectrum.hpp"
 
 #include <algorithm>
@@ -42,6 +43,8 @@ std::array<float, unsigned(dsp::maximum_rate * .32)> held;
 } // namespace
 
 void initialize(double sample_rate) KNF_EXPORT(initialize) {
+  // a running worklet can switch to its first operator between audio blocks.
+  dsp::operator_wave::prepare();
   audio = std::make_unique<playback>(sample_rate);
 }
 

@@ -2,6 +2,7 @@
 
 #include "knf/dsp/sources/classic_stack.hpp"
 #include "knf/dsp/sources/harmonics.hpp"
+#include "knf/dsp/sources/operator.hpp"
 #include "knf/dsp/sources/playback.hpp"
 #include "knf/dsp/sources/pulse_spectrum.hpp"
 #include "knf/dsp/sources/slice.hpp"
@@ -136,6 +137,7 @@ struct oscillator_source {
   sync_events* events{};
   const pulse_wave* pulse{};
   const wrap_wave* wrapped{};
+  const operator_wave* op{};
   table_motion trace{};
   const oscillator_rest* rest{};
   std::uint8_t* launch{};
@@ -220,6 +222,7 @@ class oscillator_bank {
 
   classic_state classic{};
   wrap_state wrapping{};
+  operator_state feedback{};
   pulse_state contour{};
 
   struct modulation_history {

@@ -150,6 +150,21 @@ void swept_pulse() {
   }
 }
 
+void feedback_operator() {
+  auto m = defaults(module_kind::fmo);
+  m[param::feedback] = 91.5;
+  m[param::harmonic] = 2.4;
+  m[param::core] = 67;
+  for (unsigned turns : {45u, 179u}) {
+    const double step = double(turns) / size;
+    operator_state state{};
+    const operator_wave wave(state, m, {rate, rate * step, 0, quantum}, true, {}, nullptr);
+    const projected_wave read{wave, projected_cycle::voice{}, 0};
+    const auto target = reference([&](double phase) { return read(phase, step, 0); });
+    check_cycle({m, {}}, turns, target);
+  }
+}
+
 void wrapped_triangle() {
   auto m = defaults(module_kind::wrap);
   m[param::turns] = 4.5;
@@ -208,6 +223,7 @@ void check_projected_cycle() {
   warped_table();
   swept_pulse();
   wrapped_triangle();
+  feedback_operator();
   split_harmonics();
   const auto m = defaults(module_kind::formant);
   for (unsigned turns : {45u, 75u, 179u}) {

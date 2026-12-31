@@ -449,7 +449,11 @@ void member_bands() {
   }
   tuned_pair(module_kind::table, make_drawing(wavetable({&point, 1}, nullptr, {10, 14})));
   for (auto kind :
-       {module_kind::osc, module_kind::pulse, module_kind::formant, module_kind::wrap}) {
+       {module_kind::osc,
+        module_kind::pulse,
+        module_kind::formant,
+        module_kind::wrap,
+        module_kind::fmo}) {
     tuned_pair(kind);
   }
 }
@@ -530,7 +534,8 @@ void check_unison() {
         module_kind::wave,
         module_kind::pulse,
         module_kind::formant,
-        module_kind::wrap}) {
+        module_kind::wrap,
+        module_kind::fmo}) {
     centre_clock(kind);
   }
 }

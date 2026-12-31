@@ -85,16 +85,7 @@ private:
   }
 
   pass available(double harmonics) const noexcept {
-    // cross into the next narrower band before its predecessor aliases.
-    const auto levels = waves.bands();
-    auto* band = &levels.back();
-    while (band != levels.data() && band->harmonics > harmonics) {
-      --band;
-    }
-    const double blend = band == levels.data() || band[-1].harmonics >= waves.bandwidth()
-                             ? 0
-                             : signal::unit(1 - 5 * (harmonics / band->harmonics - 1));
-
+    const auto [band, blend] = waves.storage().available(harmonics, waves.bandwidth());
     return choose(band, blend);
   }
 

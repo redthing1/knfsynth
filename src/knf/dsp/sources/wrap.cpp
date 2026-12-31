@@ -93,10 +93,10 @@ wrap_wave::wrap_wave(
   }
 }
 
-double wrap_wave::member::sample(
-    double phase, double step, unsigned i, double weight
+double wrap_wave::sample(
+    double phase, double step, unsigned i, const projected_cycle::voice& send, double weight
 ) const noexcept {
-  const auto& shape = wave.shapes[i * wave.stride];
+  const auto& shape = shapes[i * stride];
   double direct = 1;
   if (send.cycle) {
     direct = send.piecewise(i, phase, step, weight, shape.breaks());
@@ -104,8 +104,7 @@ double wrap_wave::member::sample(
       return 0;
     }
   }
-  const auto sweep =
-      wave.modulation.empty() ? phase_motion::sweep{} : wave.modulation[i].movement(step);
+  const auto sweep = modulation.empty() ? phase_motion::sweep{} : modulation[i].movement(step);
   return direct * shape.read(phase, step, sweep);
 }
 

@@ -213,4 +213,25 @@ public:
   }
 };
 
+// both clocks share one projection bus. match their contribution to
+// the direct blend before the stack's reconstruction filter runs.
+template <typename Wave> struct projected_wave {
+  const Wave& wave;
+  projected_cycle::voice send;
+  double spread;
+
+  double operator()(double p, double step, unsigned i) const noexcept {
+    return wave.sample(p, step, i, send, 1.);
+  }
+
+  std::array<double, 2> operator()(
+      std::array<double, 2> p, std::array<double, 2> rate, unsigned i
+  ) const noexcept {
+    const double side = spread * .5;
+    return {
+        wave.sample(p[0], rate[0], i, send, 1 - side), wave.sample(p[1], rate[1], i, send, side)
+    };
+  }
+};
+
 } // namespace knf::dsp

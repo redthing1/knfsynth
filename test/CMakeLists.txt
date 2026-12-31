@@ -48,6 +48,7 @@ add_executable(knf_test
   knf/sources.cpp
   knf/source_peak.cpp
   knf/formant.cpp
+  knf/operator.cpp
   knf/wrap.cpp
   knf/projected_cycle.cpp
   knf/wavetable.cpp

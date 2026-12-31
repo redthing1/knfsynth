@@ -1424,6 +1424,19 @@ const defs = {
     core: { ...range('Core'), hint: 'Mix the original triangle back in' },
     ...peakControls,
     ...stackControls
+  },
+  fmo: {
+    ...oscillator,
+    width: { ...oscillator.width, initial: 0 },
+    feedback: { ...range('Feedback', 45), hint: 'Feed the selected harmonic back into phase' },
+    harmonic: number('Harmonic', 1, 1, 8, '×', 7, {
+      digits: 2,
+      detents: [2, 3, 4, 5, 6, 7],
+      hint: '1 for a full buzz, 2 for odd harmonics, higher for wider gaps'
+    }),
+    core: { ...range('Root', 100), hint: 'Lower the fundamental to isolate the overtones' },
+    ...peakControls,
+    ...stackControls
   }
 }
 const labels = {
@@ -1441,6 +1454,7 @@ const labels = {
   pulse: 'Pulse train',
   formant: 'Formant',
   wrap: 'Wrap',
+  fmo: 'Operator',
   filter: 'Filter',
   ladder: 'Ladder',
   sweep: 'Sweep',
@@ -1520,7 +1534,7 @@ const fixed = [
   ['damp', 'Damp', 'green'],
   ['stackIndex', 'Stack position', 'lime']
 ].map(([id, name, color]) => ({ id, name, color, kind: 'input' }))
-const oscillators = ['osc', 'table', 'wave', 'pulse', 'formant', 'wrap']
+const oscillators = ['osc', 'table', 'wave', 'pulse', 'formant', 'wrap', 'fmo']
 // These sources supply a signal without a pitch reference or cycle clock.
 const liveSources = ['receive', 'soundboard']
 export const impactSources = ['contact', 'dust']
@@ -1534,7 +1548,8 @@ export const sourceBands = {
   table: ['Rest', 'Group'],
   osc: peakBand,
   pulse: peakBand,
-  wrap: peakBand
+  wrap: peakBand,
+  fmo: peakBand
 }
 export const hasPeakBand = (kind) => sourceBands[kind] === peakBand
 const stackTunes = Array.from({ length: stackControls.unison.max }, (_, i) => 'stackTune' + (i + 1))
@@ -1626,6 +1641,7 @@ const optionalPorts = {
   wave: ['restart', 'ratio', 'low', ...Object.keys(stackControls)],
   formant: ['weight'],
   wrap: [],
+  fmo: [],
   table: [
     'restart',
     'spacing',

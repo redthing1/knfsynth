@@ -243,9 +243,10 @@ void oscillator_state::render(
   }
 
   const auto play = [&](const auto& voice) {
-    // edge-based waves measure both clocks, including through a reset.
+    // the formant packet follows pitch directly. other shapes track
+    // each clock's phase motion, including through a reset.
     const auto bandwidth = [&](unsigned i) {
-      if (classic || source.wrapped || !active) {
+      if (!active || kind != module_kind::formant) {
         return voice.step;
       }
       return std::min(.5, std::abs(step + input->frequency[i]));
@@ -268,11 +269,17 @@ void oscillator_state::render(
     });
   };
 
+  const auto shaped = [&](const auto& shape) {
+    const projected_wave wave{
+        shape, projected_cycle::voice{projector, shift.level, shift.pan}, spread
+    };
+    play(oscillator_voice{wave, step + shift.phase.step, side_rate + shift.phase.step, spread});
+  };
+  if (source.op) {
+    return shaped(*source.op);
+  }
   if (source.wrapped) {
-    const wrap_wave::member wave{*source.wrapped, {projector, shift.level, shift.pan}, spread};
-    return play(
-        oscillator_voice{wave, step + shift.phase.step, side_rate + shift.phase.step, spread}
-    );
+    return shaped(*source.wrapped);
   }
 
   if (kind == module_kind::formant) {
