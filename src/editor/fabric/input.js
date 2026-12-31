@@ -4,6 +4,8 @@ import { holdMenu, openCommands, popup } from './menu.js'
 
 const dragThreshold = 5
 export const holdTime = 240
+export const dragged = (start, event) =>
+  Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) >= dragThreshold
 const field = (e) => ({ ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 })[e.key]
 const enabled = (el) => el.getAttribute('aria-disabled') !== 'true'
 
@@ -101,15 +103,12 @@ export function resetGesture(el, parameterAt) {
     if (!touch || !e.isPrimary || e.button !== 0 || !enabled(el)) return cancel()
     start = e
   })
-  function moved(e) {
-    return Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) >= dragThreshold
-  }
   el.addEventListener('pointermove', (e) => {
-    if (start && moved(e)) cancel()
+    if (start && dragged(start, e)) cancel()
   })
   el.addEventListener('pointerup', (e) => {
     if (!start || start.pointerId !== e.pointerId) return
-    if (moved(e) || e.timeStamp - start.timeStamp > 300) return cancel()
+    if (dragged(start, e) || e.timeStamp - start.timeStamp > 300) return cancel()
     const p = parameterAt(start)
     if (p && first?.p === p && start.timeStamp - first.time < 330) {
       cancel()

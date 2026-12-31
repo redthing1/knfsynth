@@ -1,7 +1,7 @@
 import { available } from '../model/assignment.js'
 import { blockedSources } from '../model/movements.js'
 import { address, motionSource, spec, targetTypes, title } from '../model/patch.js'
-import { captureDrag } from '../fabric/input.js'
+import { captureDrag, dragged } from '../fabric/input.js'
 import { $ } from '../fabric/elements.js'
 import { editor, get, tint } from './context.js'
 import { insertDrop } from './insert_actions.js'
@@ -66,9 +66,8 @@ export function dragNode(start) {
 
   function move(event) {
     if (event.pointerId !== start.pointerId) return
-    const { clientX: x, clientY: y } = event
     if (!moving) {
-      if (Math.hypot(x - start.clientX, y - start.clientY) < 5) return
+      if (!dragged(start, event)) return
       if (!handle.isConnected) return listeners.abort()
       moving = true
       root.classList.add(mode)

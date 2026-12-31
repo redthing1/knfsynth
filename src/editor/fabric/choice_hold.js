@@ -1,5 +1,5 @@
 import { $$ } from './elements.js'
-import { holdTime, pressLatch } from './input.js'
+import { dragged, holdTime, pressLatch } from './input.js'
 
 const target = (node) =>
   node?.closest?.('[data-model-choice]') ||
@@ -134,10 +134,18 @@ export function holdChoice(button, kind, group, tool) {
     if (!e.isPrimary) return
     skip = false
     pressLatch(e, () => {
+      // A drag can assign a source. Only a stationary press starts a comparison.
       const timer = setTimeout(() => {
         if (button.isConnected) stop = compare(button, e)
       }, holdTime)
+      function move(event) {
+        if (event.pointerId !== e.pointerId) return
+        if (stop) event.stopPropagation()
+        else if (dragged(e, event)) clearTimeout(timer)
+      }
+      button.addEventListener('pointermove', move)
       return (tap) => {
+        button.removeEventListener('pointermove', move)
         clearTimeout(timer)
         skip = !tap || !!stop
         stop?.()
