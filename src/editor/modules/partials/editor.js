@@ -14,6 +14,7 @@ import {
 import { Parameter } from '../../fabric/parameter.js'
 import { symbol } from '../../fabric/symbols.js'
 import { bank } from '../../model/bank.js'
+import { notes } from '../../model/notes.js'
 import { clamp } from '../../model/patch.js'
 import { editor, val } from '../../workspace/context.js'
 import { pair, choice, knob, segments } from '../../workspace/controls.js'
@@ -29,7 +30,7 @@ import { barGraph } from './bars.js'
 import { partialCurve } from './curve.js'
 import { group } from './group.js'
 import { stereo } from './stereo.js'
-import { staggerHandles } from './playback.js'
+import { measure, staggerHandles } from './playback.js'
 import { spectrumPlot, preview, levelCurve } from './overview.js'
 import { regionControls } from './region.js'
 import { data, state, index, choose, values } from './state.js'
@@ -40,7 +41,12 @@ function readout(m, label) {
   const info = values[label]
   const input = drawingNumber(
     m,
-    { name: 'Partial ' + label, ...info },
+    {
+      name: 'Partial ' + label,
+      ...info,
+      notes: label === 'Tune' ? notes : undefined,
+      alternate: label === 'Tune' ? () => bank.tuning(data(m), index(m), measure(m)) : undefined
+    },
     () => info.get(m, index(m)),
     (x, value) => info.set(x, x.points[fieldIndex(m)], index(m), value)
   )

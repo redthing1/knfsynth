@@ -7,6 +7,8 @@ const { Session } = require('../../src/editor/model/session.js')
 const { partials, build } = require('../../src/editor/model/create.js')
 const { addMod, addPart, route, insert } = require('../../src/editor/model/compose.js')
 const { bank } = require('../../src/editor/model/bank.js')
+const { notes } = require('../../src/editor/model/notes.js')
+const { Parameter } = require('../../src/editor/fabric/parameter.js')
 const { groups } = require('../../src/editor/model/groups.js')
 const { validate } = require('../../src/editor/model/material.js')
 const { synth, error } = require('./support/partials.cjs')
@@ -28,6 +30,38 @@ function experiment(n = 32, over = {}) {
   return { p, b, m: b.sources[0], x }
 }
 const rms = (w) => Math.sqrt(w.reduce((s, x) => s + x * x, 0) / w.length)
+
+test('tune a partial by note or frequency, keeping the pad, stretch and group shift', () => {
+  const { x, m } = experiment(8, { window: 0, pitch: 1, stretch: 30, tune: -12 })
+  const i = 1
+  x.offsets[i] = -340
+  const units = () => bank.tuning(x, i, math.partials(m, 68))
+  const field = new Parameter({
+    name: 'Tune',
+    unit: 'ct',
+    min: -1200,
+    max: 1200,
+    initial: x.offsets[i],
+    alternate: units,
+    notes
+  })
+  assert.ok(Math.abs(field.parse('A4') + 30) < 1e-9)
+  assert.ok(Math.abs(field.parse('440 Hz') + 30) < 1e-9)
+  assert.ok(Math.abs(field.parse('0.44 kHz') + 30) < 1e-9)
+  assert.equal(field.parse('19 ct'), 19)
+  assert.ok(Number.isNaN(field.parse('0 Hz')))
+  assert.ok(Math.abs(units().from(units().to(-25)) + 25) < 1e-9)
+
+  x.group[i] = 0
+  assert.ok(Math.abs(field.parse('A5') + 30) < 1e-9)
+  x.group[i] = 1
+  m.window = 1
+  m.centre = 2
+  for (const offset of [-640, 0, 419]) {
+    x.offsets[i] = offset
+    assert.ok(Math.abs(field.parse('A5') + 30) < 1e-9)
+  }
+})
 const db = (a, b) => 20 * Math.log10(a / b)
 
 test('Listening to one partial includes both sides of a group edge', () => {

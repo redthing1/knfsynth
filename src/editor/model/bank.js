@@ -1,3 +1,4 @@
+import { notes } from './notes.js'
 import { divideOutputs } from './outlets.js'
 import { math } from '../../host/wasm/module.js'
 import { limits } from '../../knf/patch/catalog.js'
@@ -21,6 +22,17 @@ function strongest({ points }) {
     }
   }
   return selected
+}
+
+// a fixed group transposes a whole tone. a band can split that tone
+// between two pitches, so keep its input as a stable tuning reference.
+function frequency(region, i) {
+  const { fundamental, ratios, weights, radius, transpose } = region
+  return fundamental * ratios[i] * (!radius && weights[i] ? transpose : 1)
+}
+
+function tuning(x, i, region) {
+  return notes.detuning(frequency(region, i), x.offsets[i])
 }
 
 function fieldBands(points, t) {
@@ -138,6 +150,17 @@ function extract(p, b, m, phases = {}) {
 }
 
 const modes = ['Level', 'Phase', 'Tune', 'Ring', 'Group', 'Curves']
-export const bank = { modes, strongest, resize, insert, mask, groupName, canSplit, extract }
+export const bank = {
+  modes,
+  strongest,
+  frequency,
+  tuning,
+  resize,
+  insert,
+  mask,
+  groupName,
+  canSplit,
+  extract
+}
 
 export { fieldBands }

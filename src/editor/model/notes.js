@@ -35,8 +35,20 @@ function formatKey(pitch) {
   return midi(key) + (cents ? ' ' + (cents > 0 ? '+' : '') + cents + ' ct' : '')
 }
 
+const pitch = (hz) => 69 + 12 * Math.log2(hz / math.hz(69))
+
 function format(hz) {
-  return hz > 0 ? formatKey(69 + 12 * Math.log2(hz / math.hz(69))) : ''
+  return hz > 0 ? formatKey(pitch(hz)) : ''
 }
 
-export const notes = { parse, format, entry, formatKey }
+// preserve the model's pitch when the adjustment returns to zero cents.
+function detuning(hz, offset) {
+  const centre = hz / 2 ** (offset / 1200)
+  return {
+    unit: 'Hz',
+    from: (value) => (value > 0 ? 1200 * Math.log2(value / centre) : NaN),
+    to: (value) => centre * 2 ** (value / 1200)
+  }
+}
+
+export const notes = { parse, format, entry, formatKey, pitch, detuning }

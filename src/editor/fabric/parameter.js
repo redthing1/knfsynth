@@ -165,6 +165,11 @@ class Parameter {
       return other?.unit === 'Hz' ? other.from(hz) : hz
     }
     if (other?.unit === '×') raw = raw.replace(/x$/i, '×')
+    if ((this.unit === 'Hz' || other?.unit === 'Hz') && /khz$/i.test(raw)) {
+      const value = raw.slice(0, -3).trim()
+      const hz = value ? Number(value) * 1000 : NaN
+      return other?.unit === 'Hz' ? other.from(hz) : hz
+    }
     if (other && raw.toLowerCase().endsWith(other.unit.toLowerCase())) {
       const value = raw.slice(0, -other.unit.length).trim()
       return value ? other.from(Number(value)) : NaN
@@ -173,9 +178,6 @@ class Parameter {
     if (this.unit === 'st' && /ct$/i.test(raw)) {
       raw = raw.slice(0, -2).trim()
       factor = 0.01
-    } else if (this.unit === 'Hz' && /khz$/i.test(raw)) {
-      raw = raw.slice(0, -3).trim()
-      factor = 1000
     } else if (this.unit === 'ms' && /[\d.]\s*s$/i.test(raw)) {
       raw = raw.slice(0, -1).trim()
       factor = 1000
@@ -271,7 +273,7 @@ class Parameter {
 
 const fmt = (x, n = 1) => Number(x.toFixed(n)).toString().replace('-', '−')
 const midi = (k) =>
-  ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'][k % 12] +
+  ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'][((k % 12) + 12) % 12] +
   (Math.floor(k / 12) - 1)
 const ms = (x) =>
   Math.abs(x) >= 1000 ? fmt(x / 1000, 2) + ' s' : fmt(x, Math.abs(x) < 10 ? 1 : 0) + ' ms'
