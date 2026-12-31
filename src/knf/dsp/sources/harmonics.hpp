@@ -95,19 +95,24 @@ class harmonic_voice {
     lanes add(
         const harmonic_state& wave, unsigned first, unsigned end, const lanes& mix
     ) noexcept {
-      lanes value{};
+      // Keep the recurrence local while reading the spectrum. Publish its
+      // ending phase once, where the next band picks it up.
+      lanes value{}, now = current, prior = previous;
+      const lanes twice_cosine = coefficient;
       for (unsigned j = first; j < end; ++j) {
         for (unsigned i = 0; i < width; ++i) {
           double level = wave.levels[j];
           if constexpr (moving) {
             level += mix[i] * wave.change[j];
           }
-          value[i] += current[i] * level;
-          const double next = coefficient[i] * current[i] - previous[i];
-          previous[i] = current[i];
-          current[i] = next;
+          value[i] += now[i] * level;
+          const double next = twice_cosine[i] * now[i] - prior[i];
+          prior[i] = now[i];
+          now[i] = next;
         }
       }
+      current = now;
+      previous = prior;
       return value;
     }
   };
