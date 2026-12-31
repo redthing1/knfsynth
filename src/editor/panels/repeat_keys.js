@@ -4,10 +4,10 @@ import { entry } from '../fabric/input.js'
 import { onContext, openCommands } from '../fabric/menu.js'
 import { Parameter } from '../fabric/parameter.js'
 import { repeat } from '../model/repeat.js'
+import { columnAt } from '../model/stroke.js'
 import { editor } from '../workspace/context.js'
 import { live } from '../workspace/live.js'
 import { drag } from '../workspace/controls.js'
-import { columnAt } from './draw_steps.js'
 import { cells, startHere } from './repeat_lanes.js'
 
 const choices = [

@@ -5,7 +5,7 @@ import { resetGesture } from '../fabric/input.js'
 import { canvas, plotPoint } from '../fabric/plot.js'
 import { listenAlone } from '../model/choices.js'
 import { address, clamp } from '../model/patch.js'
-import { stroke } from '../model/stroke.js'
+import { columnAt, stroke } from '../model/stroke.js'
 import { editor, param, val } from '../workspace/context.js'
 import { drag, number, plotField } from '../workspace/controls.js'
 import { live, motion, plotChanges, refresh } from '../workspace/live.js'
@@ -13,7 +13,7 @@ import { inspectCandidates } from '../workspace/model_comparison.js'
 import { showParam } from '../workspace/readout.js'
 
 const count = driveHarmonics.length
-const index = (x) => clamp(Math.floor(x * count), 0, count - 1)
+const index = (x) => columnAt(x, count)
 const height = 0.46 / 100
 const top = (v) => 0.5 - height * v
 const scale = (y) => clamp((0.5 - y) / height, -100, 100)
@@ -83,17 +83,22 @@ function pencil(m, plot, select) {
       const start = index(q.x)
       const key = driveHarmonics[start]
       select(key)
-      return { owner: m, start, initial: val(m, key), value: scale(q.y), fine: q.ev.shiftKey }
+      return { owner: m, start: q, initial: val(m, key), fine: q.ev.shiftKey }
     },
     (q, a) => {
       if (!a.stroke) {
         if (Math.hypot(q.dx * q.w, q.dy * q.h) < 2) return
-        a.stroke = stroke(editor.session, m, driveHarmonics)
-        if (!a.fine) a.stroke(a.start, a.value)
+        a.stroke = stroke(
+          editor.session,
+          m,
+          driveHarmonics,
+          a.fine ? undefined : (y) => (Math.abs(0.5 - y) * q.h < 2 ? 0 : scale(y))
+        )
+        if (!a.fine) a.stroke(a.start.x, a.start.y)
       }
-      const i = a.fine ? a.start : index(q.x)
-      const weight = a.fine ? a.initial - 20 * q.dy : Math.abs(0.5 - q.y) * q.h < 2 ? 0 : scale(q.y)
-      a.stroke(i, clamp(weight, -100, 100))
+      const i = index(a.fine ? a.start.x : q.x)
+      if (a.fine) a.stroke(a.start.x, clamp(a.initial - 20 * q.dy, -100, 100))
+      else a.stroke(q.x, q.y)
       const key = driveHarmonics[i]
       select(key)
       showParam(param(m, key))

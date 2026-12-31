@@ -5,6 +5,7 @@ import { resetGesture } from '../fabric/input.js'
 import { listenFixed } from '../model/choices.js'
 import { drawImprint, freezeImprint, imprintEnd } from '../model/imprint.js'
 import { clamp } from '../model/patch.js'
+import { columnAt } from '../model/stroke.js'
 import { editor, param, val } from '../workspace/context.js'
 import { drag, fader, plotField } from '../workspace/controls.js'
 import { live, motion } from '../workspace/live.js'
@@ -15,7 +16,7 @@ import { detector } from './dynamics.js'
 const count = imprintBands.length
 const { min, max } = defs.imprint[imprintBands[0].key]
 const y = (db) => clamp((max - db) / (max - min))
-const index = (x) => clamp(Math.floor(x * count), 0, count - 1)
+const index = (x) => columnAt(x, count)
 
 export function toneDisplay(title) {
   const plot = canvas(title, 'imprint-plot')
@@ -134,9 +135,9 @@ export function imprint(m) {
       if (!state.draw) {
         if (Math.hypot(q.dx * q.w, q.dy * q.h) < 3) return
         state.draw = drawImprint(s, m, source)
-        state.draw(index(state.start.x), max - state.start.y * (max - min))
+        state.draw(state.start.x, max - state.start.y * (max - min))
       }
-      state.draw(i, max - q.y * (max - min))
+      state.draw(q.x, max - q.y * (max - min))
       inspect(i)
       showParam(param(m, keyAt(i)))
     }

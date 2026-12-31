@@ -2,6 +2,7 @@ import { number } from '../fabric/controls.js'
 import { Parameter } from '../fabric/parameter.js'
 import { notes } from '../model/notes.js'
 import { clamp } from '../model/patch.js'
+import { columnAt, columnStroke } from '../model/stroke.js'
 import { drag } from '../workspace/controls.js'
 import { editor, get } from '../workspace/context.js'
 import { live } from '../workspace/live.js'
@@ -59,7 +60,7 @@ export const barHeight = (y) => clamp((0.98 - y) / 0.96)
 // a tap selects. a stroke interpolates across missed columns, or locks
 // to one column for fine changes. a mask starts painting on contact.
 export function drawBars(m, plot, { label, count, select, inspect, brush, tap }) {
-  const index = (x) => clamp(Math.floor(count * x), 0, count - 1)
+  const index = (x) => columnAt(x, count)
   plot.addEventListener('pointermove', (e) => {
     if (!e.buttons) inspect(index(e.offsetX / plot.clientWidth))
   })
@@ -69,13 +70,13 @@ export function drawBars(m, plot, { label, count, select, inspect, brush, tap })
     (q) => {
       const i = index(q.x)
       select(i)
-      return { i, start: i, h: barHeight(q.y), tool: brush(i), write: false, fine: q.ev.shiftKey }
+      return { start: i, draw: columnStroke(count, q), tool: brush(i), fine: q.ev.shiftKey }
     },
     (q, a) => {
       const tool = a.tool
       if (!tool.mask && !a.write && Math.hypot(q.dx * q.w, q.dy * q.h) < 2) {
         a.tapped = q.ev.type === 'pointerup'
-        inspect(a.i)
+        inspect(a.start)
         return
       }
       const preview = q.ev.type !== 'pointerup'
@@ -85,27 +86,26 @@ export function drawBars(m, plot, { label, count, select, inspect, brush, tap })
         return
       }
       const i = a.fine ? a.start : index(q.x)
-      const h = barHeight(q.y)
-      if (a.write && a.i === i && !a.fine && h === a.h && (preview || !tool.deferred)) return
+      if (a.write && q.x === a.x && q.y === a.y && !a.fine && (preview || !tool.deferred)) return
       a.write = true
       select(i)
       editor.session.reshape(m, (drawing) => {
-        for (let j = Math.min(i, a.i); j <= Math.max(i, a.i); j++) {
-          const fraction = i === a.i ? h : a.h + ((h - a.h) * (j - a.i)) / (i - a.i)
-          const value =
-            a.fine && !tool.mask
-              ? clamp(tool.initial - q.dy * 0.1 * (tool.max - tool.min), tool.min, tool.max)
-              : tool.value(fraction, j)
-          tool.set(drawing, j, value)
+        if (a.fine) {
+          const value = tool.mask
+            ? tool.value()
+            : clamp(tool.initial - q.dy * 0.1 * (tool.max - tool.min), tool.min, tool.max)
+          tool.set(drawing, i, value)
+        } else {
+          a.draw(q.x, q.y, (j, y) => tool.set(drawing, j, tool.value(barHeight(y), j)))
         }
         tool.finish?.(drawing, preview)
       })
-      a.i = i
-      a.h = h
+      a.x = q.x
+      a.y = q.y
       inspect(i)
     },
     (cancel, a) => {
-      if (!cancel && a.tapped) tap?.(a.i)
+      if (!cancel && a.tapped) tap?.(a.start)
     }
   )
 }

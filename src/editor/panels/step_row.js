@@ -8,6 +8,7 @@ import { fmt, midi } from '../fabric/parameter.js'
 import { listenPosition } from '../model/choices.js'
 import { followedContacts } from '../model/hit_pattern.js'
 import { stepParameter, stepScale } from '../model/step_scale.js'
+import { columnAt } from '../model/stroke.js'
 import { editMarks, markName } from '../modules/contact/steps.js'
 import { hitInput } from '../modules/hit_input.js'
 import { audition } from '../workspace/audition.js'
@@ -17,7 +18,7 @@ import { say } from '../workspace/messages.js'
 import { inspectCandidates } from '../workspace/model_comparison.js'
 import { read } from '../workspace/readout.js'
 import { stepControls } from './step_controls.js'
-import { columnAt, drawSteps } from './draw_steps.js'
+import { drawSteps } from './draw_steps.js'
 
 const signed = (v) => (v > 0 ? '+' : '') + fmt(v) + '%'
 const keyMode = Object.keys(variationModes).indexOf('key')
@@ -63,6 +64,9 @@ function column(m, field, i) {
 function enterStep(e) {
   const label = e.target.closest('.offset-index, .kf-number')
   if (!label || e.button || e.ctrlKey) return
+  // Touch browsers can expand the number's hit target into the graph.
+  if (e.pointerType === 'touch' && e.clientY < e.currentTarget.getBoundingClientRect().bottom)
+    return
   e.stopPropagation()
   e.preventDefault()
   entry(label.closest('.offset-cell').querySelector('.kf-number'))
@@ -74,8 +78,11 @@ export function stepRow(m, link, options = {}) {
     read(p.name, scale.format(p.value, true), scale.beforeVia ? 'Pre-Via' : '')
   }
   function step(key) {
-    if (link) return readout(stepParameter(editor.session, link, key, () => scale, describe))
-    return readout(param(m, key), m.kind === 'variation' ? { format: signed } : {})
+    const p = link ? stepParameter(editor.session, link, key, () => scale, describe) : param(m, key)
+    return readout(p, {
+      pointer: false,
+      format: !link && m.kind === 'variation' ? signed : undefined
+    })
   }
 
   const { tools, shape, reading } = stepControls(m, options, () => scale)
@@ -167,7 +174,7 @@ export function stepRow(m, link, options = {}) {
   }
   lane.onpointermove = (e) => {
     const box = lane.getBoundingClientRect()
-    const i = columnAt(Math.max(0, (e.clientX - box.left) / box.width), m.slots)
+    const i = columnAt((e.clientX - box.left) / box.width, m.slots)
     if (scale && !scale.idle && selected !== i) describe(fields[i].parameter)
     selected = i
     show()

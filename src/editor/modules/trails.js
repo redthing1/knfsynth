@@ -6,14 +6,16 @@ import { canvas } from '../fabric/plot.js'
 import { fmt, freq, ms } from '../fabric/parameter.js'
 import { outletMeter } from '../model/levels.js'
 import { clamp } from '../model/patch.js'
-import { stroke } from '../model/stroke.js'
+import { columnAt, stroke } from '../model/stroke.js'
 import { editor, param, signal, tempo, val } from '../workspace/context.js'
 import { drag, plotField } from '../workspace/controls.js'
 import { live, motion } from '../workspace/live.js'
 import { showParam } from '../workspace/readout.js'
 
 const keys = trailBands.map((b) => b.key)
-const row = (y) => clamp(Math.ceil((1 - y) * trailSteps), 1, trailSteps)
+const off = -1
+const level = (y) => (1 - y) * trailSteps
+const row = (v) => (v < 0 ? 0 : clamp(Math.ceil(v - 1e-10), 1, trailSteps))
 const mid = (step) => (1 - (step - 0.5) / trailSteps) * 100
 
 export function trails(m) {
@@ -33,7 +35,7 @@ export function trails(m) {
   const notes = div('trail-notes')
   const reading = span('trail-reading')
   const body = div('trail-panel', axis, plot, notes, reading)
-  const index = (x) => clamp(Math.floor(x * bands), 0, bands - 1)
+  const index = (x) => columnAt(x, bands)
   let bands, clock, edges, watched, rate, held
   const meter = outletMeter(m, keys.length)
   function labels() {
@@ -137,20 +139,21 @@ export function trails(m) {
   drag(
     plot,
     'Draw echoes',
-    (start) => ({ start, write: stroke(editor.session, m, keys) }),
+    (start) => ({ start, write: stroke(editor.session, m, keys.slice(0, bands), row) }),
     (q, edit) => {
       const i = index(q.x)
       if (!edit.drawing) {
         if (Math.hypot(q.dx * q.w, q.dy * q.h) < 4) {
           if (q.ev.type !== 'pointerup') return
-          edit.write(i, val(m, keys[i]) === row(q.y) ? 0 : row(q.y))
+          const step = row(level(q.y))
+          edit.write(q.x, val(m, keys[i]) === step ? off : step)
         } else {
           edit.drawing = true
-          edit.write(index(edit.start.x), row(edit.start.y))
+          edit.write(edit.start.x, level(edit.start.y))
         }
       }
       if (edit.drawing)
-        edit.write(i, q.ev.clientY > plot.getBoundingClientRect().bottom ? 0 : row(q.y))
+        edit.write(q.x, q.ev.clientY > plot.getBoundingClientRect().bottom ? off : level(q.y))
       inspect(i)
       showParam(param(m, keys[i]))
     },

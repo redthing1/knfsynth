@@ -53,8 +53,8 @@ test('one stroke fills skipped bands and Paste steps leaves timing, assignments 
   const keys = trailBands.map((b) => b.key)
   s.edit('Draw', () => {
     const write = stroke(s, from, keys)
-    write(0, 0)
-    write(keys.length - 1, trailSteps)
+    write(0.5 / keys.length, 0)
+    write(1 - 0.5 / keys.length, trailSteps)
   })
   const before = media.pack(s.p)
   const [paste] = drawingChoices(s, to, copyInsert(s.p, from))
