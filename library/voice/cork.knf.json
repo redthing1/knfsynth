@@ -1,0 +1,258 @@
+{
+  "version": 1,
+  "name": "Cork",
+  "device": "Voice",
+  "serial": 11,
+  "parts": [
+    {
+      "id": "n1",
+      "kind": "part",
+      "name": "Tube",
+      "on": 1,
+      "velLow": 1,
+      "velHigh": 127,
+      "keyLow": 0,
+      "keyHigh": 127,
+      "fade": 0,
+      "keyFade": 0,
+      "keyRole": 0,
+      "stack": 1,
+      "sources": [
+        {
+          "id": "n3",
+          "kind": "contact",
+          "name": "Knock",
+          "on": 1,
+          "pitch": 0,
+          "track": 86,
+          "stretch": 1,
+          "touch": 0,
+          "seed": 5,
+          "level": 96,
+          "pan": 0,
+          "spacing": 1,
+          "texture": 0,
+          "clock": 0,
+          "seek": 0,
+          "direction": 0,
+          "contacts": [
+            {
+              "name": "Block",
+              "at": 0,
+              "hz": 324,
+              "rise": 0.12,
+              "decay": 4.3,
+              "level": 69,
+              "width": 0,
+              "bend": 12,
+              "sweep": 0.8,
+              "seed": 4
+            },
+            {
+              "name": "Edge",
+              "at": 0.21,
+              "hz": 2300,
+              "rise": 0.17,
+              "decay": 2.8,
+              "level": 43,
+              "width": 3300,
+              "bend": 0,
+              "sweep": 0.8,
+              "seed": 5
+            }
+          ]
+        }
+      ],
+      "fx": [
+        {
+          "id": "n4",
+          "kind": "comb",
+          "name": "Comb",
+          "on": 1,
+          "tune": 523.2511306011972,
+          "key": 100,
+          "feedback": -99.21,
+          "even": 1,
+          "damp": 22,
+          "tap": 94,
+          "ratio": 3,
+          "mix": 100
+        }
+      ],
+      "pad": "",
+      "amp": {
+        "id": "n2",
+        "kind": "amp",
+        "name": "Amp",
+        "on": 1,
+        "a": 0.1,
+        "d": 7,
+        "s": 100,
+        "r": 34,
+        "curve": -14,
+        "attackBend": 0,
+        "ease": 0,
+        "releaseBend": -35,
+        "wait": 0,
+        "level": -1,
+        "pan": 0,
+        "gate": 0,
+        "length": 0,
+        "duration": 100,
+        "pitch": 0,
+        "stackDetune": 9,
+        "stackPan": 72,
+        "velocityOut": 100
+      }
+    }
+  ],
+  "pads": [],
+  "mods": [
+    {
+      "id": "n5",
+      "kind": "macro",
+      "name": "Cover",
+      "value": 0,
+      "color": "gold"
+    }
+  ],
+  "links": [
+    {
+      "id": "n6",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n5",
+      "to": "n4",
+      "key": "ratio",
+      "amount": -2,
+      "via": ""
+    },
+    {
+      "id": "n7",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "wheel",
+      "to": "n4",
+      "key": "ratio",
+      "amount": -2,
+      "via": ""
+    },
+    {
+      "id": "n8",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "pressure",
+      "to": "n4",
+      "key": "ratio",
+      "amount": -2,
+      "via": ""
+    },
+    {
+      "id": "n9",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "velocity",
+      "to": "n3",
+      "key": "touch",
+      "amount": 66,
+      "via": ""
+    }
+  ],
+  "local": {},
+  "main": {
+    "id": "main",
+    "kind": "main",
+    "name": "Output",
+    "level": -4,
+    "stereo": 100,
+    "tune": 0,
+    "mode": 0,
+    "glide": 65,
+    "restrike": 0,
+    "voices": 16,
+    "velocity": -15,
+    "floor": 11.5,
+    "cutAt": 1,
+    "glideSnap": 0
+  },
+  "bus": [],
+  "seq": {
+    "id": "loop",
+    "kind": "transport",
+    "name": "Loop",
+    "bpm": 112,
+    "swing": 0,
+    "events": [
+      {
+        "id": "n10",
+        "kind": "event",
+        "name": "Strike",
+        "v": 89,
+        "key": 57,
+        "hold": 5,
+        "offset": 0,
+        "pitch": 0,
+        "tie": 0,
+        "step": 0,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n11",
+        "kind": "event",
+        "name": "Strike",
+        "v": 120,
+        "key": 57,
+        "hold": 6,
+        "offset": 0,
+        "pitch": 0,
+        "tie": 0,
+        "step": 8,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      }
+    ],
+    "steps": 16
+  },
+  "automation": [
+    "n5"
+  ],
+  "views": [
+    {
+      "pad": "",
+      "name": "Tube",
+      "fields": [
+        "n5.value",
+        "n3.touch",
+        "n3.stretch",
+        "n4.feedback",
+        "n4.damp",
+        "n4.tap",
+        "n4.ratio",
+        "n4.mix"
+      ]
+    }
+  ]
+}

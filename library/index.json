@@ -141,6 +141,7 @@
     "linden": { "title": "Linden", "category": "Plucks & bells", "style": "Double pluck", "first": 60 },
     "shuttle": { "category": "Plucks & bells", "style": "Mallet arp", "first": 36, "dock": "Repeat", "hold": 220 },
     "knock": { "category": "Plucks & bells", "style": "Wood mallet" },
+    "cork": { "category": "Plucks & bells", "style": "Stopped tube", "first": 48, "dock": "Strip", "hold": 1160 },
     "afterimage": { "category": "Plucks & bells", "style": "Harp run", "first": 48, "dock": "Strip", "hold": 3000 },
     "ridgeline": { "category": "Plucks & bells", "style": "Raked strings", "first": 36, "dock": "Strip", "hold": 3000 },
     "frost": { "category": "Textures", "style": "Noise shimmer", "first": 36, "hold": 900 },
