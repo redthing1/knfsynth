@@ -1,6 +1,15 @@
 /* the same column tracks carry the step number, edited pitch and actual note. */
+#lower[data-panel='Repeat'] {
+  --min-lower: 184px;
+}
+#lower[data-panel='Repeat']:has(.with-values) {
+  --min-lower: 206px;
+}
 #lower[data-panel='Repeat']:not(.tall) {
   --rest: clamp(184px, 26vh, 256px);
+}
+#lower[data-panel='Repeat']:not(.tall):has(.with-values) {
+  --rest: clamp(210px, 30vh, 286px);
 }
 .repeat-editor {
   --repeat-side: var(--parts-width);
@@ -10,6 +19,9 @@
   display: grid;
   grid-template-rows: 26px minmax(0, 1fr);
   font-size: var(--knf-type);
+}
+.repeat-editor.with-values {
+  --repeat-rows: repeat(5, 20px) repeat(2, minmax(20px, 1fr)) 17px;
 }
 .knf .repeat-toolbar {
   padding: 0 6px 0 0;
@@ -318,7 +330,8 @@
 .accent-bar.current {
   background: var(--repeat-track);
 }
-.repeat-accents {
+.repeat-accents,
+.repeat-holds {
   padding-top: 2px;
   touch-action: none;
   cursor: crosshair;
@@ -346,6 +359,50 @@
   color: var(--knf-ink);
   paint-order: stroke fill;
   -webkit-text-stroke: 1.5px var(--knf-row);
+}
+.knf .kf-btn.repeat-control {
+  padding-inline: 0;
+  justify-content: flex-start;
+  min-width: 0;
+  gap: 4px;
+}
+.repeat-control > span:not(.kf-gem) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.repeat-control :is(.kf-gem, .kf-icon) {
+  flex: none;
+  width: 8px;
+}
+.repeat-holds.bipolar .accent-fill {
+  height: calc((var(--level) - 0.5) * 100%);
+  bottom: 50%;
+}
+.repeat-holds.bipolar .negative .accent-fill {
+  height: calc((0.5 - var(--level)) * 100%);
+  bottom: auto;
+  top: 50%;
+  border-top: none;
+  border-bottom: 2px solid var(--ink);
+}
+.repeat-holds .silent {
+  background: transparent;
+  cursor: default;
+}
+.repeat-holds .silent:not(.held) > * {
+  visibility: hidden;
+}
+.repeat-holds .silent.held {
+  opacity: 0.45;
+}
+.repeat-holds :not(.held) > .kf-number:not(:focus-visible) {
+  opacity: 0;
+}
+.repeat-holds :not(.held) > .accent-fill {
+  border-top: 1px dashed var(--knf-muted);
+  background: transparent;
+  opacity: 0.65;
 }
 .knf .repeat-output .kf-btn {
   height: auto;
@@ -430,12 +487,6 @@
 .repeat-preview span.current {
   color: var(--knf-ink);
 }
-@container (height < 136px) {
-  .repeat-labels,
-  .repeat-tracks {
-    --repeat-rows: repeat(4, 18px) minmax(16px, 1fr) 16px;
-  }
-}
 @media (max-width: 820px) {
   .repeat-editor {
     --repeat-side: 162px;
@@ -452,7 +503,8 @@
 .knf .kf-btn.repeat-midi.receiving {
   color: var(--ink);
 }
-.receiving :is(.repeat-actions, .repeat-picks, .repeat-pitch, .repeat-gate) {
+.receiving
+  :is(.repeat-actions, .repeat-picks, .repeat-pitch, .repeat-offset, .repeat-gate, .repeat-holds) {
   opacity: 0.5;
 }
 .repeat-tracks .repeat-input,
@@ -498,6 +550,10 @@
     --repeat-rows: repeat(5, 1fr) 1.4fr 1fr;
     min-height: 166px;
   }
+  .repeat-editor.with-values {
+    --repeat-rows: repeat(5, 1fr) repeat(2, 1.4fr) 1fr;
+    min-height: 190px;
+  }
   .repeat-labels,
   .repeat-setup {
     --knf-button: clamp(17px, 14cqh, 26px);
@@ -512,6 +568,10 @@
     height: auto;
     min-height: 100%;
     grid-template-rows: max-content minmax(346px, 1fr);
+  }
+  .repeat-editor.with-values {
+    --repeat-rows: repeat(5, minmax(30px, 1fr)) repeat(2, minmax(40px, 2fr)) 30px;
+    grid-template-rows: max-content minmax(386px, 1fr);
   }
   .knf .repeat-toolbar {
     height: auto;

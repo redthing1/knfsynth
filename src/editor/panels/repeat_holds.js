@@ -1,0 +1,162 @@
+import { menu, number } from '../fabric/controls.js'
+import { cmd, div, marker, pressed, short, span } from '../fabric/elements.js'
+import { entry, resetGesture } from '../fabric/input.js'
+import { onContext, openCommands } from '../fabric/menu.js'
+import { fmt } from '../fabric/parameter.js'
+import { symbol } from '../fabric/symbols.js'
+import { repeat } from '../model/repeat.js'
+import { color, editor, tint } from '../workspace/context.js'
+import { live } from '../workspace/live.js'
+import { columnAt, drawSteps } from './draw_steps.js'
+import { cells } from './repeat_lanes.js'
+import { holdParameter } from './strike_values.js'
+
+function holdLane(rule, { source, active }, count, width) {
+  const { session } = editor
+  const { id, name } = source
+  const macro = source.kind === 'macro'
+  const lane = tint(div('repeat-holds'), source)
+  lane.classList.toggle('bipolar', !macro)
+  const controls = []
+  const at = (i) => rule.grid[i].holds?.[id]
+  const enabled = (i) => active && rule.grid[i].action === 'hit'
+  const free = () => (macro ? source.value * 0.01 : 0)
+  const write = (i, value) => {
+    if (at(i) === value || session.byId.get(rule.id) !== rule) return
+    session.reshape(rule, (grid) => repeat.hold(grid[i], id, value))
+  }
+
+  cells(lane, count, width, (i) => {
+    const control = holdParameter(source, i, free(), at(i), (v) => {
+      session.touch('Set ' + name)
+      write(i, v)
+    })
+    const field = number(control, { format: (v) => fmt(v, macro ? 1 : 2) })
+    const column = div('accent-bar', span('accent-fill'), field)
+    controls.push(field)
+    field.addEventListener('keydown', (e) => {
+      if (e.key !== 'Backspace' && e.key !== 'Delete') return
+      e.preventDefault()
+      e.stopPropagation()
+      write(i)
+    })
+    return live(column, (n) => {
+      const value = at(i)
+      field.inert = !enabled(i)
+      control.home = control.max * free()
+      if (!control.editing) control.set(control.max * (value ?? free()), true)
+      n.classList.toggle('held', value != null)
+      n.classList.toggle('silent', field.inert)
+      n.style.setProperty('--level', control.fraction())
+      n.classList.toggle('negative', value < 0)
+      if (value != null) n.title = control.name + ' · Double-click to free'
+      else n.title = field.inert ? '' : 'Follow ' + name + ' · Drag to hold'
+    })
+  })
+
+  onContext(lane, (target, point) => {
+    const column = target.closest('[data-cell]')
+    if (!column) return
+    const i = Number(column.dataset.cell)
+    const field = column.querySelector('.kf-number')
+    const control = field.parameter
+    const items = []
+    if (enabled(i))
+      items.push(cmd('Enter value…', () => entry(field, control, (v) => write(i, v / control.max))))
+    if (at(i) != null) items.push(cmd('Free ' + name, () => write(i)))
+    else if (macro && enabled(i)) items.push(cmd('Hold ' + name, () => write(i, free())))
+    if (items.length) return openCommands(column, control.name, items, point)
+  })
+
+  // the lane captures the pointer, including both taps of a reset.
+  const resets = controls.map((_, i) => ({
+    reset() {
+      write(i % count)
+      session.finish()
+    }
+  }))
+  resetGesture(lane, (e) => {
+    const rect = lane.getBoundingClientRect()
+    return resets[columnAt((e.clientX - rect.left) / rect.width, width)]
+  })
+
+  const sample = controls[0].parameter
+  const level = (y) => sample.at(1 - y)
+  return drawSteps(
+    lane,
+    'Draw ' + name,
+    () => width,
+    controls,
+    level,
+    (changes) => {
+      const paint = new Map()
+      for (const [index, v] of changes) {
+        const i = index % count
+        if (enabled(i)) paint.set(i, v === undefined ? undefined : v / sample.max)
+      }
+      if (!paint.size || [...paint].every(([i, value]) => at(i) === value)) return
+      session.reshape(rule, (grid) => {
+        for (const [i, value] of paint) repeat.hold(grid[i], id, value)
+      })
+    },
+    { erase: true }
+  )
+}
+
+export function repeatHolds(rule) {
+  const { session, view } = editor
+  const targets = repeat.holdTargets(session.p, rule)
+  if (!targets.length) return {}
+  const choices = (view.repeatValues ??= {})
+  const choice = choices[rule.id]
+  const selected =
+    targets.find((t) => t.source.id === choice?.id) || targets.find((t) => t.saved) || targets[0]
+  const visible = choice?.visible ?? selected.saved
+  const select = (id, visible = true) => {
+    choices[rule.id] = { id, visible }
+    editor.redraw.dock()
+  }
+  const { source } = selected
+  const toggle = short('Hold a control on individual hits', 'Values', () =>
+    select(source.id, !visible)
+  )
+  const count = (id) => {
+    let hits = 0
+    for (let i = 0; i < rule.length; i++) if (rule.grid[i].holds?.[id] != null) hits++
+    return hits
+  }
+  live(toggle, (b) => {
+    const rows = targets.filter(({ source }) => count(source.id))
+    const hidden = rows.some((t) => !visible || t !== selected)
+    const text = hidden ? 'Values ' + rows.length : 'Values'
+    if (b.textContent !== text) b.textContent = text
+  })
+  pressed(toggle, visible)
+  if (!visible) return { toggle }
+
+  const list = () => {
+    const items = targets.map(({ source: m, active }) => {
+      const hits = count(m.id)
+      return {
+        ...cmd(m.name, () => select(m.id)),
+        current: m === source,
+        hint: !active ? 'Inactive' : hits ? hits + ' held' : ''
+      }
+    })
+    if (count(source.id))
+      items.push({
+        ...cmd('Clear row', () =>
+          session.reshape(rule, (grid) => {
+            for (const step of grid.slice(0, rule.length)) repeat.hold(step, source.id)
+          })
+        ),
+        separate: true
+      })
+    return items
+  }
+  const label = menu('Step values', list, span('', source.name), 'flat repeat-control')
+  onContext(label, (_, point) => openCommands(label, 'Step values', list(), point))
+  label.prepend(marker(color(source)))
+  label.append(symbol('down'))
+  return { toggle, label, lane: (n, w) => holdLane(rule, selected, n, w) }
+}

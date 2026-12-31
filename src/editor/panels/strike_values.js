@@ -88,24 +88,31 @@ function write(m, e, value) {
   refresh()
 }
 
-function holdControl(m, e) {
+export function holdParameter(m, index, free, value, apply) {
   const s = editor.session
   const scale = m.kind === 'macro' ? 100 : 1
   const field = new Parameter({
-    name: m.name + ' · Step ' + (e.step + 1),
+    name: m.name + ' · Step ' + (index + 1),
     min: m.kind === 'macro' ? 0 : -1,
     max: scale,
-    initial: scale * sampled(m, e),
-    home: scale * unheld(m, e),
+    initial: scale * (value ?? free),
+    home: scale * free,
     digits: m.kind === 'macro' ? 2 : 3,
     unit: m.kind === 'macro' ? '%' : '',
     change: () => s.finish(),
     settle: () => s.finish(true)
   })
   field.onValue((p, external) => {
-    if (external) return
-    s.touch('Set ' + m.name, e)
-    write(m, e, p.value / scale)
+    if (!external) apply(p.value / scale)
+  })
+  return field
+}
+
+function holdControl(m, e) {
+  const scale = m.kind === 'macro' ? 100 : 1
+  const field = holdParameter(m, e.step, unheld(m, e), e.holds[m.id], (value) => {
+    editor.session.touch('Set ' + m.name, e)
+    write(m, e, value)
   })
   const value = live(number(field), () => {
     if (!field.editing) field.set(scale * sampled(m, e), true)

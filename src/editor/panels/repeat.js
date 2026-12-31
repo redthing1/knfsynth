@@ -31,6 +31,7 @@ import { cells, laneLabel, startHere } from './repeat_lanes.js'
 import { played, arrivals } from './repeat_output.js'
 import { open as viewOpen } from '../workspace/navigation.js'
 import { repeatMidi } from './repeat_midi.js'
+import { repeatHolds } from './repeat_holds.js'
 
 const rules = () => editor.session.p.mods.filter((m) => m.kind === 'repeat')
 const partsFor = (m) => editor.session.p.parts.filter((b) => b.rule === m.id)
@@ -141,7 +142,7 @@ function partTargets(m) {
   return area
 }
 
-function header(m, targets, keep) {
+function header(m, targets, keep, toggle) {
   const picker = menu(
     'Choose a repeat',
     () =>
@@ -166,6 +167,7 @@ function header(m, targets, keep) {
       menu(m.name + ' actions', () => modActions(m), '', 'plain')
     ),
     targets,
+    toggle,
     ...repeatMidi(m, keep)
   )
 }
@@ -312,7 +314,7 @@ function accentLane(m, count, width) {
   return { lane, params }
 }
 
-function tracks(m, result) {
+function tracks(m, result, holds) {
   const columns = div('repeat-tracks')
   let rows = [],
     notes,
@@ -332,6 +334,7 @@ function tracks(m, result) {
       values(m, notes, width, 'offset'),
       values(m, notes, width, 'gate'),
       accents.lane,
+      ...(holds.lane ? [holds.lane(notes, width)] : []),
       result.notes
     ]
     columns.style.setProperty('--cells', width)
@@ -350,7 +353,7 @@ function tracks(m, result) {
   })
 }
 
-function labels(m, output) {
+function labels(m, output, held) {
   const length = number(m, 'length')
   const cycle = number(m, 'accentLength', { format: (v) => v || '=' })
   cycle.title = '= matches Notes length and rotation'
@@ -362,6 +365,7 @@ function labels(m, output) {
     laneLabel(m, 'shifts'),
     span('', 'Gate'),
     row('', laneLabel(m, 'accents'), cycle),
+    held,
     output
   )
 }
@@ -373,18 +377,24 @@ function repeatEditor() {
   v.rule = m.id
   const targets = partTargets(m)
   const result = played(m, targets)
-  const scroll = div('repeat-scroll', labels(m, result.label), tracks(m, result))
+  const holds = repeatHolds(m)
+  const scroll = div(
+    'repeat-scroll',
+    labels(m, result.label, holds.label),
+    tracks(m, result, holds)
+  )
   scroll.onscroll = () => {
     v.scroll[m.id] = scroll.scrollLeft
   }
   const section = tint(
     panel(
       'repeat-editor inset',
-      header(m, targets, result.button),
+      header(m, targets, result.button, holds.toggle),
       div('repeat-body', settings(m), scroll)
     ),
     m
   )
+  section.classList.toggle('with-values', !!holds.lane)
   section.dataset.module = m.id
   requestAnimationFrame(() => {
     if (section.isConnected) {
