@@ -26,9 +26,6 @@ function select(view, count, i, mode) {
   return { count, i, anchor, indices }
 }
 
-// each selected lane contributes one bit to both the monitor and the waveform.
-const mask = (indices) => indices.reduce((bits, i) => bits | (1 << i), 0)
-
 // Simultaneous contacts keep their drawing order. Silent rows send no hit.
 function played(points, player, framesPerMs) {
   const frame = (at) => (framesPerMs ? Math.ceil(at * framesPerMs - 1e-8) : at)
@@ -129,6 +126,5 @@ export const contact = {
   move,
   spacingAt,
   name,
-  select,
-  mask
+  select
 }

@@ -2,7 +2,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { math, library } = require('./setup.cjs')
-const { limits } = require('../../src/knf/patch/catalog.js')
+const { contactMask, limits } = require('../../src/knf/patch/catalog.js')
 const { addPad, addPart } = require('../../src/editor/model/compose.js')
 const { contact } = require('../../src/editor/model/contact.js')
 const { copyContacts, pasteContacts } = require('../../src/editor/model/contact_edit.js')
@@ -223,7 +223,7 @@ test('The selected contacts sound identical to the same drawing without the othe
   }))
   m.contacts = points
   const indices = [0, 3, limits.contacts - 1]
-  const preview = math.contactWave(points, { seed: 17 }, 40, contact.mask(indices))
+  const preview = math.contactWave(points, { seed: 17 }, 40, contactMask(indices))
   const sound = play(patch, m, 'contact', indices)(2048).samples
   m.contacts = indices.map((i) => points[i])
   assert.ok(sound.some((sample) => sample !== 0))
@@ -330,7 +330,7 @@ test('A bounce audition leaves no edits. Accept writes one stroke and one undo s
       plan.selection.map((i) => plan.drawing[i])
     )
     const heard = math.contactWave(drawing, m, 130)
-    const picked = math.contactWave(plan.drawing, m, 130, contact.mask(plan.selection))
+    const picked = math.contactWave(plan.drawing, m, 130, contactMask(plan.selection))
     assert.ok(heard.some((v) => v !== 0))
     assert.equal(difference(heard, picked), 0)
     assert.deepEqual(s.p, before)

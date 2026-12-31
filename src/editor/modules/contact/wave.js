@@ -1,4 +1,5 @@
 import { math } from '../../../host/wasm/module.js'
+import { contactMask } from '../../../knf/patch/catalog.js'
 import { canvas, wavePath } from '../../fabric/plot.js'
 import { contact } from '../../model/contact.js'
 import { clamp } from '../../model/patch.js'
@@ -53,7 +54,7 @@ export function overview(m, axis) {
 
   return live(g, () => {
     const s = editor.session
-    const mask = s.monitor === m.id && s.band === 'contact' ? contact.mask(view.indices) : 0
+    const mask = s.monitor === m.id && s.band === 'contact' ? contactMask(view.indices) : 0
     const p = points(m),
       surface = grain(m)
     const rate = editor.audio.sampleRate || 48000

@@ -1,6 +1,13 @@
 import { all } from '../editor/model/patch.js'
-import { contact } from '../editor/model/contact.js'
-import { nodeIds, fields, shapes, limits, sourceTaps, effectTaps } from '../knf/patch/catalog.js'
+import {
+  contactMask,
+  nodeIds,
+  fields,
+  shapes,
+  limits,
+  sourceTaps,
+  effectTaps
+} from '../knf/patch/catalog.js'
 
 const shape = Object.fromEntries(Object.entries(shapes).map(([kind, info]) => [kind, info.key]))
 
@@ -83,7 +90,7 @@ function commands() {
         if (m.band === 'partial') return { type: m.type, id: id(m.id), outlet: 2 + m.index }
         if (m.band === 'contact') {
           const selected = Array.isArray(m.index) ? m.index : [m.index ?? 0]
-          return { type: m.type, id: id(m.id), outlet: contact.mask(selected) }
+          return { type: m.type, id: id(m.id), outlet: contactMask(selected) }
         }
         return {
           type: m.type,

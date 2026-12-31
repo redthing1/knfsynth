@@ -1629,6 +1629,9 @@ const limits = {
   voices: defs.main.voices.max
 }
 
+// each selected contact contributes one bit to both the monitor and the waveform.
+export const contactMask = (indices) => indices.reduce((bits, i) => bits | (1 << i), 0)
+
 // frame numbers start at one. spectrum probes carry a pitch ratio
 // above the range occupied by input taps and contact masks.
 export const sourceTaps = {
