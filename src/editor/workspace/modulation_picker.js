@@ -6,6 +6,7 @@ import { modulationChoice } from '../model/choices.js'
 import { routeStart } from '../model/compose.js'
 import { acceptChoice, audibleItem, listening } from './audition.js'
 import { editor } from './context.js'
+import { compareItems } from './model_comparison.js'
 import { entries, showPicker } from './module_picker.js'
 
 export function previewControl(p) {
@@ -39,13 +40,11 @@ export function chooseMovement(anchor, { to, key }, select) {
       items.push(cmd(labels[kind], () => acceptChoice(make, keep)))
       continue
     }
-    const item = audibleItem(labels[kind], make, keep)
-    item.trial.loop = loop
-    items.push(item)
+    items.push(audibleItem(labels[kind], make, keep))
   }
   depth.onValue(() => loop.current?.refresh())
   const header = previewControl(depth)
   const list = div('')
-  entries(list, 'New source', items, { columns: innerWidth >= 480 ? 2 : 1 })
+  entries(list, 'New source', compareItems(items, loop), { columns: innerWidth >= 480 ? 2 : 1 })
   showPicker(anchor, 'New source', header, list)
 }

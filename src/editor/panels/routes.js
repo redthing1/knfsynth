@@ -26,7 +26,13 @@ import { destination, targetPath } from './route_target.js'
 import { live } from '../workspace/live.js'
 import { follow, allRoutes, returnDock } from '../workspace/navigation.js'
 import { into } from '../workspace/scroll.js'
-import { routeControls, pasteResponse, connect, quickSources, sourceChoices } from './connection.js'
+import {
+  routeControls,
+  pasteResponse,
+  quickSources,
+  sourceChoices,
+  targetChoices
+} from './connection.js'
 import { dampingEditor } from './damping.js'
 import { depths } from './depths.js'
 import { voiceEditor } from './voices.js'
@@ -65,14 +71,6 @@ function showLink(link, { created } = {}) {
   locateRoute($('#lower .link-list'), link.id)
 }
 
-function connectFrom(from, to) {
-  const s = editor.session
-  const fields = defs[to.kind]
-  return offered(s, to)
-    .filter((key) => fields[key].span && available(s, to, key))
-    .map((key) => cmd(fields[key].name, () => showLink(connect(from, to.id, key))))
-}
-
 function destinations(from) {
   const { session: s } = editor
   const blocked = upstream(s.p, [from])
@@ -80,11 +78,13 @@ function destinations(from) {
     rest = []
   for (const m of patchDestinations(s.p)) {
     if (blocked.has(m.id) || (from === 'stackIndex' && blockedSources(s.p, m).has(from))) continue
-    const fields = connectFrom(from, m)
+    const fields = offered(s, m).filter((key) => defs[m.kind][key].span && available(s, m, key))
     if (!fields.length) continue
     const name = targetPath(m)
     const items = s.kit && targetPad(m.id) === s.pad ? nearby : rest
-    items.push(cmd(name, (anchor) => openCommands(anchor, 'Destination on ' + name, fields)))
+    items.push(
+      cmd(name, (anchor) => openCommands(anchor, name, targetChoices(from, m, fields, showLink)))
+    )
   }
   return [...nearby, ...rest]
 }

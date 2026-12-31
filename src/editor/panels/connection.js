@@ -4,13 +4,13 @@ import { menu } from '../fabric/controls.js'
 import { span, row, marker, $, short, cmd } from '../fabric/elements.js'
 import { canvas, curve } from '../fabric/plot.js'
 import { copyResponse as patchCopyResponse, processResponse, remove } from '../model/compose.js'
-import { scalingChoice } from '../model/choices.js'
+import { connectionChoice, scalingChoice } from '../model/choices.js'
 import { transfer } from '../model/assignment.js'
 import { blockedSources, separate } from '../model/movements.js'
 import { followsChord, paths } from '../model/patch.js'
 import { scoped } from '../workspace/commands.js'
 import { acceptChoice, audibleItem } from '../workspace/audition.js'
-import { compareItems } from '../workspace/model_comparison.js'
+import { compareItems, inspectCandidates } from '../workspace/model_comparison.js'
 import {
   get,
   getSource,
@@ -90,14 +90,36 @@ function routeActions(l, visit) {
   return [cmd('Copy response', () => copyResponse(l)), ...scoped(list, false)]
 }
 
-function connect(from, to, key) {
+function connected({ link, state }) {
   const s = editor.session
-  const { link, state } = s.connect(from, to, key)
   const local = s.scopeFor(link)
   const stroke = local && strokeLabel(s)
   const message = { added: 'Connected', enabled: 'Enabled', existing: 'Already connected' }
   if (stroke || state !== 'added') say(message[state] + (stroke ? ' · ' + stroke : ''))
   return link
+}
+
+function connect(from, to, key) {
+  return connected(editor.session.connect(from, to, key))
+}
+
+function connectionItem(name, from, { to, key }, select) {
+  const choice = connectionChoice(editor.session, from, to, key)
+  const item = audibleItem(
+    name,
+    () => choice,
+    (result) => {
+      select(result.state === 'existing' ? result.link : connected(result))
+    }
+  )
+  return choice.current ? { ...item, current: true, hint: 'Edit' } : item
+}
+
+export function targetChoices(from, target, keys, select) {
+  const fields = defs[target.kind]
+  return compareItems(
+    keys.map((key) => connectionItem(fields[key].name, from, { to: target.id, key }, select))
+  )
 }
 
 function available(to) {
@@ -106,17 +128,21 @@ function available(to) {
 }
 
 function sourceChoices(target, select) {
-  const existing = available(target.to).map((m) =>
-    cmd(m.name, () => select(connect(m.id, target.to, target.key)))
-  )
+  const existing = available(target.to).map((m) => connectionItem(m.name, m.id, target, select))
   const create = cmd('New source…', (anchor) => chooseMovement(anchor, target, select))
-  return [create, ...existing]
+  return compareItems([create, ...existing])
 }
 
 function quickSources(target, select) {
-  const buttons = available(target.to).map((m) => {
+  const sources = available(target.to)
+  const inspect = inspectCandidates(
+    sources.map((m) => m.id),
+    (from) => connectionChoice(editor.session, from, target.to, target.key).hear()
+  )
+  const buttons = sources.map((m, i) => {
     const choose = () => select(connect(m.id, target.to, target.key))
     const button = short('Connect ' + m.name, m.name, choose, 'key')
+    inspect(button, i)
     button.prepend(marker(color(m)))
     return button
   })

@@ -4,7 +4,12 @@ const { insert } = require('../../src/editor/model/chain.js')
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { library } = require('./setup.cjs')
-const { feedChoice, sourceChoice, modulationChoice } = require('../../src/editor/model/choices.js')
+const {
+  connectionChoice,
+  feedChoice,
+  sourceChoice,
+  modulationChoice
+} = require('../../src/editor/model/choices.js')
 const { addMod, addPart, copyResponse, route, uid } = require('../../src/editor/model/compose.js')
 const { build } = require('../../src/editor/model/create.js')
 const { media } = require('../../src/editor/model/material.js')
@@ -98,6 +103,32 @@ test('new connections start in the target units with room to move', () => {
   assert.equal(route(p, 'velocity', osc, 'pitch', -7).amount, -7)
 })
 
+test('trying existing movements uses the same target depth and stroke as connecting', () => {
+  const s = new Session(library.get('emptyKit').open().patch)
+  s.select(s.pad, 'B')
+  const amp = s.group[0].amp
+  const before = copy(s.p)
+  const trial = (source) => connectionChoice(s, source, amp.id, 'level')
+  trial('key').hear()
+  const choice = trial('velocity')
+  const heard = choice.hear()
+  assert.equal(heard.scope, 'B')
+  assert.equal(heard.parts[0].id, s.group[0].id)
+  assert.equal(choice.current, false)
+  assert.deepEqual(s.p, before)
+  assert.equal(s.hasHistory, false)
+  const { link } = choice.commit()
+  assert.deepEqual(s.p, heard.patch)
+  assert.equal(s.val(link, 'on'), 1)
+  assert.equal(read(s.p, link, 'on', s.pad + 'A'), 0)
+  const active = trial('velocity')
+  assert.equal(active.current, true)
+  assert.deepEqual(active.hear().patch, s.p)
+  assert.equal(active.commit().state, 'existing')
+  s.undo()
+  assert.deepEqual(s.p, before)
+})
+
 test('connecting the other stroke enables its own power and keeps the first response', () => {
   const s = new Session(library.get('emptyKit').open().patch)
   const connect = () => s.connect('velocity', s.group[0].amp.id, 'level')
@@ -139,7 +170,12 @@ test('reconnecting a muted local route rejoins shared power without resetting it
   const muted = copy(s.p)
   const connect = () => s.connect(link.from, link.to, link.key)
 
-  assert.equal(connect().state, 'enabled')
+  const choice = connectionChoice(s, link.from, link.to, link.key)
+  const heard = choice.hear()
+  assert.equal(choice.current, false)
+  assert.deepEqual(s.p, muted)
+  assert.equal(choice.commit().state, 'enabled')
+  assert.deepEqual(s.p, heard.patch)
   assert.equal(s.has(link, 'on'), false)
   assert.equal(s.val(link, 'curve'), -36)
   assert.deepEqual(s.p.links, muted.links)

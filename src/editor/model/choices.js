@@ -181,6 +181,22 @@ export function sendChoice(s, parts, input, { lane, effect, moving }) {
   }
 }
 
+// Reuse a dormant response, including its curve, depth and stroke settings.
+// An active connection is the unchanged reference in the picker.
+export function connectionChoice(s, from, to, key) {
+  const existing = s.connection(from, to, key)
+  const current = !!existing && !!s.val(existing, 'on')
+  function apply(p) {
+    if (!existing) return s.newConnection(from, to, key, p)
+    if (!current) write(p, lookup(p, existing.id), 'on', 1, s.scopeFor(existing))
+  }
+  return {
+    current,
+    hear: () => preview(s, s.owners.get(to), apply, destination(s, s.byId.get(to))),
+    commit: () => s.connect(from, to, key)
+  }
+}
+
 export function modulationChoice(s, kind, to, key, amount) {
   return choice(
     s,
