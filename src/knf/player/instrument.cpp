@@ -104,7 +104,7 @@ void instrument::initialize(voice* fresh, const step* event) noexcept {
       signal::dice(fresh->seed() + first * 0x21f0aaadu) * 2 - 1;
 }
 
-void instrument::note_on(note key, bool when_idle) noexcept {
+void instrument::note_on(note key, bool when_idle, unsigned repeat_step) noexcept {
   if (!loaded || key.key < 0 || key.key > 127 || key.velocity < 1 || key.velocity > 127) {
     return;
   }
@@ -122,6 +122,12 @@ void instrument::note_on(note key, bool when_idle) noexcept {
   // a host key can arrive exactly on a scheduled release, before the next render.
   if (now == control_end) {
     expire_inputs();
+  }
+  if (repeat_step) {
+    if (when_idle && !clock.running) {
+      audition_repeat(key, repeat_step);
+    }
+    return;
   }
   fire(key, nullptr, when_idle);
 }

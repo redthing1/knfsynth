@@ -525,6 +525,87 @@ test('a repeating attack leaves the body meter on its own key, velocity and age'
   assert.equal(info.controls[wire.amp.id][level], wire.amp.level + (8 * 53) / 127)
 })
 
+test('a repeat tap follows its attack through a tie and leaves the played part out', () => {
+  const { p, rule, wire } = split()
+  rule.grid[2].action = 'tie'
+  const hear = (where) => {
+    const player = performance(p)
+    player.message({ type: 'listen', id: rule.id, ...where })
+    player.message({ type: 'on', id: 'bass', key: 48, v: 90 })
+    const samples = new Float32Array(24000)
+    player.render(samples, samples.slice())
+    return samples
+  }
+
+  const repeated = hear({})
+  assert.deepEqual(repeated, hear({ id: wire.id }))
+  const first = hear({ band: 'step', index: 0 })
+  const second = hear({ band: 'step', index: 1 })
+  assert.ok(first.slice(0, 6000).some(Boolean))
+  assert.ok(!second.slice(0, 6000).some(Boolean))
+  assert.ok(second.slice(12000).some(Boolean))
+  for (let i = 0; i < repeated.length; i++) {
+    assert.ok(Math.abs(first[i] + second[i] - repeated[i]) < 1e-6)
+  }
+})
+
+test('audition a played hit at its final pitch and velocity without advancing the rule', () => {
+  const { p, core, wire, rule } = split()
+  const weight = addMod(p, 'macro', 'Weight', { value: 90 })
+  route(p, weight, wire.amp, 'pan', 100)
+  repeat.hold(rule.grid[1], weight.id, 0.24)
+  const player = performance(p)
+  const { message, run, notes } = player
+  const preview = {
+    type: 'on',
+    id: 'test',
+    key: 55,
+    v: 49,
+    preview: rule.id,
+    repeatStep: 2,
+    whenIdle: true
+  }
+  for (const repeatStep of [3, 4, 5, 65536]) {
+    message({ ...preview, repeatStep })
+    assert.equal(run(400).count, 0)
+  }
+
+  message(preview)
+  const hit = run(600)
+  assert.equal(hit.count, 1)
+  assert.equal(hit.timing[wire.id].pitch, 55)
+  assert.equal(hit.velocity, 49)
+  assert.equal(hit.controls[wire.amp.id][fields.amp.indexOf('pan')], 24)
+  assert.equal(hit.timing[core.id], undefined)
+  assert.equal(notes.length, 0)
+  message({ type: 'off', id: 'test', cut: true })
+  assert.equal(run(24000).count, 0)
+
+  message({ type: 'on', id: 'bass', key: 36, v: 108 })
+  run(240)
+  message(preview)
+  const live = run(6000)
+  assert.equal(live.timing[core.id].age, 130)
+  assert.deepEqual(notes.map((n) => n.key), [36, 43])
+})
+
+test('a roll preview keeps the chosen stroke and its played interval from the pad root', () => {
+  const p = build('Wood', 'Drum')
+  const pad = addPad(p, 'Shell', 38)
+  pad.note = 62
+  const head = addPart(p, 'osc', 'Head', pad.id)
+  const rule = addMod(p, 'repeat', 'Roll', { length: 2 })
+  head.rule = rule.id
+  rule.grid[1].pitch = -5
+  const player = performance(p)
+  const note = { type: 'on', pad: pad.id, id: 'preview', key: 57, v: 120, alt: true }
+  player.message({ ...note, preview: rule.id, repeatStep: 2, whenIdle: true })
+  const info = player.run(1200)
+  assert.equal(info.scope, pad.id + 'B')
+  assert.equal(info.timing[head.id].pitch, 57)
+  assert.equal(player.notes.length, 0)
+})
+
 test('Finger pressure and tuning reach a sounding repeat and its next transposed attack', () => {
   const { p, core, wire } = split()
   for (const part of [core, wire]) route(p, 'pressure', part.amp, 'pan', 80)

@@ -16,6 +16,7 @@ namespace editor {
 struct press {
   player::note key;
   bool when_idle;
+  unsigned repeat_step{};
 };
 
 struct release {

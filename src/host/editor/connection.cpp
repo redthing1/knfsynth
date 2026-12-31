@@ -331,7 +331,7 @@ result connection::receive(std::string_view packet) {
         flag(data, "alt"),
         number(data, "preview")
     };
-    message = press{key, flag(data, "whenIdle")};
+    message = press{key, flag(data, "whenIdle"), number(data, "repeatStep")};
   } else if (type == "off") {
     message = release{number(data, "handle"), flag(data, "cut")};
   } else if (type == "loop") {

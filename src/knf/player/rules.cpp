@@ -56,7 +56,39 @@ bool instrument::receive(note key) noexcept {
   return routed;
 }
 
-void instrument::replay(const key_state& key, const repeat_rule* rule) noexcept {
+// the played row already has the transposed pitch, stroke and final velocity.
+// this key belongs only to the editor. it must never start another cycle.
+void instrument::audition_repeat(note hit, unsigned step) noexcept {
+  for (const auto& rule : loaded->repeats) {
+    if (rule.settings.id != hit.preview) {
+      continue;
+    }
+    const auto& settings = rule.settings.base;
+    if (!settings.on() || !rule.plays_notes() || !rule.accepts(hit.input()) ||
+        step > settings.length()) {
+      return;
+    }
+    const auto& grid = drawing_as<repeat_grid>(rule.settings.drawing);
+    if (grid[step - 1].action != articulation::hit) {
+      return;
+    }
+
+    const auto pitch = hit.key;
+    hit.preview = 0;
+    if (const auto* pad = loaded->find_pad(hit.pad)) {
+      hit.key = int(pad->settings.base.note());
+    }
+    key_state key{.trigger = hit, .rule = rule.settings.id};
+    key.transpose(pitch - hit.key);
+    control_end = now;
+    replay(key, &rule, step);
+    return;
+  }
+}
+
+void instrument::replay(
+    const key_state& key, const repeat_rule* rule, unsigned audition
+) noexcept {
   const auto& note = key.trigger;
   const auto* pad = note.pad ? loaded->find_pad(note.pad) : nullptr;
   if (note.pad && !pad) {
@@ -66,18 +98,20 @@ void instrument::replay(const key_state& key, const repeat_rule* rule) noexcept 
                           ? loaded->find_step(note.preview ? note.preview : note.id)
                           : nullptr;
   const double phase = (key.automatic ? clock.position : now) / rate;
-  const strike hit{key, pad, phase};
+  const strike hit{key, pad, phase, audition != 0};
 
   const auto [fresh, accepted] = notes.start(hit, loaded->sound.output.base, now, rate);
   initialize(fresh, event);
   if (rule && accepted) {
-    const auto& position = rule->cycle.position();
     if (fresh) {
       // the generated attack can override a value on the incoming key.
       const auto& grid = drawing_as<repeat_grid>(rule->settings.drawing);
-      fresh->hold(loaded->sound.modulators, grid[position.step].holds);
+      fresh->repeat_step = audition ? audition : unsigned(rule->cycle.position().step + 1);
+      fresh->hold(loaded->sound.modulators, grid[fresh->repeat_step - 1].holds);
     }
-    played.start(key, now, position);
+    if (!audition) {
+      played.start(key, now, rule->cycle.position());
+    }
   }
 }
 

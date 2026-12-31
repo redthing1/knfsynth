@@ -93,7 +93,8 @@ class instrument {
   void fire(note, const step*, bool audition = false) noexcept;
   void initialize(voice*, const step*) noexcept;
   bool receive(note) noexcept;
-  void replay(const key_state&, const repeat_rule* = nullptr) noexcept;
+  void audition_repeat(note, unsigned step) noexcept;
+  void replay(const key_state&, const repeat_rule* = nullptr, unsigned audition = 0) noexcept;
   bool direct(node_id pad, node_id except = 0) const noexcept;
   void resume_direct(const program* previous, node_id disabled = 0) noexcept;
   void release_rule(node_id, std::optional<pad_stroke> input = {}) noexcept;
@@ -150,7 +151,7 @@ public:
   // hand back the material safe to retire. a short transition may still own the last drawing.
   bool replace_drawing(node_id, stroke, drawing_data&) noexcept;
 
-  void note_on(note, bool when_idle = false) noexcept;
+  void note_on(note, bool when_idle = false, unsigned repeat_step = 0) noexcept;
   void note_off(node_id id = 0, bool cut = false) noexcept;
   void pitch_bend(double semitones) noexcept;
   void aftertouch(double value) noexcept;

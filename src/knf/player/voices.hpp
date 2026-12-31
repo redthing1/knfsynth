@@ -106,6 +106,7 @@ struct played_pitch {
 struct voice {
   // slots index a path's DSP state. different inputs never share a path.
   unsigned slot{}, held_slot{}, turn{};
+  unsigned repeat_step{}; // one-based, zero for voices outside the grid
   rotations rotated{};
   key_state playing;
   const pad* drum{};

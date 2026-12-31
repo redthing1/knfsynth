@@ -125,7 +125,7 @@ void commands::apply(
     if (std::find(down.begin(), end, key.id) == end) {
       down[count++] = key.id;
     }
-    synth.note_on(key, start->when_idle);
+    synth.note_on(key, start->when_idle, start->repeat_step);
   } else if (auto* key = std::get_if<release>(&command)) {
     const auto end = down.begin() + count;
     const auto found = std::find(down.begin(), end, key->handle);

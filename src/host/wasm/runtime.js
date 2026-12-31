@@ -225,7 +225,8 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
             m.alt,
             m.preview,
             m.channel ?? 0,
-            !!m.whenIdle
+            !!m.whenIdle,
+            m.repeatStep ?? 0
           ),
           m.id
         )

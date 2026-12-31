@@ -55,10 +55,6 @@ void route_outputs(
     node_id probe,
     auto read
 ) noexcept {
-  if (layer.data.in_mix(probe)) {
-    audio.capture = part_audio::probe::part;
-  }
-
   audio.count = 0;
   if (!layer.outputs) {
     return;
@@ -432,6 +428,13 @@ activity renderer::render(
 
   capture |= process(position::after_amp, time.frames);
   audio.capture = capture ? part_audio::probe::tap : part_audio::probe::none;
+
+  // listen to the originating attack through its release, even after the clock advances.
+  const bool repeat = listen.probe && listen.probe == note.playing.rule &&
+                      (!listen.outlet || listen.outlet == note.repeat_step);
+  if (repeat || layer.data.in_mix(listen.probe)) {
+    audio.capture = part_audio::probe::part;
+  }
   route_outputs(audio, layer, slot, time, listen.probe, read);
   timing.attack = onset::started;
   audio.level =

@@ -210,9 +210,10 @@ const double* note_on(
     bool alt,
     node_id preview,
     int channel,
-    bool when_idle
+    bool when_idle,
+    unsigned repeat_step
 ) KNF_EXPORT(on) {
-  audio->synth.note_on({id, key, velocity, pad, alt, preview, channel}, when_idle);
+  audio->synth.note_on({id, key, velocity, pad, alt, preview, channel}, when_idle, repeat_step);
   return audio->meters.take_hits();
 }
 
