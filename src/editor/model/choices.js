@@ -671,10 +671,10 @@ export function listenFixed(s, target, values) {
 }
 
 // pin the sound of a position without changing the player's rotation.
-export function listenPosition(s, source, key) {
+export function listenPosition(s, source, key, value = source[key]) {
   const cells = stepCells.slice(0, source.slots)
   if (source.kind !== 'variation') {
-    const values = Object.fromEntries(cells.map((k) => [k, source[key]]))
+    const values = Object.fromEntries(cells.map((k) => [k, value]))
     if (readsHits(source)) values.clock = 0
     return listenFixed(s, source, values)
   }
@@ -682,8 +682,8 @@ export function listenPosition(s, source, key) {
     for (const row of variationRows(p, source)) {
       if (row.id === source.id) row.on = 1
       if (!row.on) continue
-      const value = row[key]
-      for (const cell of cells) row[cell] = value
+      const held = row.id === source.id ? value : row[key]
+      for (const cell of cells) row[cell] = held
     }
   })
 }

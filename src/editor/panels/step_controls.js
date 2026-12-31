@@ -3,6 +3,8 @@ import { menu, number as readout } from '../fabric/controls.js'
 import { cmd, row, short, span } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
 import { fmt } from '../fabric/parameter.js'
+import { barAt } from '../model/bar_position.js'
+import { hearBarStep } from '../model/bar_strike.js'
 import { drawingChoice } from '../model/choices.js'
 import { incoming, spec, title } from '../model/patch.js'
 import { melodies } from '../model/pitch_rows.js'
@@ -13,6 +15,7 @@ import { editor, get, getSource, param, stepLinks } from '../workspace/context.j
 import { choice, number } from '../workspace/controls.js'
 import { live } from '../workspace/live.js'
 import { compareItems, inspectSettings } from '../workspace/model_comparison.js'
+import { input } from './play.js'
 
 // choosing units edits the same row through one of its destinations.
 export function stepDestination(m, path) {
@@ -40,6 +43,28 @@ export function stepDestination(m, path) {
     'down'
   )
   return { picker, link }
+}
+
+// The headphones hold a proposed note. Keeping it writes just this cell.
+export function chooseBar(m, key, scale, point) {
+  if (!scale?.stops) return
+  return cmd('Choose bar…', (anchor) => {
+    const s = editor.session
+    const current = scale.snap(scale.read(s.val(m, key)))
+    const items = scale.stops.map((y) => {
+      const name = scale.format(y)
+      const raw = s.param(m, key).clamp(scale.write(y))
+      const item = audibleItem(name, () => {
+        const { choice } = drawingChoice(s, m, name, { [key]: raw })
+        if (editor.playing || input.held || editor.audio.info?.playing) return choice
+        return { ...choice, hear: () => hearBarStep(s, m, key, raw) }
+      })
+      item.hint = 'Bar ' + (barAt(scale.value(y) / 100) + 1)
+      item.current = Math.abs(current - y) < 1e-6
+      return item
+    })
+    openCommands(anchor, 'Choose bar', compareItems(items), point)
+  })
 }
 
 function shapes(m, scale) {

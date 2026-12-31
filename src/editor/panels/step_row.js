@@ -17,7 +17,7 @@ import { activePlot, live, trackScan } from '../workspace/live.js'
 import { say } from '../workspace/messages.js'
 import { inspectCandidates } from '../workspace/model_comparison.js'
 import { read } from '../workspace/readout.js'
-import { stepControls } from './step_controls.js'
+import { chooseBar, stepControls } from './step_controls.js'
 import { drawSteps } from './draw_steps.js'
 
 const signed = (v) => (v > 0 ? '+' : '') + fmt(v) + '%'
@@ -102,6 +102,8 @@ export function stepRow(m, link, options = {}) {
         (error) => say(error.message)
       ).play()
     const actions = [cmd('Hear step', play)]
+    const pick = chooseBar(m, stepCells[i], scale, point)
+    if (pick) actions.push(pick)
     if (map?.steps[i]?.length) actions.push(editMarks(map.hand, map.steps[i]))
     return valueMenu(fields[i], actions, point)
   })

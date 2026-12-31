@@ -8,6 +8,7 @@ const { addMod, addPad, addPart, insert, route } = require('../../src/editor/mod
 const { contact } = require('../../src/editor/model/contact.js')
 const { hitResponse } = require('../../src/editor/model/hit_choices.js')
 const { barCentre } = require('../../src/editor/model/bar_position.js')
+const { hearBarStep } = require('../../src/editor/model/bar_strike.js')
 const { barTuning } = require('../../src/editor/model/resonator.js')
 const { pitchRows } = require('../../src/editor/model/pitch_rows.js')
 const { Session } = require('../../src/editor/model/session.js')
@@ -121,6 +122,32 @@ test('written notes follow the pad, the part and the tuning of the struck body',
   assert.equal(first(), 'C4')
   s.update(body, 'aim', 100)
   assert.equal(first(), 'G4')
+})
+
+test('a held note choice sounds its own delayed tap or ridge without editing the hand', () => {
+  for (const clock of [0, 1]) {
+    const p = build('Two taps')
+    const contacts = [65, 310].map((at, i) => ({ ...contact.make(), at, level: i ? 46 : 90 }))
+    const part = addPart(p, 'contact', 'Felt', '', { contacts, clock })
+    const b = insert(p, part, 'body', { position: 0, strikeMap: 2 })
+    const s = new Session(p)
+    const input = s.byId.get(part.sources[0].id)
+    const link = hitResponse(s, input, 'steps', b.id, 'position').commit()
+    const row = s.byId.get(link.from)
+    const before = structuredClone(s.p)
+    const value = barCentre(4)
+    const { patch, key } = hearBarStep(s, row, stepCells[1], value)
+    assert.equal(key, 60)
+    const tap = patch.parts[0].sources[0]
+    assert.equal(tap.clock, 0)
+    assert.deepEqual(
+      tap.contacts.filter((p) => p.level).map((p) => [p.level, p.at]),
+      [[46, 0]]
+    )
+    assert.equal(patch.mods[0].offset1, value)
+    assert.equal(patch.mods[0].offset2, value)
+    assert.deepEqual(s.p, before)
+  }
 })
 
 test('a new mallet plays across the bars in one edit without retuning the body', () => {
