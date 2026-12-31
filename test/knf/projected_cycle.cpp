@@ -275,6 +275,23 @@ void reversing_table(
   }
 }
 
+void pulse_phase_projection() {
+  auto m = defaults(module_kind::osc);
+  m[param::shape] = 2;
+  m[param::pulse_mix] = -80;
+  m[param::duty] = 31;
+  m[param::pulse_phase] = 108;
+
+  const auto target = reference(
+      [](double t) {
+        const double p = signal::fraction(t + .3);
+        return 2 * t - 1 - .8 * (.31 - double(p < .31));
+      },
+      128
+  );
+  check_cycle({m, {}}, 173, target);
+}
+
 void swept_pulse() {
   auto m = defaults(module_kind::pulse);
   m[param::density] = 3;
@@ -383,6 +400,7 @@ void check_projected_cycle() {
   // density must stay steady as the drive passes through zero speed.
   reversing_table(68, {3}, {.depth = 10, .ratio = 1});
 
+  pulse_phase_projection();
   swept_pulse();
   wrapped_triangle();
   feedback_operator();

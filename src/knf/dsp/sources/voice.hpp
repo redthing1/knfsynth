@@ -46,16 +46,35 @@ template <typename Wave> struct oscillator_voice {
     return main;
   }
 
+  // layers moving relative to one another need a sub-frame position
+  // as well as the shared phase at each fractional sync read.
+  static constexpr bool timed = requires(const Wave& source) { source.relative_motion(); };
+
+  bool relative_motion() const noexcept {
+    if constexpr (timed) {
+      return wave.relative_motion();
+    }
+    return false;
+  }
+
+  auto read(auto phase, auto rate, unsigned i, double time) const noexcept {
+    if constexpr (timed) {
+      return wave(phase, rate, i, time);
+    } else {
+      return wave(phase, rate, i);
+    }
+  }
+
   double sample(
-      double phase, double side, double bass, double rate, unsigned i
+      double phase, double side, double bass, double rate, unsigned i, double time = 0
   ) const noexcept {
     const double low = sub.active() ? sub.sample(signal::fraction(bass), sub_rate, i) : 0;
     if (spread > 0) {
       const auto [main, detuned] =
-          wave(std::array{phase, signal::fraction(side)}, std::array{rate, side_rate}, i);
+          read(std::array{phase, signal::fraction(side)}, std::array{rate, side_rate}, i, time);
       return mix(main, low, detuned, i);
     }
-    return mix(wave(phase, rate, i), low, 0, i);
+    return mix(read(phase, rate, i, time), low, 0, i);
   }
 };
 

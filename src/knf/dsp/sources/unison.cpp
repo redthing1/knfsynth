@@ -537,16 +537,8 @@ void oscillator_bank::play(
     predict([&](oscillator_rates rates) { return pulse->range(rates); });
   }
 
-  // choose the shorter arc, including when a gesture crosses the seam.
   // the read position moves without retiming sync or the divided clock.
   const bool fresh = !active;
-  const double turn = m.phase() * .01;
-  if (fresh) {
-    rotation = turn;
-  } else if (std::abs(turn - rotation) > .5) {
-    rotation += std::copysign(1., turn - rotation);
-  }
-
   const bool detail_output = wave || read == table_output::split;
   sync_events events(input, slice.frames);
   formant_cache packets;
@@ -568,7 +560,7 @@ void oscillator_bank::play(
       .launch = fresh ? launch_ticks.data() : nullptr,
       .projector = projected.active() ? &projected : nullptr,
       .packets = &packets,
-      .rotation = slice.ramp_to(rotation, turn),
+      .rotation = slice.turn_to(rotation, m.phase() * .01, fresh),
       .reset_clocks = fresh && fixed_start
   };
   const auto finish = [&] {

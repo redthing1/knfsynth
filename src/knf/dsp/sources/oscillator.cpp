@@ -272,12 +272,14 @@ void oscillator_state::render(
         if (doubled) {
           const auto mid = middle.phase[i];
           middle.audio[i] =
-              float(voice.sample(mid.main, mid.side, middle.bass[i], bandwidth(i), i));
+              float(voice.sample(mid.main, mid.side, middle.bass[i], bandwidth(i), i, .5));
         }
       }
     }
     finish([&](unsigned i, const sync_jump& change) {
-      return change.cycle(voice, bandwidth(i), i, doubled ? .5 : 1.);
+      return change.cycle(
+          voice, bandwidth(i), i, 1 - input->sync[i].remaining, doubled ? .5 : 1.
+      );
     });
   };
 

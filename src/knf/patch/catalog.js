@@ -1784,6 +1784,11 @@ const ladderKinds = Object.keys(defs).filter((kind) => defs[kind].poles === ladd
 const bassFocus = { ...range('Boost range'), hint: 'Full range to lows only' }
 for (const kind of ladderKinds) defs[kind].bassFocus = bassFocus
 for (const kind of synths) defs[kind].invert = defs.lane.invert
+defs.osc.pulsePhase = number('Pulse phase', 0, -180, 180, '°', 180, {
+  digits: 1,
+  detents: [0],
+  hint: 'Rotate the added pulse'
+})
 
 const kinds = Object.keys(defs)
 const fields = Object.fromEntries(kinds.map((kind) => [kind, Object.keys(defs[kind])]))
@@ -1855,7 +1860,8 @@ const optionalPorts = {
     'subTurns',
     'subWave',
     'charge',
-    ...Object.keys(waveSpread)
+    ...Object.keys(waveSpread),
+    'pulsePhase'
   ],
   pulse: ['restart', 'ratio', ...Object.keys(stackControls)],
   wave: ['restart', 'ratio', 'low', ...Object.keys(stackControls)],

@@ -35,7 +35,7 @@ namespace {
 using probes = sync_filter::probes;
 
 probes cycle_difference(
-    const phase_reset& event, double offset, double rate, const auto& wave
+    const phase_reset& event, double offset, double rate, const auto& wave, bool sliding = false
 ) noexcept {
   probes change{};
   const double from = event.before + offset;
@@ -44,11 +44,11 @@ probes cycle_difference(
     return change;
   }
 
-  // above a quarter of the sample rate the already bandlimited cycle
-  // has only a fundamental. one octave lower, at most three tones fit.
-  if (std::abs(rate) > .25) {
+  // when all layers turn together, above a quarter of the sample rate
+  // only a fundamental remains. an octave lower, at most three tones fit.
+  if (!sliding && std::abs(rate) > .25) {
     sync_filter::add_tone(change, from, to, rate, wave(0.), wave(.25));
-  } else if (std::abs(rate) >= .125) {
+  } else if (!sliding && std::abs(rate) >= .125) {
     constexpr double q = .707106781186547524;
     constexpr std::array<double, 8> cosines{1, q, 0, -q, -1, -q, 0, q};
     std::array<double, 8> cycle;
@@ -66,7 +66,8 @@ probes cycle_difference(
   } else {
     for (unsigned i = 0; i < change.size(); ++i) {
       const double time = (double(i) - sync_filter::radius) * sync_filter::spacing;
-      change[i] = wave(fraction(to + time * rate)) - wave(fraction(from + time * rate));
+      change[i] =
+          wave(fraction(to + time * rate), time) - wave(fraction(from + time * rate), time);
     }
   }
   return change;
@@ -108,21 +109,27 @@ phase_reset::phase_reset(
 
 template <typename Wave>
 sync_delta sync_jump::cycle(
-    const oscillator_voice<Wave>& voice, double bandwidth, unsigned i, double rate_scale
+    const oscillator_voice<Wave>& voice,
+    double bandwidth,
+    unsigned i,
+    double time,
+    double rate_scale
 ) const noexcept {
-  auto delta = cycle_difference(main, offset, rate, [&](double p) {
-    return voice.wave(p, bandwidth, i);
-  });
+  const auto channel = [&](const phase_reset& reset, double step, double speed) {
+    const auto read = [&](double p, double t = 0) {
+      return voice.read(p, speed, i, time + t * rate_scale);
+    };
+    return cycle_difference(reset, offset, step, read, voice.relative_motion());
+  };
+  auto delta = channel(main, rate, bandwidth);
   probes other{}, low{};
   if (voice.spread) {
-    other = cycle_difference(side, offset, side_rate, [&](double p) {
-      return voice.wave(p, voice.side_rate, i);
-    });
+    other = channel(side, side_rate, voice.side_rate);
   }
   if (voice.sub.active()) {
     const double step = voice.sub_rate * rate_scale;
     if (voice.sub.shape(i)) {
-      low = cycle_difference(bass, 0, step, [&](double p) {
+      low = cycle_difference(bass, 0, step, [&](double p, double = 0) {
         return voice.sub.sample(p, voice.sub_rate, i);
       });
     } else {
@@ -136,16 +143,16 @@ sync_delta sync_jump::cycle(
 }
 
 template sync_delta sync_jump::cycle(
-    const oscillator_voice<classic_wave>&, double, unsigned, double
+    const oscillator_voice<classic_wave>&, double, unsigned, double, double
 ) const noexcept;
 template sync_delta sync_jump::cycle(
-    const oscillator_voice<formant_wave>&, double, unsigned, double
+    const oscillator_voice<formant_wave>&, double, unsigned, double, double
 ) const noexcept;
 template sync_delta sync_jump::cycle(
-    const oscillator_voice<projected_wave<operator_wave>>&, double, unsigned, double
+    const oscillator_voice<projected_wave<operator_wave>>&, double, unsigned, double, double
 ) const noexcept;
 template sync_delta sync_jump::cycle(
-    const oscillator_voice<projected_wave<wrap_wave>>&, double, unsigned, double
+    const oscillator_voice<projected_wave<wrap_wave>>&, double, unsigned, double, double
 ) const noexcept;
 
 sync_events::sync_events(const source_input* mod, unsigned frames) noexcept

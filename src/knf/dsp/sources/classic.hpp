@@ -30,8 +30,8 @@ class classic_wave {
   std::array<cycle_bend, quantum> bends;
   std::array<cycle_charge, quantum> charges;
   classic_morph morphing;
-  ramp pulse_mix, duty;
-  bool adding, charging;
+  ramp pulse_mix, duty, pulse_phase;
+  bool adding, charging, rotating;
   unsigned charge_stride;
   std::span<const phase_motion> modulation;
   projected_cycle* projector;
@@ -315,7 +315,9 @@ class classic_wave {
   }
 
   template <std::size_t n>
-  void run(std::span<double, n> phase, const run_context& context) const noexcept {
+  void run(
+      std::span<double, n> phase, const run_context& context, double time = 0
+  ) const noexcept {
     const auto start = context.start;
     const auto& selection = points[start];
     const auto primary = [&] {
@@ -331,9 +333,9 @@ class classic_wave {
     }
 
     // combine coincident jumps before bandlimiting the plain saw.
-    const bool saw = selection.lower == 2 && !selection.mix && !morphing.shape.step &&
-                     morphing.warp.start == .5 && !morphing.warp.step;
-    const pulse_layer overlay{phase, saw ? 2. : 0.};
+    const bool saw = !rotating && selection.lower == 2 && !selection.mix &&
+                     !morphing.shape.step && morphing.warp.start == .5 && !morphing.warp.step;
+    pulse_layer overlay{phase, saw ? 2. : 0.};
     if (saw) {
       return render_stop<3, true>(phase, context, &overlay);
     }
@@ -341,7 +343,18 @@ class classic_wave {
     // morphing may rotate both stops. read the pulse first.
     std::array<double, n == std::dynamic_extent ? quantum : n> pulse;
     const std::span<double, n> layer(pulse.data(), phase.size());
-    render_stop<3, true>(layer, context, &overlay);
+    auto pulse_context = context;
+    if (rotating) {
+      // move both edges together. the projection advances this clock
+      // itself, so start at the unadvanced point on the phase ramp.
+      for (unsigned i = 0; i < phase.size(); ++i) {
+        layer[i] =
+            signal::fraction(phase[i] + pulse_phase(start + i) + time * pulse_phase.step);
+      }
+      overlay.clock = layer;
+      pulse_context.clock += pulse_phase.step;
+    }
+    render_stop<3, true>(layer, pulse_context, &overlay);
 
     primary();
     for (unsigned i = 0; i < phase.size(); ++i) {
@@ -359,9 +372,11 @@ public:
       projected_cycle* bus = nullptr
   ) noexcept
       : morphing(controls.shape, controls.warp), pulse_mix(controls.pulse_mix),
-        duty(controls.duty), adding(pulse_mix.start || pulse_mix.step),
-        charging(controls.charge.start || controls.charge.step), modulation(shifts),
-        projector(bus), sub(controls.sub) {
+        duty(controls.duty), pulse_phase(controls.pulse_phase),
+        adding(pulse_mix.start || pulse_mix.step),
+        charging(controls.charge.start || controls.charge.step),
+        rotating(pulse_phase.start || pulse_phase.step), modulation(shifts), projector(bus),
+        sub(controls.sub) {
     // remember where each stop or blend ends to evaluate whole runs of phases.
     for (unsigned end = n; end > 0; --end) {
       const unsigned i = end - 1;
@@ -406,18 +421,25 @@ public:
     }
   }
 
+  bool relative_motion() const noexcept {
+    return adding && pulse_phase.step;
+  }
+
   // fractional sync samples the same point at several phases around a reset.
-  double operator()(double phase, double step, unsigned i) const noexcept {
-    run(std::span<double, 1>(&phase, 1), {step, i});
+  double operator()(double phase, double step, unsigned i, double time = 0) const noexcept {
+    run(std::span<double, 1>(&phase, 1), {step, i}, time);
     return phase;
   }
 
   template <std::size_t n>
   std::array<double, n> operator()(
-      std::array<double, n> phase, const std::array<double, n>& step, unsigned i
+      std::array<double, n> phase,
+      const std::array<double, n>& step,
+      unsigned i,
+      double time = 0
   ) const noexcept {
     for (unsigned k = 0; k < n; ++k) {
-      phase[k] = (*this)(phase[k], step[k], i);
+      phase[k] = (*this)(phase[k], step[k], i, time);
     }
     return phase;
   }

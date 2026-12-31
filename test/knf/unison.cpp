@@ -42,6 +42,7 @@ void paired_cycles() {
   check({{2}, {.5}, {-1, 2 * step}, {.02, .96 * step}});
   check({{0, 4 * step}, {.72}, {.85}, {.98, -.96 * step}});
   check({{2}, {.5}, {-.7}, {.13}, {0, step}});
+  check({{2}, {.5}, {-.7}, {.13}, {0, step}, {}, {.2, -.3 * step}});
   check({{1, 2 * step}, {.29}, {.82}, {.75}, {1, -step}});
 }
 
@@ -150,6 +151,56 @@ void phase_motion_across_zero() {
       CHECK(out.wrap[i] == (pos + i + 1 == quantum ? 1 : 0));
     }
     pos += n;
+  }
+}
+
+void pulse_phase_sync() {
+  // a pulse at -80% should follow a separate pulse stop at 40%, even
+  // when crossing the phase seam between fractional sync resets.
+  auto stack = defaults(module_kind::osc);
+  stack[param::shape] = 2;
+  stack[param::width] = 0;
+  stack[param::ratio] = 1.37;
+  stack[param::charge] = 71;
+  auto solo = stack;
+  solo[param::shape] = 3;
+  solo[param::skew] = 30;
+  const auto plain = stack;
+  stack[param::pulse_mix] = -80;
+  stack[param::duty] = 100 * classic_position::at(solo).width;
+
+  const auto master = defaults(module_kind::osc);
+  auto wire = defaults(module_kind::wire);
+  wire[param::link] = unsigned(oscillator_input::mode::sync);
+  wire[param::depth] = 100;
+  wire[param::window] = 65;
+
+  oscillator_bank clock, mixed, dry, pulse;
+  source_input input;
+  source_output driver{}, sum{}, saw{}, square{};
+  wire_motion motion;
+  sync_clock track;
+  driver.clock = &track;
+
+  for (unsigned block = 0; block < 8; ++block) {
+    stack[param::pulse_phase] = block % 2 ? -157.5 : 157.5;
+    solo[param::phase] = block % 2 ? 56.25 : 43.75;
+
+    for (unsigned pos = 0; pos < quantum;) {
+      const unsigned n = std::min(13u, quantum - pos);
+      const render_slice slice{48000, 48000 * 65. / 2048, 0, n, pos, quantum - pos - n};
+      clock.render({master, {}}, slice, nullptr, driver);
+      input.clear(n);
+      input.add(driver, master, wire, slice, motion);
+      mixed.render({stack, {}}, slice, &input, sum);
+      dry.render({plain, {}}, slice, &input, saw);
+      pulse.render({solo, {}}, slice, &input, square);
+      for (unsigned i = 0; i < n; ++i) {
+        CHECK(std::abs(sum.audio[i] - saw.audio[i] - .4 * square.audio[i]) < 1e-6);
+        CHECK(sum.wrap[i] == saw.wrap[i]);
+      }
+      pos += n;
+    }
   }
 }
 
@@ -536,6 +587,7 @@ void check_unison() {
   divide_amount();
   divided_fundamental();
   phase_motion_across_zero();
+  pulse_phase_sync();
   launch_phases();
   wander_time();
   wander_across_rests();
