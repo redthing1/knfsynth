@@ -1,8 +1,7 @@
 import { response, filterDrag, probe, ringing } from './curve.js'
 import { comparison } from './comparison.js'
-import { dipHandle } from './dip.js'
-import { liftHandle } from './lift.js'
-import { vowelFields, vowelHandles } from './vowel.js'
+import { filterGrips } from './grips.js'
+import { vowelFields } from './vowel.js'
 import { filterInput } from './input.js'
 import { defs, filterEngines, fields, labels } from '../../../knf/patch/catalog.js'
 import { group, select } from '../../fabric/controls.js'
@@ -21,7 +20,7 @@ import {
   editor,
   soundingPitch
 } from '../../workspace/context.js'
-import { choice, pair, drag, plotField } from '../../workspace/controls.js'
+import { choice, pair, drag } from '../../workspace/controls.js'
 import { live, motion, activePlot } from '../../workspace/live.js'
 import { namedStops } from '../../workspace/stops.js'
 import { inspectModels, inspectSettings } from '../../workspace/model_comparison.js'
@@ -157,18 +156,14 @@ export function filterBody(m, big) {
   const area = g.trace('shade')
   const line = g.trace()
   const tick = g.trace('filter-tick')
-  const point = g.handle()
   const cut = param(m, 'cut')
-  const lift = rise && liftHandle(g, m, cut)
-  const vowel = m.kind === 'filter' && vowelHandles(g, m, cut)
-  const dip = 'poles' in m && dipHandle(g, m, cut, point)
-  const secondary = lift || vowel || dip
-  const inspect = probe(g, m, { handle: secondary, pitches: () => [cut] })
-  const compare = comparison(g, m, cut)
   const resonance = param(m, 'q')
+  const grips = filterGrips(g, m, cut, resonance)
+  const inspect = probe(g, m, { handle: grips, pitches: () => [cut] })
+  const compare = comparison(g, m, cut)
   const targets = incoming(editor.session.p, m.id)
   if (targets.length) tint(g, getSource(targets[0].from))
-  let saved, corner, scale
+  let saved, corner, scale, formants
   function paint(controls, key = soundingPitch(part(m.id)), played) {
     const rate = editor.audio?.sampleRate || 48000
     const model = { kind: m.kind, driver: m.driver }
@@ -181,30 +176,24 @@ export function filterBody(m, big) {
     base(controls ? saved : '')
     line(path)
     area(fill(path))
-    const height = 0.91 - 0.82 * resonance.fraction()
-    const formants = vowel && vowel.draw()
+    if (!controls) formants = grips.draw(model, tuning, key, rate)
     corner = formants ? undefined : current
     scale = formants ? 1 : pitchOffset(cut, key, (k) => model[k]).scale
     tick(corner?.path || '')
     if (formants) {
-      point.element.hidden = true
       g.text(freq(tuning.cutoff) + ' · ' + freq(tuning.second))
     } else {
-      if (!dip) point(cut.fraction(), height)
-      else if (!controls) dip.draw(model, tuning, key, rate, height)
       const from = corner ? freq(cut.value) + ' → ' : ''
       g.text(from + pitch(cut, tuning))
-      if (lift) lift.draw(rate, height)
     }
   }
-  plotField(g, m, (q) => (secondary && secondary.hit(q)?.key) || 'cut')
   drag(
     g,
     'Shape filter',
     (start) => {
-      const peak = secondary && secondary.hit(start)
-      if (peak) return secondary.move(peak)
-      return filterDrag({ m, cut, q: resonance, corner, scale }, start)
+      const grip = grips.hit(start)
+      if (grip?.move) return grip.move()
+      return filterDrag({ m, cut, q: resonance, corner, scale }, grip ? null : start)
     },
     (point, move) => move(point)
   )

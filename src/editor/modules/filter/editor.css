@@ -176,9 +176,18 @@
   opacity: 0.135;
   stroke: none;
 }
+.plot .fm-depth,
 .plot .lift-bar {
   stroke: var(--knf-gold);
   stroke-width: 1;
+}
+.plot .node.fm-end {
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  background: var(--knf-gold);
+  border-color: var(--knf-panel);
+  transform: translate(-50%, -50%) rotate(45deg);
 }
 .plot .node.lift-end,
 .plot.comb-filter .node.selected {
