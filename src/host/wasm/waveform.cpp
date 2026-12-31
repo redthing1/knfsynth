@@ -214,7 +214,12 @@ const float* waveform::render(
   player::insert_renderer<1> mono;
   const double key = hz > 0 ? 69 + 12 * std::log2(hz / 440) : 60;
   dsp::source_output block;
-  dsp::oscillator_audition divided{.outlet = source_taps::divided};
+  dsp::oscillator_audition layer{};
+  if (view == wave_view::divided) {
+    layer.outlet = source_taps::divided;
+  } else if (view == wave_view::pulse) {
+    layer.outlet = source_taps::pulse;
+  }
   for (unsigned start = 0; start < samples.size(); start += dsp::quantum) {
     const auto frames = std::min(dsp::quantum, unsigned(samples.size()) - start);
     const double age = start * 1000. / rate;
@@ -235,7 +240,7 @@ const float* waveform::render(
       slice.hz = settings[i].reference;
       auto& state = channels[i];
       block.clock = outputs.empty() ? nullptr : &state.clock;
-      block.audition = view == wave_view::divided && node == &output ? &divided : nullptr;
+      block.audition = layer.outlet && node == &output ? &layer : nullptr;
       const auto* input = ports.bind(i, state.modulation, block, triggers);
       state.voices.render(0, *settings[i].model, slice, input, block);
       // compare voices at the same point as the instrument's source mixer.

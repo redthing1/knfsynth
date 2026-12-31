@@ -322,12 +322,17 @@ void oscillator_bank::audition(
   const unison_layout layout(model.values);
   const unsigned slot = tap.outlet - source_taps::member;
   const unsigned harmonic = tap.outlet - source_taps::harmonic;
-  const bool divided =
-      tap.outlet == source_taps::divided && model.values.kind() == module_kind::osc;
+  if (model.values.kind() == module_kind::osc) {
+    if (tap.outlet == source_taps::divided) {
+      frame.layer = classic_output::divided;
+    } else if (tap.outlet == source_taps::pulse) {
+      frame.layer = classic_output::pulse;
+    }
+  }
   const bool tone = frame.harmonics && harmonic < limits::harmonics;
   const bool member =
       slot >= layout.first() && slot < layout.end() && (layout.count > 1 || active > 1);
-  if (!divided && !tone && !member) {
+  if (frame.layer == classic_output::mix && !tone && !member) {
     tap.next = -1;
     return;
   }
@@ -345,8 +350,7 @@ void oscillator_bank::audition(
     harmonic_state pick(*frame.harmonics, harmonic);
     frame.harmonics = &pick;
     isolated.play(model, slice, input, result, frame);
-  } else if (divided) {
-    frame.divided = true;
+  } else if (frame.layer != classic_output::mix) {
     isolated.play(model, slice, input, result, frame);
   } else if (const auto* group = frame.table.group) {
     auto positions = group->positions;
@@ -390,7 +394,7 @@ void oscillator_bank::play(
     oscillator_frame frame,
     std::optional<unsigned> selected
 ) noexcept {
-  const auto& [wave, pulses, table, peak_band, divided] = frame;
+  const auto& [wave, pulses, table, peak_band, layer] = frame;
   auto& [sync, peak, projection] = filters;
   const auto* group = table.group;
   // a moved group needs its own scan even when only the sum is routed.
@@ -462,8 +466,9 @@ void oscillator_bank::play(
 
   const auto predict = [&](const auto& range) {
     // sync already supplies a fractional path and its own reconstruction.
-    const auto path =
-        divided || (input && input->synced) ? std::span<const phase_motion>{} : speed;
+    const auto path = layer == classic_output::divided || (input && input->synced)
+                          ? std::span<const phase_motion>{}
+                          : speed;
     projection_band band;
     if (!path.empty()) {
       band = range(oscillator_rates(m, base));
@@ -503,7 +508,7 @@ void oscillator_bank::play(
   std::optional<classic_wave> cycle;
   if (m.kind() == module_kind::osc) {
     tones.emplace(m, slice, classic, !active);
-    tones->common.sub.isolated = divided;
+    tones->listen(layer);
     auto controls = tones->common;
     if (single.slot && !tones->shared) {
       controls = tones->member(members[single.slot].tone, single.lane, single.slot >= active);

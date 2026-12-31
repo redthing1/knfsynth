@@ -20,7 +20,7 @@ import {
 // has a different instance of this module and never sees these settings.
 const contactKeys = Object.keys(contactPoint)
 export function plots(api) {
-  const waveView = { trace: 0, spectrum: 1, capture: 2, divided: 3, stereo: 4 }
+  const waveView = { trace: 0, spectrum: 1, capture: 2, divided: 3, stereo: 4, pulse: 5 }
   const waveSamples = 513
   const waveLimit = api.wave_size() - 1
   let buffer, parameters, values, frames, modes
@@ -561,7 +561,7 @@ export function plots(api) {
         travel: data[2 * waveSamples + 1]
       }
     },
-    waveform: (frame) => sourcePlot(frame, frame.divided ? waveView.divided : waveView.trace),
+    waveform: (frame) => sourcePlot(frame, waveView[frame.layer] ?? waveView.trace),
     stereoWave: (frame) => sourcePlot(frame, waveView.stereo),
     sourceSpectrum: (frame) => sourcePlot(frame, waveView.spectrum),
     captureWave: (frame) => sourcePlot(frame, waveView.capture),

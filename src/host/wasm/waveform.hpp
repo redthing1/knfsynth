@@ -6,7 +6,7 @@
 
 namespace knf::host::plots {
 
-enum class wave_view { trace, spectrum, capture, divided, stereo };
+enum class wave_view { trace, spectrum, capture, divided, stereo, pulse };
 
 // one editor query owns its sources and returns a borrowed trace.
 class waveform {

@@ -361,8 +361,16 @@ export function tracksUsage(m, key) {
   )
 }
 
+function audibleLayer(s, m, level, band) {
+  return (
+    (s.monitor === m.id && s.band === band) ||
+    hasLevel(s, m, level) ||
+    s.p.automation?.includes(m.id + '.' + level)
+  )
+}
+
 function usesCharge(s, m) {
-  if (hasLevel(s, m, 'pulseMix')) return true
+  if (audibleLayer(s, m, 'pulseMix', 'pulse')) return true
   const saw = waveStops.indexOf('Saw')
   const pulse = waveStops.indexOf('Pulse')
   const overlap = ([low, high]) => high > saw - 1 && low < pulse + 1
@@ -414,7 +422,7 @@ export function controlUse(s, m, key) {
   const outputs = wiresFrom(s.owners.get(m.id), m).filter((w) => connected(w, m, s.byId.get(w.to)))
   if (outputs.length && key === 'level') return { label: 'Direct level' }
   if (!isOscillator(m)) return
-  if (key === 'subWave' && !hasLevel(s, m, 'sub') && !s.p.automation?.includes(m.id + '.sub'))
+  if (key === 'subWave' && !audibleLayer(s, m, 'sub', 'divided'))
     return { idle: true, label: 'Raise Divide' }
   if (m.kind === 'fmo' && key === 'harmonic' && fixed(s, m, 'feedback', 0))
     return { idle: true, label: 'Raise Feedback' }
@@ -424,7 +432,7 @@ export function controlUse(s, m, key) {
   }
   if (key === 'charge' && !usesCharge(s, m))
     return { idle: true, label: 'Use Saw, Pulse or the added pulse' }
-  if ((key === 'duty' || key === 'pulsePhase') && !hasLevel(s, m, 'pulseMix'))
+  if ((key === 'duty' || key === 'pulsePhase') && !audibleLayer(s, m, 'pulseMix', 'pulse'))
     return { idle: true, label: 'Pulse is at zero' }
   if (scanControl(m, key)) {
     const group = isGroupControl(key)

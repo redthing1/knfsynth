@@ -49,7 +49,7 @@ function commands() {
     if (taps) return 1 + taps.indexOf(band)
     if (band === 'modeB') return limits.modes + 3 + index
     if (band === 'bodyA' || band === 'bodyB') return limits.modes + (band === 'bodyA' ? 1 : 2)
-    if (band === 'band' || band === 'rest' || band === 'divided') return sourceTaps[band]
+    if (['band', 'rest', 'divided', 'pulse'].includes(band)) return sourceTaps[band]
     if (band === 'harmonic' || band === 'member') return sourceTaps[band] + index
     if (band === 'peak')
       return sourceTaps.peak + Math.max(1, Math.round(index * sourceTaps.peakSteps))

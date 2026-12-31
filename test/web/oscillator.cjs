@@ -118,6 +118,47 @@ test('A peak and its routes follow compatible sources and survive a detour throu
   assert.deepEqual(play(saved)().samples, wet)
 })
 
+test('The pulse tap follows both edges before level on every stack member', () => {
+  const { p, src } = layer({
+    shape: 1.6,
+    charge: 69,
+    waveSpan: 0.5,
+    warpSpan: 18,
+    unison: 6,
+    stereo: 70,
+    width: 42,
+    duty: 21,
+    pulsePhase: 65
+  })
+  const dry = play(p, src)(4096)
+  const isolate = play(p, src, 'pulse')
+  const heard = isolate(4096)
+  src.pulseMix = -100
+  const wet = play(p, src)(4096)
+  for (const side of ['samples', 'right']) {
+    assert.ok(heard[side].some((v) => Math.abs(v) > 0.1))
+    assert.ok(heard[side].every((v, i) => Math.abs(v + wet[side][i] - dry[side][i]) < 1e-6))
+  }
+
+  src.pulseMix = 0
+  heard.post({ type: 'listen', id: src.id })
+  const original = play(p, src)(8192)
+  assert.deepEqual(isolate(4096).samples.slice(-2048), original.samples.slice(-2048))
+})
+
+test('Pulse phase keeps the shaded interval in the oscillator view aligned to its edges', () => {
+  const { src } = layer({ phase: 50, duty: 25, pulseMix: 0 })
+  for (const phase of [-180, -90, 0, 90, 180]) {
+    const tone = { ...src, pulsePhase: phase }
+    const { samples, span } = math.waveform({ tone, rate: 48000, layer: 'pulse', key: null })
+    const left = span * (0.25 - phase / 720)
+    const right = left + (span * tone.duty) / 200
+    assert.ok(samples[left + 4] < -0.7)
+    assert.ok(samples[right - 4] < -0.7)
+    assert.ok(samples[right + 4] > 0.2)
+  }
+})
+
 test('Divide plays the lower wave before the blend without changing the stack', () => {
   const { p, src } = layer({ subTurns: 3, sub: 0, shape: 2, scatter: 0, stereo: 86 })
   for (const n of [1, 5]) {

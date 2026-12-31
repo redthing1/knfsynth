@@ -145,7 +145,7 @@ export function drawSource(g, m, { axes, wire, cycles = 2, sync, divide, strike 
     attack?.project(f, info, edited)
     if (g.preview) f.tone = { ...f.tone, ...g.preview }
     if (divide && editor.session.monitor === m.id && editor.session.band === 'divided') {
-      f.divided = true
+      f.layer = 'divided'
       return f
     }
     // compare a layer at the same gain, with all other inputs still playing.
@@ -169,15 +169,15 @@ export function drawSource(g, m, { axes, wire, cycles = 2, sync, divide, strike 
   }
 
   function project(frame) {
-    const { tone, inputs, divided } = frame
+    const { tone, inputs, layer } = frame
     let { scale } = frame
     const periods = divide ? tone.subTurns : cycles
-    const wave = math.waveform({ ...frame, periods, clock: divided ? null : clock?.from })
+    const wave = math.waveform({ ...frame, periods, clock: layer ? null : clock?.from })
     const { samples, span, hz } = wave
     scale ??=
       coupled ||
       table ||
-      divided ||
+      layer ||
       m.kind === 'wrap' ||
       m.kind === 'fmo' ||
       tone.charge ||

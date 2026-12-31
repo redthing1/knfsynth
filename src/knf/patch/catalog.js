@@ -1967,6 +1967,7 @@ export const sourceTaps = {
   member: limits.tableFrames + 4,
   divided: dividedTap,
   harmonic: dividedTap + 1,
+  pulse: dividedTap + 1 + limits.harmonics,
   peak: limits.inputTap + 1,
   peakSteps: 4096
 }

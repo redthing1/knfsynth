@@ -23,10 +23,13 @@ struct classic_state {
   bool spread{};
 };
 
+enum class classic_output { mix, divided, pulse };
+
 struct classic_ramps {
   ramp shape{}, warp{.5}, pulse_mix{}, duty{.5}, charge{};
   divided_wave sub{};
   ramp pulse_phase{};
+  bool pulse_only{};
 
   bool sine_only() const noexcept {
     return !shape.start && !shape.step && warp.start == .5 && !warp.step && !pulse_mix.start &&
@@ -66,6 +69,25 @@ public:
     state.spread =
         (m.unison() > 1 && (m.wave_span() || m.warp_span())) || (was_spread && slice.remaining);
     shared = !was_spread && !state.spread;
+  }
+
+  // keep each member's actual clock, but skip the main wave and its spread.
+  void listen(classic_output output) noexcept {
+    if (output == classic_output::mix) {
+      return;
+    }
+    shared = true;
+    if (output == classic_output::divided) {
+      common.sub.isolated = true;
+    } else {
+      common = {
+          .pulse_mix = {1},
+          .duty = common.duty,
+          .charge = common.charge,
+          .pulse_phase = common.pulse_phase,
+          .pulse_only = true
+      };
+    }
   }
 
   // clamp each destination before the ramp. when the span closes, finish

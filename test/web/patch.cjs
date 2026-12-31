@@ -250,6 +250,11 @@ test('Duty and pulse phase respond to either polarity and negative modulation', 
   check(false)
   s.update(s.byId.get(link.id), 'on', 0)
   check(true)
+  s.setMonitor(node.id, 'pulse')
+  check(false)
+  a.equal(controlUse(s, node, 'charge')?.idle, undefined)
+  s.setMonitor()
+  check(true)
   for (const level of [-10, 10]) {
     s.update(node, 'pulseMix', level)
     check(false)

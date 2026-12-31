@@ -44,7 +44,7 @@ function available(m, band) {
     const count = val(m, 'stack')
     return count > 1 && partSelection(m).i < count
   }
-  if (band === 'divided') return m.kind === 'osc'
+  if (band === 'divided' || band === 'pulse') return m.kind === 'osc'
   if (band === 'member') return isOscillator(m) && inStack(val(m, 'unison'), stackSelection(m)?.i)
   if (band === 'frame' || band === 'harmonics') return m.kind === 'table'
   if (ringBands.includes(band) || band === 'bodyA' || band === 'bodyB') return m.kind === 'body'
@@ -214,6 +214,7 @@ function tapName(m, band) {
   if (band === 'frame') return 'Selected frame'
   if (band === 'harmonics') return 'Selected harmonics'
   if (band === 'divided') return 'Divided wave · Before level'
+  if (band === 'pulse') return 'Added pulse · Before level'
   if (band === 'member') return 'Selected voice'
   if (band === 'stack') return 'Selected voice of ' + m.name
   if (band === 'mode') return 'Selected resonance'

@@ -31,7 +31,7 @@ class classic_wave {
   std::array<cycle_charge, quantum> charges;
   classic_morph morphing;
   ramp pulse_mix, duty, pulse_phase;
-  bool adding, charging, rotating;
+  bool adding, charging, rotating, pulse_only;
   unsigned charge_stride;
   std::span<const phase_motion> modulation;
   projected_cycle* projector;
@@ -342,7 +342,7 @@ class classic_wave {
 
     // morphing may rotate both stops. read the pulse first.
     std::array<double, n == std::dynamic_extent ? quantum : n> pulse;
-    const std::span<double, n> layer(pulse.data(), phase.size());
+    const std::span<double, n> layer(pulse_only ? phase.data() : pulse.data(), phase.size());
     auto pulse_context = context;
     if (rotating) {
       // move both edges together. the projection advances this clock
@@ -355,6 +355,9 @@ class classic_wave {
       pulse_context.clock += pulse_phase.step;
     }
     render_stop<3, true>(layer, pulse_context, &overlay);
+    if (pulse_only) {
+      return;
+    }
 
     primary();
     for (unsigned i = 0; i < phase.size(); ++i) {
@@ -375,8 +378,8 @@ public:
         duty(controls.duty), pulse_phase(controls.pulse_phase),
         adding(pulse_mix.start || pulse_mix.step),
         charging(controls.charge.start || controls.charge.step),
-        rotating(pulse_phase.start || pulse_phase.step), modulation(shifts), projector(bus),
-        sub(controls.sub) {
+        rotating(pulse_phase.start || pulse_phase.step), pulse_only(controls.pulse_only),
+        modulation(shifts), projector(bus), sub(controls.sub) {
     // remember where each stop or blend ends to evaluate whole runs of phases.
     for (unsigned end = n; end > 0; --end) {
       const unsigned i = end - 1;

@@ -64,6 +64,8 @@ Drag the waveform to set depth. The dashed line shows the receiver without that 
 
 On a filter, use **+ FM** to try an oscillator and set its depth. Drag the gold diamond across the cutoff to reverse the bend. Shading shows the range played by the last note.
 
+On **Pulse**, drag the shaded pulse sideways to shift it or vertically to add or subtract it. Drag the square for width. Hold **M** on the wave to hear the pulse alone, even at zero.
+
 ## Tune a stack
 
 Use **+ Pair** or the **Tune** menu to add a sub, a detuned voice or an inverted copy. Drag the combined wave sideways for phase or vertically for level. The angle buttons set the phase relative to the first oscillator.
