@@ -13,6 +13,7 @@ const { addWetReturn, roomStart, sendOptions } = require('../../src/editor/model
 const { chain } = require('../../src/editor/model/chain.js')
 const {
   sourceChoice,
+  addFilterTarget,
   sendChoice,
   exchangeChoice,
   listenAlone,
@@ -299,6 +300,26 @@ test('each offered input opens at the same tuning and survives one edit and a ro
       assert.deepEqual(s.p, trial.patch)
     }
   }
+})
+
+test('adding a cutoff target from a pad previews one new filter on the selected stroke', () => {
+  const s = sound('kit')
+  const part = s.p.parts.find((b) => b.name === 'Wires')
+  s.select(part.pad, 'B')
+  const source = part.sources[0]
+  const hit = (p, alt) => renderNote(p, { pad: part.pad, keys: [48], frames: 4096, alt })
+  const before = copy(s.p)
+  const choice = addFilterTarget(s, source)
+  const { patch } = choice.hear()
+  assert.deepEqual(s.p, before)
+  assert.deepEqual(hit(patch, false), hit(before, false))
+  assert.notDeepEqual(hit(patch, true), hit(before, true))
+  const fx = choice.commit()
+  assert.equal(fx.driver, source.id)
+  assert.equal(fx.fm, 12)
+  assert.deepEqual(s.p, patch)
+  s.undo()
+  assert.deepEqual(s.p, before)
 })
 
 test('auditioning a kit source uses just the selected stroke in the existing part', () => {

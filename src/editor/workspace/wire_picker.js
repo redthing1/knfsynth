@@ -8,6 +8,7 @@ import {
   matchesOutlet,
   wireBetween
 } from '../model/oscillators.js'
+import { filterDestinations } from '../modules/filter/input.js'
 import { grainDestinations } from '../modules/grain_input.js'
 import { audibleItem, endAudition } from './audition.js'
 import { editor, get, part, val } from './context.js'
@@ -77,6 +78,11 @@ export function wirePicker(anchor, pivot, input, move) {
       )
       if (add.length) add[0].separate = true
       options.push(...scoped(add, !move))
+    }
+    if (!input && !move && audioLinks[index].id === 'frequency') {
+      const filters = filterDestinations(pivot)
+      if (filters.length) filters[0].separate = true
+      options.push(...scoped(filters))
     }
     return options
   }

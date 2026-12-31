@@ -22,7 +22,7 @@ import { addEffect, addWetReturn, effectName } from './effect_recipes.js'
 import { addMod, addSource } from './compose.js'
 import { groups } from './groups.js'
 import { heldImprint, heldTone } from './imprint.js'
-import { driverId, setDriver, setTap } from './mod_path.js'
+import { driverId, filterInputs, setDriver, setTap } from './mod_path.js'
 import { forStroke } from './selection.js'
 import { replace, exchangePlan } from './exchange.js'
 import {
@@ -293,13 +293,26 @@ export function modTapChoice(s, plug, tap) {
   )
 }
 
+const firstFilterDepth = 12
+
+export function addFilterTarget(s, source) {
+  const part = s.owners.get(source.id)
+  if (!part?.sources.includes(source)) throw Error('Choose a source in this part')
+  return processorChoice(s, part, 'Add filter FM', {}, (p, owner) => {
+    const fx = insert(p, owner, 'filter', { fm: firstFilterDepth })
+    setDriver(fx, source)
+    return fx
+  })
+}
+
 // a filter reads a source before its level. one source can colour several
 // filters and still supply a pitch reference or another oscillator's input.
 export function filterInputChoice(s, filter, source) {
   const part = s.owners.get(filter.id)
-  if (chain.modSource(part, filter)) throw Error('Filter FM needs the main signal path')
+  if (!part || !filterInputs(part).includes(filter))
+    throw Error('Filter FM needs the main signal path')
   const make = source === 'new'
-  if (!part || !Object.hasOwn(filter, 'fm') || (source && !make && !part.sources.includes(source)))
+  if (source && !make && !part.sources.includes(source))
     throw Error('Choose a source and filter in the same part')
   const name = source ? 'Connect filter FM' : 'Disconnect filter FM'
   return choice(
@@ -323,7 +336,7 @@ export function filterInputChoice(s, filter, source) {
         : lookup(p, source.id)
       const scope = s.scopeFor(filter)
       if (!fx.driver && !read(p, fx, 'fm', scope) && !s.targets.has(fx.id + '.fm'))
-        write(p, fx, 'fm', 12, scope)
+        write(p, fx, 'fm', firstFilterDepth, scope)
       setDriver(fx, node)
       return node
     },

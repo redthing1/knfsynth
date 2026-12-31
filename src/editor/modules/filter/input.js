@@ -3,8 +3,8 @@ import { menu } from '../../fabric/controls.js'
 import { cmd, row, short } from '../../fabric/elements.js'
 import { symbol } from '../../fabric/symbols.js'
 import { chain } from '../../model/chain.js'
-import { filterInputChoice } from '../../model/choices.js'
-import { chainNodes } from '../../model/patch.js'
+import { addFilterTarget, filterInputChoice } from '../../model/choices.js'
+import { filterInputs } from '../../model/mod_path.js'
 import { signalControl } from '../../workspace/controls.js'
 import { editor, get, part } from '../../workspace/context.js'
 import { audibleItem } from '../../workspace/audition.js'
@@ -21,17 +21,18 @@ export function filterLink(source, fx, caption = 'FM →', style = 'flat audio-l
   return signalControl(button, fx, 'fm')
 }
 
+function connect(name, fx, source) {
+  const input = () => filterInputChoice(editor.session, fx, source)
+  const item = audibleItem(name, input, source ? () => editInput(fx.id) : () => open(fx.id))
+  if (fx.driver && source?.id === fx.driver) item.current = true
+  return item
+}
+
 function options(fx) {
   const b = part(fx.id)
-  const choose = (name, source) => {
-    const input = () => filterInputChoice(editor.session, fx, source)
-    const item = audibleItem(name, input, source ? () => editInput(fx.id) : () => open(fx.id))
-    if (source?.id === fx.driver && fx.driver) item.current = true
-    return item
-  }
-  const items = b.sources.map((m) => choose(m.name, m))
-  if (b.sources.length < limits.chain) items.push(choose('+ Sine', 'new'))
-  if (fx.driver) items.push(choose('Disconnect', null))
+  const items = b.sources.map((m) => connect(m.name, fx, m))
+  if (b.sources.length < limits.chain) items.push(connect('+ Sine', fx, 'new'))
+  if (fx.driver) items.push(connect('Disconnect', fx, null))
   return items
 }
 
@@ -46,8 +47,25 @@ export function filterInput(fx) {
   return row('fm-input', pick, filterLink(source, fx, source.name, 'flat fm-source'))
 }
 
+export function filterDestinations(source) {
+  const owner = part(source.id)
+  const items = filterInputs(owner)
+    .filter((fx) => !fx.driver)
+    .map((fx) => connect(fx.name, fx, source))
+  if (chain.freeSlots(editor.session.p, owner) > 0)
+    items.push(
+      audibleItem(
+        '+ Filter',
+        () => addFilterTarget(editor.session, source),
+        (fx) => editInput(fx.id)
+      )
+    )
+  for (const item of items) item.hint = 'Cutoff'
+  return items
+}
+
 export function filterTargets(m) {
-  const targets = chainNodes(part(m.id).fx).filter((fx) => fx.driver === m.id)
+  const targets = filterInputs(part(m.id)).filter((fx) => fx.driver === m.id)
   if (!targets.length) return
   if (targets.length === 1) {
     const fx = targets[0]

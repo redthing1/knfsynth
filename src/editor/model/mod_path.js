@@ -1,4 +1,4 @@
-import { audioLinks, modStop } from '../../knf/patch/catalog.js'
+import { audioLinks, filterEngines, modStop } from '../../knf/patch/catalog.js'
 import { audioGraph, setOutlet } from './oscillators.js'
 import { chainNodes, read } from './patch.js'
 
@@ -27,6 +27,12 @@ export function modTaps(source) {
   ]
 }
 
+// Only the signal path can take filter FM. A filter on the driver's
+// own processing chain would read the very signal it is producing.
+export function filterInputs(part) {
+  return chainNodes(part.fx).filter((fx) => filterEngines.includes(fx.kind))
+}
+
 export function modOutputs(p, part, scope) {
   const outputs = new Map()
   function connect(id, target) {
@@ -36,7 +42,7 @@ export function modOutputs(p, part, scope) {
   for (const { wire } of audioGraph(part).edges) {
     if (!clock(p, wire, scope)) connect(wire.from, wire)
   }
-  for (const fx of chainNodes(part.fx)) if (fx.driver) connect(fx.driver, fx)
+  for (const fx of filterInputs(part)) if (fx.driver) connect(fx.driver, fx)
   return outputs
 }
 
