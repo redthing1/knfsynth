@@ -12,6 +12,8 @@ const {
   route
 } = require('../../src/editor/model/compose.js')
 const { media } = require('../../src/editor/model/material.js')
+const { Session } = require('../../src/editor/model/session.js')
+const { inputChoice } = require('../../src/editor/model/choices.js')
 const { translate } = require('../../src/editor/model/translate.js')
 
 function pair() {
@@ -27,6 +29,32 @@ function pair() {
   const imprint = insert(p, null, 'imprint', { listen: pad.id, mix: 0 })
   return { p, pad, body, edge, level, comp, imprint }
 }
+
+test('Compare detector inputs in the mix, then keep just one change', () => {
+  const { p, edge, body, comp, level } = pair()
+  route(p, level, body.amp, 'pitch', 0.2)
+  const s = new Session(p)
+  const listen = (target, id) => inputChoice(s, target, id)
+  const original = play(p)(4096).samples
+  for (const [target, id] of [
+    [comp, edge.id],
+    [level, edge.id],
+    [comp, ''],
+    [comp, undefined]
+  ]) {
+    const pick = listen(target, id)
+    const trial = pick.hear()
+    assert.equal(trial.monitor, undefined)
+    const mix = play(trial.patch)(4096).samples
+    if (id !== undefined) assert.notDeepEqual(mix, original)
+    assert.deepEqual(s.p, p)
+    pick.commit()
+    assert.deepEqual(s.p, trial.patch)
+    assert.equal(s.byId.get(target.id).listen, id)
+    s.undo()
+    assert.deepEqual(s.p, p)
+  }
+})
 
 test('pad, layer and whole mix can all be heard while two processors and a follower share a pad', () => {
   const { p, pad, body, edge, level, comp, imprint } = pair()

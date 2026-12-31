@@ -198,6 +198,23 @@ export function modulationChoice(s, kind, to, key, amount) {
   )
 }
 
+// A candidate changes what drives the listener, leaving the whole mix audible.
+export function inputChoice(s, listener, id) {
+  const { group } = destination(s, listener)
+  return choice(
+    s,
+    s.owners.get(listener.id),
+    'Change input',
+    (p) => {
+      const node = lookup(p, listener.id)
+      if (id == null) delete node.listen
+      else node.listen = id
+      return node
+    },
+    { group }
+  )
+}
+
 export function scalingChoice(s, link, id, multiply = false) {
   return choice(
     s,
