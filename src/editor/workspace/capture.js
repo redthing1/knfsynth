@@ -170,8 +170,9 @@ function takeCommands(range, from) {
   const items = [
     add('Wavetable', tablePart),
     add('Partials', partialPart),
-    add('Resonator', bodyPart),
     add('Noise field', fieldPart),
+    add('Resonator · Tap', bodyPart),
+    add('Resonator · Brush', (s, t) => bodyPart(s, t, 'field')),
     contour('Contour', range),
     imprint('Imprint', range),
     apply('Convolver', range, (take) => open(convolveTake(editor.session, take).id), addConvolver),

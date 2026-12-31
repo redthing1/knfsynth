@@ -466,6 +466,36 @@ test('A 32 ms cut keeps the pitches and decays behind a noisy attack', () => {
   }
 })
 
+test('A brush uses the noise and ringing of one cut without storing the sample', () => {
+  const s = new Session(library.get('init').open().patch)
+  const rate = 48000
+  function brush(depth) {
+    let seed = 471
+    const samples = tone(rate, (t) => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      const noise = (seed / 2 ** 32 - 0.5) * depth * Math.exp(-180 * t)
+      return 0.46 * sine(610, t) * 0.001 ** (t / 0.4) + noise
+    })
+    return bodyPart(s, { samples, rate }, 'field')
+  }
+  assert.throws(() => brush(0), /try Tap/)
+  assert.equal(s.p.parts.length, 1)
+  const soft = brush(0.12)
+  const bright = brush(0.65)
+  const [source] = bright.sources
+  const [shell] = bright.fx
+  assert.equal(source.kind, 'field')
+  assert.ok(source.points.length >= 2)
+  assert.equal(shell.kind, 'body')
+  assert.ok(Math.abs(math.resonances(shell).find((r) => r.level).frequency - 610) < 1)
+  assert.ok(shell.mix > 0 && shell.mix < soft.fx[0].mix && soft.fx[0].mix < 100)
+  s.p.parts = [bright]
+  const file = media.pack(s.p)
+  assert.equal(file.recordings, undefined)
+  const sound = renderNote(media.open(file).patch, { keys: [60], frames: 9600 })
+  assert.ok(sound.some((x) => Math.abs(x) > 0.01))
+})
+
 test('Borrowing a shell on a pad keeps the original pitch and only the selected stroke', () => {
   const s = new Session(library.get('metro').open().patch)
   s.select(s.pad, 'B')

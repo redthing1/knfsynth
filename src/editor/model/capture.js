@@ -314,25 +314,29 @@ export function partialPart(s, take) {
 }
 
 export function fieldPart(s, take) {
-  const field = extractField(take)
+  const { points, time } = extractField(take)
   const amp = { a: 0.1, s: 100, r: 24 }
-  if (s.kit) amp.length = Math.min(defs.amp.length.max, Math.ceil(field.time))
-  return addPart(s.p, 'field', 'Noise field', s.pad, field, amp)
+  if (s.kit) amp.length = Math.min(defs.amp.length.max, Math.ceil(time))
+  return addPart(s.p, 'field', 'Noise field', s.pad, { points, time }, amp)
 }
 
-export function bodyPart(s, take) {
+export function bodyPart(s, take, kind = 'contact') {
   const body = extractBody(take, s.kit ? 60 : take.root)
   if (s.kit) body.key = 0
-  // Strike just after the Amp attack, leaving the resonator free to ring.
-  const tap = { ...contact.make([], 0.2), rise: 0.06, decay: 0.12, level: 95 }
-  const b = addPart(
-    s.p,
-    'contact',
-    'Resonator',
-    s.pad,
-    { contacts: [tap], level: 80 },
-    { level: 0 }
-  )
+  let source, amp
+  if (kind === 'field') {
+    const { points, time, noise } = extractField(take, 'Tap')
+    source = { points, time, name: 'Brush', level: 88 }
+    const d = Math.min(time, defs.amp.d.max)
+    amp = { a: 0.1, d, curve: -12, s: 0, r: 18 }
+    if (s.kit) amp.length = Math.min(Math.ceil(d), defs.amp.length.max)
+    // More shell for a bell than a wash. Keep the attack audible in both.
+    body.mix = Math.min(50, Math.round(14 - 12 * Math.log10(noise)))
+  } else {
+    const tap = { ...contact.make([], 0.2), rise: 0.06, decay: 0.12, level: 95 }
+    source = { name: 'Tap', contacts: [tap], level: 80 }
+  }
+  const b = addPart(s.p, kind, 'Resonator', s.pad, source, { ...amp, level: 0 })
   insert(s.p, b, 'body', { ...body, name: 'Shell' })
   return b
 }

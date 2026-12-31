@@ -21,7 +21,7 @@ function texture(power, edges, resolution) {
 
 const sum = (values) => values.reduce((a, b) => a + b, 0)
 
-export function extractField({ samples, rate }) {
+export function extractField({ samples, rate }, fallback = 'Wavetable') {
   const size = limits.tableSamples
   const stride = Math.max(1, Math.round(rate / 48000))
   const width = Math.min(samples.length, size * stride, Math.round(rate * 0.046))
@@ -49,7 +49,7 @@ export function extractField({ samples, rate }) {
     signal = Math.max(signal, (sum(power) * width) / span)
     frames.push({ at, bands })
   }
-  if (!(total > signal * 0.0002)) throw Error('No clear noise · try Wavetable')
+  if (!(total > signal * 0.0002)) throw Error('No clear noise · try ' + fallback)
 
   // Smooth random fluctuations in power. One scale for the whole stroke
   // keeps second attacks and rests. Let a fading hit end in silence.
@@ -63,5 +63,6 @@ export function extractField({ samples, rate }) {
   })
   const points = simplify(shape, 'bands', { limit: 12, error: 0.05 })
   const { min, max } = defs.field.time
-  return { points, time: clamp((1000 * samples.length) / rate, min, max) }
+  const time = clamp((1000 * samples.length) / rate, min, max)
+  return { points, time, noise: clamp(total / signal) }
 }
