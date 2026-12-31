@@ -67,6 +67,7 @@ function notify(type, object) {
   const s = editor.session
   if (type === 'history' || type === 'structure' || type === 'settle')
     editor.audio.commit?.(object?.follow)
+  if (type === 'history' || type === 'settle') routeDetail.updateMove()
   if (type === 'history') {
     markFocus(object.before)
     learnMacro(object.before)

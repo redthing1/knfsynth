@@ -9,6 +9,7 @@ import {
 } from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
 import { Parameter, scaledUnit } from '../fabric/parameter.js'
+import { HandMove } from './hand.js'
 import { notes } from './notes.js'
 import { repeat } from './repeat.js'
 import { beatSettings, tapGrid } from './timing.js'
@@ -186,7 +187,9 @@ class Session {
       this.targets.get(id).push(l)
     }
   }
-  resetControl() {
+  resetControl(cancel = false) {
+    const hand = this.pending?.hand
+    this.lastMove = hand && !cancel ? hand.end(performance.now()) : undefined
     this.pending = null
     this.multi = false
   }
@@ -199,7 +202,7 @@ class Session {
   }
   finish(cancel = false, firstTap) {
     const old = this.pending
-    this.resetControl()
+    this.resetControl(cancel)
     if (!old) return
     if (cancel) {
       if (old.pattern) return this.setPattern(old.pattern)
@@ -251,6 +254,7 @@ class Session {
   // of handles or a drag across several parameters.
   begin(name, owner) {
     this.touch(name, owner)
+    this.pending.started ??= performance.now()
     this.multi = true
   }
   update(m, k, v) {
@@ -662,10 +666,14 @@ class Session {
       if (external || this.params.get(id) !== p) return
       this.touch(patchTitle(this.p, m, k), m)
       if (m.kind === 'event' && k === 'key' && !m.pad) this.pending.tuned = m.id
+      if (!this.pending.atomic && (p.editing || this.multi)) {
+        const hand = (this.pending.hand ??= new HandMove(this.pending.started ?? p.started))
+        hand.sample(this, p, performance.now())
+      }
       write(this.p, m, k, p.value, scope)
       if (!this.pending.atomic) this.notify('value', p)
     })
-    p.settle = () => {
+    p.settle = (_, cancel) => {
       const old = this.pending
       if (this.multi || !old || this.params.get(id) !== p) return
 
@@ -677,7 +685,7 @@ class Session {
         if (!old.p.local[scope] && !Object.keys(this.p.local[scope] || {}).length)
           delete this.p.local[scope]
       }
-      this.resetControl()
+      this.resetControl(cancel)
       this.notify('settle', p)
     }
     this.params.set(id, p)

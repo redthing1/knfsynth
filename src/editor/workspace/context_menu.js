@@ -18,6 +18,7 @@ import { matchLevel } from './level_match.js'
 import { tapAction } from './mod_tap.js'
 import { keepWave } from './cycle_picker.js'
 import { shapeFromTake } from './capture.js'
+import { keepMove } from './hand.js'
 
 function parameterActions(p) {
   const { node: m, key } = p
@@ -31,6 +32,8 @@ function parameterActions(p) {
     if (match) actions.push(match)
   }
   if (targetTypes.has(m.kind) && spec(s.p, m, key)?.span) {
+    const move = keepMove(p)
+    if (move) actions.push(move)
     const count = incoming(s.p, id, key).length
     actions.push({
       name: 'Modulation',

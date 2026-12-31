@@ -455,6 +455,21 @@
   overflow: auto;
   overscroll-behavior: contain;
 }
+.route-detail .keep-move {
+  padding: 3px 5px;
+  gap: 3px;
+}
+.route-detail .keep-move > .key {
+  flex: 1;
+  text-align: left;
+}
+.knf .keep-move .kf-hint {
+  flex: 1;
+  max-width: 60%;
+}
+.knf .keep-move .kf-hint .hand-trace {
+  flex: 1;
+}
 .route-item + .route-item {
   border-top: 1px solid var(--knf-edge);
 }

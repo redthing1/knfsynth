@@ -16,6 +16,7 @@ import {
 import { power } from '../workspace/controls.js'
 import { live, refresh } from '../workspace/live.js'
 import { say } from '../workspace/messages.js'
+import { keepMove } from '../workspace/hand.js'
 import { inspectRoutes } from '../workspace/model_comparison.js'
 import { follow, openField, returnDock } from '../workspace/navigation.js'
 import { into } from '../workspace/scroll.js'
@@ -38,8 +39,9 @@ let active
 
 function close(restore = false) {
   if (!active) return
-  const { box, mark, events } = active
+  const { box, mark, events, releaseMove } = active
   active = null
+  releaseMove?.()
   events.abort()
   box.remove()
   mark.setAttribute('aria-expanded', 'false')
@@ -168,6 +170,28 @@ function select(link, { created } = {}) {
   $('.kf-number', row)?.focus({ preventScroll: true })
 }
 
+function updateMove() {
+  if (!active) return
+  const { box, origin } = active
+  const { to, key } = origin.target
+  const s = editor.session
+  if (active.move === s.lastMove) return
+  active.move = s.lastMove
+  active.releaseMove?.()
+  $('.keep-move', box)?.remove()
+  const item = s.lastMove && keepMove(s.param(get(to), key))
+  if (item) {
+    const button = short(item.name, [item.name, span('kf-hint', item.hint)], () => {
+      close()
+      item.action()
+    })
+    item.inspect(button)
+    active.releaseMove = item.trial.stop
+    $('.route-lines', box).prepend(row('keep-move', button, item.tool))
+  }
+  position()
+}
+
 function render() {
   const { box, origin, name } = active
   const s = editor.session
@@ -208,6 +232,7 @@ function render() {
     })
   } else rows.append(quickSources(origin.target, select))
   box.append(rows)
+  updateMove()
   rows.scrollTop = origin.scroll
   expand()
   rows.onscroll = () => {
@@ -349,4 +374,4 @@ function escape() {
   return true
 }
 
-export const routeDetail = { open, close, redraw, escape }
+export const routeDetail = { open, close, redraw, escape, updateMove }

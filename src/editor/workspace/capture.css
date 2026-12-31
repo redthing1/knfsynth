@@ -249,3 +249,17 @@
     display: none;
   }
 }
+
+.knf .kf-hint:has(.hand-trace) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 8px;
+}
+.knf .kf-hint .hand-trace {
+  width: 56px;
+  min-height: 0;
+  height: 16px;
+  flex: none;
+  pointer-events: none;
+}

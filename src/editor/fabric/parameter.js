@@ -225,6 +225,7 @@ class Parameter {
   begin() {
     if (this.editing) return false
     this.#start = this.value
+    this.started = performance.now()
     return true
   }
 
@@ -243,7 +244,7 @@ class Parameter {
     if (cancel) this.set(before)
     this.#start = undefined
     if (before !== this.value) this.change?.(this, before)
-    else this.settle?.(this)
+    else this.settle?.(this, cancel)
   }
 
   nextOption(direction) {

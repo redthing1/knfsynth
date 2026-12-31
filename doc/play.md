@@ -27,6 +27,7 @@ Use **Rack** to follow the signal path, **Desk** to group modules, **Time** to a
 - On touchscreens, hold a dial to type a value or reset it. Slide sideways, then drag up or down for finer control.
 - Hold the headphones beside a module to hear it alone.
 - Hold **M** over a beat division and use the arrow keys to try other timings. **Shift** recalls the original. **Enter** keeps the choice.
+- Move a dial, then click its modulation mark or right-click the dial. Hold **M** over **Keep as Contour** to hear the movement. Click to keep it.
 - Drag a modulation source onto a control. Select its mark to adjust depth. The assignment menu offers **Draw response**, **Smooth** and **Sample & Hold**.
 - Right-click a part and choose **Add Follower**. Follow its **Level** or just the **Transient**, then drag the Follower onto a control.
 - Drag envelope handles sideways to change timing. Drag the middle handle vertically for sustain.
