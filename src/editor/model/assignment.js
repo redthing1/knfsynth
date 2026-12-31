@@ -296,11 +296,16 @@ function groupUse(s, m, key) {
 const wrapControl = (m, key) =>
   m.kind === 'wrap' && (key === 'turns' || key === 'fold' || key === 'core')
 
+function loopReturn(m, key) {
+  return m.kind === 'comb' && ['loopDrive', 'stretch', 'damp', 'even'].includes(key)
+}
+
 export function tracksUsage(m, key) {
   return (
     spreadControl(m, key) ||
     partialGroup(m, key) ||
     wallControl(m, key) ||
+    loopReturn(m, key) ||
     (m.kind === 'phaser' && key === 'spread') ||
     wrapControl(m, key) ||
     (m.kind === 'fmo' && key === 'harmonic') ||
@@ -350,6 +355,8 @@ export function controlUse(s, m, key) {
     return { idle: true, label: 'One voice' }
   if (m.kind === 'edge' && key === 'bias' && fixed(s, m, 'clip', 0) && fixed(s, m, 'q', 0))
     return { idle: true, label: 'Raise Reso or Clip' }
+  if (loopReturn(m, key) && fixed(s, m, 'feedback', 0))
+    return { idle: true, label: 'Move Feedback away from zero' }
   if (m.kind === 'phaser' && key === 'spread' && s.val(m, 'notches') === 1)
     return { idle: true, label: 'One notch' }
   if (m.kind === 'wire' && (key === 'depth' || Object.hasOwn(syncControls, key))) {

@@ -31,10 +31,24 @@ function attenuation(m, label, key, description, range = 24) {
   label.title = description + ' · 0–' + range + ' dB'
   label.classList.add('pre-gain')
   label.append(meter)
+  let peak = 0,
+    at = 0
   return motion(label, (info) => {
-    const loss = info[key]?.[m.id] || 0
-    meter.style.width = clamp(loss / range) * 100 + '%'
+    // a pluck can be over in a single frame. give light compression
+    // enough travel on the short scale, then let the peak fall away.
+    const loss = Math.sqrt(clamp((info[key]?.[m.id] || 0) / range))
+    const elapsed = info.seconds - at
+    const held = elapsed < 0 ? 0 : peak - 2.5 * Math.max(0, elapsed - 0.1)
+    if (loss >= held) {
+      peak = loss
+      at = info.seconds
+    }
+    meter.style.width = Math.round(100 * Math.max(loss, held)) + '%'
   })
+}
+
+export function loopMeter(m, control) {
+  attenuation(m, $('.kf-caption', control), 'loss', 'Peak attenuation in the return', 30)
 }
 
 function metered(m, key = 'push') {

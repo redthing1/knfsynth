@@ -64,7 +64,7 @@ import { feedbackPath } from './feedback.js'
 import { lift } from './lift.js'
 import { imprint } from './imprint.js'
 import { mountEQ } from './eq.js'
-import { filterBody } from './filter/editor.js'
+import { filterBody, loopMeter } from './filter/editor.js'
 import { meshFields } from './filter/mesh.js'
 import { spectrumButton } from './filter/spectrum.js'
 import { responseButton } from './filter/path.js'
@@ -254,10 +254,9 @@ function lines(m, big) {
     case 'mesh':
       return meshFields(m)
     case 'comb':
-      if (big) return []
       return [
+        pair(m, 'tap'),
         pair(m, 'ratio'),
-        pair(m, 'stretch'),
         ...(available(editor.session, m, 'key') ? [pair(m, 'key')] : [])
       ]
     case 'string':
@@ -346,11 +345,9 @@ function dials(m, big) {
     case 'snare':
       return ['tune', 'threshold', 'decay', ['bite', 'Hard'], 'spread', 'mix']
     case 'mesh':
-      return ['coupling', 'decay', 'damp', 'key', 'mix']
+      return ['coupling', 'decay', 'loopDrive', 'damp', 'key', 'mix']
     case 'comb':
-      return big
-        ? ['tune', 'feedback', 'damp', 'stretch', 'tap', 'ratio', 'key', 'mix']
-        : ['tune', 'feedback', 'damp', 'tap', 'mix']
+      return ['tune', 'feedback', 'loopDrive', 'damp', 'stretch', 'mix']
     case 'string':
       return big
         ? ['tune', 'decay', 'damp', ['stiffness', 'Stiff'], 'position', 'key', 'mix']
@@ -457,6 +454,7 @@ function modulePanel(m, big = false, tree = false) {
     const [key, caption, model = m] = typeof item === 'string' ? [item] : item
     if (!available(editor.session, model, key)) continue
     const control = key === 'velocityOut' ? envelope.velocity(model) : knob(model, key, caption)
+    if (key === 'loopDrive') loopMeter(model, control)
     controls.push(control)
     if (pages && !pages.shared(key)) tone.push(control)
   }

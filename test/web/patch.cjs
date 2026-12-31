@@ -270,6 +270,23 @@ test('Edge bias can act through resonance, clipping or a gesture on either', () 
   a.equal(idle(), undefined)
 })
 
+test('an earlier Comb has a clean loop until Drive is raised', () => {
+  const p = library.get('init').open().patch
+  const comb = insert(p, p.parts[0], 'comb', { feedback: 0 })
+  delete comb.loopDrive
+  const s = new Session(media.open(p).patch)
+  const m = s.byId.get(comb.id)
+  const drive = s.param(m, 'loopDrive')
+  a.equal(drive.value, 0)
+  a.ok(drive.at(0.5) > 1 && drive.at(0.5) < 3)
+  for (const key of ['loopDrive', 'damp', 'stretch']) {
+    a.equal(controlUse(s, m, key)?.idle, true)
+  }
+  a.equal(controlUse(s, m, 'tap'), undefined)
+  s.edit('Return', (patch) => addRoute(patch, 'pressure', m, 'feedback', -45))
+  a.equal(controlUse(s, m, 'loopDrive'), undefined)
+})
+
 test('a feedback harmonic becomes audible when a controller opens the loop', () => {
   const p = library.get('init').open().patch
   const source = addSource(p, p.parts[0], 'fmo', { feedback: 0 })

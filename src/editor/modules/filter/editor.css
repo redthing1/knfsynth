@@ -13,7 +13,9 @@
   height: 2px;
   background: var(--knf-gold);
   width: 0;
-  transition: width 55ms linear;
+}
+.kf-caption.pre-gain .saturation {
+  top: -3px;
 }
 .knf .filter-loss {
   gap: 8px;
@@ -157,6 +159,7 @@
 }
 .module.comb .parameters {
   --field-column: 106px;
+  margin-bottom: var(--response-label);
 }
 .plot .comb-teeth {
   stroke: var(--knf-gold);
@@ -324,8 +327,12 @@
   --grid-y: 20%;
 }
 /* the low end of feedback travels right through the usual readout. */
+.module.comb,
+.plot.filter-result {
+  --response-label: 14px;
+}
 .plot:is(.filter-result, .comb-filter) {
-  margin-bottom: 14px;
+  margin-bottom: var(--response-label);
 }
 .knf .plot:is(.filter-result, .comb-filter) .legend {
   bottom: auto;
@@ -336,6 +343,10 @@
   text-overflow: ellipsis;
   pointer-events: none;
   background: none;
+}
+.knf .plot.comb-filter .legend {
+  width: max-content;
+  max-width: calc(100% + 96px);
 }
 .plot .filter-point {
   width: 16px;
