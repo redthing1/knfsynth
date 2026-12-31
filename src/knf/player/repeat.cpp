@@ -14,12 +14,8 @@ double period(const control_values& settings) noexcept {
   return catalog::repeat_beats[unsigned(settings.division())];
 }
 
-double swing(const control_values& settings, frame i) noexcept {
-  return i % 2 ? settings.swing() * .01 : 0.;
-}
-
 double width(const control_values& m, frame step) noexcept {
-  return period(m) * (1 + swing(m, step + 1) - swing(m, step));
+  return period(m) * step_grid{m.swing()}.width(step);
 }
 
 // both ends move against the same swung span, so adjacent edges cannot cross.
@@ -83,8 +79,8 @@ void repeat_cycle::start(const module_spec& rule, beat_span time, repeat_start m
   for (unsigned n = 0; n < 4; ++n, ++index) {
     const auto i = wrap(index, length);
     pending_offset = grid[i].offset;
-    remaining =
-        (index + swing(m, index) - phase) * span + displacement(m, index, pending_offset);
+    remaining = (index + step_grid{m.swing()}.delay(index) - phase) * span +
+                displacement(m, index, pending_offset);
     const auto next = grid[(i + 1) % length].offset;
     const auto gap = repeat_interval(m, index, pending_offset, next);
     const bool nearest = remaining > -.5 * gap + time.tolerance();

@@ -332,6 +332,37 @@ test('Five sixteenths follow song time across count-in, tempo changes and seeks'
   step(10, 2)
 })
 
+test('Beat swings alternate ticks across count-in and odd rows, together with Sample & Hold', () => {
+  const { p, row, osc } = keys('wheel')
+  const clock = { division: 0, swing: 24 }
+  Object.assign(row, clock, { clock: hitClocks.steps.beat, slots: 5 })
+  const hold = addMod(p, 'hold', 'Catch', clock)
+  route(p, 'wheel', hold, 'level', 100)
+  route(p, hold, osc, 'shape', 1)
+  const a = host(p)
+  a.on()
+  const at = (position, step, wheel, caught = wheel) => {
+    a.post({ type: 'transport', playing: true, beat: position / 4, bpm: 120 })
+    a.post({ type: 'wheel', value: wheel })
+    a.run(4)
+    const { steps, x } = a.info()
+    assert.equal(steps[row.id], step)
+    assert.ok(Math.abs(x[hold.id] - caught) < 1e-6)
+  }
+  at(-1.02, 3, 0.1)
+  at(-0.86, 3, 0.2, 0.1)
+  at(-0.71, 4, 0.3)
+  at(0.04, 0, 0.4)
+  at(1.12, 0, 0.5, 0.4)
+  at(1.26, 1, 0.6)
+  at(5.1, 4, 0.7)
+  at(5.26, 0, 0.8)
+  at(6.04, 1, 0.9)
+  for (const m of [row, hold]) a.change(m, 'swing', -24)
+  at(0.68, 0, 0.5)
+  at(0.82, 1, 0.2)
+})
+
 test('Beat marks the passing step through rests without lighting a held note', () => {
   const { p, row } = keys('wheel')
   Object.assign(row, { clock: hitClocks.steps.beat, slots: 5, shift: 1 })
@@ -564,6 +595,9 @@ test('a beat row previews a cycle at the playing tempo without adding a second c
   const { choice } = drawingChoice(s, s.byId.get(row.id), 'Paste shape', { offset3: 67 })
   const { patch, listenMs } = hearSteps(s, choice.hear(), row.id, 100)
   assert.equal(listenMs, 1500)
+  const swung = choice.hear()
+  swung.patch.mods[0].swing = 28
+  assert.equal(hearSteps(s, swung, row.id, 100).listenMs, 1584)
   assert.deepEqual(patch.mods, [{ ...row, offset3: 67 }])
   assert.deepEqual(patch.links, p.links)
 })

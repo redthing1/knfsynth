@@ -1408,6 +1408,7 @@ const defs = {
     level: range('Input'),
     clock: choice('Capture', holdClocks),
     division: { ...division('Period', lfoRates), initial: 1 },
+    swing,
     ...triggerInput,
     ...hitPattern,
     input: choice('Value', ['Input', 'Strength'])
@@ -1476,6 +1477,7 @@ const defs = {
     ...stepRow(5, 'Step', 0, (i) => Math.min(i * 25, 100)),
     clock: choice('Advance', stepClocks),
     division: { ...division('Step length', lfoRates), initial: 0 },
+    swing,
     shift: number('Shift', 0, 1 - stepCells.length, stepCells.length - 1, '', stepCells.length - 1, {
       step: 1, excursion: () => 1, hint: 'Move the row left or right on the next advance'
     }),
@@ -1822,9 +1824,9 @@ const optionalPorts = {
   contour: ['sync', 'lift', 'seek', 'threshold', 'gap', ...hitFields],
   receive: ['clock', 'size', 'wait', 'root', 'track'],
   contact: ['spacing', 'texture', 'clock', 'seek', 'direction'],
-  hold: ['gap', ...hitFields, 'input'],
+  hold: ['gap', ...hitFields, 'input', 'swing'],
   combine: ['mix'],
-  steps: ['clock', ...hitFields, 'order', 'threshold', 'gap', 'shift', 'division'],
+  steps: ['clock', ...hitFields, 'order', 'threshold', 'gap', 'shift', 'division', 'swing'],
   imprint: ['morph', ...imprintBands.map((b) => b.to)],
   follower: ['type', 'window'],
   parallel: ['type', ...new Set(splitInputs.flatMap((d) => d.controls ?? []))],

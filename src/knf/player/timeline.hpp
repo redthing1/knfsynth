@@ -31,6 +31,22 @@ struct note {
   }
 };
 
+// Pattern and Repeat schedule edges. Clocked movements read the same
+// grid backwards from the song position, including before beat zero.
+struct step_grid {
+  double swing;
+
+  double delay(frame step, double offset = 0) const noexcept {
+    return ((step % 2 ? swing : 0.) + offset) * .01;
+  }
+
+  double width(frame step) const noexcept {
+    return 1 + delay(step + 1) - delay(step);
+  }
+
+  double index(double position) const noexcept;
+};
+
 struct tempo {
   double bpm;
 

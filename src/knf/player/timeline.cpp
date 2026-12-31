@@ -5,6 +5,14 @@
 
 namespace knf::player {
 
+double step_grid::index(double position) const noexcept {
+  if (!swing) {
+    return std::floor(position);
+  }
+  const double pair = 2 * std::floor(position * .5);
+  return position < pair + 1 + delay(1) ? pair : pair + 1;
+}
+
 double tempo::period_beats(const control_values& lfo) noexcept {
   return catalog::lfo_beats[unsigned(lfo.division())];
 }
@@ -122,7 +130,7 @@ void project_clock::sync(transport change, frame now, double rate, double local_
 }
 
 static double step_position(unsigned position, double swing, double offset) noexcept {
-  const double shift = ((position % 2 ? swing : 0) + offset) * .01;
+  const double shift = step_grid{swing}.delay(position, offset);
   return std::max(0., position + shift);
 }
 

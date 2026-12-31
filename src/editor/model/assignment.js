@@ -83,6 +83,8 @@ export function requires(s, m, key) {
   }
   if (hitClocks[m.kind] && ['threshold', 'gap', 'trigger'].includes(key) && !triggerPort(m))
     return 'Trigger'
+  if (hitClocks[m.kind] && (key === 'division' || key === 'swing') && !readsBeat(m))
+    return 'Beat'
   if (m.kind === 'contour') {
     if (key === 'seek' && !scansContour(m) && !triggerPort(m)) return 'Scan or Trigger'
     if (key === 'time' && scansContour(m)) return 'Travel'
@@ -111,7 +113,6 @@ export function requires(s, m, key) {
   if (m.kind === 'steps') {
     if (key === 'shift' && !clockedSteps(m)) return 'Hits, Trigger or Beat'
     if (key === 'level' && (readsHits(m) || readsBeat(m))) return 'Input'
-    if (key === 'division' && !readsBeat(m)) return 'Beat'
     if (key === 'order' && !readsHits(m)) return 'Hits'
   }
   if (hitFields.includes(key) && (m.kind === 'take' || hitClocks[m.kind])) {

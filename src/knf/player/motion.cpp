@@ -6,7 +6,7 @@ namespace knf::player {
 namespace {
 
 double beat_step(double beat, const control_values& m) noexcept {
-  return std::floor(beat / tempo::period_beats(m));
+  return step_grid{m.swing()}.index(beat / tempo::period_beats(m));
 }
 
 double global_cycle(

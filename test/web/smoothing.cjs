@@ -219,4 +219,7 @@ test('The preview uses the same times and divisions as the played sound', () => 
   const steps = math.follow(hold, 1, 120)
   for (let i = 0; i < steps.output.length; i++)
     close(steps.output[i], steps.input[64 * Math.floor(i / 64)])
+  const swung = math.follow({ ...hold, swing: 25 }, 1, 120)
+  for (const [start, end] of [[0, 80], [80, 128], [128, 208], [208, 256]])
+    for (let i = start; i < end; i++) close(swung.output[i], swung.input[start])
 })
