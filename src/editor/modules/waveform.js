@@ -21,6 +21,7 @@ import { sourceTrace, fit, waveLine } from './source_trace.js'
 import { sourceScope } from './source_scope.js'
 import { linkMode } from '../workspace/driver.js'
 import { syncEditor } from './sync.js'
+import { strikeScope } from './contact/strike.js'
 
 export function bindShapeComparison(card) {
   const plot = card.querySelector('.waveform')
@@ -91,11 +92,12 @@ export function wireDisplay(m, wire, inline = false) {
     dragAxis(plot, wire, 'Depth', 'depth', 'depth')
     plotField(plot, wire, () => 'depth')
   } else if (!wire) dragAxis(plot, m, 'Tune', 'pitch', 'ratio')
-  drawSource(plot, m, { wire, cycles: inline ? 1 : 2, sync })
-  return { plot, controls: sync?.controls }
+  const strike = wire && strikeScope(plot, wire)
+  drawSource(plot, m, { wire, cycles: inline ? 1 : 2, sync, strike })
+  return { plot, controls: sync?.controls, strike: strike?.button }
 }
 
-export function drawSource(g, m, { editing, wire, cycles = 2, sync, divide }) {
+export function drawSource(g, m, { editing, wire, cycles = 2, sync, divide, strike }) {
   const owner = part(m.id)
   const view = oscillatorView(owner, m)
   const { coupled, driven, links } = view
@@ -113,9 +115,10 @@ export function drawSource(g, m, { editing, wire, cycles = 2, sync, divide }) {
   const scope = editing && m.kind !== 'noise' ? sourceScope(g, m, trace, before, clock) : null
   if (driven && !wire) g.title += ' · Dashed before inputs'
 
-  function frame(info) {
+  function frame(info, edited) {
     if (scope?.shaping()) return view.frame(info, true)
     const f = view.frame(info)
+    strike?.project(f, info, edited)
     if (g.preview) f.tone = { ...f.tone, ...g.preview }
     if (divide && editor.session.monitor === m.id && editor.session.band === 'divided') {
       f.divided = true
@@ -167,7 +170,7 @@ export function drawSource(g, m, { editing, wire, cycles = 2, sync, divide }) {
       const duration = signal(owner.amp, 'duration', info?.controls)
       if (!info || (!moving && !scan && duration === val(owner.amp, 'duration'))) return layer('')
     }
-    const f = frame(info)
+    const f = frame(info, edited)
     if (!coupled) f.key = null
     const wave = layer === motion ? liveWave(f, edited) : main(f, edited)
     layer(wave.path)
@@ -187,7 +190,7 @@ export function drawSource(g, m, { editing, wire, cycles = 2, sync, divide }) {
   function update(info, meter) {
     if (scope?.enabled()) {
       motion?.('')
-      scope.paint(frame(info), !meter)
+      scope.paint(frame(info, !meter), !meter)
       return
     }
     if (!coupled) pitchLabel(info)

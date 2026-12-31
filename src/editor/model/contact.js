@@ -28,6 +28,13 @@ function select(view, count, i, mode) {
 // each selected lane contributes one bit to both the monitor and the waveform.
 const mask = (indices) => indices.reduce((bits, i) => bits | (1 << i), 0)
 
+// Compare attacks at the same oscillator phase. A group keeps its timing.
+function atStrike(points, indices) {
+  const selected = indices.map((i) => points[i])
+  const start = Math.min(...selected.map((p) => p.at))
+  return selected.map((p) => ({ ...p, at: p.at - start }))
+}
+
 function make(points = [], at = 0, band = false) {
   let seed = 1
   while (points.some((t) => t.seed === seed)) seed++
@@ -94,6 +101,7 @@ function spacingAt(hits, start, x) {
 }
 
 export const contact = {
+  atStrike,
   make,
   add,
   insert,

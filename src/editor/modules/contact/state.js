@@ -139,6 +139,10 @@ function measure(m, point) {
   return math.contact({}, point, 60, 100, editor.audio.sampleRate || 48000)
 }
 
+export function contactShapes(m, { model, pitch, duration, rate }) {
+  return points(m).map((p) => math.contact(model, p, pitch, duration, rate))
+}
+
 export function performedContacts(m, draw) {
   let last
   return (info) => {
@@ -146,8 +150,7 @@ export function performedContacts(m, draw) {
     const key = JSON.stringify(controls)
     if (info && key === last) return
     last = key
-    const { model, pitch, duration, rate } = controls
-    draw(points(m).map((p) => math.contact(model, p, pitch, duration, rate)))
+    draw(contactShapes(m, controls))
   }
 }
 

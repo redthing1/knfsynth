@@ -155,7 +155,12 @@ function connection(m, wire, multiple, add) {
   )
 
   const preview = ready && wireDisplay(to, wire, multiple)
-  const amount = row('wire-amount', level(wire, 'depth', 'wire-depth'), assignments(wire))
+  const amount = row(
+    'wire-amount',
+    level(wire, 'depth', 'wire-depth'),
+    preview?.strike,
+    assignments(wire)
+  )
   const strip = div('audio-wire', path, preview?.plot, amount, preview?.controls)
   strip.dataset.wire = wire.id
   onContext(strip, (target, point) => {

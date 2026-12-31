@@ -90,6 +90,14 @@
   gap: 8px;
   min-width: 0;
 }
+.knf .wire-body .strike-select {
+  gap: 2px;
+  width: min(76px, 25%);
+}
+.knf .strike-select svg {
+  flex: none;
+  width: 10px;
+}
 .knf .wire-depth {
   gap: 6px;
   flex: 1;

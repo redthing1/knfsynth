@@ -19,6 +19,20 @@ const { Session } = require('../../src/editor/model/session.js')
 const { host } = require('./support/host.cjs')
 const { difference, play } = require('./support/stereo.cjs')
 
+test('Comparing a group at its first strike preserves the gaps and the played drawing', () => {
+  const points = [64, 4, 45, 72].map((at) => contact.make([], at))
+  const group = contact.atStrike(points, [0, 2, 3])
+  assert.deepEqual(
+    group.map((p) => p.at),
+    [19, 0, 27]
+  )
+  assert.deepEqual(contact.atStrike(points, [3]), [{ ...points[3], at: 0 }])
+  assert.deepEqual(
+    points.map((p) => p.at),
+    [64, 4, 45, 72]
+  )
+})
+
 test('A contact gesture moves on one axis without rounding the other', () => {
   const tap = { ...contact.make(), at: 7.123, level: -25.132 }
   assert.deepEqual(contact.move(tap, 'place', -2, 0), { at: 5.12, level: tap.level })
