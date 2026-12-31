@@ -4,6 +4,7 @@ import { kitStrip } from './performance.js'
 import { cmd, span, row, div, pressed, $, $$, short } from '../fabric/elements.js'
 import { fullEditor } from '../modules/panel.js'
 import { filterPath } from '../model/filter_path.js'
+import { controlJoins } from '../model/control_path.js'
 import { responsePanel } from '../modules/filter/path.js'
 import { menu } from '../fabric/controls.js'
 import { focusPath, shortcut, series } from '../workspace/flow.js'
@@ -150,7 +151,8 @@ function header(region) {
     return
   }
   const strip = row('desk-items')
-  for (const id of group.ids) {
+  const joins = input?.links && controlJoins(editor.session, input, group.ids)
+  for (const [i, id] of group.ids.entries()) {
     const m = get(id)
     const pad = group.multi && editor.session.padFor(m)
     const owner =
@@ -160,8 +162,8 @@ function header(region) {
           ? 'Motion'
           : pad?.name || part(id)?.name || 'Shared'
     const name = owner + ' · ' + m.name
-    if (input?.links && !input.branched && strip.childElementCount)
-      strip.append(span('connector', '›'))
+    const join = joins?.[i - 1]
+    if (join) strip.append(span('connector', join === '→' ? '›' : join))
     const label = input?.links && !group.multi ? compactName(m) : name
     const b = short('Show ' + name, label, () => open(id), 'node-button')
     b.dataset.jump = id

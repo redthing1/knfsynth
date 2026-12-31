@@ -17,7 +17,7 @@ const { media } = require('../../src/editor/model/material.js')
 const { copy, read } = require('../../src/editor/model/patch.js')
 const { wireBetween } = require('../../src/editor/model/oscillators.js')
 const { Session } = require('../../src/editor/model/session.js')
-const { controlPath } = require('../../src/editor/model/control_path.js')
+const { controlPath, controlJoins } = require('../../src/editor/model/control_path.js')
 
 test('Edit a hit through Strength and Steps from either connection', () => {
   const p = build('Hit')
@@ -34,7 +34,7 @@ test('Edit a hit through Strength and Steps from either connection', () => {
   assert.equal(path.source.id, hand.id)
   assert.equal(path.target.id, ring.id)
   assert.deepEqual(path.links, new Set([input.id, tune.id]))
-  assert.equal(path.branched, false)
+  assert.deepEqual(controlJoins(s, path, [hand.id, force.id, steps.id, ring.id]), ['→', '→', '→'])
   assert.ok(path.paths.includes(hand.id + '.stretch'))
   assert.ok(path.paths.includes(ring.id + '.pitch'))
 })
@@ -51,10 +51,27 @@ test('Stop at a fork and keep a second movement on a depth control', () => {
   const s = new Session(p)
   assert.equal(controlPath(s, feed).target.id, steps.id)
   const path = controlPath(s, tune)
-  assert.equal(path.branched, true)
+  assert.deepEqual(controlJoins(s, path, [input.id, steps.id, scale.id, tone.id]), ['→', '×', '→'])
   assert.ok(path.paths.includes(input.id + '.value'))
   assert.ok(path.paths.includes(scale.id + '.on'))
   assert.deepEqual(path.links, new Set([feed.id, tune.id]))
+})
+
+test('A shared hand plays two factors without inventing a connection between hands', () => {
+  const p = build('Brush')
+  const [hand] = addPart(p, 'dust').sources
+  const [other] = addPart(p, 'contact').sources
+  const [tone] = addPart(p, 'osc').sources
+  const edge = addMod(p, 'hold', 'Edge', { clock: 3, triggerFrom: hand.id })
+  const force = addMod(p, 'hold', 'Force', { clock: 3, input: 1, triggerFrom: hand.id })
+  const link = route(p, edge, tone, 'level', 80, force)
+  const s = new Session(p)
+  const path = controlPath(s, link)
+  const ids = [hand.id, edge.id, force.id, tone.id]
+  assert.deepEqual(controlJoins(s, path, ids), ['→', '×', '→'])
+  s.byId.get(force.id).triggerFrom = other.id
+  ids.splice(2, 0, other.id)
+  assert.deepEqual(controlJoins(s, controlPath(s, link), ids), ['→', '', '→', '→'])
 })
 
 test('adding movement at a destination creates one undoable, stroke-specific assignment', () => {

@@ -6,6 +6,7 @@ import { canvas, curve } from '../fabric/plot.js'
 import { copyResponse as patchCopyResponse, processResponse, remove } from '../model/compose.js'
 import { connectionChoice, scalingChoice } from '../model/choices.js'
 import { hitStrength } from '../model/hit_choices.js'
+import { controlJoins } from '../model/control_path.js'
 import { transfer, offered, available } from '../model/assignment.js'
 import { blockedSources, separate, upstream } from '../model/movements.js'
 import {
@@ -90,8 +91,11 @@ function routeActions(l, visit) {
   const actions = []
   if (nodes?.length > 1) {
     const edit = cmd('Edit together', () => editInput(l.id))
-    const sequence = nodes.map((id) => compactName(get(id))).join(' → ')
-    edit.hint = path.branched || sequence.length > 32 ? nodes.length + ' editors' : sequence
+    const joins = controlJoins(editor.session, path, nodes)
+    const sequence = nodes
+      .map((id, i) => (i ? joins[i - 1] + ' ' : '') + compactName(get(id)))
+      .join(' ')
+    edit.hint = joins.includes('') || sequence.length > 32 ? nodes.length + ' editors' : sequence
     actions.push(edit)
   }
   const curve = clipboard.motion?.source

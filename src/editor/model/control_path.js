@@ -13,8 +13,7 @@ export function controlPath(s, link) {
   const fields = new Set()
   const links = new Set()
   const seen = new Set()
-  let source,
-    branched = false
+  let source
   function add(m, key) {
     if (!m || m.kind === 'route' || !defs[m.kind]?.[key]) return
     source ??= m
@@ -34,22 +33,17 @@ export function controlPath(s, link) {
       add(hand, hitTiming(hand))
       add(m, 'first')
     }
-    const inputs = incoming(s.p, id).filter((l) => !requires(s, m, l.key))
-    if (inputs.length > (hits ? 0 : 1)) branched = true
-    inputs.forEach(visit)
+    incoming(s.p, id)
+      .filter((l) => !requires(s, m, l.key))
+      .forEach(visit)
     add(m, m.kind === 'macro' ? 'value' : 'on')
   }
   function visit(l) {
     if (links.has(l.id)) return
     links.add(l.id)
     input(l.from)
-    if (l.via) {
-      if (get(l.via)?.kind !== 'input') branched = true
-      input(l.via)
-    }
-    const to = get(l.to)
-    if (to?.kind === 'route') branched = true
-    add(to, l.key)
+    if (l.via) input(l.via)
+    add(get(l.to), l.key)
   }
   let target
   for (;;) {
@@ -69,7 +63,22 @@ export function controlPath(s, link) {
     paths: [...fields],
     source,
     target,
-    links,
-    branched
+    links
   }
+}
+
+// Neighbours in the editor can be on different branches. Show a join only
+// when the two panels actually meet, including the two factors of a depth.
+export function controlJoins(s, path, ids) {
+  const links = [...path.links].map((id) => s.byId.get(id))
+  return ids.slice(1).map((id, i) => {
+    const prev = ids[i]
+    const m = s.byId.get(id)
+    if (readsHits(m) && m.triggerFrom === prev) return '→'
+    for (const l of links) {
+      if (l.from === prev && l.via === id) return '×'
+      if ((l.from === prev || l.via === prev) && s.panelId(l.to) === id) return '→'
+    }
+    return ''
+  })
 }
