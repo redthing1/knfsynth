@@ -58,7 +58,7 @@ export function inspectCandidates(
   kinds,
   prepare,
   preview,
-  { tip, bind = holdChoice, action = 'compare', live, original } = {}
+  { tip, bind = holdChoice, action = 'compare', live, original, sustain } = {}
 ) {
   let listening = false
   function begin(stop, press) {
@@ -77,10 +77,12 @@ export function inspectCandidates(
       visit(next) {
         if (editor.session !== session || session.pending) return stop()
         try {
+          const keep = sustain && candidate
           kind = next
           candidate = prepare(kind)
           preview?.(kind, candidate.patch)
-          voice.play(candidate, press.shiftKey)
+          if (keep) voice.update(candidate)
+          else voice.play(candidate, press.shiftKey)
         } catch (error) {
           stop()
           say(error.message)

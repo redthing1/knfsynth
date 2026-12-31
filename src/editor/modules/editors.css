@@ -104,6 +104,10 @@
 .level-match:enabled:not([data-heard]) .level-pair::after {
   background: var(--knf-ink);
 }
+.level-match[data-heard='input'] .level-pair::after,
+.level-match[data-heard='match'] .level-pair::before {
+  opacity: 0.35;
+}
 .knf .module-title .pin .kf-icon {
   height: 13px;
   width: 13px;

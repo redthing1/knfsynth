@@ -49,16 +49,20 @@ export function matchButton(m) {
   const control = span('level-control', button)
   let previous, match, last
 
+  function describeLevel() {
+    amount.textContent = button.dataset.heard === 'input' ? 'Input' : (match?.hint ?? 'Play a note')
+    button.setAttribute('aria-description', amount.textContent)
+  }
+
   function update() {
     const target = reference(m)
     if (target !== previous || last === undefined) {
       previous = target
       match = target == null ? null : proposal(m, target)
       button.disabled = !match
-      amount.textContent = match?.hint ?? 'Play a note'
+      describeLevel()
       control.title = match ? 'Input above · Wet below' : 'Play to match the wet level'
-      button.title = name + ' · ' + control.title + ' · Hold or M to compare'
-      button.setAttribute('aria-description', amount.textContent)
+      button.title = name + ' · ' + control.title + ' · Hold or M to compare · Shift for input'
     }
     const delta = match ? editor.session.val(m, 'trim') - target : 0
     if (last === delta) return
@@ -74,6 +78,25 @@ export function matchButton(m) {
     const item = matchLevel(m)
     return valueMenu(control, item ? [item] : [], point, editor.session.param(m, 'trim'))
   })
-  inspectCandidates(['match'], () => match.hear())(button, 0)
+  // listen directly across the insert. both taps keep the circuit running.
+  function hear(kind) {
+    const trial = match.hear()
+    trial.monitor = m.id
+    trial.solo = editor.session.solo
+    trial.band = kind === 'input' ? 'input' : ''
+    return trial
+  }
+  function preview(kind, patch, frame) {
+    if (frame) return
+    if (patch) button.dataset.heard = kind
+    else delete button.dataset.heard
+    describeLevel()
+  }
+  const inspect = inspectCandidates(['match'], hear, preview, {
+    original: () => 'input',
+    sustain: !editor.session.kit,
+    live: true
+  })
+  inspect(button, 0)
   return motion(live(control, update), update)
 }
