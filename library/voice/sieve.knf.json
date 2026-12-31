@@ -1,0 +1,337 @@
+{
+  "version": 1,
+  "name": "Sieve",
+  "device": "Voice",
+  "serial": 20,
+  "parts": [
+    {
+      "id": "n1",
+      "kind": "part",
+      "name": "Pipe",
+      "on": 1,
+      "sources": [
+        {
+          "id": "n3",
+          "kind": "osc",
+          "name": "Reed",
+          "on": 1,
+          "pitch": 0,
+          "ratio": 1,
+          "cents": 0,
+          "phase": 0,
+          "width": 8,
+          "level": 84,
+          "shape": 2.09,
+          "skew": 54,
+          "sub": 0,
+          "pulseMix": 21,
+          "duty": 31,
+          "charge": 38
+        }
+      ],
+      "fx": [
+        {
+          "id": "n4",
+          "kind": "parallel",
+          "name": "Parallel",
+          "on": 1,
+          "mix": 100,
+          "type": 6,
+          "q": 67,
+          "teeth": 21845,
+          "lanes": [
+            {
+              "id": "n5",
+              "kind": "lane",
+              "name": "Choir",
+              "on": 1,
+              "level": 100,
+              "input": 1,
+              "fx": [
+                {
+                  "id": "n7",
+                  "kind": "shifter",
+                  "name": "Frequency Shifter",
+                  "on": 1,
+                  "shift": 0.12,
+                  "spread": 0.85,
+                  "feedback": 9,
+                  "mix": 28
+                }
+              ]
+            },
+            {
+              "id": "n6",
+              "kind": "lane",
+              "name": "Breath",
+              "on": 1,
+              "level": 13,
+              "input": 2,
+              "fx": [
+                {
+                  "id": "n8",
+                  "kind": "transistor",
+                  "name": "Transistor",
+                  "on": 1,
+                  "cut": 940,
+                  "q": 37,
+                  "mix": 100,
+                  "key": 66,
+                  "poles": 1.85,
+                  "push": 17,
+                  "bass": 85,
+                  "trim": -1.2,
+                  "cells": 75
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "pad": "",
+      "amp": {
+        "id": "n2",
+        "kind": "amp",
+        "name": "Amp",
+        "on": 1,
+        "a": 13.5,
+        "d": 680,
+        "s": 71,
+        "r": 292,
+        "curve": -22,
+        "attackBend": 21,
+        "wait": 0,
+        "level": -3.2,
+        "pan": 0,
+        "gate": 0,
+        "length": 0
+      }
+    }
+  ],
+  "pads": [],
+  "mods": [
+    {
+      "id": "n9",
+      "kind": "env",
+      "name": "Tongue",
+      "on": 1,
+      "a": 6.3,
+      "d": 428,
+      "s": 0,
+      "r": 75,
+      "curve": -30,
+      "wait": 0,
+      "color": "red"
+    }
+  ],
+  "links": [
+    {
+      "id": "n10",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 74,
+      "from": "n9",
+      "to": "n6",
+      "key": "level",
+      "amount": 71,
+      "via": "velocity"
+    },
+    {
+      "id": "n11",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 95,
+      "from": "n9",
+      "to": "n8",
+      "key": "cut",
+      "amount": 23,
+      "via": "velocity"
+    },
+    {
+      "id": "n12",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "from": "pressure",
+      "to": "n6",
+      "key": "level",
+      "amount": 64,
+      "via": ""
+    },
+    {
+      "id": "n13",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "from": "pressure",
+      "to": "n3",
+      "key": "pulseMix",
+      "amount": -16,
+      "via": ""
+    },
+    {
+      "id": "n14",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "from": "wheel",
+      "to": "n7",
+      "key": "spread",
+      "amount": 3.4,
+      "via": ""
+    },
+    {
+      "id": "n15",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "from": "wheel",
+      "to": "n7",
+      "key": "mix",
+      "amount": 14,
+      "via": ""
+    }
+  ],
+  "local": {},
+  "main": {
+    "id": "main",
+    "kind": "main",
+    "name": "Output",
+    "level": -5.5,
+    "stereo": 100,
+    "tune": 0,
+    "mode": 0,
+    "glide": 65,
+    "voices": 16,
+    "velocity": 0
+  },
+  "bus": [],
+  "seq": {
+    "id": "loop",
+    "kind": "transport",
+    "name": "Loop",
+    "bpm": 86,
+    "swing": 0,
+    "events": [
+      {
+        "id": "n16",
+        "kind": "event",
+        "name": "Strike",
+        "v": 55,
+        "key": 53,
+        "hold": 3.2,
+        "offset": 0,
+        "step": 0,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n17",
+        "kind": "event",
+        "name": "Strike",
+        "v": 112,
+        "key": 53,
+        "hold": 2.5,
+        "offset": 0,
+        "step": 4,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n18",
+        "kind": "event",
+        "name": "Strike",
+        "v": 86,
+        "key": 48,
+        "hold": 7,
+        "offset": 0,
+        "step": 7,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n19",
+        "kind": "event",
+        "name": "Strike",
+        "v": 72,
+        "key": 55,
+        "hold": 7,
+        "offset": 0,
+        "step": 7,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n20",
+        "kind": "event",
+        "name": "Strike",
+        "v": 84,
+        "key": 62,
+        "hold": 7,
+        "offset": 0,
+        "step": 7,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      }
+    ],
+    "steps": 16
+  },
+  "automation": [
+    "n4.q",
+    "n5.level",
+    "n7.mix",
+    "n7.spread",
+    "n6.level",
+    "n8.cut",
+    "n9.d",
+    "n2.r"
+  ],
+  "views": [
+    {
+      "name": "Play",
+      "fields": [
+        "n4.q",
+        "n5.level",
+        "n7.mix",
+        "n7.spread",
+        "n6.level",
+        "n8.cut",
+        "n9.d",
+        "n2.r"
+      ],
+      "pad": ""
+    }
+  ],
+  "view": {
+    "layout": "Desk",
+    "aux": "Strip",
+    "focus": "n4",
+    "kept": [
+      "n7"
+    ],
+    "note": 53
+  }
+}

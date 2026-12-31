@@ -86,6 +86,7 @@
     "rill": { "category": "Keys & chords", "style": "Chord pulse", "first": 48, "dock": "Strip", "hold": 1740 },
     "shutter": { "category": "Keys & chords", "style": "Tape pluck", "first": 36, "dock": "Pattern" },
     "skein": { "category": "Keys & chords", "style": "Picked chord", "first": 36, "dock": "Repeat", "hold": 1680 },
+    "sieve": { "category": "Keys & chords", "style": "Reed choir", "first": 48, "dock": "Strip", "hold": 1420 },
     "swivel": { "category": "Keys & chords", "style": "Vocal pad", "first": 48, "dock": "Strip", "hold": 1330 },
     "oriel": { "category": "Keys & chords", "style": "Reed keys", "first": 48, "dock": "Motion", "hold": 1350 },
     "twine": { "category": "Keys & chords", "style": "Pulse strings", "first": 48, "dock": "Strip", "hold": 1820 },
