@@ -3,6 +3,8 @@ import { publishMacro } from './automation.js'
 import { addWire } from './oscillators.js'
 import {
   labels,
+  defs,
+  blendOperation,
   motionProcessors,
   scanMode,
   triggersContour,
@@ -181,6 +183,24 @@ function processResponse(p, link, kind = 'contour', curve) {
   return shape
 }
 
+function blendResponse(p, link, other, mix = defs.combine.mix.initial) {
+  const a = motionSource(lookup(p, link.from))
+  const b = motionSource(lookup(p, other))
+  if (!b || b.id === a.id) throw Error('Choose a second source')
+  checkSources(p, lookup(p, link.to), b.id)
+
+  // Keep a plain wheel or envelope at 0…1. Centre both inputs if the
+  // destination expects a signed source or must convert either stroke.
+  const key = address(link, 'scale')
+  const signed = bipolar(a) || !!link.scale || Object.values(p.local).some((row) => row[key])
+  const scale = (m) => (signed !== bipolar(m) ? routeModes.convert : 0)
+  const blend = addMod(p, 'combine', operations.blend, { operation: blendOperation, mix })
+  route(p, a, blend, 'left', 100, '', { scale: scale(a) })
+  route(p, b, blend, 'right', 100, '', { scale: scale(b) })
+  reroute(p, link, blend, scale(a))
+  return blend
+}
+
 function multiplyVia(p, link, factor) {
   if (!link.via) throw Error('Choose a depth source first')
   if (factor) checkSources(p, lookup(p, link.to), factor.id || factor)
@@ -294,6 +314,7 @@ export {
   insert,
   route,
   multiplyVia,
+  blendResponse,
   processResponse,
   remove,
   clean,

@@ -10,13 +10,14 @@ const {
   addMod,
   route,
   multiplyVia,
+  blendResponse,
   copyResponse,
   pasteResponse
 } = require('../../src/editor/model/compose.js')
 const { validate, media } = require('../../src/editor/model/material.js')
 const { Session } = require('../../src/editor/model/session.js')
-const { scalingChoice } = require('../../src/editor/model/choices.js')
-const { copy } = require('../../src/editor/model/patch.js')
+const { blendChoice, scalingChoice } = require('../../src/editor/model/choices.js')
+const { copy, write } = require('../../src/editor/model/patch.js')
 const { sourceRange, reach, available } = require('../../src/editor/model/assignment.js')
 const { copyParts, paste } = require('../../src/editor/model/transfer.js')
 
@@ -122,6 +123,59 @@ test('A combination saved before Blend opens with the original sound', () => {
   const { patch } = media.open(p)
   assert.equal(patch.mods[0].mix, 50)
   assert.deepEqual(note(patch), expected)
+})
+
+test('Blend with a second movement preserves the response, both drum strokes and the host slot', () => {
+  for (const signed of [false, true]) {
+    const p = build('Hands', 'Drum')
+    const pad = addPad(p, 'Rim', 42)
+    const part = addPart(p, 'osc', 'Body', pad.id)
+    const wave = addMod(p, 'lfo', 'Wave', { rate: 14 })
+    const output = route(p, signed ? wave : 'velocity', part.amp, 'pitch', 4, 'key', { curve: 42 })
+    write(p, output, 'scale', 2, pad.id + 'B')
+    write(p, output, 'amount', -8, pad.id + 'B')
+    p.automation = [output.id + '.curve']
+    const render = (patch) =>
+      [false, true].map((alt) =>
+        renderNote(validate(patch), { keys: [42], frames: 4096, pad: pad.id, velocity: 87, alt })
+      )
+    const s = new Session(p)
+    const choice = (balance) => blendChoice(s, output, signed ? 'velocity' : wave.id, balance)
+    const before = render(p)
+    assert.notDeepEqual(...before)
+    const preview = choice(62).hear()
+    assert.deepEqual(s.p, p)
+    const blend = choice(62).commit()
+    assert.deepEqual(s.p, preview.patch)
+    assert.equal(s.byId.get(output.id).from, blend.id)
+    assert.deepEqual(s.p.automation, p.automation)
+    assert.notDeepEqual(render(s.p), before)
+    s.update(blend, 'mix', 0)
+    assert.deepEqual(render(s.p), before)
+    s.undo()
+    s.undo()
+    assert.deepEqual(s.p, p)
+  }
+})
+
+test('Blend keeps simple positive inputs readable and blocks feedback before adding a movement', () => {
+  const { p, source } = strike()
+  const curve = addMod(p, 'contour', 'Arc')
+  const out = route(p, curve, source, 'level', 72)
+  const blend = blendResponse(p, out, 'wheel')
+  assert.equal(blend.mix, 50)
+  const from = p.links.filter((l) => l.to === blend.id)
+  assert.deepEqual(
+    from.map((l) => [l.from, l.key, l.scale]),
+    [
+      [curve.id, 'left', 0],
+      ['wheel', 'right', 0]
+    ]
+  )
+  const before = copy(p)
+  assert.throws(() => blendResponse(p, from[0], blend.id), /back into itself/)
+  assert.throws(() => blendResponse(p, out, blend.id), /second source/)
+  assert.deepEqual(p, before)
 })
 
 test('Several connections sum before limiting. A nested combination follows its inputs in any order', () => {

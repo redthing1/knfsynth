@@ -19,7 +19,7 @@ import { chain, insert } from './chain.js'
 import { build } from './create.js'
 import { roomRhythm, rhythmLevels } from './tap_rhythm.js'
 import { addEffect, addWetReturn, effectName } from './effect_recipes.js'
-import { addMod, addSource, multiplyVia } from './compose.js'
+import { addMod, addSource, blendResponse, multiplyVia } from './compose.js'
 import { groups } from './groups.js'
 import { heldImprint, heldTone } from './imprint.js'
 import { driverId, filterInputs, setDriver, setTap } from './mod_path.js'
@@ -268,6 +268,16 @@ export function inputChoice(s, listener, id) {
       return node
     },
     { group }
+  )
+}
+
+export function blendChoice(s, link, other, mix) {
+  return choice(
+    s,
+    s.owners.get(link.to),
+    'Blend movements',
+    (p) => blendResponse(p, lookup(p, link.id), other, mix),
+    destination(s, s.byId.get(link.to))
   )
 }
 
