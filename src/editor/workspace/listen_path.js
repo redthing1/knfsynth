@@ -92,7 +92,7 @@ export function followPath(press, hear, cancel) {
       moved = true
     }
     current = point
-    current.label.setAttribute('data-heard', '')
+    current.label.dataset.heard = point.band
     hear(current.id, current.band, current.detail)
     return true
   }

@@ -170,7 +170,7 @@ export function place(m) {
   trackRoom(map.plot, m, (stage, held, model) => {
     map.paint(stage, model)
     section.paint(stage, model)
-    const first = Math.min(...stage.early.map((r) => r.ms))
+    const first = stage.firstReflection
     time.textContent = first ? ms(first) : ''
     time.title = first ? 'First reflection' : ''
   })

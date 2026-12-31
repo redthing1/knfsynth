@@ -1,12 +1,14 @@
 import { math } from '../../host/wasm/module.js'
-import { defs } from '../../knf/patch/catalog.js'
+import { defs, roomReturns } from '../../knf/patch/catalog.js'
 import { plotAxis } from '../fabric/adjustment.js'
 import { div, row, span, gap } from '../fabric/elements.js'
 import { resetGesture } from '../fabric/input.js'
 import { Parameter, ms } from '../fabric/parameter.js'
 import { canvas, plotPoint } from '../fabric/plot.js'
+import { hasEarly } from '../model/assignment.js'
 import { editor, param } from '../workspace/context.js'
 import { drag, dragAxis, plotField, pair } from '../workspace/controls.js'
+import { listenAcross } from '../workspace/listen_path.js'
 import { tap } from '../workspace/listening.js'
 import { live, motion, plotChanges } from '../workspace/live.js'
 import { read } from '../workspace/readout.js'
@@ -59,7 +61,7 @@ function bloomAt(rise) {
 }
 
 export function room(m) {
-  const plot = canvas('Pre-delay, Bloom or Decay ↔ · Size or Damp ↕', 'room')
+  const plot = canvas('Pre, Bloom or Decay ↔ · Size or Damp ↕ · M for Early / Late', 'room')
   const shade = plot.trace('shade')
   const bars = plot.trace('reflections')
   const walls = plot.trace('first-reflections')
@@ -70,11 +72,16 @@ export function room(m) {
   const early = plot.handle('Pre-delay', 'node delay')
   const swell = plot.handle('Bloom')
   const late = plot.handle('Decay')
-  let first, peak, end
-  trackRoom(plot, m, ({ arrivals, decay, bass, treble, rise, early: rays }, held) => {
+  const length = span('decay')
+  const arrival = span('arrival')
+  plot.append(span('legend', length, arrival))
+  let first, peak, end, reflections
+  trackRoom(plot, m, (stage, held) => {
+    const { arrivals, decay, bass, treble, rise, early: rays } = stage
     first = arrivals[0]
     peak = first + rise
     end = peak + decay
+    reflections = Math.max(0.2, x(stage.lastReflection) + 0.035)
     const ramp = `M${point(first)} 90Q${point(first + rise * 0.18)} 10 ${point(peak)} 10`
     const path = fall(peak, decay, ramp)
     bars(
@@ -96,8 +103,15 @@ export function room(m) {
     swell(x(peak), 0.1)
     late(x(end), 0.9)
     lock(held ? 'M' + point(peak) + ' 10H360' : '')
-    const low = bass === decay ? '' : 'Bass ' + ms(bass) + ' · '
-    plot.text(held ? '' : low + 'High ' + ms(treble))
+    length.textContent = held ? 'Frozen' : 'Decay ' + ms(decay)
+    arrival.textContent = stage.firstReflection ? 'First ' + ms(stage.firstReflection) : 'Early'
+  })
+
+  const placed = () => hasEarly(editor.session, m)
+  listenAcross(plot, m, roomReturns, {
+    at: (u) => (placed() && u <= reflections ? 0 : 1),
+    current: () => (placed() && editor.session.band === 'early' ? 0 : 1),
+    order: () => (placed() ? [0, 1] : [1])
   })
 
   const front = (q) => q.x < (x(peak) + x(end)) / 2

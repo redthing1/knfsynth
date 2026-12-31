@@ -1551,6 +1551,17 @@
 .plot path.bass-decay {
   stroke: var(--knf-gold);
 }
+.plot.room:not([data-heard='early']) .arrival,
+.plot.room[data-heard='early'] .decay {
+  display: none;
+}
+.plot.room[data-heard='early'] :is(path:not(.first-reflections), .node),
+.plot.room[data-heard='late'] .first-reflections {
+  opacity: 0.14;
+}
+.plot.room[data-heard='early'] .first-reflections {
+  stroke-width: 2px;
+}
 .plot.room-tone path:is(.bass-decay, .motion-line) {
   stroke-dasharray: 3 3;
 }
@@ -1643,7 +1654,7 @@
   bottom: auto;
   left: auto;
   right: 1px;
-  color: var(--knf-blue);
+  color: var(--ink);
   pointer-events: none;
 }
 .plot.chorus .legend {

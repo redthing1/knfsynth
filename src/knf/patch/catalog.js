@@ -1611,9 +1611,10 @@ const stereoTaps = {
 const stereoEffects = Object.keys(stereoTaps)
 export const mixInputs = ['part', 'pad', 'main']
 export const detectorEffects = stereoEffects.filter((kind) => stereoTaps[kind].includes('detector'))
+export const roomReturns = ['early', 'late']
 export const menuTaps = {
   ...stereoTaps,
-  room: [...stereoTaps.room, 'early', 'late'],
+  room: [...stereoTaps.room, ...roomReturns],
   phaser: ['wet'],
   snare: ['wet'],
   eq: ['wet', ...eqBands.map((_, i) => 'band ' + (i + 1))]
