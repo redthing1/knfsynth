@@ -242,7 +242,12 @@ export function interval(d, base, value) {
 
 // Keep the first gesture audible even when the destination is already at
 // its upper limit. Short times and log controls follow the current sound.
-export function initialDepth(d, base) {
+export function initialDepth(d, base, sourceKind) {
+  // Give a pitch row room for a tune. A continuous sweep starts much closer to unison.
+  if (sourceKind === 'steps' && d.unit === 'st' && d.step === 1) {
+    const octave = Math.min(12, d.span)
+    return base + octave > d.max ? -octave : octave
+  }
   let amount
   if (d.excursion) amount = d.excursion(base)
   else if (d.logPitch) amount = 12

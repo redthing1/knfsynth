@@ -76,7 +76,7 @@ function addSource(p, b, kind = 'osc', options = {}, to, wire) {
   return m
 }
 
-export function routeStart(p, node, key, { scope, from, amount } = {}) {
+export function routeStart(p, node, key, { scope, from, amount, sourceKind } = {}) {
   const field = targetTypes.has(node?.kind) && spec(p, node, key)
   if (!field?.span) throw Error('This value has no modulation input')
   // one octave per octave with the base frequency at the middle key.
@@ -93,10 +93,11 @@ export function routeStart(p, node, key, { scope, from, amount } = {}) {
   const trigger = key === 'trigger' || (key === 'seek' && triggersContour(node))
   const direct =
     (node.kind === 'combine' || input) && !base && (trigger || !incoming(p, node.id, key).length)
-  return {
-    amount: amount ?? (direct ? field.span : initialDepth(field, base)),
-    scale: direct && input && from && bipolar(lookup(p, from)) ? 1 : 0
+  if (amount == null) {
+    const kind = sourceKind ?? p.mods.find((m) => m.id === from)?.kind
+    amount = direct ? field.span : initialDepth(field, base, kind)
   }
+  return { amount, scale: direct && input && from && bipolar(lookup(p, from)) ? 1 : 0 }
 }
 
 function checkSources(p, node, ...sources) {

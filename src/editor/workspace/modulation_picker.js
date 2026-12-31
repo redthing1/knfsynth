@@ -50,20 +50,34 @@ export function chooseMovement(anchor, { to, key }, select) {
   const s = editor.session
   const depth = previewDepth(s, to, key)
   const loop = listening()
+  // Keep the dial in sync with each preview until the player sets a depth.
+  let manual = false
+  depth.onValue((p, external) => {
+    if (external) return
+    manual = true
+    loop.playing?.refresh({ sustain: true })
+  })
+  function amountFor(sourceKind) {
+    if (!manual) {
+      const target = s.byId.get(to)
+      depth.home = routeStart(s.p, target, key, { scope: s.local, sourceKind }).amount
+      depth.set(depth.home, true)
+    }
+    return depth.value
+  }
   const keep = (link) => select(link, { created: true })
   const items = []
   for (const kind of modulators) {
     // Repeat gets its accents from a playing part. Processors with no
     // input yet have nothing to hear until connected.
     if (kind === 'repeat') continue
-    const make = () => modulationChoice(s, kind, to, key, depth.value)
+    const make = () => modulationChoice(s, kind, to, key, amountFor(kind))
     if (kind === 'combine' || motionProcessors.includes(kind)) {
       items.push(cmd(labels[kind], () => acceptChoice(make, keep)))
       continue
     }
     items.push(audibleItem(labels[kind], make, keep))
   }
-  depth.onValue(() => loop.playing?.refresh({ sustain: true }))
   const header = previewControl(depth)
   const hands = hitSources(s, to)
   if (hands.length) {
@@ -75,7 +89,7 @@ export function chooseMovement(anchor, { to, key }, select) {
       header.append(row('preview-hits', 'Hits', picker(source, { arrows: false, icon: 'down' })))
     for (const kind of Object.keys(hitClocks)) {
       const name = 'Hit ' + (kind === 'hold' ? 'strength' : labels[kind].toLowerCase())
-      const make = () => hitResponse(s, hands[source?.value ?? 0], kind, to, key, depth.value)
+      const make = () => hitResponse(s, hands[source?.value ?? 0], kind, to, key, amountFor(kind))
       const item = audibleItem(name, make, (link) => {
         select(link)
         editInput(link.id)

@@ -5,6 +5,7 @@ const { fields, hitClocks } = require('../../src/knf/patch/catalog.js')
 const { build } = require('../../src/editor/model/create.js')
 const { addPart, addMod, route, processResponse } = require('../../src/editor/model/compose.js')
 const { contact } = require('../../src/editor/model/contact.js')
+const { hitResponse } = require('../../src/editor/model/hit_choices.js')
 const { listenPosition } = require('../../src/editor/model/choices.js')
 const { stepScale } = require('../../src/editor/model/step_scale.js')
 const { Session } = require('../../src/editor/model/session.js')
@@ -33,6 +34,27 @@ function tapped(times) {
   })
   return { p, row, pitch }
 }
+
+test('A new pitch row opens an octave, including from either end of a hit connection', () => {
+  const p = build('Octave')
+  const [osc] = addPart(p).sources
+  const [hand] = addPart(p, 'dust').sources
+  const steps = addMod(p, 'steps')
+  const s = new Session(p)
+  const pitch = s.byId.get(osc.id)
+  const source = s.byId.get(hand.id)
+  const choose = (depth) => hitResponse(s, source, 'steps', pitch.id, 'pitch', depth)
+  assert.equal(s.connect(steps.id, pitch.id, 'pitch').link.amount, 12)
+  assert.equal(s.connect('pressure', pitch.id, 'pitch').link.amount, 0.2)
+  const link = choose().commit()
+  const row = s.byId.get(link.from)
+  const lane = stepScale(s, link)
+  assert.equal(link.amount, 12)
+  assert.ok(Math.abs(lane.value(lane.read(row.offset3)) - 7) < 1e-6)
+  s.update(pitch, 'pitch', 43)
+  assert.equal(choose().commit().amount, -12)
+  assert.equal(choose(0.5).commit().amount, 0.5)
+})
 
 test('Steps waits for its first picked hit and keeps counting across the hand rhythm', () => {
   const { p, row, pitch } = tapped(Array.from({ length: 16 }, (_, i) => 5 * i))

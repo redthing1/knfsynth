@@ -27,7 +27,8 @@ export function hitSources(s, to) {
 function hitMovement(p, kind, name) {
   const m = addMod(p, kind, name)
   if (kind === 'hold') m.input = 1
-  if (kind === 'steps') Object.assign(m, { slots: 3, offset1: 100, offset2: 0, offset3: 75 })
+  if (kind === 'steps')
+    Object.assign(m, { slots: 3, offset1: 100, offset2: 0, offset3: (7 / 12) * 100 })
   if (kind === 'contour') {
     m.time = 180
     m.line.loop = 0
