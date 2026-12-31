@@ -171,6 +171,8 @@ test('Group split sums to the original with active modulation and separate strok
       s.update(m, 'stagger', -60)
       s.select(s.pad)
     }
+    s.update(m, 'air', 89)
+    s.update(m, 'airWidth', 160)
     const original = copy(s.p)
     const a = render(s.p),
       r = render(s.p, true)
@@ -195,6 +197,7 @@ test('Splitting during a held note transfers phase and elapsed time, including d
     const m = params(p)
     m.tune = 2.319
     m.stagger = 78
+    m.air = 67
     if (p.pads.length) m.time = 280
     const a = engine(48000),
       b = engine(48000)

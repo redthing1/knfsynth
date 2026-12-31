@@ -1,3 +1,4 @@
+#include "knf/dsp/sources/partial_air.hpp"
 #include "knf/dsp/sources/partial_region.hpp"
 #include "knf/dsp/sources/source.hpp"
 #include "knf/dsp/sources/spectrum.hpp"
@@ -63,8 +64,8 @@ struct partial {
   bool selected;
   ramp side;
 
-  double advance(double re, double im) noexcept {
-    const double value = (x * re - y * im) * mix;
+  double advance(coefficient z) noexcept {
+    const double value = (x * z.real - y * z.imag) * mix;
     const double previous = x;
     x = dx * x - dy * y;
     y = dx * y + dy * previous;
@@ -91,8 +92,8 @@ struct partial {
     }
   }
 
-  double next() noexcept {
-    const double value = advance(real, imag);
+  coefficient next_level() noexcept {
+    const coefficient value{real, imag};
     real += dr;
     imag += di;
     return value;
@@ -173,6 +174,7 @@ struct partial_path {
 // interleave independent rotations. each addition still rounds to float in order.
 class partial_sum {
   source_output& output;
+  const partial_air& air;
   unsigned first, length;
   std::array<partial, 2> pair;
   unsigned count{};
@@ -180,7 +182,7 @@ class partial_sum {
   void run(auto tones) noexcept {
     for (unsigned i = first; i < first + length; ++i) {
       for (auto& tone : tones) {
-        const double value = tone.next();
+        const double value = tone.advance(tone.next_level());
         tone.mix_into(output, i, value, false);
       }
     }
@@ -189,7 +191,7 @@ class partial_sum {
 
   // both a seek and a stagger can cross several frames in one segment.
   // change the complex slope without disturbing the running rotation.
-  void follow(const partial_path& path, partial& tone, double level, bool preview) noexcept {
+  void follow(const partial_path& path, double level, auto emit) noexcept {
     auto motion = path.start();
     for (unsigned i = 0; i < length;) {
       const auto frame = bracket(path.bank, motion.position);
@@ -202,8 +204,7 @@ class partial_sum {
 
       do {
         const double x = motion.position - frame.lo;
-        const auto y = tone.advance(a.real + dr * x, a.imag + di * x);
-        tone.mix_into(output, first + i, y, preview);
+        emit(first + i, {a.real + dr * x, a.imag + di * x});
         motion.advance();
         ++i;
       } while (i < length && motion.position >= frame.lo && motion.position <= frame.hi);
@@ -211,11 +212,12 @@ class partial_sum {
   }
 
 public:
-  partial_sum(source_output& out, unsigned from, unsigned n)
-      : output(out), first(from), length(n) {}
+  partial_sum(source_output& out, const partial_air& texture, unsigned from, unsigned n)
+      : output(out), air(texture), first(from), length(n) {}
 
   void add(
       const harmonic& h,
+      unsigned index,
       double step,
       double& phase,
       segment_clock time,
@@ -234,23 +236,31 @@ public:
     if (!gain) {
       return;
     }
-    if (path) {
-      finish();
-      return follow(*path, tone, gain, h.preview);
+    if (!path) {
+      tone.real = h.first.real * gain;
+      tone.imag = h.first.imag * gain;
+      tone.dr = (h.last.real * gain - tone.real) / length;
+      tone.di = (h.last.imag * gain - tone.imag) / length;
     }
 
-    tone.real = h.first.real * gain;
-    tone.imag = h.first.imag * gain;
-    tone.dr = (h.last.real * gain - tone.real) / length;
-    tone.di = (h.last.imag * gain - tone.imag) / length;
-    if (h.preview) {
-      // both sides of a moving edge can reach the preview.
+    const auto render = [&](auto shape) {
       finish();
-      for (unsigned i = first; i < first + length; ++i) {
-        const double value = tone.next();
-        tone.mix_into(output, i, value, true);
+      const auto emit = [&](unsigned i, coefficient z) {
+        const double value = tone.advance(shape(i, z));
+        tone.mix_into(output, i, value, h.preview);
+      };
+      if (path) {
+        return follow(*path, gain, emit);
       }
-      return;
+      for (unsigned i = first; i < first + length; ++i) {
+        emit(i, tone.next_level());
+      }
+    };
+    if (selected && air.active()) {
+      return render(air.band(index, first, step));
+    }
+    if (path || h.preview) {
+      return render([](unsigned, coefficient z) { return z; });
     }
     ++count;
     if (count == pair.size()) {
@@ -283,7 +293,7 @@ double partial_source::render(
   const partial_region region(m, slice.hz, bank.group, bank.points.size() > 1);
   const auto count = bank.group.size();
 
-  // a mask or pan edit can arrive on the last sample of a control tick.
+  // a group edit can arrive on the last sample of a control tick.
   // limit it to one full sweep per tick, including host buffer splits.
   const auto move = [&](double& current, double target, double span) {
     if (slice.elapsed) {
@@ -292,6 +302,11 @@ double partial_source::render(
     }
     return slice.ramp_to(current, target);
   };
+
+  if (air.mix < 0) {
+    air.mix = m.air();
+  }
+  const partial_air texture(air, move(air.mix, m.air(), 100), m.air_width(), slice);
 
   out.stereo = false;
   std::array<component_step, partial_bank::capacity> steps;
@@ -369,7 +384,7 @@ double partial_source::render(
 
     const segment_clock plain{age, ms}, selected{selected_age, ms / m.life()};
     const ramp cursor_step{from, (cursor - from) / length};
-    partial_sum sum(out, start, length);
+    partial_sum sum(out, texture, start, length);
     for (unsigned i = 0; i < count; ++i) {
       auto& phase = components[i];
       const auto& [step, weight, depth, side] = steps[i];
@@ -382,7 +397,7 @@ double partial_source::render(
       }
 
       const partial_path dry{bank, i, cursor_step, {}};
-      sum.add(wave, step, phase.plain, plain, 1, false, crossing ? &dry : nullptr);
+      sum.add(wave, i, step, phase.plain, plain, 1, false, crossing ? &dry : nullptr);
 
       const partial_path path{bank, i, cursor_step, {depth(start), depth.step}};
       const bool follow = crossing || (shifted && (cursor_step.step || depth.step));
@@ -391,6 +406,7 @@ double partial_source::render(
       }
       sum.add(
           wave,
+          i,
           step * region.transpose,
           phase.selected,
           selected,

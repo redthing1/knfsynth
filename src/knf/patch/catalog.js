@@ -720,7 +720,13 @@ const defs = {
       hint: 'Low first (+) · High first (−)'
     },
     firstPan: percent('First pan'),
-    lastPan: percent('Last pan')
+    lastPan: percent('Last pan'),
+    air: { ...range('Air'), hint: 'Turn the group from pure tones into bands of noise' },
+    airWidth: number('Width', 64, 1, 480, 'Hz', 240, {
+      digits: 1,
+      log: true,
+      hint: 'Width of each band at half power'
+    })
   },
   pulse: {
     ...oscillator,
@@ -1472,7 +1478,7 @@ const optionalPorts = {
   edge: ['load'],
   transistor: ['feedback'],
   field: ['sync', 'ridges'],
-  bank: ['sync', ...Object.keys(bandControls), 'stagger', 'firstPan', 'lastPan'],
+  bank: ['sync', ...Object.keys(bandControls), 'stagger', 'firstPan', 'lastPan', 'air', 'airWidth'],
   echo: ['sync', 'type', ...tapFields]
 }
 

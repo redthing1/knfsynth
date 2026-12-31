@@ -639,6 +639,49 @@ void check_partial_stagger() {
   }
 }
 
+void check_partial_air() {
+  const partial_bank bank{{{0, {.25, 1}, {0, 0}}}, {0, 0}, {0, 1}, {}};
+  auto m = defaults(module_kind::bank);
+  m[param::first_pan] = 100;
+  constexpr unsigned blocks = 1536;
+
+  auto measure = [&](double air, double width) {
+    partial_source voice;
+    m[param::air] = air;
+    m[param::air_width] = width;
+    source_output out{};
+    out.monitor = source_tap::preview;
+    sample_block previous{};
+    double energy = 0, fundamental = 0, lag = 0;
+    for (unsigned j = 0; j < blocks; ++j) {
+      voice.render(m, bank, {48000, 750, j * quantum / 48., quantum}, out, 3);
+      CHECK(out.preview == out.detail);
+      CHECK(out.preview_side == out.side);
+      for (unsigned i = 0; i < quantum; ++i) {
+        // exactly one cycle of the dry fundamental per block.
+        const double phase = signal::tau * i / quantum;
+        const double y = out.detail[i];
+        CHECK(std::abs(out.audio[i] - y - .25 * std::cos(phase)) < 2e-7);
+        CHECK(out.side[i] == -y);
+        energy += y * y;
+        fundamental += y * std::cos(phase * 2);
+        lag += previous[i] * y;
+      }
+      previous = out.detail;
+    }
+    const double scale = 2. / (blocks * quantum);
+    CHECK(std::abs(energy * scale - 1) < .08);
+    CHECK(std::abs(fundamental * scale - std::cos(air * signal::tau / 400)) < .09);
+    return lag / energy;
+  };
+
+  // widening the band reduces coherence one block later.
+  CHECK(measure(0, 480) > .999);
+  CHECK(measure(100, 80) > .88);
+  CHECK(measure(100, 440) < .45);
+  measure(50, 320);
+}
+
 void check_partial_pan() {
   const partial_bank bank{{{0, {.25, .5, .125}, {0, 0, 0}}}, {0, 0, 0}, {0, 1, 1}, {}};
   auto m = defaults(module_kind::bank);
@@ -1383,6 +1426,7 @@ void check_sources() {
   check_oscillator_spectrum(100);
   check_partial_seek();
   check_partial_stagger();
+  check_partial_air();
   check_partial_pan();
   check_curved_taper();
   check_stepped_table();

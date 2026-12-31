@@ -141,6 +141,40 @@ test('Changing Length advances both ring clocks from the energy already lost', (
   assert.equal(math.retention(350, 0), 1)
 })
 
+test('Air follows a moving group across frame changes and irregular host blocks', () => {
+  const { p, m, x } = experiment(16, { time: 9, clock: 2, stagger: -89, air: 73, airWidth: 240 })
+  bank.insert(x.points, 0)
+  x.points[1].phases.fill(0.32)
+  bank.insert(x.points, 0, 0.28)
+  x.group[5] = 0
+  for (const rate of [8000, 44100, 96000]) {
+    const run = (n) => synth(m, 220, 4096, n, rate)
+    assert.ok(error(run(128), run(7)) < 1e-6)
+  }
+
+  const rest = play(p, m, 'rest')(8192)
+  const wet = play(p)(8192)
+  const lfo = addMod(p, 'lfo', 'Breath', { rate: 9 })
+  route(p, lfo, m, 'air', -72)
+  route(p, lfo, m, 'airWidth', 214)
+  assert.ok(difference(play(p, m, 'rest')(8192).samples, rest.samples) < 1e-7)
+  assert.ok(error(wet.samples, play(p)(8192).samples) > 0.01)
+})
+
+test('Turning on Air just before the clock wraps fades from the dry tone', () => {
+  const { p, m } = experiment(1, { window: 0 })
+  const live = play(p)
+  const dry = play(p)
+  const { post } = live(767)
+  dry(767)
+  post({ type: 'panel', changes: [{ id: m.id, key: 'air', value: 100 }] })
+  const a = live(128).samples
+  const b = dry(128).samples
+  assert.equal(a[0], b[0])
+  assert.ok(Math.abs(a[1] - b[1]) < rms(b) * 0.1)
+  assert.ok(error(a, b) > 0.3)
+})
+
 test('Stagger spreads the selected times independently of the moving band', () => {
   const { m, x } = experiment(7, { clock: 3, seek: 50, stagger: 100, centre: 4, radius: 4 })
   x.group = [0, 1, 0, 1, 1, 0, 1]

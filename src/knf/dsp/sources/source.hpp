@@ -182,6 +182,17 @@ struct partial_source {
 
   std::array<component, partial_bank::capacity> components{};
   double age{}, selected_age{}, seek{};
+
+  struct air_clock {
+    double mix{-1}, position{};
+    std::uint32_t tick{};
+  } air;
+
+  void reset(phase_mode, unsigned seed) noexcept {
+    *this = {};
+    air.tick = seed * 0x9e3779b1u;
+  }
+
   double render(
       const control_values&,
       const partial_bank&,

@@ -298,7 +298,10 @@ void source::start(part_voice member, bool played) noexcept {
   if (!played && mode == phase_mode::resume) {
     mode = phase_mode::reset;
   }
-  const auto seed = spec.id * 0x9e3779b1u + note.seed() + member.index() * 0x85ebca6bu;
+  const auto voice_seed = note.seed() + member.index() * 0x85ebca6bu;
+  // a partial keeps its texture when its group moves to another source.
+  const auto seed =
+      m.kind() == module_kind::bank ? voice_seed : spec.id * 0x9e3779b1u + voice_seed;
   for (auto& wire : outputs) {
     wire.motion[slot] = {};
   }
