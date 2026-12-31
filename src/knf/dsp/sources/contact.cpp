@@ -228,7 +228,7 @@ void contact_source::render_tap(
   if (state.pending) {
     state.pending = false;
     if (out.events) {
-      out.events->add(first, row, std::abs(shape.level), shape.pitch);
+      out.events->add(first, row, std::abs(shape.level), shape.pitch, state.direction);
     }
   }
   const unsigned stop = sample_at(shape.rise + shape.decay - start);
@@ -297,7 +297,8 @@ void contact_source::cross(
 ) noexcept {
   const auto path = slice.ramp_to(hand, m.seek());
   const int travel = path.step > 0 ? 1 : -1;
-  const bool enabled = !m.direction() || m.direction() == (travel > 0 ? 1 : 2);
+  const std::uint8_t direction = travel > 0 ? 1 : 2;
+  const bool enabled = !m.direction() || m.direction() == direction;
   const double speed = std::abs(path.step) * slice.rate * .01;
   const double strength = std::min(1., .3 + .35 * std::sqrt(speed));
   double last = 0;
@@ -351,6 +352,7 @@ void contact_source::cross(
         hit = {point};
         hit.point.at = position() + first * interval;
         hit.strength = strength;
+        hit.direction = direction;
         hit.pending = true;
       }
       mark.side = travel;

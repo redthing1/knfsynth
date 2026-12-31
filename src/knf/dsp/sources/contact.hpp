@@ -38,6 +38,7 @@ class contact_source {
   struct tap {
     contact_point point;
     double phase{}, grain{}, level{}, touch{}, strength{1};
+    std::uint8_t direction{};
     bool active{}, pending{};
   };
 

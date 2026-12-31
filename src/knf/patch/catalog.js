@@ -363,13 +363,15 @@ const driveWeights = [76, 0, -18, 0, 6, 0, 0, 0]
 export const driveHarmonics = driveWeights.map((_, i) => 'h' + (i + 1))
 
 const sampleReaders = ['Once', 'Loop', 'Bounce', 'Grains', 'Orbit']
+const strokeDirection = choice('Strokes', ['Both', 'Right', 'Left'])
 const grainLaunches = ['Cloud', 'Trigger', 'At strike', 'Hits']
 export const hitLaunch = grainLaunches.indexOf('Hits')
 export const grainRead = sampleReaders.indexOf('Grains')
 export const orbitRead = sampleReaders.indexOf('Orbit')
+export const hitFields = ['first', 'every', 'pitchSource', 'direction']
 export const grainFields = [
   'size', 'speed', 'density', 'spray', 'spread', 'gate', 'skew', 'trigger', 'threshold', 'gap',
-  'first', 'every', 'pitchSource'
+  ...hitFields
 ]
 
 const svfShapes = ['Low pass', 'Band pass', 'High pass', 'Notch', 'Low 24', 'Vowel']
@@ -698,7 +700,8 @@ const defs = {
     }),
     first: number('First', 1, 1, 8, '', 7, { step: 1, hint: 'First hit to play' }),
     every: number('Every', 1, 1, 8, '', 7, { step: 1, hint: 'Count incoming hits' }),
-    pitchSource: choice('Track pitch', ['Key', 'Hit'])
+    pitchSource: choice('Track pitch', ['Key', 'Hit']),
+    direction: strokeDirection
   },
   soundboard: {
     on: toggle,
@@ -755,7 +758,7 @@ const defs = {
     texture: { ...percent('Texture'), hint: 'Grain position · read once per strike' },
     clock: choice('Play', ['Timed', 'Rake']),
     seek: { ...range('Position'), hint: 'Cross a mark to play it · stop to let it ring' },
-    direction: choice('Strokes', ['Both', 'Right', 'Left'])
+    direction: strokeDirection
   },
   field: {
     on: toggle,

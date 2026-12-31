@@ -9,11 +9,26 @@
 
 namespace knf::dsp {
 
+struct hit_counts {
+  unsigned total{}, right{}, left{};
+};
+
 struct trigger_event {
-  std::uint16_t frame, row;
+  std::uint16_t frame;
+  std::uint8_t row, direction;
   float strength;
   unsigned number{1};
   float hz{};
+  unsigned turn{1};
+
+  // Timed hits and Dust have no direction. First and Every count only
+  // strokes the player accepts, even if another player hears both ways.
+  unsigned index(unsigned strokes) const noexcept {
+    if (!direction || !strokes) {
+      return number;
+    }
+    return direction == strokes ? turn : 0;
+  }
 };
 
 inline bool plays_hit(unsigned number, unsigned first, unsigned every) noexcept {
@@ -34,9 +49,12 @@ public:
 
   // Count once at the source, after the slice is in time order. A player
   // that joins halfway through a roll stays in step with the others.
-  void number_from(unsigned& total) noexcept {
+  void number_from(hit_counts& counts) noexcept {
     for (auto& event : std::span(events).first(count)) {
-      event.number = ++total;
+      event.number = ++counts.total;
+      if (event.direction) {
+        event.turn = event.direction == 1 ? ++counts.right : ++counts.left;
+      }
     }
   }
 
@@ -47,7 +65,9 @@ public:
     }
   }
 
-  void add(unsigned frame, unsigned row, double strength, double hz = 0) noexcept {
+  void add(
+      unsigned frame, unsigned row, double strength, double hz = 0, std::uint8_t direction = 0
+  ) noexcept {
     if (strength <= 0 || row >= limits::contacts || count == events.size()) {
       return;
     }
@@ -56,7 +76,9 @@ public:
       events[slot] = events[slot - 1];
       --slot;
     }
-    events[slot] = {std::uint16_t(frame), std::uint16_t(row), float(strength), 1, float(hz)};
+    events[slot] = {
+        std::uint16_t(frame), std::uint8_t(row), direction, float(strength), 1, float(hz)
+    };
   }
 
   std::span<const trigger_event> read() const noexcept {

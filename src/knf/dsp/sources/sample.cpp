@@ -125,6 +125,7 @@ double sample_source::grain_player::render(
   const bool strike = m.gate() == 2;
   const bool hits = m.gate() == catalog::hit_launch;
   const unsigned first = unsigned(m.first() + .5);
+  const unsigned direction = unsigned(m.direction());
   const unsigned every = unsigned(m.every() + .5);
   const auto capacity = hits ? grains.size() : trigger_limit;
   const double frames = m.size() * .001 * slice.rate;
@@ -197,7 +198,7 @@ double sample_source::grain_player::render(
   for (unsigned i = 0; i < slice.frames; ++i) {
     while (!events.empty() && events.front().frame == i) {
       const auto& event = events.front();
-      if (plays_hit(event.number, first, every)) {
+      if (plays_hit(event.index(direction), first, every)) {
         peaks.observe(event.strength, count < capacity);
         start(0, &event);
       }

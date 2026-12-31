@@ -199,6 +199,44 @@ test('Two players alternate in crossing order, including the return trip', () =>
   }
 })
 
+test('Each player can follow a direction through a partial return and count just those hits', () => {
+  const { p, part, hand } = surface(0)
+  hand.level = 0
+  const players = [
+    [1, 1],
+    [2, 1],
+    [1, 2]
+  ].map(([direction, every]) =>
+    addSource(p, part, 'take', {
+      clock: grainRead,
+      gate: hitLaunch,
+      triggerFrom: hand.id,
+      size: 5,
+      direction,
+      first: every,
+      every
+    })
+  )
+  const run = play(media.open(media.pack(p)).patch)
+  const { post } = run(4096)
+  // Row bits, left to right, are 1, 4 and 2. Reverse after the middle mark.
+  for (const [position, right, left, evenRight] of [
+    [0.4, 1, 0, 0],
+    [0.7, 4, 0, 4],
+    [0.2, 0, 4, 0],
+    [1, 6, 0, 2],
+    [0, 0, 7, 0],
+    [1, 7, 0, 4]
+  ]) {
+    post(wheel(position))
+    const { grainHits } = run(4096).info()
+    assert.deepEqual(
+      players.map((m) => grainHits[m.id] ?? 0),
+      [right, left, evenRight]
+    )
+  }
+})
+
 test('Ridgeline plays the same outward stroke, then returns on steel or wood', () => {
   const { patch, other } = library.get('ridgeline').open()
   const loop = (p) => {

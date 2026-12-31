@@ -181,15 +181,23 @@ void check_rake(double rate) {
     a.events = &events;
     b.events = &partial;
     unsigned time = 0;
+    hit_counts all, pieces;
+    std::array<unsigned, 3> turns{};
     const auto play = [&](double position, std::initializer_list<unsigned> order) {
+      const unsigned side = position > m.seek() ? 1 : 2;
       m[param::seek] = position;
       const render_slice slice{rate, 261, time * 1000. / rate, quantum};
       events.clear();
       whole.render(m, pattern, slice, a, 0b0110);
+      events.number_from(all);
       CHECK(events.read().size() == order.size());
       unsigned j = 0;
       for (auto row : order) {
-        CHECK(events.read()[j++].row == row);
+        const auto& event = events.read()[j++];
+        CHECK(event.row == row);
+        CHECK(event.index(0) == ++turns[0]);
+        CHECK(event.index(side) == ++turns[side]);
+        CHECK(event.index(3 - side) == 0);
       }
 
       // Splitting one control interval must preserve the sweep's timing,
@@ -200,10 +208,13 @@ void check_rake(double rate) {
         const render_slice piece{rate, 261, (time + i) * 1000. / rate, n, i, quantum - i - n};
         partial.clear();
         fragments.render(m, pattern, piece, b, 0b0110);
+        partial.number_from(pieces);
         for (const auto& e : partial.read()) {
           CHECK(hit < order.size());
           const auto& expected = events.read()[hit++];
           CHECK(e.row == expected.row && e.frame + i == expected.frame);
+          CHECK(e.index(0) == expected.index(0));
+          CHECK(e.index(side) == expected.index(side));
           CHECK(e.strength == expected.strength);
         }
         for (unsigned k = 0; k < n; ++k) {
@@ -230,6 +241,10 @@ void check_rake(double rate) {
     }
     // A rapid zigzag can revisit a ridge while both attacks still ring.
     if (!direction) {
+      play(34, {1, 3});
+      play(15, {3});
+      play(75, {3, 0});
+      play(0, {0, 3, 1});
       for (int turn = 0; turn < 4; ++turn) {
         play(100, {1, 3, 0, 2});
         play(0, {2, 0, 3, 1});

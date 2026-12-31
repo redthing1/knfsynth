@@ -76,6 +76,9 @@ test('Grains count the hits in time order, including those before the player ent
   const hear = () => renderNote(p, { keys: [60], frames: 5760 })
   const all = hear()
   assert.ok(all.some(Boolean))
+  player.direction = 2
+  assert.ok(!available(new Session(p), player, 'direction'))
+  assert.deepEqual(hear(), all)
   for (const [first, every] of [
     [1, 2],
     [2, 2],
@@ -150,7 +153,9 @@ test('Two interleaved players preserve a scattered Dust performance exactly', ()
   const hear = () => renderNote(p, { keys: [60], frames: 24000 })
   const all = hear()
   player.pitchSource = 1
+  player.direction = 1
   assert.ok(!available(new Session(p), player, 'pitchSource'))
+  assert.ok(!available(new Session(p), player, 'direction'))
   assert.deepEqual(hear(), all)
   player.every = 2
   assert.notDeepEqual(hear(), all)
