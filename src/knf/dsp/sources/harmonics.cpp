@@ -8,13 +8,32 @@
 namespace knf::dsp {
 
 void harmonic_state::update(
-    const control_values& m, const harmonic_frames& data, unsigned count
+    const control_values& m, const harmonic_frames& data, const render_slice& slice, bool fresh
 ) noexcept {
+  const bool edited = shape != data || tilt != m.tilt() || odd != m.odd();
+  const bool changed = edited || morph != m.morph();
+  const bool start = fresh || morph < 0;
+  const bool moving = fade.step != 0;
+
+  // one ramp serves all members. a new command can arrive partway
+  // through it, so take the current position before setting the next.
+  const double from = remaining;
+  if (start || changed) {
+    remaining = start ? 0. : 1.;
+  }
+  fade = remaining ? slice.ramp_to(remaining, 0) : ramp{};
+  if (changed || (moving && !fade.step)) {
+    roll = unset;
+  }
+  if (!changed) {
+    return;
+  }
+
   // morphing costs one interpolation per partial. rebuild the endpoints
   // only when the drawing or the spectral balance changes.
-  if (shape != data || tilt != m.tilt() || odd != m.odd()) {
-    // the guide bends the shared morph position. the player can read it
-    // backwards or stop halfway without starting a second clock.
+  if (edited) {
+    // bend the existing morph control so a hand, a contour or a pattern
+    // can travel in either direction without starting a second clock.
     if (shape.pace != data.pace) {
       for (unsigned i = 0; i < pace.size(); ++i) {
         pace[i] = data.pace[i] ? signal::factor(100 * data.pace[i]) : 0;
@@ -23,7 +42,6 @@ void harmonic_state::update(
     shape = data;
     tilt = m.tilt();
     odd = m.odd();
-    morph = -1;
 
     for (unsigned i = 0; i < base.size(); ++i) {
       const double gain = emphasis(tilt, odd, i);
@@ -32,36 +50,49 @@ void harmonic_state::update(
     }
   }
 
-  if (morph == m.morph() && roll == count) {
+  morph = m.morph();
+  for (unsigned i = 0; i < levels.size(); ++i) {
+    const double previous = levels[i] + from * change[i];
+    const double at = pace[i] ? 100 * signal::bend(.01 * morph, pace[i]) : morph;
+    levels[i] = base[i] + at * delta[i];
+    change[i] = previous - levels[i];
+  }
+}
+
+void harmonic_state::limit(unsigned count) noexcept {
+  if (roll == count) {
     return;
   }
-
-  morph = m.morph();
   roll = count;
   last = 0;
   partition = unset;
-  double power = 0;
+
+  // the energy of a moving spectrum is quadratic. each pitch has
+  // its own band limit, so calculate the coefficients after truncation.
+  const auto& all = ensemble ? *ensemble : *this;
+  power = slope = curve = 0;
   for (unsigned i = 0; i < roll; ++i) {
-    const double at = pace[i] ? 100 * signal::bend(.01 * morph, pace[i]) : morph;
-    levels[i] = base[i] + at * delta[i];
-    power += levels[i] * levels[i];
-    // isolate after measuring the whole spectrum so the bar retains
-    // its actual share of this note, even through a unison stack.
-    if (only && only != i + 1) {
-      levels[i] = 0;
-    }
-    if (levels[i]) {
+    const double level = all.levels[i];
+    const double delta = fade.step ? all.change[i] : 0;
+    power += level * level;
+    slope += 2 * level * delta;
+    curve += delta * delta;
+    if (level || delta) {
       last = i + 1;
     }
+  }
+  if (power <= 1 && power + slope + curve <= 1) {
+    curve = 0;
   }
   scale = .92 / std::sqrt(std::max(1., power));
 }
 
 void harmonic_state::band::prepare(
-    std::span<const double> amplitudes, unsigned start
+    std::span<const double> amplitudes, std::span<const double> change, unsigned start
 ) noexcept {
   highest = unsigned(amplitudes.size());
-  while (highest > start && !amplitudes[highest - 1]) {
+  while (highest > start && !amplitudes[highest - 1] &&
+         (change.empty() || !change[highest - 1])) {
     --highest;
   }
   if (highest <= start) {
@@ -69,18 +100,24 @@ void harmonic_state::band::prepare(
     return;
   }
 
-  cycle.prepare_odd(highest, [&](auto samples, unsigned length) {
-    for (unsigned i = 0; i < samples.size(); ++i) {
-      const double phase = double(i) / length;
-      double value = 0;
-      for (unsigned j = start; j < highest; ++j) {
-        if (amplitudes[j]) {
-          value += amplitudes[j] * signal::sine((j + 1) * phase);
+  const auto draw = [&](auto& table, auto values) {
+    table.prepare_odd(highest, [&](auto samples, unsigned length) {
+      for (unsigned i = 0; i < samples.size(); ++i) {
+        const double phase = double(i) / length;
+        double value = 0;
+        for (unsigned j = start; j < highest; ++j) {
+          if (values[j]) {
+            value += values[j] * signal::sine((j + 1) * phase);
+          }
         }
+        samples[i] = float(value);
       }
-      samples[i] = float(value);
-    }
-  });
+    });
+  };
+  draw(cycle, amplitudes);
+  if (!change.empty()) {
+    draw(offset, change);
+  }
 }
 
 void harmonic_state::prepare(unsigned split) noexcept {
@@ -89,12 +126,12 @@ void harmonic_state::prepare(unsigned split) noexcept {
   }
   partition = split;
   const auto active = std::span(levels).first(last);
-  lower.prepare(active.first(std::min(last, split)), 0);
-  upper.prepare(active, split);
+  const auto offsets = std::span(change).first(fade.step ? last : 0);
+  lower.prepare(active.first(std::min(last, split)), offsets, 0);
+  upper.prepare(active, offsets, split);
 }
 
 void harmonic_voice::project(
-    harmonic_state& wave,
     const projected_cycle::voice& send,
     double step,
     double side_rate,
@@ -102,7 +139,6 @@ void harmonic_voice::project(
     source_output& out
 ) const noexcept {
   wave.prepare(split);
-  const double main = scale * (1 - .5 * spread);
   const double other = .5 * spread * side_level;
 
   const auto fundamental = [](double phase) { return signal::sine.wrapped(phase); };
@@ -110,12 +146,23 @@ void harmonic_voice::project(
   bool direct = false;
   for (unsigned i = 0; i < samples.size(); ++i) {
     auto& sample = samples[i];
-    if (low && wave.lower.highest) {
-      send.smooth(i, sample.main, step, main * low, wave.lower.highest, wave.lower.cycle);
-    }
-    if (top && wave.upper.highest) {
-      send.smooth<true>(i, sample.main, step, main * top, wave.upper.highest, wave.upper.cycle);
-    }
+    const double amount = send.cycle->control(wave.fade, i);
+    const double main = wave.gain(amount) * (1 - .5 * spread);
+    const auto play = [&]<bool detail>(const harmonic_state::band& band, double level) {
+      if (!level || !band.highest) {
+        return;
+      }
+      const auto read = [&](const auto& table) {
+        send.smooth<detail>(i, sample.main, step, main * level, band.highest, table);
+      };
+      if (amount) {
+        read([&](double p) { return band.cycle.blend(p, band.offset, amount); });
+      } else {
+        read(band.cycle);
+      }
+    };
+    play.template operator()<false>(wave.lower, low);
+    play.template operator()<true>(wave.upper, top);
     if (other) {
       send.smooth(i, signal::fraction(sample.side), side_rate, other, 1., fundamental);
     }
@@ -133,14 +180,17 @@ void harmonic_voice::project(
   }
 }
 
-sync_delta harmonic_voice::difference(const sync_jump& change) const noexcept {
-  const auto& [main, pair, bass, offset, rate, side_rate] = change;
+sync_delta harmonic_voice::difference(const sync_jump& jump, double at) const noexcept {
+  const auto& [main, pair, bass, offset, rate, side_rate] = jump;
   const double amount = spread * .5;
+  const double mix = wave.fade.start + wave.fade.step * at;
+  const double scale = wave.gain(mix);
   sync_delta delta{};
-  for (unsigned i = 0; i < levels.size(); ++i) {
+  for (unsigned i = 0; i < wave.last; ++i) {
     const unsigned k = i + 1;
     const bool detail = i >= split;
-    const double level = levels[i] * scale * (detail ? top : low) * (1 - amount);
+    const double weight = wave.levels[i] + mix * wave.change[i];
+    const double level = weight * scale * (detail ? top : low) * (1 - amount);
     if (level) {
       sync_filter::add_tone(
           detail ? delta.detail : delta.full,

@@ -316,8 +316,7 @@ void oscillator_bank::audition(
   frame.table.workspace = nullptr;
   source_output result;
   if (tone) {
-    harmonic_state pick{};
-    pick.only = harmonic + 1;
+    harmonic_state pick(*frame.harmonics, harmonic);
     frame.harmonics = &pick;
     isolated.play(model, slice, input, result, frame);
   } else if (divided) {
@@ -343,6 +342,9 @@ void oscillator_bank::render(
     source_output& out,
     oscillator_frame frame
 ) noexcept {
+  if (auto* wave = frame.harmonics) {
+    wave->update(model.values, drawing_as<harmonic_frames>(model.drawing), slice, !active);
+  }
   auto* tap = out.audition;
   if (tap && !tap->sweeping()) {
     audition(*tap, model, slice, input, out, frame);
@@ -444,9 +446,7 @@ void oscillator_bank::play(
   if (wave || m.kind() == module_kind::formant || m.kind() == module_kind::table) {
     predict([&](oscillator_rates rates) -> projection_band {
       if (wave) {
-        wave->update(
-            m, drawing_as<harmonic_frames>(model.drawing), harmonic_state::count(rates.step)
-        );
+        wave->limit(harmonic_state::count(rates.step));
         return {rates.side_rate, double(std::max(1u, wave->last))};
       }
       if (m.kind() == module_kind::table) {

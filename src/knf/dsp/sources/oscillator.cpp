@@ -70,7 +70,7 @@ void oscillator_state::render(
     member_shift shift,
     member_mode mode
 ) noexcept {
-  const auto& [m, drawing] = source.model;
+  const auto& m = source.model.values;
   const auto kind = m.kind();
   const bool clock_only = mode == member_mode::clock;
   const bool report = mode != member_mode::pair;
@@ -318,7 +318,7 @@ void oscillator_state::render(
   }
 
   if (auto* wave = source.harmonics) {
-    wave->update(m, drawing_as<harmonic_frames>(drawing), harmonic_state::count(step));
+    wave->limit(harmonic_state::count(step));
     const harmonic_voice voice(*wave, m, spread);
     if (projector) {
       const projected_cycle::voice send{projector, shift.level, shift.pan};
@@ -327,7 +327,6 @@ void oscillator_state::render(
         samples[i] = tick(i);
       }
       voice.project(
-          *wave,
           send,
           step + shift.phase.step,
           side_rate + shift.phase.step,
@@ -338,10 +337,13 @@ void oscillator_state::render(
     }
     voice.render(slice.frames, tick, out.audio, out.detail);
     if (doubled) {
-      voice.render(slice.frames, midpoint_phase, middle.audio, middle.detail);
+      voice.render(slice.frames, midpoint_phase, middle.audio, middle.detail, .5);
     }
     return finish(
-        [&](unsigned, const sync_jump& change) { return voice.difference(change); }, true
+        [&](unsigned i, const sync_jump& change) {
+          return voice.difference(change, i + 1 - input->sync[i].remaining);
+        },
+        true
     );
   }
 

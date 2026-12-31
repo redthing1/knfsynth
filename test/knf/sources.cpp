@@ -1498,6 +1498,36 @@ void check_double_fm() {
   CHECK(std::abs(state.side - (.13 + .25 * other_rate)) < 1e-12);
 }
 
+void check_harmonic_morph() {
+  harmonic_frames levels{};
+  levels.tones[0][0] = levels.tones[0][1] = levels.tones[1][0] = 1.;
+  const auto shape = make_drawing(levels);
+  auto m = defaults(module_kind::wave);
+  m[param::width] = m[param::morph] = 0;
+  m[param::split] = 2;
+  oscillator_bank bank;
+  harmonic_state wave;
+  source_output out{};
+  bank.render({m, shape}, {48000, 375, 0, quantum}, nullptr, out, {&wave});
+
+  // fade the upper band to silence across an uneven host split. its
+  // contribution to the normalization of the fundamental fades with it.
+  m[param::morph] = 100;
+  unsigned played = 0;
+  for (unsigned count : {17u, quantum - 17}) {
+    const render_slice slice{48000, 375, 0, count, played, quantum - played - count};
+    bank.render({m, shape}, slice, nullptr, out, {&wave});
+    for (unsigned i = 0; i < count; ++i, ++played) {
+      const double phase = (quantum + played) * 375. / 48000.;
+      const double high = 1. - double(played) / quantum;
+      const double scale = .92 / std::sqrt(1. + high * high);
+      const double detail = scale * high * signal::sine(2 * phase);
+      CHECK(std::abs(out.detail[i] - detail) < 2.e-6);
+      CHECK(std::abs(out.audio[i] - detail - scale * signal::sine(phase)) < 2.e-6);
+    }
+  }
+}
+
 void check_harmonic_blocks() {
   harmonic_frames levels{};
   for (unsigned i = 0; i < limits::harmonics; ++i) {
@@ -1521,6 +1551,8 @@ void check_harmonic_blocks() {
   }
   oscillator_state block, individual;
   harmonic_state combined, separate;
+  combined.update(values, levels);
+  separate.update(values, levels);
 
   source_output a{}, b{};
   constexpr unsigned length = quantum - 1;
@@ -1573,6 +1605,7 @@ void check_sources() {
   check_noise_clock();
   check_field_surface();
   check_cycle_interpolation();
+  check_harmonic_morph();
   check_harmonic_blocks();
 
   harmonic_frames h{};

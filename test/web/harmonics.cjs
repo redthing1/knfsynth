@@ -66,3 +66,25 @@ test('isolated harmonics sum to the stereo signal across a split and unison', ()
     assert.ok(difference(sum, all[channel]) < 1e-6)
   }
 })
+
+test('repainting Pace and reversing Morph keep a lifted harmonic on the same clock', () => {
+  const { p, m } = source()
+  const stems = [play(p, m), ...[0, 1, 3].map((i) => play(p, m, 'harmonic', i))]
+  const send = stems.map((run) => run(633).post)
+  function change(key, value, frames) {
+    for (const post of send) post({ type: 'panel', changes: [{ id: m.id, key, value }] })
+    const [out, ...heard] = stems.map((run) => run(frames))
+    for (const side of ['samples', 'right']) {
+      const sum = out[side].map((_, i) => heard.reduce((x, b) => x + b[side][i], 0))
+      assert.ok(difference(out[side], sum) < 1e-6)
+    }
+    return heard[1].samples
+  }
+  change('morph', 84, 17)
+  change('morph', 47, 181)
+  const levels = structuredClone(m.frames)
+  levels[2][1] = -1
+  const second = change('frames', levels, 1000)
+  assert.ok(Math.max(...second.slice(0, 64)) > 0.01)
+  assert.ok(Math.max(...second.slice(500)) < 0.004)
+})

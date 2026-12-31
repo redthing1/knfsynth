@@ -337,6 +337,9 @@ void tuned_pair(module_kind kind, const drawing_data& drawing = {}) {
       input.synced = true;
       input.sync[27] = {.hard = .83f, .pull = 0, .remaining = .3125};
     }
+    if (kind == module_kind::wave) {
+      m[param::morph] = 20 * n;
+    }
     m[param::unison] = 1;
     play(low, hz / 2);
     play(high, hz * 4);
@@ -422,6 +425,7 @@ void projected_pair(const drawing_data& drawing) {
       const double t = (n * quantum + i) / 48000.;
       input.phase[i] = float(1.25 / signal::tau * std::sin(signal::tau * 1406.25 * t));
     }
+    m[param::morph] = 12 * n;
     m[param::unison] = 1;
     solo.render({m, drawing}, {48000, 812.5, 0, quantum}, &input, single, {&reference});
     m[param::unison] = 2;
@@ -437,7 +441,8 @@ void projected_pair(const drawing_data& drawing) {
 void member_bands() {
   harmonic_frames frames{};
   frames.tones[0][0] = frames.tones[1][0] = .6;
-  frames.tones[0][12] = frames.tones[1][12] = .3;
+  frames.tones[0][12] = .3;
+  frames.tones[1][12] = 1.;
   const auto shape = make_drawing(frames);
   tuned_pair(module_kind::wave, shape);
   projected_pair(shape);

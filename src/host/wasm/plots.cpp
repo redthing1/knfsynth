@@ -977,7 +977,7 @@ double* frame(unsigned index) KNF_EXPORT(frame) {
 }
 
 const double* levels() KNF_EXPORT(levels) {
-  harmonics.update(read(module_kind::wave), frames, limits::harmonics);
+  harmonics.update(read(module_kind::wave), frames);
   return harmonics.levels.data();
 }
 
