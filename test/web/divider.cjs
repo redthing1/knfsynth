@@ -89,6 +89,20 @@ test('Nested splits rejoin at unity with velocity controlling the split point', 
   assert.ok(difference(dry.samples, high.samples) > 0.02)
 })
 
+test('A wheel sweeps across both inputs from centre and heads back from B', () => {
+  const p = source()
+  const part = p.parts[0]
+  const split = insert(p, part, 'parallel', { type: balance })
+  const body = insert(p, split.lanes[1], 'body', { aim: 50, pickup: 100 })
+  const wheel = (m, key) => {
+    const { amount, scale } = route(p, 'wheel', m, key)
+    return [amount, scale]
+  }
+  assert.deepEqual(wheel(split, 'balance'), [50, 1])
+  assert.deepEqual(wheel(body, 'aim'), [50, 1])
+  assert.deepEqual(wheel(body, 'pickup'), [-100, 0])
+})
+
 test('Balance sends a short burst to a delay and leaves its return ringing', () => {
   const p = source()
   const split = insert(p, null, 'parallel', { type: balance, balance: 100 })

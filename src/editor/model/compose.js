@@ -104,11 +104,11 @@ export function routeStart(p, node, key, { scope, from, amount, sourceKind } = {
   }
   // At the centre, a first source can travel all the way from A to B.
   // From either side start at the current setting and head across.
-  if (node.kind === 'combine' && key === 'mix' && !incoming(p, node.id, key).length) {
+  if (field.crossfade && !incoming(p, node.id, key).length) {
     const source = from ? lookup(p, from) : { kind: sourceKind }
-    const centred = base === field.initial
-    const travel = base > field.initial ? field.min - base : field.max - base
-    return { amount: amount ?? travel, scale: Number(bipolar(source) !== centred) }
+    const centre = (field.min + field.max) / 2
+    const travel = base > centre ? field.min - base : field.max - base
+    return { amount: amount ?? travel, scale: Number(bipolar(source) !== (base === centre)) }
   }
   const input =
     (node.kind === 'contour' && key === 'seek') ||

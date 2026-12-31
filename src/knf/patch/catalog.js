@@ -10,6 +10,12 @@ const number = (name, initial, min, max, unit = '', span = 0, opts = {}) => ({
   ...opts
 })
 const range = (name, initial = 0) => number(name, initial, 0, 100, '%', 100, { digits: 1 })
+const balance = (name, initial, hint) => ({
+  ...range(name, initial),
+  crossfade: true,
+  detents: [50],
+  hint
+})
 const percent = (name, initial = 0) => number(name, initial, -100, 100, '%', 100, { digits: 1 })
 const db = (name, initial = 0, min = -60, max = 12) =>
   number(name, initial, min, max, 'dB', 36, { digits: 1 })
@@ -372,8 +378,8 @@ const bridgeControls = {
   interval: transpose('Interval', 24),
   ringB: time('Ring B', 1400, 6500),
   felt: { ...range('Felt'), hint: 'Damp body B' },
-  aim: { ...range('Hit B'), hint: 'Strike balance' },
-  pickup: { ...range('Hear B'), hint: 'Output balance' }
+  aim: balance('Hit B', 0, 'Strike balance'),
+  pickup: balance('Hear B', 0, 'Output balance')
 }
 
 const driveModels = ['Soft clip', 'Fold', 'Asymmetry', 'Hard clip', 'Round', 'Chebyshev']
@@ -1158,7 +1164,7 @@ const defs = {
     ...phaseBands(5, 60, number('Count', 5, 1, 24, '', 0, { step: 1 })),
     window: transientWindow,
     every: number('Every', 2, 2, 8, '', 6, { step: 1, hint: 'Count cycles between picks' }),
-    balance: { ...range('Feed B', 50), detents: [50], hint: 'Balance before the effects' },
+    balance: balance('Feed B', 50, 'Balance before the effects'),
     ...resonatorPitch,
     teeth: number('Picked harmonics', harmonicSelections['First eight'], 0, allTeeth, '', 0, {
       step: 1,
@@ -1343,7 +1349,7 @@ const defs = {
     operation: choice('Operation', Object.values(operations)),
     left: { ...percent('A'), hint: 'Offset before combining' },
     right: { ...percent('B'), hint: 'Offset before combining' },
-    mix: { ...range('Blend', 50), detents: [50], hint: 'A → B' }
+    mix: balance('Blend', 50, 'A → B')
   },
   feed: {
     on: toggle,
