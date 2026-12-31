@@ -19,7 +19,6 @@ import {
   driveHarmonics,
   chebyshevDrive,
   stackControls,
-  stackTunes,
   waveSpread,
   waveStops,
   tableTravel,
@@ -38,7 +37,7 @@ import { math } from '../../host/wasm/module.js'
 import { chain } from './chain.js'
 import { isGroupControl, mainKey, pathFor, mainPath } from './scans.js'
 import { connected, wiresFrom } from './oscillators.js'
-import { stackOrder } from './stack.js'
+import { inStack, stackField } from './stack.js'
 import { bipolar, motionSource, signalChain } from './patch.js'
 
 // keep assignments when the destination temporarily leaves the signal path.
@@ -134,8 +133,11 @@ export function offered(s, m) {
     return fields.filter((key) => !tapKeys.includes(key) || active.includes(key))
   }
   if (!isOscillator(m)) return fields
-  const active = stackOrder(s.val(m, 'unison'))
-  return fields.filter((key) => !stackTunes.includes(key) || active.includes(key))
+  const count = s.val(m, 'unison')
+  return fields.filter((key) => {
+    const member = stackField(key)
+    return !member || inStack(count, member.voice.slot)
+  })
 }
 
 // each operation is monotone in one input while the other is fixed.
@@ -315,7 +317,7 @@ export function tracksUsage(m, key) {
       (key === 'duty' ||
         key === 'subWave' ||
         key === 'charge' ||
-        stackTunes.includes(key) ||
+        !!stackField(key) ||
         Object.hasOwn(stackControls, key) ||
         Object.hasOwn(waveSpread, key) ||
         scanControl(m, key)))
@@ -402,10 +404,12 @@ export function controlUse(s, m, key) {
     if (clock === 3) return { idle: true, label: 'Scan is manual' }
     if (path === 'fade' && clock !== 1) return { idle: true, label: 'Loop only' }
   }
-  const member = stackTunes.includes(key)
+  const member = stackField(key)
   if (!member && !Object.hasOwn(stackControls, key) && !Object.hasOwn(waveSpread, key)) return
-  if (member && !stackOrder(s.val(m, 'unison')).includes(key))
+  if (member && !inStack(s.val(m, 'unison'), member.voice.slot))
     return { idle: true, label: 'Outside current stack' }
+  if (member?.row === 'lean' && !hasLevel(s, m, 'stereo'))
+    return { idle: true, label: 'Stereo is closed' }
   if (key === 'wander') return
   if (key === 'wanderRate') {
     if (!s.val(m, 'wander') && !s.targets.has(m.id + '.wander'))
@@ -417,7 +421,7 @@ export function controlUse(s, m, key) {
   if (key === 'weight' && voices < 3) return { idle: true, label: 'Needs 3+ voices' }
   if (key === 'spacing' && voices < 4) return { idle: true, label: 'Needs 4+ voices' }
   const clock = outputs.every((w) => audioLinks[s.val(w, 'link')].clock)
-  if (outputs.length && (clock || key === 'stereo')) {
+  if (outputs.length && (clock || key === 'stereo' || member?.row === 'lean')) {
     const audible = hasLevel(s, m)
     return {
       idle: !audible,

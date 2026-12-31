@@ -195,11 +195,19 @@ export function plotField(plot, m, locate) {
 // handles keep their natural targets.
 export function axisTargets(plot, m, across, up, tool) {
   const label = (key, arrow) => span('', span('', param(m, key).name), arrow)
-  plot.append(row('axis-targets', label(across, '↔'), label(up, '↕')))
+  const targets = row('axis-targets')
+  plot.append(targets)
+  function bind(x, y) {
+    across = x
+    up = y
+    targets.replaceChildren(label(x, '↔'), label(y, '↕'))
+  }
+  bind(across, up)
   plotField(plot, m, (p) => (tool?.editing() ? tool.field(p) : p.x < 0.5 ? across : up))
   plot.dropSide = (key) => {
     if (!tool?.editing()) return key === across ? 'across' : 'up'
   }
+  return bind
 }
 
 // A plot's axis captions also act as independent, fine adjustments.

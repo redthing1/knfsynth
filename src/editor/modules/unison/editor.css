@@ -92,6 +92,7 @@
 }
 .plot.unison .placement {
   position: absolute;
+  transform: translate(-50%, -50%);
   width: 11px;
   height: 11px;
   border-radius: 50%;
@@ -141,7 +142,7 @@
   flex: none;
 }
 .knf .stack-mode .kf-group {
-  grid-template-columns: 1.25fr 1fr;
+  grid-template-columns: 1fr 1fr;
   min-width: 0;
 }
 .knf .stack-mode .tuned[aria-checked='false'] {
@@ -150,6 +151,75 @@
 }
 .knf .stack-interval .pair-name {
   flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.knf .stack-interval .icon {
+  width: 18px;
+}
+.knf .stack-field {
+  justify-content: space-between;
+}
+.knf .stack-field .key {
+  width: 46%;
+  font-size: var(--knf-compact);
+  padding-inline: 4px;
+}
+.knf .parameters .stack-field :is(.stack-fixed, .kf-number) {
+  width: 62px;
+}
+.knf .stack-fixed {
+  display: block;
+  font-size: var(--knf-compact);
+  text-align: center;
+  color: var(--knf-muted);
+}
+.plot.voice-mix .placement::before {
+  content: none;
+}
+.plot.voice-mix .placement.chosen {
+  z-index: 1;
+  border-color: var(--knf-focus);
+  background: var(--knf-focus);
+  box-shadow: 0 0 0 1px var(--knf-well);
+  opacity: 1;
+}
+.plot.voice-mix .voice-origin {
+  stroke: var(--knf-muted);
+  stroke-width: 1;
+  opacity: 0.5;
+  vector-effect: non-scaling-stroke;
+}
+.plot.voice-mix .axis-targets > span > span {
+  white-space: normal;
+  text-align: center;
+  text-wrap: balance;
+}
+.plot.voice-mix .legend {
+  white-space: nowrap;
+}
+@container (width < 366px) {
+  .knf .module .stack-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: 106px auto;
+    gap: 6px 10px;
+  }
+  .knf .module .stack-content .parameters {
+    grid-column: 1 / -1;
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 10px;
+  }
+  .knf .module .stack-content .stack-mode {
+    grid-column: 1 / -1;
+  }
+  .knf .module .stack-mode .kf-group {
+    width: auto;
+    flex: 1;
+  }
 }
 .knf .stack-tuning {
   container-type: inline-size;
@@ -190,9 +260,13 @@
   background: var(--knf-grid);
   --kf-thumb-x: min(15px, 76cqi);
 }
-.knf .stack-lines .kf-rail::before {
+.knf .stack-lines:not([data-row='level']) .kf-rail::before {
   top: min(50%, calc(100% - var(--kf-pos)));
   bottom: min(50%, var(--kf-pos));
+}
+.knf .stack-lines[data-row='level'] .kf-rail::before {
+  bottom: 0;
+  top: calc(100% - var(--kf-pos));
 }
 .knf .stack-lines .kf-caption {
   height: 11px;
@@ -256,7 +330,7 @@
   min-width: 170px;
 }
 .knf .stack-mode .kf-group:has(> :nth-child(3)) {
-  grid-template-columns: 1.15fr 0.86fr 1.1fr;
+  grid-template-columns: 1fr 1fr 1fr;
 }
 .knf .stack-content .parameters .stack-wave-field .kf-number {
   --knf-number-width: 88px;

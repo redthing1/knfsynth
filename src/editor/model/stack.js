@@ -1,34 +1,64 @@
 import { math } from '../../host/wasm/module.js'
-import { stackTunes } from '../../knf/patch/catalog.js'
+import { defs, stackVoices } from '../../knf/patch/catalog.js'
 
-// use the player's full stereo layout even when width is closed.
-// the order and the interval of a surviving voice stay put as pairs join.
-const layouts = new Map()
+export const stackRows = { tune: 'Tune', level: 'Level', lean: 'Lean' }
+const fields = new Map()
+for (const voice of stackVoices) {
+  for (const row of Object.keys(stackRows)) {
+    if (voice[row]) fields.set(voice[row], { voice, row })
+  }
+}
+export const stackField = (key) => fields.get(key)
+
+// Keep the original left-to-right order even when voices cross or
+// stereo is closed. Changing a mix must not move the control being held.
+const layouts = new Map([[1, []]])
 export function stackOrder(count) {
   if (!layouts.has(count)) {
     const voices = math.unison({ kind: 'osc', unison: count, stereo: 100 })
     voices.sort((a, b) => a.pan - b.pan)
     layouts.set(
       count,
-      voices.map((v) => (v.slot ? stackTunes[v.slot - 1] : null))
+      voices.map((v) => stackVoices[v.slot])
     )
   }
   return layouts.get(count)
 }
 
 export function inStack(count, slot) {
-  if (count < 2 || !Number.isInteger(slot)) return false
-  return stackOrder(count).includes(slot === 0 ? null : stackTunes[slot - 1])
+  return stackOrder(count).includes(stackVoices[slot])
 }
 
-export function tunedVoice(s, m) {
-  return stackOrder(s.val(m, 'unison')).find(
-    (k) => k && (s.val(m, k) || s.targets.has(m.id + '.' + k))
+export function editedMember(s, m) {
+  const order = stackOrder(s.val(m, 'unison'))
+  for (const row of Object.keys(stackRows)) {
+    for (const voice of order) {
+      const key = voice[row]
+      if (key && (s.val(m, key) !== defs[m.kind][key].initial || s.targets.has(m.id + '.' + key)))
+        return key
+    }
+  }
+}
+
+function reset(s, m, title, keys) {
+  s.begin('Reset ' + title + ' · ' + m.name, m)
+  for (const key of keys) {
+    if (!key) continue
+    const initial = defs[m.kind][key].initial
+    if (s.val(m, key) !== initial) s.update(m, key, initial)
+  }
+  s.finish()
+}
+
+export function resetStackRow(s, m, row) {
+  reset(
+    s,
+    m,
+    stackRows[row],
+    stackVoices.map((voice) => voice[row])
   )
 }
 
-export function clearTuning(s, m) {
-  s.begin('Reset intervals · ' + m.name, m)
-  for (const key of stackTunes) if (s.val(m, key)) s.update(m, key, 0)
-  s.finish()
+export function resetVoiceMix(s, m, voice) {
+  reset(s, m, voice.name + ' mix', [voice.lean, voice.level])
 }
