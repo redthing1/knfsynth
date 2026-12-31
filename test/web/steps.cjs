@@ -1,6 +1,8 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const { engine } = require('./setup.cjs')
+const { hearSteps } = require('../../src/editor/model/row_preview.js')
 const { fields, hitClocks } = require('../../src/knf/patch/catalog.js')
 const { build } = require('../../src/editor/model/create.js')
 const { addPart, addMod, route, processResponse } = require('../../src/editor/model/compose.js')
@@ -350,6 +352,54 @@ test('a delayed part waits for its own crossing and rearms after Input', () => {
   check(4800, 6, 6)
   select(hitClocks.steps.trigger)
   check(160, 0, 0)
+})
+
+test('a hand plays its own timing through the last hit of a borrowed row', () => {
+  const { p, row, hand } = tapped([0, 90, 1350])
+  const s = new Session(p)
+  const target = s.byId.get(row.id)
+  const { choice } = drawingChoice(s, target, 'Paste shape', { offset3: 67 })
+  const { patch, listenMs, player } = hearSteps(s, choice.hear(), row.id, 120)
+  assert.equal(listenMs, 1850)
+  assert.equal(player.sources[0].id, hand.id)
+  assert.deepEqual(patch.mods, [{ ...row, offset3: 67 }])
+  assert.deepEqual(patch.parts, s.p.parts)
+  assert.equal(target.offset3, 25)
+})
+
+test('a stopped preview visits every step without replacing the player or adding automation', () => {
+  for (const settings of [{ clock: 0 }, { clock: 2 }, { order: 1 }]) {
+    const p = build('Walk')
+    const part = addPart(p)
+    const [osc] = part.sources
+    const kind = 'order' in settings ? 'variation' : 'steps'
+    const row = addMod(p, kind, 'Notes', settings)
+    route(p, row, osc, 'pitch', 12)
+    if (kind === 'steps') route(p, 'wheel', row, 'level', 100)
+    const s = new Session(p)
+    const before = structuredClone(s.p)
+    const sign = kind === 'variation' ? -1 : 1
+    const values = { slots: 4, offset1: 25, offset2: 50 * sign, offset3: 100, offset4: 75 * sign }
+    const edit = drawingChoice(s, s.byId.get(row.id), 'Paste shape', values)
+    const { patch, listenMs } = hearSteps(s, edit.choice.hear(), row.id, p.seq.bpm)
+    const dsp = engine(48000)
+    dsp.message({ type: 'program', patch, restart: true, audition: true })
+    dsp.message({ type: 'on', id: 'audition', key: 60, v: 100, whenIdle: true })
+    const played = new Set()
+    for (let at = 0; at < listenMs * 48; at += 128) {
+      dsp.render(new Float32Array(128), new Float32Array(128))
+      played.add(dsp.info().controls[osc.id][fields.osc.indexOf('pitch')])
+    }
+    assert.deepEqual([...played], [3, 6 * sign, 12, 9 * sign], JSON.stringify(settings))
+    assert.deepEqual(patch.automation, before.automation)
+    assert.deepEqual(s.p, before)
+    edit.choice.commit()
+    assert.equal(s.p.mods.length, 1)
+    assert.deepEqual(s.p.links, before.links)
+    assert.equal(s.p.parts[0].rule, undefined)
+    assert.equal(s.p.mods[0].clock, row.clock)
+    assert.equal(s.p.mods[0].order, row.order)
+  }
 })
 
 test('a copied step shape keeps its direction across bent ranges and leaves the new player in charge', () => {

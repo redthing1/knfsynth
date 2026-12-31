@@ -25,7 +25,6 @@ import { say } from '../../workspace/messages.js'
 import { editInput } from '../../workspace/navigation.js'
 import { compareItems } from '../../workspace/model_comparison.js'
 
-const idle = () => !input.held && !editor.playing && !editor.audio.info?.playing
 
 export function barPlayer(m, index) {
   const trial = audition(
@@ -37,7 +36,7 @@ export function barPlayer(m, index) {
     (e) => say(e.message)
   )
   return () => {
-    if (idle()) trial.play()
+    if (input.idle) trial.play()
   }
 }
 
@@ -90,7 +89,7 @@ export function tunings(m) {
     const item = audibleItem(name, () => ({
       ...choice,
       hear() {
-        const walk = idle() && strikeRow(s, m, modes, tempo())
+        const walk = input.idle && strikeRow(s, m, modes, tempo())
         if (!walk) return choice.hear()
         if (!walk.pad) walk.key = referenceKey
         return walk

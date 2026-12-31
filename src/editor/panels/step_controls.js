@@ -13,7 +13,7 @@ import { inputButton } from '../workspace/assignments.js'
 import { audibleItem } from '../workspace/audition.js'
 import { clipboard, editor, get, getSource, param, stepLinks } from '../workspace/context.js'
 import { choice, number } from '../workspace/controls.js'
-import { motionClipboard } from '../workspace/motion_clipboard.js'
+import { motionClipboard, rowChoice } from '../workspace/motion_clipboard.js'
 import { live } from '../workspace/live.js'
 import { compareItems, inspectSettings } from '../workspace/model_comparison.js'
 import { input } from './play.js'
@@ -57,7 +57,7 @@ export function chooseBar(m, key, scale, point) {
       const raw = s.param(m, key).clamp(scale.write(y))
       const item = audibleItem(name, () => {
         const { choice } = drawingChoice(s, m, name, { [key]: raw })
-        if (editor.playing || input.held || editor.audio.info?.playing) return choice
+        if (!input.idle) return choice
         return { ...choice, hear: () => hearBarStep(s, m, key, raw) }
       })
       item.hint = 'Bar ' + (barAt(scale.value(y) / 100) + 1)
@@ -85,7 +85,7 @@ function shapes(m, scale) {
   const tune = cmd(title + '…', (anchor) => {
     const items = runs.map(({ name, steps, raw }) => {
       const offsets = Object.fromEntries(keys.map((k, i) => [k, raw[i]]))
-      const make = () => drawingChoice(editor.session, m, name, offsets).choice
+      const make = () => rowChoice(m, name, offsets).choice
       const item = audibleItem(name, make)
       item.current = raw.every((v, i) => Math.abs(v - values[i]) < 1e-5)
       item.hint = steps.join(' ')

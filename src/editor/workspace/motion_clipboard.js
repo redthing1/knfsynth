@@ -1,13 +1,30 @@
 import { stepSources } from '../../knf/patch/catalog.js'
 import { cmd } from '../fabric/elements.js'
 import { drawingChoice } from '../model/choices.js'
+import { hearSteps } from '../model/row_preview.js'
 import { copyMovement } from '../model/movements.js'
 import { copy } from '../model/patch.js'
 import { stepScale, stepShape, fitShape } from '../model/step_scale.js'
+import { input } from '../panels/play.js'
 import { audibleItem } from './audition.js'
 import { useIn } from './capture.js'
-import { clipboard, editor, stepLinks } from './context.js'
+import { clipboard, editor, stepLinks, tempo } from './context.js'
 import { say } from './messages.js'
+
+export function rowChoice(m, name, values) {
+  const s = editor.session
+  const { choice, current } = drawingChoice(s, m, name, values)
+  return {
+    current,
+    choice: {
+      ...choice,
+      hear() {
+        const trial = choice.hear()
+        return input.idle ? hearSteps(s, trial, m.id, tempo()) : trial
+      }
+    }
+  }
+}
 
 function rowScale(m) {
   const { link } = stepLinks(m)
@@ -30,7 +47,7 @@ export function motionClipboard(m, row) {
   const items = [keep]
   const data = clipboard.motion
   function paste(name, values) {
-    const edit = drawingChoice(s, m, name, values)
+    const edit = stepped ? rowChoice(m, name, values) : drawingChoice(s, m, name, values)
     if (!edit.current) items.push(audibleItem(name, () => edit.choice))
   }
   if (stepped && data?.shape && !scale?.idle)

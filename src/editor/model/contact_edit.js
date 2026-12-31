@@ -13,7 +13,12 @@ function contactTrial(s, m, before, indices, apply) {
     trial.band = 'contact'
     trial.index = indices
   }
-  // A single tap should reach the last strike, including a newly drawn tail.
+  hearToEnd(s, trial, m)
+  return trial
+}
+
+export function hearToEnd(s, trial, m) {
+  const owner = s.owners.get(m.id)
   // Measure the audition patch: a solo strike can start earlier than its row.
   const hand = lookup(trial.patch, m.id)
   const value = (k) => read(trial.patch, hand, k, s.scopeFor(m))
@@ -25,7 +30,6 @@ function contactTrial(s, m, before, indices, apply) {
     const end = s.val(owner.amp, 'wait') + at
     if (end > 500) trial.listenMs = end + 500
   }
-  return trial
 }
 
 // A direct tap sounds even at rest. Ridges start together, timed taps

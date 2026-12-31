@@ -349,6 +349,9 @@ function stop() {
 }
 
 export const input = {
+  get idle() {
+    return !this.held && !editor.playing && !editor.audio.info?.playing
+  },
   get held() {
     return pressedKeys.size > 0
   },
