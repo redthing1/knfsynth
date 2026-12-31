@@ -116,7 +116,7 @@ public:
   struct voice {
     projected_cycle* cycle;
     ramp level, pan;
-    double gain;
+    ramp gain{1};
 
     template <bool selected = false>
     double smooth(
@@ -174,8 +174,9 @@ public:
         return 1;
       }
 
-      const double centre = cycle->control(level, i) * gain * weight;
-      const double side = cycle->control(pan, i) * gain * weight;
+      const double mix = cycle->control(gain, i);
+      const double centre = cycle->control(level, i) * mix * weight;
+      const double side = cycle->control(pan, i) * mix * weight;
       const double origin = p + rate * (phase_projection::radius - 1);
       double left = origin + frame.points[0];
       for (unsigned j = 0; j < divisions; ++j) {

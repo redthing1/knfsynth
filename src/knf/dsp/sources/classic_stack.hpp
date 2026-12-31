@@ -19,12 +19,12 @@ struct classic_position {
 };
 
 struct classic_state {
-  double shape{}, warp{}, pulse_mix{}, duty{}, charge{};
+  double shape{}, warp{}, pulse_mix{}, duty{}, charge{}, sub{};
   bool spread{};
 };
 
 struct classic_ramps {
-  ramp shape{}, warp{.5}, pulse_mix{}, duty{.5}, charge{};
+  ramp shape{}, warp{.5}, pulse_mix{}, duty{.5}, charge{}, sub{};
 
   bool sine_only() const noexcept {
     return !shape.start && !shape.step && warp.start == .5 && !warp.step && !pulse_mix.start &&
@@ -57,7 +57,8 @@ public:
         follow(state.warp, centre.width),
         follow(state.pulse_mix, m.pulse_mix() * .01),
         follow(state.duty, m.duty() * .01),
-        follow(state.charge, m.charge() * .01)
+        follow(state.charge, m.charge() * .01),
+        follow(state.sub, m.sub())
     };
     state.spread =
         (m.unison() > 1 && (m.wave_span() || m.warp_span())) || (was_spread && slice.remaining);

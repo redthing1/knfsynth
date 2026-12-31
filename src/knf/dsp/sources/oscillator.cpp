@@ -33,7 +33,7 @@ void classic_run(
     if (voice.spread) {
       side[i] = fraction(sample.side);
     }
-    if (voice.sub) {
+    if (voice.has_sub()) {
       bass[i] = sine.wrapped(sub);
     }
     sub = fraction(sub + voice.step * .5);
@@ -42,16 +42,16 @@ void classic_run(
   state.side = second;
   state.sub = sub;
 
-  voice.wave.render(std::span(main).first(out.size()), voice.step, shift, voice.mix(1, 0, 0));
+  voice.wave.render(std::span(main).first(out.size()), voice.step, shift, voice.main_gain());
   if (voice.spread) {
     voice.wave.render(
-        std::span(side).first(out.size()), voice.side_rate, shift, voice.mix(0, 0, 1)
+        std::span(side).first(out.size()), voice.side_rate, shift, {voice.spread * .5}
     );
   }
 
   for (unsigned i = 0; i < out.size(); ++i) {
     const double value =
-        voice.mix(main[i], voice.sub ? bass[i] : 0, voice.spread ? side[i] : 0);
+        voice.mix(main[i], voice.has_sub() ? bass[i] : 0, voice.spread ? side[i] : 0, i);
     out[i] = float(value * (clock.input ? clock.input->ring[i] : 1.));
   }
 }
@@ -214,7 +214,7 @@ void oscillator_state::render(
     }
 
     if (projector && !clock_only) {
-      const projected_cycle::voice send{projector, shift.level, shift.pan, 1.};
+      const projected_cycle::voice send{projector, shift.level, shift.pan};
       const auto played = std::span(samples).first(slice.frames);
       if (split) {
         voice.project<true>(send, played, rates, shift.phase.step);
@@ -256,11 +256,11 @@ void oscillator_state::render(
     if (projector && !clock_only) {
       cycle.project(*projector, *packets, shift, spread);
     }
-    return play(oscillator_voice{cycle, step, side_rate, spread, 0.});
+    return play(oscillator_voice{cycle, step, side_rate, spread});
   }
 
   if (classic) {
-    const oscillator_voice voice{*classic, step, side_rate, spread, m.sub()};
+    const oscillator_voice voice{*classic, step, side_rate, spread, classic->sub};
     if (active || clock_only) {
       return play(voice);
     }
@@ -283,7 +283,7 @@ void oscillator_state::render(
     wave->update(m, drawing_as<harmonic_frames>(drawing), harmonic_state::count(step));
     const harmonic_voice voice(*wave, m, spread);
     if (projector) {
-      const projected_cycle::voice send{projector, shift.level, shift.pan, 1.};
+      const projected_cycle::voice send{projector, shift.level, shift.pan};
       std::array<phase_sample, quantum> samples;
       for (unsigned i = 0; i < slice.frames; ++i) {
         samples[i] = tick(i);
@@ -307,7 +307,7 @@ void oscillator_state::render(
     );
   }
 
-  const projected_cycle::voice send{projector, shift.level, shift.pan, 1.};
+  const projected_cycle::voice send{projector, shift.level, shift.pan};
   pulse->render(std::span(out.audio).first(slice.frames), tick, rates, shift.phase.step, send);
   if (doubled) {
     pulse->render(

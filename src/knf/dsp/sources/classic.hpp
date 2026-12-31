@@ -372,6 +372,8 @@ class classic_wave {
   }
 
 public:
+  const ramp sub;
+
   explicit classic_wave(
       classic_ramps controls,
       unsigned n = quantum,
@@ -381,7 +383,7 @@ public:
       : morphing(controls.shape, controls.warp), pulse_mix(controls.pulse_mix),
         duty(controls.duty), adding(pulse_mix.start || pulse_mix.step),
         charging(controls.charge.start || controls.charge.step), modulation(shifts),
-        projector(bus) {
+        projector(bus), sub(controls.sub) {
     // remember where each stop or blend ends to evaluate whole runs of phases.
     for (unsigned end = n; end > 0; --end) {
       const unsigned i = end - 1;
@@ -414,7 +416,7 @@ public:
   }
 
   void render(
-      std::span<double> phase, double step, const member_shift& shift = {}, double gain = 1
+      std::span<double> phase, double step, const member_shift& shift = {}, ramp gain = {1}
   ) const noexcept {
     projected_cycle::voice send{projector, shift.level, shift.pan, gain};
     const auto* output = projector ? &send : nullptr;

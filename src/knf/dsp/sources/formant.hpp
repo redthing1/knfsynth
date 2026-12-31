@@ -271,7 +271,7 @@ public:
   void project(
       projected_cycle& cycle, formant_cache& cache, const member_shift& shift, double spread
   ) noexcept {
-    send = {&cycle, shift.level, shift.pan, 1.};
+    send = {&cycle, shift.level, shift.pan};
     table = steady ? cache.prepare(target) : nullptr;
     phase_step = shift.phase.step;
     other = spread * .5;

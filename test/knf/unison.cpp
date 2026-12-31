@@ -45,6 +45,50 @@ void paired_cycles() {
   check({{1, 2 * step}, {.29}, {.82}, {.75}, {1, -step}});
 }
 
+void divide_amount() {
+  auto m = defaults(module_kind::osc);
+  m[param::shape] = 2;
+  m[param::width] = 38;
+  m[param::unison] = 3;
+  m[param::stereo] = 73;
+
+  source_voices voices;
+  voices.prepare(m.kind(), 1);
+  const auto play = [&](unsigned split) {
+    source_output out{};
+    sample_block audio;
+    for (unsigned i = 0; i < quantum;) {
+      const auto n = std::min(split, quantum - i);
+      const render_slice time{48000, 231, 0, n, i, quantum - i - n};
+      voices.render(0, {m, {}}, time, nullptr, out);
+      std::copy_n(out.audio.begin(), n, audio.begin() + i);
+      i += n;
+    }
+    return audio;
+  };
+
+  // a moving layer must follow the same gain as a crossfade between
+  // two copies running at the end settings, including across a split.
+  const auto run = [&](double from, double to, unsigned split) {
+    voices.reset(0);
+    m[param::sub] = from;
+    play(quantum);
+    m[param::sub] = to;
+    return play(split);
+  };
+  const auto dry = run(0, 0, quantum);
+  const auto wet = run(100, 100, quantum);
+  const auto up = run(0, 100, quantum);
+  const auto down = run(100, 0, 9);
+  CHECK(up == run(0, 100, 7));
+  CHECK(dry != wet);
+  for (unsigned i = 0; i < quantum; ++i) {
+    const double mix = double(i) / quantum;
+    CHECK(std::abs(up[i] - std::lerp(dry[i], wet[i], mix)) < 1e-6);
+    CHECK(std::abs(down[i] - std::lerp(wet[i], dry[i], mix)) < 1e-6);
+  }
+}
+
 void launch_phases() {
   oscillator_bank bank;
   source_output out{};
@@ -408,6 +452,7 @@ void centre_clock(module_kind kind) {
 
 void check_unison() {
   paired_cycles();
+  divide_amount();
   launch_phases();
   wander_time();
   wander_across_rests();
