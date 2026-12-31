@@ -35,6 +35,7 @@ std::unique_ptr<playback> audio;
 std::vector<double> input;
 std::vector<player::phase_copy> phases;
 std::array<float, 128> left, right;
+std::array<float, unsigned(dsp::maximum_rate * .32)> held;
 } // namespace
 
 void initialize(double sample_rate) KNF_EXPORT(initialize) {
@@ -104,7 +105,7 @@ void stage_drawings(const char* data, unsigned size) KNF_EXPORT(stage_drawings) 
 const char* install(const char* data, unsigned size, bool restart, node_id solo) KNF_EXPORT(
     install
 ) {
-  auto next = document::prepare({data, size}, media, drawings);
+  auto next = document::prepare({data, size}, media, drawings, audio->rate);
   if (next.error) {
     return next.error;
   }
@@ -236,6 +237,14 @@ void freeze(node_id id, bool down) KNF_EXPORT(freeze) {
 
 void listen(node_id id, unsigned outlet) KNF_EXPORT(listen) {
   audio->synth.listen(id, outlet);
+}
+
+unsigned held_frames(node_id id) KNF_EXPORT(held_frames) {
+  return audio->synth.held_audio(id, held);
+}
+
+const float* held_data() KNF_EXPORT(held_data) {
+  return held.data();
 }
 
 unsigned recent_frames() KNF_EXPORT(recent_frames) {

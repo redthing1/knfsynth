@@ -468,3 +468,19 @@
     gap: 2px;
   }
 }
+.knf .contact-link .kf-select {
+  flex: 0 1 66px;
+}
+.plot.rake-strip {
+  cursor: ew-resize;
+}
+.rake-strip .teeth {
+  stroke: var(--knf-blue);
+  stroke-width: 3;
+  opacity: 0.78;
+}
+.rake-strip .contact-hand {
+  stroke: var(--knf-signal);
+  fill: var(--knf-signal);
+  stroke-width: 2;
+}

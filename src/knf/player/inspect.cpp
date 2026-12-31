@@ -301,7 +301,17 @@ snapshot instrument::read_meters(meter_sink& sink, node_id pad) noexcept {
       }
     }
     report_shared(loaded->output);
+    for (const auto& link : loaded->streams) {
+      sink.levels(link.id, link.from->maximum, link.to->maximum);
+      if (link.board) {
+        const auto peaks = std::exchange(link.board->peaks, {});
+        sink.outlets(link.id, peaks);
+      } else if (const auto cut = link.tape.cut(rate); cut.length > 0) {
+        sink.captured(link.id, cut);
+      }
+    }
     for (auto& input : loaded->taps) {
+      input.maximum = 0;
       for (auto& listener : input.listeners) {
         const bool active = listener.settings.base.on();
         const auto in = std::exchange(listener.state.input_peak, 0.);

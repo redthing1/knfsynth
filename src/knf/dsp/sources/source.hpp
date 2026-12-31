@@ -3,12 +3,14 @@
 #include "knf/dsp/block.hpp"
 #include "knf/dsp/channels.hpp"
 #include "knf/dsp/random.hpp"
+#include "knf/dsp/sources/board.hpp"
 #include "knf/dsp/sources/bow.hpp"
 #include "knf/dsp/sources/contact.hpp"
 #include "knf/dsp/sources/dust.hpp"
 #include "knf/dsp/sources/input.hpp"
 #include "knf/dsp/sources/orbit.hpp"
 #include "knf/dsp/sources/oscillator.hpp"
+#include "knf/dsp/sources/receive.hpp"
 #include "knf/dsp/sources/table_reader.hpp"
 #include "knf/dsp/trigger.hpp"
 
@@ -252,8 +254,11 @@ class source_voices {
   std::unique_ptr<table_edit> edits;
   std::unique_ptr<pulse_spectrum> pulses;
   std::unique_ptr<sample_orbit::scan> orbit;
+
   channels<
       oscillator_bank,
+      board_voice,
+      receive_voice,
       harmonic_voice,
       noise_source,
       dust_source,

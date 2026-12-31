@@ -312,6 +312,17 @@ const resonatorPitch = {
   key: { ...range('Track', 100), noteOnly: true }
 }
 
+const wireControls = {
+  decay: { ...time('Ring', 1400, 10000, 40), hint: 'Time to fade 60 dB' },
+  damp: { ...range('Damp', 38), hint: 'Fade high tones faster' },
+  position: number('Pick', 21, 2, 50, '%', 48, {
+    digits: 1,
+    detents: [8, 6, 5, 4, 3, 2].map((d) => 100 / d),
+    hint: '50% is the centre'
+  })
+}
+const wireStretch = { ...range('Stiffness'), hint: 'Stretch upper modes' }
+
 const geometries = ['String', 'Plate', 'Drum', 'Bell']
 const strikeControls = {
   strikeMap: choice('Strike map', ['Harmonic', 'Surface']),
@@ -675,6 +686,26 @@ const defs = {
     first: number('First', 1, 1, 8, '', 7, { step: 1, hint: 'First hit to play' }),
     every: number('Every', 1, 1, 8, '', 7, { step: 1, hint: 'Count incoming hits' })
   },
+  soundboard: {
+    on: toggle,
+    root: number('Low key', 48, 0, 104, '', 0, { step: 1, hint: 'First of 24 ringing strings' }),
+    shift: number('Move', 0, -23, 23, 'st', 23, {
+      digits: 2,
+      hint: 'Slide the microphone across strings that are already ringing'
+    }),
+    ...wireControls,
+    stiffness: wireStretch,
+    ...sourceLevel(100)
+  },
+  receive: {
+    on: toggle,
+    clock: choice('Read', ['Live', 'Hold', 'Reverse']),
+    size: { ...time('Length', 220, 320, 12), hint: 'Loop length · set at note start' },
+    wait: { ...ms('Back', 0, 180), hint: 'End this far before the first key' },
+    root: number('Root', 60, 12, 108, '', 0, { step: 1 }),
+    track: { ...range('Track', 100), hint: 'Playback follows pitch up to two octaves each way' },
+    ...sourceLevel(100)
+  },
   noise: {
     on: toggle,
     ...sourceLevel(50),
@@ -707,7 +738,10 @@ const defs = {
       detents: [0.125, 0.25, 0.5, 1, 2],
       hint: 'Move starts together or apart · keep each tail'
     }),
-    texture: { ...percent('Texture'), hint: 'Grain position · read once per strike' }
+    texture: { ...percent('Texture'), hint: 'Grain position · read once per strike' },
+    clock: choice('Play', ['Timed', 'Rake']),
+    seek: { ...range('Position'), hint: 'Cross a mark to play it · stop to let it ring' },
+    direction: choice('Strokes', ['Both', 'Right', 'Left'])
   },
   field: {
     on: toggle,
@@ -809,15 +843,9 @@ const defs = {
   string: {
     on: toggle,
     ...resonatorPitch,
-    decay: { ...time('Ring', 1400, 10000, 40), hint: 'Time to fade 60 dB' },
-    damp: { ...range('Damp', 38), hint: 'Fade high tones faster' },
-    position: number('Pick', 21, 2, 50, '%', 48, {
-      digits: 1,
-      detents: [8, 6, 5, 4, 3, 2].map((d) => 100 / d),
-      hint: '50% is the centre'
-    }),
+    ...wireControls,
     mix: range('Mix', 100),
-    stiffness: { ...range('Stiffness'), hint: 'Stretch upper modes' }
+    stiffness: wireStretch
   },
   body: {
     on: toggle,
@@ -966,7 +994,8 @@ const defs = {
       hint: 'Amp Hold overrides note length'
     }),
     offset: number('Shift', 0, -45, 45, '%', 0, { step: 1 }),
-    pitch: { ...strikePitch, hint: 'Semitones from the pad root or enter a note name' }
+    pitch: { ...strikePitch, hint: 'Semitones from the pad root or enter a note name' },
+    tie: option('Tie across loops')
   },
   parallel: {
     ...mixControls,
@@ -1314,6 +1343,8 @@ const labels = {
   wave: 'Harmonics',
   table: 'Wavetable',
   noise: 'Noise',
+  receive: 'Receive',
+  soundboard: 'Soundboard',
   dust: 'Dust',
   contact: 'Contact',
   field: 'Noise field',
@@ -1398,9 +1429,10 @@ const fixed = [
 ].map(([id, name, color]) => ({ id, name, color, kind: 'input' }))
 const oscillators = ['osc', 'table', 'wave', 'pulse', 'formant']
 // These sources supply a signal without a pitch reference or cycle clock.
+const liveSources = ['receive', 'soundboard']
 export const impactSources = ['contact', 'dust']
 export const isImpactSource = (m) => impactSources.includes(m?.kind)
-const audioDrivers = ['bow', 'noise', 'field', ...impactSources, 'take', 'bank']
+const audioDrivers = ['bow', 'noise', 'field', ...impactSources, 'take', 'bank', ...liveSources]
 const synths = [...oscillators, ...audioDrivers]
 const peakBand = ['Rest', 'Peak']
 export const sourceBands = {
@@ -1453,7 +1485,7 @@ const bandEdges = [
 // these ports were added within version 1. earlier documents use their catalog defaults.
 const envelopeBends = ['attackBend', 'ease', 'releaseBend']
 const optionalPorts = {
-  event: ['pitch'],
+  event: ['pitch', 'tie'],
   dust: ['sync'],
   chorus: ['sync'],
   wire: Object.keys(syncControls),
@@ -1463,7 +1495,8 @@ const optionalPorts = {
   amp: ['duration', 'pitch', 'stackDetune', 'stackPan', 'velocityOut', ...envelopeBends],
   env: ['clock', ...envelopeBends],
   contour: ['sync', 'lift', 'seek', 'threshold', 'gap'],
-  contact: ['spacing', 'texture'],
+  receive: ['clock', 'size', 'wait', 'root', 'track'],
+  contact: ['spacing', 'texture', 'clock', 'seek', 'direction'],
   hold: ['gap'],
   imprint: ['morph', ...imprintBands.map((b) => b.to)],
   follower: ['type', 'window'],
@@ -1613,6 +1646,7 @@ const shapes = {
   contact: { key: 'contacts', name: 'Contact', editor: 'Edit contacts' },
   body: { key: 'modes', name: 'Modes' }
 }
+
 for (const kind of oscillators) optionalPorts[kind].push('offsetHz', ...stackTunes)
 for (const kind of synths) optionalPorts[kind] = [...(optionalPorts[kind] ?? []), 'pan']
 const voiceEffects = [...filterEngines, 'body', 'string', 'snare', 'drive', 'eq', 'phaser', 'shifter']
@@ -1706,6 +1740,7 @@ export {
   limits,
   oscillators,
   audioDrivers,
+  liveSources,
   waveStops,
   phaseModes,
   variationModes,

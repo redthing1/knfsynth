@@ -21,6 +21,8 @@ struct mix_tap {
   node_id source;
   dsp::stereo audio{};
   std::vector<reading> listeners;
+  bool metered{};
+  float maximum{};
 
   explicit mix_tap(node_id id) : source(id) {}
 

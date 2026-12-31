@@ -59,6 +59,8 @@ import { envelope } from './envelope.js'
 import { scanDials, fieldDisplay } from './field.js'
 import { chart } from './graph.js'
 import { compressor } from './compressor.js'
+import { soundboardBody } from './soundboard.js'
+import { receiveBody } from './receive.js'
 import { feedbackPath } from './feedback.js'
 import { lift } from './lift.js'
 import { imprint } from './imprint.js'
@@ -296,9 +298,14 @@ function toneDials(m, big) {
       return ['speed', 'force', 'position', 'damp', ...(big ? ['decay'] : [])]
     case 'noise':
       return ['tone', 'grain']
+    case 'soundboard':
+      return ['shift', 'decay', 'position', 'damp', ...(big ? ['stiffness'] : [])]
+    case 'receive':
+      return ['size', 'wait', 'root', 'track']
     case 'dust':
       return ['rate', 'scatter', 'size']
     case 'contact':
+      if (!big && val(m, 'clock')) return contactDials(big)
       return [...contactDials(big), 'texture']
     case 'field':
       return [...scanDials(m, big), 'ridges', 'tilt', 'shift', ...(big ? ['focus', 'key'] : [])]
@@ -370,6 +377,8 @@ function dials(m, big) {
 }
 
 function moduleBody(m, big) {
+  if (m.kind === 'soundboard') return soundboardBody(m)
+  if (m.kind === 'receive') return receiveBody(m)
   if (m.kind === 'compressor') return compressor(m)
   if (m.kind === 'drive') return driveBody(m)
   if (m.kind === 'lift') return lift(m)

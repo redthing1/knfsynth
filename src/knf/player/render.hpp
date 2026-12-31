@@ -153,6 +153,7 @@ class renderer {
       const part_clock&,
       const monitor&,
       dsp::render_slice,
+      unsigned offset,
       double pitch,
       part_audio&
   ) noexcept;

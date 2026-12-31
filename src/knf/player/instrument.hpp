@@ -49,6 +49,7 @@ struct meter_sink : modulation_sink {
   virtual void grains(node_id, std::span<const dsp::sample_source::grain>) noexcept = 0;
   virtual void variation(node_id, unsigned step, unsigned held) noexcept = 0;
   virtual void excursion(node_id, double low, double high) noexcept = 0;
+  virtual void captured(node_id, dsp::receive_tape::window) noexcept = 0;
   virtual void levels(node_id, double input, double output) noexcept = 0;
   virtual void balance(node_id, double dry_energy, double wet_energy) noexcept = 0;
   virtual void compression(node_id, const dsp::compression_meter&) noexcept = 0;
@@ -96,6 +97,7 @@ class instrument {
   void change_strokes(const path&) noexcept;
   void end_cycle(repeat_rule&, std::optional<beat_span> at = {}) noexcept;
   void expire_inputs() noexcept;
+  void reconcile_ties() noexcept;
   beat_span beats() const noexcept;
   void align_rules(beat_span previous) noexcept;
   void separate_rule(
@@ -114,7 +116,7 @@ class instrument {
 
   void begin_interval() noexcept;
   shared_controls shared() noexcept;
-  bool play_voice(voice&, const render_time&) noexcept;
+  bool play_voice(voice&, const render_time&, unsigned pass) noexcept;
   void reschedule() noexcept;
   void transfer(program& next, std::span<const phase_copy>) noexcept;
 
@@ -161,6 +163,8 @@ public:
   void freeze(node_id, bool down) noexcept;
   void listen(node_id, unsigned outlet = 0) noexcept;
   bool listen_cycle(node_id, drawing_data&) noexcept;
+
+  unsigned held_audio(node_id id, std::span<float> samples) const noexcept;
 
   unsigned recent_frames() const noexcept {
     return mix.recent_frames();

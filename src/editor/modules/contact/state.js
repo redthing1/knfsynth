@@ -22,6 +22,7 @@ export const grain = (m) => ({ seed: val(m, 'seed'), texture: val(m, 'texture') 
 export const contactDials = (big) => [
   ...(big ? ['pitch', 'track'] : ['pitch']),
   'spacing',
+  'seek',
   'stretch',
   'touch'
 ]

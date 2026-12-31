@@ -69,6 +69,7 @@ function add(step, { pad, key, alt = false, from } = {}) {
     })
     if (from) {
       e.hold = from.hold
+      if (!pad && !from.pad) e.tie = from.tie
       e.offset = from.offset
       if (pad && from.pad) e.pitch = from.pitch
       for (const [id, value] of Object.entries(from.holds))
@@ -190,6 +191,18 @@ function inspect(e, control) {
     })
   }
   const pad = s.p.pads.find((d) => d.id === e.pad)
+  const tied = () => e.tie && e.hold >= seq.steps
+  const tie =
+    !pad &&
+    seq.steps <= 32 &&
+    short('Tie this note across loops', 'Tie', () => {
+      const join = !tied()
+      changeHit('Tie across loops', e, (hit) => {
+        hit.tie = Number(join)
+        if (join) hit.hold = Math.max(hit.hold, seq.steps)
+      })
+    })
+  if (tie) live(tie, (n) => pressed(n, !!tied()))
   const move = live(span('step-number'), (n) => (n.textContent = e.step + 1))
   group.append(
     row(
@@ -200,6 +213,7 @@ function inspect(e, control) {
       gap(),
       short('Audition strike', pad?.name || midi(e.key), () => auditionStrike(e)),
       gap(),
+      tie,
       icon(deleteName(e), 'trash', () => remove(e))
     )
   )

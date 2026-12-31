@@ -33,6 +33,18 @@ Use **Rack** to follow the signal path, **Desk** to group modules, **Time** to a
 - In Voice, open **Ranges → Key** and use **Chord** to follow the lowest, inner or highest notes you hold.
 - In Drum, select a pad and edit its two strokes together or separately.
 
+## Play one part through another
+
+Press **/** to find a sound and **Space** to hear its pattern.
+
+- **Afterimage** strikes 24 strings once. Hold D3 and watch the gold marker travel across them. On B, drag across **Soundboard** to play the ringing strings yourself. Hold Shift to slide between them.
+- **Ridgeline** plays wood on the way out and steel on the way back. Set **Auto** to zero, hold a chord and move **Hand**. The **Rake** mode in **Contact** strikes each point as you cross it.
+- **Shutter** records a short scrape. Play D2, then C4. Try a chord or switch to B for reverse playback. **Keep** opens the first cut as a mono take in **Catch**.
+
+To build your own, add **Receive** or **Soundboard** to a second part. Choose a part or pad under **From**. The connection takes stereo audio after the source part’s inserts, before the group level. Turn down its group to hear the new part alone.
+
+**Live** follows the input. **Hold** and **Reverse** loop the audio just before your first key. Other keys share that recording until you release them. In **Pattern**, use **Tie** on a pitched note to carry it across loops. The note needs a full loop of gate time, up to 32 steps.
+
 ## Pitch a drum hit
 
 In **Pattern**, select a pad row and choose **Pitch** from the menu below the grid. Drag a dot up or down by semitones, or select a hit and enter an interval or a note name such as `Bb3`. **Root** puts that hit back on the line.

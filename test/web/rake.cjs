@@ -1,0 +1,115 @@
+'use strict'
+const assert = require('node:assert/strict')
+const test = require('node:test')
+const { engine, library } = require('./setup.cjs')
+const { play } = require('./support/stereo.cjs')
+const { hitLaunch, grainRead } = require('../../src/knf/patch/catalog.js')
+const { contact } = require('../../src/editor/model/contact.js')
+const { build } = require('../../src/editor/model/create.js')
+const { media } = require('../../src/editor/model/material.js')
+const { addPart, addSource, route } = require('../../src/editor/model/compose.js')
+
+const peak = (row) => row.reduce((a, x) => Math.max(a, Math.abs(x)), 0)
+const point = (at, level = 72) => ({ ...contact.make(), at, level, decay: 6, rise: 0.1 })
+const wheel = (value) => ({ type: 'wheel', value })
+
+function surface(direction) {
+  const p = build('Steps')
+  const part = addPart(
+    p,
+    'contact',
+    'Wood',
+    '',
+    {
+      contacts: [point(0), point(71), point(42)],
+      clock: 1,
+      direction
+    },
+    { a: 0.1, s: 100 }
+  )
+  const hand = part.sources[0]
+  route(p, 'wheel', hand, 'seek', 100)
+  return { p, part, hand }
+}
+
+test('a key arms Rake, movement strikes and stopping lets the last contact finish', () => {
+  for (const direction of [0, 1, 2]) {
+    const { p } = surface(direction)
+    const copy = media.open(media.pack(p)).patch
+    assert.equal(copy.parts[0].sources[0].direction, direction)
+    const run = play(copy)
+    const { post, samples } = run(8192)
+    assert.equal(peak(samples), 0)
+    for (const [value, plays] of [
+      [1, direction !== 2],
+      [0, direction !== 1]
+    ]) {
+      post(wheel(value))
+      const { samples } = run(12000)
+      if (plays) assert.ok(peak(samples) > 0.01)
+      else assert.equal(peak(samples), 0)
+      assert.equal(peak(run(16000).samples), 0)
+    }
+  }
+})
+
+test('a silent Rake can launch grains without a clock or an audible driver', () => {
+  const { p, part, hand } = surface(2)
+  hand.level = 0
+  const id = media.fromSamples(new Float32Array(4801).fill(0.25), 48000, 'Flat')
+  const take = addSource(p, part, 'take', {
+    asset: { id },
+    clock: grainRead,
+    gate: hitLaunch,
+    seek: 50,
+    size: 5,
+    skew: 10,
+    spray: 0
+  })
+  take.triggerFrom = hand.id
+  const again = media.open(media.pack(p)).patch
+  const run = play(again)
+  const { post, samples } = run(4096)
+  assert.equal(peak(samples), 0)
+  post(wheel(1))
+  assert.equal(peak(run(12000).samples), 0)
+  post(wheel(0))
+  const grains = run(12000).samples
+  assert.ok(peak(grains) > 0.01)
+  assert.ok(grains.every((x) => x >= 0))
+  assert.equal(peak(run(12000).samples), 0)
+})
+
+test('Ridgeline plays the same outward stroke, then returns on steel or wood', () => {
+  const { patch, other } = library.get('ridgeline').open()
+  const loop = (p) => {
+    const player = engine(48000)
+    player.message({ type: 'program', patch: p, restart: true })
+    player.message({ type: 'loop', play: true })
+    const a = new Float32Array(3 * 48000),
+      right = new Float32Array(128)
+    for (let i = 0; i < a.length; i += 128) player.render(a.subarray(i, i + 128), right)
+    return a
+  }
+  const a = loop(patch),
+    b = loop(other)
+  assert.ok(peak(a) > 0.05)
+  assert.deepEqual(a.subarray(0, 96000), b.subarray(0, 96000))
+  assert.ok(peak(a.map((x, i) => x - b[i])) > 0.03)
+})
+
+test('one hand can play both materials and leave the wires ringing after a stop', () => {
+  const { patch } = library.get('ridgeline').open()
+  patch.mods.find((m) => m.name === 'Auto').value = 0
+  const run = play(patch)
+  const { post, samples } = run(4096)
+  assert.equal(peak(samples), 0)
+  post({ type: 'on', key: 36, id: 'hand', v: 120 })
+  assert.equal(peak(run(4096).samples), 0)
+  for (const pos of [1, 0]) {
+    post(wheel(pos))
+    const { samples } = run(16000)
+    assert.ok(peak(samples) > 0.02)
+    assert.ok(peak(samples.subarray(4800)) > 0.002)
+  }
+})

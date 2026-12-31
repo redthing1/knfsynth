@@ -21,7 +21,10 @@ class monitor : public player::note_listener, private player::meter_sink {
   static constexpr auto table_words = 2 * 5 + 3 + 6 + 3 + launch_words + 4;
   static constexpr auto grain_words =
       10 + 2 * std::tuple_size_v<decltype(dsp::sample_source::grain_player::grains)>;
-  static constexpr auto per_source = std::max<std::size_t>(table_words, grain_words);
+  // The soundboard publishes its input/output, two rows of wires and the mic position.
+  static constexpr auto board_words = 4 + 3 + dsp::soundboard::readings + 3;
+  static constexpr auto per_source =
+      std::max<std::size_t>({table_words, grain_words, board_words});
   static constexpr auto per_insert = 2 + 2 * limits::modes;
   static constexpr auto per_bus = 3 + 2 * std::size(imprint_bands);
   static_assert(per_bus >= per_insert);
@@ -57,6 +60,7 @@ class monitor : public player::note_listener, private player::meter_sink {
   void grains(node_id, std::span<const dsp::sample_source::grain>) noexcept override;
   void variation(node_id, unsigned step, unsigned held) noexcept override;
   void excursion(node_id, double low, double high) noexcept override;
+  void captured(node_id, dsp::receive_tape::window) noexcept override;
   void levels(node_id, double input, double output) noexcept override;
   void balance(node_id, double dry_energy, double wet_energy) noexcept override;
   void compression(node_id, const dsp::compression_meter&) noexcept override;

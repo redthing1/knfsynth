@@ -44,8 +44,13 @@ export function requires(s, m, key) {
     signalChain(s.owners.get(m.id)).at(-1)?.kind === 'amp'
   )
     return 'Effect after Amp'
+  if (m.kind === 'receive' && ['size', 'wait', 'root', 'track'].includes(key) && !s.val(m, 'clock'))
+    return 'Hold or Reverse'
   if (m.kind === 'contact') {
     const points = s.val(m, 'contacts')
+    const rake = s.val(m, 'clock') === 1
+    if (key === 'spacing' && rake) return 'Timed contacts'
+    if ((key === 'seek' || key === 'direction') && !rake) return 'Rake'
     if ((key === 'texture' || key === 'seed') && !points.some((p) => p.width)) return 'Noise band'
     if (key === 'spacing' && !points.some((p) => p.at)) return 'Delayed contact'
   }

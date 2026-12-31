@@ -178,7 +178,7 @@ result connection::receive(std::string_view packet) {
     } else if (!rate) {
       take.stop();
     } else if (rate >= limits::min_rate && rate <= limits::max_rate && visible) {
-      take.start(id, rate, flag(data, "recent"));
+      take.start(id, rate, flag(data, "recent"), number(data, "held"));
     } else {
       return result::invalid;
     }

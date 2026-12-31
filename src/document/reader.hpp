@@ -90,7 +90,9 @@ public:
 
   static bool edit(value, std::span<const player::edit>, bool& changed);
   void notes(value, phrase&);
-  std::unique_ptr<player::program> read(value, bool playing, result* = nullptr);
+  std::unique_ptr<player::program> read(
+      value, bool playing, result* = nullptr, double rate = dsp::maximum_rate
+  );
 };
 
 const char* read_phrase(value, phrase&);

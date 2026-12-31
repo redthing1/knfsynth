@@ -265,8 +265,15 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
 
   const info = (read = meters.status) => read(numbers, api.status(focus) / 8, revision)
 
+  function heldAudio(id, samples) {
+    const n = api.held_frames(id)
+    if (n > samples.length) return 0
+    if (n) samples.set(new Float32Array(api.memory.buffer, api.held_data(), n))
+    return n
+  }
+
   refresh()
-  return { render, message, info, upload, recentFrames: api.recent_frames }
+  return { render, message, info, upload, heldAudio, recentFrames: api.recent_frames }
 }
 
 export { runtime }

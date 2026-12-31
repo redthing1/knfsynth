@@ -63,8 +63,18 @@ struct oscillator_output {
   std::vector<dsp::wire_motion> motion;
 };
 
+struct receive_link {
+  node_id id;
+  const mix_tap* from;
+  const mix_tap* to;
+  const target* bank{};
+  std::unique_ptr<dsp::soundboard> board;
+  dsp::receive_tape tape{};
+};
+
 struct source {
   target controls;
+  receive_link* stream{};
   std::vector<oscillator_output> outputs;
   source_ports ports;
   source_route output, band;
@@ -268,6 +278,7 @@ enum class edit_result {
   mode_changed,
   strokes_changed,
   timing_changed,
+  event_changed,
   rule_changed,
   length_changed,
   input_changed
@@ -293,7 +304,16 @@ class program {
   std::vector<dsp::oscillator_audition> auditions;
   std::vector<target> pad_controls;
   std::vector<path> paths;
+
   std::vector<mix_tap> taps;
+  std::vector<receive_link> streams;
+
+  struct render_pass {
+    std::vector<unsigned> paths;
+    std::vector<receive_link*> boards;
+  };
+
+  std::vector<render_pass> passes;
   std::vector<repeat_rule> repeats;
   input_layout inputs;
   std::vector<insert> bus;
@@ -309,7 +329,8 @@ class program {
   );
   bool build_routes();
   bool build_listeners();
-  void reset_listeners(const program* previous = nullptr) noexcept;
+  bool order_paths();
+  void reset_listeners(program* previous = nullptr) noexcept;
   bool valid_phrase(const phrase&) const noexcept;
   bool valid_holds(std::span<const step::hold>) const noexcept;
 
@@ -323,7 +344,7 @@ public:
   program(const program&) = delete;
   program& operator=(const program&) = delete;
   static bool validate(patch, pattern);
-  static std::unique_ptr<program> prepare(patch, pattern = {});
+  static std::unique_ptr<program> prepare(patch, pattern = {}, double rate = dsp::maximum_rate);
 
   const patch& settings() const noexcept {
     return sound;

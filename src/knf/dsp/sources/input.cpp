@@ -50,6 +50,11 @@ bool sync_divider::advance(
 }
 
 void source_input::clear(unsigned n) noexcept {
+  part = nullptr;
+  tape = nullptr;
+  board = nullptr;
+  offset = 0;
+  key_age = 0;
   std::fill_n(phase.begin(), n, 0);
   std::fill_n(frequency.begin(), n, 0);
   std::fill_n(ring.begin(), n, 1);

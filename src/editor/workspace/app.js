@@ -115,7 +115,7 @@ function notify(type, object) {
     sidebar()
     workspace()
   } else if (
-    (k === 'clock' && ['bank', 'field', 'take'].includes(m.kind)) ||
+    (k === 'clock' && ['bank', 'field', 'take', 'contact', 'receive'].includes(m.kind)) ||
     (m.kind === 'take' && k === 'gate') ||
     (m.kind === 'bank' && k === 'window')
   )

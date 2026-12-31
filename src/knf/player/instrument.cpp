@@ -49,7 +49,14 @@ void instrument::fire(note key, const step* event, bool audition) noexcept {
                 source->position, pattern.clock.base.swing(), source->settings.base.offset()
             )
           : (event ? clock.position : now) / rate;
-  const frame end = source
+  // Only the pattern owns ties. A one-shot preview must still release.
+  const bool tied = event && event->tied(pattern.grid.steps);
+  if (tied && std::ranges::any_of(notes.inputs(), [&](const auto& held) {
+        return held.automatic && held.trigger.id == key.id && held.gate == indefinite;
+      })) {
+    return;
+  }
+  const frame end = source && !tied
                         ? now + std::llround(pace.seconds(source->settings.base.hold()) * rate)
                         : indefinite;
   strike hit{{key, end, bool(event)}, pad, phase, audition};
@@ -244,6 +251,15 @@ void instrument::reset() noexcept {
   }
 }
 
+unsigned instrument::held_audio(node_id id, std::span<float> samples) const noexcept {
+  if (!loaded) {
+    return 0;
+  }
+  const auto& links = loaded->streams;
+  const auto link = std::ranges::find(links, id, &receive_link::id);
+  return link == links.end() ? 0 : link->tape.extract(samples);
+}
+
 void instrument::solo(node_id id) noexcept {
   if (loaded) {
     mix.solo(id, loaded->bus);
@@ -350,6 +366,8 @@ bool instrument::set(const edit& change) noexcept {
       }
       break;
     }
+  } else if (result == edit_result::event_changed) {
+    reconcile_ties();
   } else if (result == edit_result::timing_changed) {
     control_end = now;
     clock.rebuild(loaded->sequence, rate, project.tempo_at(now, 0));
@@ -417,7 +435,7 @@ void instrument::begin_interval() noexcept {
   }
 }
 
-bool instrument::play_voice(voice& v, const render_time& time) noexcept {
+bool instrument::play_voice(voice& v, const render_time& time, unsigned pass) noexcept {
   if (v.fade.ended(time.first)) {
     return false;
   }
@@ -427,14 +445,16 @@ bool instrument::play_voice(voice& v, const render_time& time) noexcept {
       signal::touch(v.playing.trigger.velocity / 127., output.velocity(), output.floor());
   // Key follows the written note. A route from Key to the pad can't feed itself.
   const double written = key_pitch(v, time.midpoint());
-  controllers.apply(v, *loaded, time, written);
+  if (!pass) {
+    controllers.apply(v, *loaded, time, written);
+    v.active.reset();
+  }
   const double key = sounding_pitch(v, written);
 
   const auto origin = v.playing.origin();
   bool alive = false;
   bool control_tail = false;
-  v.active.reset();
-  for (unsigned i = 0; i < loaded->paths.size(); ++i) {
+  for (const unsigned i : loaded->passes[pass].paths) {
     auto& layer = loaded->paths[i];
     if (layer.origin() != origin) {
       continue;
@@ -529,32 +549,49 @@ void instrument::render(std::span<float> left, std::span<float> right) noexcept 
     // render newest first. only measure the sounding voice that the
     // editor follows for each part, including the two sides of a key split.
     std::fill_n(measured.begin(), loaded->paths.size(), std::nullopt);
-    unsigned first_key = notes.size();
-    for (unsigned n = notes.size(); n > 0; --n) {
-      auto& note = notes[n - 1];
-
-      // only adjacent keys struck together can predict a shared scan.
-      // an earlier chord still releasing has its own playback position.
-      if (auto* scans = loaded->scans.get()) {
-        if (n == first_key) {
-          const auto origin = note.playing.origin();
-          --first_key;
-          while (first_key && notes[first_key - 1].start == note.start &&
-                 notes[first_key - 1].playing.origin() == origin) {
-            --first_key;
-          }
-        }
-        scans->keys_left = n - first_key;
+    // Sum a sender over the whole chord before any voice reads it. Retire
+    // notes only on the final pass, after every path has seen the same keys.
+    std::bitset<limits::voices> survivors;
+    for (unsigned pass = 0; pass < loaded->passes.size(); ++pass) {
+      // A soundboard stays awake with the keys up. A pass starts only
+      // after its senders are complete, before any mic reads the result.
+      for (auto* link : loaded->passes[pass].boards) {
+        control_values adjusted;
+        const auto model = link->bank->read(adjusted, shared());
+        link->board->excite(model.values, link->from->audio, rate, frames);
       }
+      unsigned first_key = notes.size();
+      for (unsigned n = notes.size(); n > 0; --n) {
+        auto& note = notes[n - 1];
 
-      if (!play_voice(note, time)) {
-        if (latest == &note) {
-          tail = note.controls;
-          tail_pressure = note.playing.pressure;
-          have_tail = true;
-          latest = nullptr;
+        // only adjacent keys struck together can predict a shared scan.
+        // an earlier chord still releasing has its own playback position.
+        if (auto* scans = loaded->scans.get()) {
+          if (n == first_key) {
+            const auto origin = note.playing.origin();
+            --first_key;
+            while (first_key && notes[first_key - 1].start == note.start &&
+                   notes[first_key - 1].playing.origin() == origin) {
+              --first_key;
+            }
+          }
+          scans->keys_left = n - first_key;
         }
-        notes.retire(n - 1);
+
+        const bool active = play_voice(note, time, pass);
+        if (pass + 1 < loaded->passes.size()) {
+          if (active) {
+            survivors.set(n - 1);
+          }
+        } else if (!active && (!pass || !survivors[n - 1])) {
+          if (latest == &note) {
+            tail = note.controls;
+            tail_pressure = note.playing.pressure;
+            have_tail = true;
+            latest = nullptr;
+          }
+          notes.retire(n - 1);
+        }
       }
     }
 
@@ -565,6 +602,12 @@ void instrument::render(std::span<float> left, std::span<float> right) noexcept 
     mix.finish(
         loaded->bus, shared(), loaded->output, time.bpm, left.first(frames), right.first(frames)
     );
+    // Preserve the signed channels before follower detection and clearing.
+    for (auto& link : loaded->streams) {
+      if (!link.board) {
+        link.tape.write(link.from->audio, frames);
+      }
+    }
     for (auto& input : loaded->taps) {
       input.finish(rate, frames);
     }

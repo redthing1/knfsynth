@@ -215,19 +215,37 @@ export function cancelCapture() {
   showCapture()
 }
 
-async function start(recent = false) {
+// Hold already has a deliberate cut, including its silence. Put those
+// original samples into the same editor as Catch, before any pitch change.
+export function keepHeld(m) {
+  if (!editor.audio?.capture?.held) return
+  return short('Keep the held cut as a mono take', 'Keep', () => {
+    if (recording || ready) {
+      say('Finish the current take first')
+      return
+    }
+    start(true, m)
+  })
+}
+
+async function start(recent = false, held) {
   const s = editor.session
   const point = get(s.monitor)
-  const title = monitorName() || s.p.name
-  const active = recent ? { recent, choose: true, key: latestKey } : {}
+  const title = held ? (get(held.listen)?.name || held.name) + ' · Held' : monitorName() || s.p.name
+  const active = recent ? { recent, choose: true, key: held ? val(held, 'root') : latestKey } : {}
   recording = active
   showCapture()
   try {
     const capture = editor.audio.capture
-    const result = await (recent ? capture.recent() : capture.start())
+    const result = await (held
+      ? capture.held(held.id)
+      : recent
+        ? capture.recent()
+        : capture.start())
     if (result && recording === active) {
-      ready = takeRange(cutTake(result, title, active.key ?? editor.view.note))
-      ready.point = point
+      if (held && !result.samples.length) throw Error('Play an input and catch it with a key first')
+      ready = takeRange(cutTake(result, title, active.key ?? editor.view.note, !!held))
+      if (!held) ready.point = point
     }
   } catch (e) {
     say(e.message)

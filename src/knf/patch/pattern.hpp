@@ -17,6 +17,10 @@ struct step {
   };
 
   std::vector<hold> holds;
+
+  bool tied(unsigned steps) const noexcept {
+    return !pad && settings.base.tie() && settings.base.hold() >= steps;
+  }
 };
 
 struct phrase {

@@ -23,7 +23,11 @@ export function register(scope) {
         if (data.type === 'meters') this.frame = data.frame
         else if (data.type === 'capture') {
           if (!data.id) this.take = null
-          else if (data.recent) this.recent(data)
+          else if (data.held) {
+            const { id, samples, held } = data
+            this.take = { id, samples, at: this.player.heldAudio(held, samples) }
+            this.finish()
+          } else if (data.recent) this.recent(data)
           else if (data.samples) this.take = { id: data.id, samples: data.samples, at: 0 }
           else if (data.id === this.take?.id) this.finish()
         } else this.inbox.receive(data)
@@ -42,7 +46,12 @@ export function register(scope) {
     recent({ id, samples }) {
       // The window supplies the destination. Keep collecting during
       // transfer, even if the player requests the same passage twice.
-      const n = Math.min(samples.length, this.history.length, this.written, this.player.recentFrames())
+      const n = Math.min(
+        samples.length,
+        this.history.length,
+        this.written,
+        this.player.recentFrames()
+      )
       const first = (this.written - n) % this.history.length
       const size = Math.min(n, this.history.length - first)
       samples.set(this.history.subarray(first, first + size))

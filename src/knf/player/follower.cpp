@@ -5,7 +5,11 @@
 namespace knf::player {
 
 bool program::build_listeners() {
-  if (sound.listeners.size() > sound.modulators.size() + bus.size()) {
+  auto available = sound.modulators.size() + bus.size();
+  for (const auto& layer : paths) {
+    available += layer.sources.size();
+  }
+  if (sound.listeners.size() > available) {
     return false;
   }
 
@@ -14,7 +18,9 @@ bool program::build_listeners() {
   static constexpr dsp::stereo silence{};
   // Deduplicate by endpoint. Several processors can read the same pad,
   // and a layer can also supply an independent detector of its own.
-  taps.reserve(sound.listeners.size());
+  // A Receive meter reads both ends. All pointers into taps must stay valid.
+  taps.reserve(2 * sound.listeners.size());
+  streams.reserve(sound.listeners.size());
   const auto input = [&](node_id id) -> mix_tap* {
     const auto* endpoint = find(id);
     if (!endpoint || !is_mix_input(endpoint->kind())) {
@@ -42,7 +48,21 @@ bool program::build_listeners() {
     }
 
     const auto& node = receiver->second;
-    if (has_detector(node.module->kind())) {
+    if (source && is_live_source(node.module->kind())) {
+      if (!node.generator || node.generator->stream || !node.owner ||
+          node.owner->data.in_mix(link.source)) {
+        return false;
+      }
+      auto* destination = input(node.owner->data.settings.id);
+      if (!destination) {
+        return false;
+      }
+      node.generator->stream = &streams.emplace_back(link.listener, source, destination);
+      if (node.module->kind() == module_kind::soundboard) {
+        node.generator->stream->bank = &node.generator->controls;
+      }
+      source->metered = destination->metered = true;
+    } else if (has_detector(node.module->kind())) {
       if (!node.processor || node.processor->sidechain) {
         return false;
       }
@@ -58,19 +78,76 @@ bool program::build_listeners() {
       return false;
     }
   }
+  return order_paths();
+}
+
+// A pad is ready when all its layers have rendered. Group independent paths
+// in one pass so the ordinary case still visits each note only once.
+bool program::order_paths() {
+  std::array<std::bitset<limits::parts>, limits::parts> upstream{};
+  std::bitset<limits::parts> pending;
+  for (unsigned i = 0; i < paths.size(); ++i) {
+    pending.set(i);
+    for (const auto& input : paths[i].sources) {
+      if (!input.stream) {
+        continue;
+      }
+      for (unsigned j = 0; j < paths.size(); ++j) {
+        if (paths[j].data.in_mix(input.stream->from->source)) {
+          upstream[i].set(j);
+        }
+      }
+    }
+  }
+  do {
+    auto& pass = passes.emplace_back();
+    for (unsigned i = 0; i < paths.size(); ++i) {
+      if (pending[i] && (upstream[i] & pending).none()) {
+        pass.paths.push_back(i);
+        for (auto& node : paths[i].sources) {
+          if (node.stream && node.stream->bank) {
+            pass.boards.push_back(node.stream);
+          }
+        }
+      }
+    }
+    if (pass.paths.empty() && pending.any()) {
+      return false; // cycle
+    }
+    for (const auto i : pass.paths) {
+      pending.reset(i);
+    }
+  } while (pending.any());
   return true;
 }
 
-void program::reset_listeners(const program* previous) noexcept {
+void program::reset_listeners(program* previous) noexcept {
   for (auto& output : movements.outputs) {
     output.value = 0;
     output.active = false;
+  }
+  for (auto& link : streams) {
+    if (link.board) {
+      link.board->reset();
+    } else {
+      link.tape.reset();
+    }
+    if (previous) {
+      auto& links = previous->streams;
+      const auto old = std::ranges::find(links, link.id, &receive_link::id);
+      if (old != links.end() && old->from->source == link.from->source &&
+          bool(link.board) == bool(old->board)) {
+        std::swap(link.board, old->board);
+        std::swap(link.tape, old->tape);
+      }
+    }
   }
   std::span<const mix_tap> prior;
   if (previous) {
     prior = previous->listened_mixes();
   }
   for (auto& input : taps) {
+    input.maximum = 0;
     const auto match = std::ranges::find(prior, input.source, &mix_tap::source);
     std::span<const mix_tap::reading> listeners;
     if (match != prior.end()) {
@@ -101,7 +178,7 @@ void mix_tap::publish() noexcept {
 }
 
 void mix_tap::finish(double rate, unsigned frames) noexcept {
-  if (listeners.empty()) {
+  if (listeners.empty() && !metered) {
     audio.clear(frames);
     return;
   }
@@ -112,6 +189,10 @@ void mix_tap::finish(double rate, unsigned frames) noexcept {
     const auto magnitude = std::max(std::abs(audio.left[i]), std::abs(audio.right[i]));
     audio.left[i] = std::isfinite(magnitude) ? magnitude : 0;
     peak = std::max(peak, audio.left[i]);
+  }
+
+  if (metered) {
+    maximum = std::max(maximum, peak);
   }
 
   for (auto& listener : listeners) {

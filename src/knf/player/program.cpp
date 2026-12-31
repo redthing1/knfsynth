@@ -71,12 +71,19 @@ bool program::validate(patch data, pattern audition) {
   return draft.build();
 }
 
-std::unique_ptr<program> program::prepare(patch data, pattern audition) {
+std::unique_ptr<program> program::prepare(patch data, pattern audition, double rate) {
   auto result = std::unique_ptr<program>(new program(std::move(data), std::move(audition)));
   if (!result->build()) {
     return {};
   }
 
+  for (auto& link : result->streams) {
+    if (link.bank) {
+      link.board = std::make_unique<dsp::soundboard>();
+    } else {
+      link.tape.prepare(rate);
+    }
+  }
   unsigned row_width = 0;
   for (auto& [id, node] : result->index) {
     auto& spec = *node.module;
@@ -388,6 +395,9 @@ edit_result program::set(const edit& change) noexcept {
   if (spec.kind() == module_kind::transport ||
       (spec.kind() == module_kind::event && field == param::offset)) {
     return edit_result::timing_changed;
+  }
+  if (spec.kind() == module_kind::event) {
+    return edit_result::event_changed;
   }
   return edit_result::applied;
 }

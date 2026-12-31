@@ -1,8 +1,9 @@
-import { detectorEffects } from '../../knf/patch/catalog.js'
+import { detectorEffects, liveSources } from '../../knf/patch/catalog.js'
 import { cmd, div, icon, row, span } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
 import { strike } from '../panels/play.js'
-import { editor, get, partName } from './context.js'
+import { receiveInputs } from '../model/receive.js'
+import { editor, get, part, partName } from './context.js'
 import { segments } from './controls.js'
 import { cancelListen, listen, tap, tapName } from './listening.js'
 import { entries, pickerButton, showPicker } from './module_picker.js'
@@ -44,7 +45,10 @@ function choose(anchor, m, title, self) {
   function show(layers) {
     const inputs = layers ? p.parts : p.pads
     const options = self ? [item(undefined, 'Self'), item('', 'Silence')] : []
-    for (const input of [p.main, ...inputs]) {
+    const streaming = liveSources.includes(m.kind)
+    const candidates = streaming ? receiveInputs(p.parts, part(m.id), inputs) : [p.main, ...inputs]
+    if (streaming) options.push(item(undefined, 'Disconnected'))
+    for (const input of candidates) {
       const option = item(input.id, inputName(input))
       option.tool = headphones(input)
       option.inspect = (node) => {
@@ -79,7 +83,7 @@ function choose(anchor, m, title, self) {
 export function listenInput(m) {
   const self = detectorEffects.includes(m.kind)
   const selected = get(m.listen)
-  const title = self ? 'Listen to' : 'Follow'
+  const title = self ? 'Listen to' : liveSources.includes(m.kind) ? 'Receive from' : 'Follow'
   const name = selected
     ? inputName(selected)
     : !self

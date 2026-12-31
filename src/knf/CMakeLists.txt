@@ -42,6 +42,7 @@ add_library(knf STATIC
   dsp/effects/pitch_shift.cpp
   dsp/sources/input.cpp
   dsp/sources/source.cpp
+  dsp/sources/board.cpp
   dsp/sources/bow.cpp
   dsp/sources/source_peak.cpp
   dsp/sources/table_edit.cpp
@@ -59,6 +60,7 @@ add_library(knf STATIC
   dsp/sources/noise.cpp
   dsp/sources/field.cpp
   dsp/sources/playback.cpp
+  dsp/sources/receive.cpp
   dsp/sources/sample.cpp
   dsp/sources/orbit.cpp
   dsp/sources/partials.cpp

@@ -54,7 +54,7 @@ export function sourceStrip(m, pages) {
   else if (isAudioDriver(m)) tools.append(addTarget(m))
   const scan = m.kind === 'field' || (m.kind === 'bank' && val(m, 'partials').points.length > 1)
   const readers = []
-  if (scan || m.kind === 'take') readers.push(choice(m, 'clock', { arrows: false }))
+  if (scan || ['take', 'contact', 'receive'].includes(m.kind)) readers.push(choice(m, 'clock', { arrows: false }))
   if (m.kind === 'take' && val(m, 'clock') === grainRead) readers.push(launchControl(m))
   if (scan && scanDials(m).includes('time')) readers.push(beatMenu(m))
   tools.append(...readers)

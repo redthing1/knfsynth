@@ -42,6 +42,7 @@ add_executable(knf_test
   knf/string.cpp
   knf/bridge.cpp
   knf/contact.cpp
+  knf/receive.cpp
   knf/sources.cpp
   knf/source_peak.cpp
   knf/formant.cpp

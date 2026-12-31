@@ -1,13 +1,14 @@
 import { plotAxis } from '../../fabric/adjustment.js'
 import { available } from '../../model/assignment.js'
-import { editor } from '../../workspace/context.js'
+import { editor, val } from '../../workspace/context.js'
 import { contact } from '../../model/contact.js'
 import { grainOutput } from '../grain_input.js'
+import { rakeStrip } from './rake.js'
 import { div, row, short, gap } from '../../fabric/elements.js'
 import { ms } from '../../fabric/parameter.js'
 import { canvas } from '../../fabric/plot.js'
 import { clamp } from '../../model/patch.js'
-import { dragAxis, pair, plotField } from '../../workspace/controls.js'
+import { dragAxis, pair, plotField, choice } from '../../workspace/controls.js'
 import { openDrawing } from '../../workspace/navigation.js'
 import { activePlot, live } from '../../workspace/live.js'
 import { select, points, performedContacts, name, index, listenContacts } from './state.js'
@@ -166,6 +167,7 @@ function strokes(m) {
 }
 
 export function contactBody(m, big) {
+  const rake = val(m, 'clock') === 1
   const n = points(m).length
   const button = short('Edit contacts', n === 1 ? 'Edit contact' : 'Edit ' + n + ' contacts', () =>
     openDrawing(m)
@@ -173,9 +175,10 @@ export function contactBody(m, big) {
   const bar = row(
     'contact-link',
     button,
+    rake && choice(m, 'direction', { arrows: false }),
     grainOutput(m),
     big && gap(),
     big && available(editor.session, m, 'seed') && pair(m, 'seed')
   )
-  return row('module-content', div('display', strokes(m), bar))
+  return row('module-content', div('display', rake ? rakeStrip(m) : strokes(m), bar))
 }

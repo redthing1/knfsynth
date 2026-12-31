@@ -103,7 +103,9 @@ const char* validate(std::string_view bytes, recordings* collected, std::string*
   return read_file(bytes, false, collected, nullptr, {}, converted).error;
 }
 
-result prepare(std::string_view bytes, const recordings& available, drawing_cache& cache) {
+result prepare(
+    std::string_view bytes, const recordings& available, drawing_cache& cache, double rate
+) {
   detail::json packet(bytes);
   const auto root = packet.root();
   detail::assets media{available, {}};
@@ -113,7 +115,7 @@ result prepare(std::string_view bytes, const recordings& available, drawing_cach
   }
 
   detail::side graph(media);
-  auto sound = graph.read(detail::get(root, "patch"), true);
+  auto sound = graph.read(detail::get(root, "patch"), true, nullptr, rate);
   return {std::move(sound), graph.error, 0, 1};
 }
 

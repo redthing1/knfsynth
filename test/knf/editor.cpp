@@ -933,6 +933,47 @@ void record_output() {
   project.deactivate();
 }
 
+void keep_cut() {
+  session project(device::voice);
+  editor::connection window(project);
+  CHECK(project.load(preset_file("shutter")));
+  CHECK(project.activate(96000));
+  window.receive("ready");
+  window.display(96000);
+  auto& synth = project.begin_block().player();
+  const auto input = synth.current()->settings().parts.front().sources.front().module.id;
+  synth.loop(true);
+  std::array<float, 128> left, right;
+  for (unsigned i = 0; i < 300; ++i) {
+    synth.render(left, right);
+  }
+  std::vector<float> expected(24384);
+  CHECK(synth.held_audio(input, expected) == expected.size());
+  editor::recorder capture;
+  capture.start(1, 96000, true, input);
+  CHECK(!capture.read().id);
+  in_audio_callback = true;
+  capture.append(96000, left, right, 0, &synth);
+  in_audio_callback = false;
+  const auto first = capture.read();
+  CHECK(first.id == 1 && !first.done && first.frames.size() == 16384);
+  CHECK(std::equal(first.frames.begin(), first.frames.end(), expected.begin()));
+  synth.panic();
+  capture.append(96000, left, right, 0, &synth);
+  const auto rest = capture.read();
+  CHECK(
+      rest.id == 1 && rest.done && rest.frames.size() == expected.size() - first.frames.size()
+  );
+  CHECK(
+      std::equal(rest.frames.begin(), rest.frames.end(), expected.begin() + first.frames.size())
+  );
+  capture.start(2, 96000, true, input);
+  capture.append(96000, left, right, 0, &synth);
+  const auto empty = capture.read();
+  CHECK(empty.id == 2 && empty.done && empty.frames.empty());
+  project.deactivate();
+}
+
 void recent_output() {
   constexpr unsigned rate = 8000;
   constexpr unsigned length = rate * knf::limits::recent_seconds;
@@ -1223,6 +1264,7 @@ void switch_instrument() {
 
 int main() {
   record_output();
+  keep_cut();
   recent_output();
   replacement_during_poll();
   audition();

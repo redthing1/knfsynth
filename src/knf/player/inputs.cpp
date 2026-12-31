@@ -37,6 +37,7 @@ bool renderer::generate(
     const part_clock& local,
     const monitor& listen,
     dsp::render_slice slice,
+    unsigned offset,
     double pitch,
     part_audio& audio
 ) noexcept {
@@ -70,6 +71,14 @@ bool renderer::generate(
     const bool tapped = listen.probe == node.controls.spec().id && model.values.on();
     const auto outlet = tapped ? listen.outlet : 0;
     const auto* input = node.ports.bind(i, links[i], buffer, triggers);
+    if (node.stream) {
+      links[i].part = &node.stream->from->audio;
+      links[i].board = node.stream->board.get();
+      links[i].tape = links[i].board ? nullptr : &node.stream->tape;
+      links[i].offset = offset;
+      links[i].key_age = slice.frame - note.start;
+      input = &links[i];
+    }
 
     const auto& main = node.output;
     const auto& band = node.band;

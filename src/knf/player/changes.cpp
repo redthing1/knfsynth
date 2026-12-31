@@ -502,7 +502,22 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
   }
 }
 
+void instrument::reconcile_ties() noexcept {
+  // A removed, shortened or repitched key cannot wait for its old note-off.
+  for (const auto& key : notes.inputs()) {
+    if (key.automatic && key.gate == indefinite) {
+      const auto* e = loaded->find_step(key.trigger.id);
+      if (!e || !e->tied(loaded->sequence.grid.steps) ||
+          e->settings.base.key() != key.trigger.key) {
+        notes.release(key.trigger.id, now, true);
+        control_end = now;
+      }
+    }
+  }
+}
+
 void instrument::reschedule() noexcept {
+  reconcile_ties();
   clock.rebuild(loaded->sequence, rate, project.tempo_at(now, 0));
   // preserve the modulation grid. only a newly scheduled onset or loop
   // boundary may shorten the current interval.

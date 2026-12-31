@@ -1,5 +1,6 @@
 import { monitor as createMonitor } from '../monitor.js'
 import { playback } from '../playback.js'
+import { nodeNumber } from '../commands.js'
 import { encodeTo } from '../wasm/messages.js'
 import { tableQueue } from './tables.js'
 import { wasmModule } from '../wasm/module.js'
@@ -132,9 +133,10 @@ function host(callbacks, processor, surface = window, script) {
   const controls = playback(
     {
       wake,
-      capture(id, samples, recent) {
+      canKeep: true,
+      capture(id, samples, recent, held) {
         current.node.port.postMessage(
-          { type: 'capture', id, samples, recent },
+          { type: 'capture', id, samples, recent, held: nodeNumber(held) },
           samples ? [samples.buffer] : []
         )
       },

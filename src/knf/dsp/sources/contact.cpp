@@ -178,6 +178,24 @@ void contact_source::strike(
   for (unsigned i = 0; i < size; ++i) {
     taps[i] = {pattern.points[i]};
   }
+  raking = m.clock() == 1;
+  if (raking) {
+    // Map attack times to the strip once, before stretch or spacing. Leave
+    // travel beyond the two outside teeth. An isolated mark sits midway.
+    hand = m.seek();
+    double last = 0;
+    for (const auto& p : pattern.points) {
+      last = std::max(last, p.at);
+    }
+    for (unsigned i = 0; i < size; ++i) {
+      auto& ridge = ridges[i];
+      ridge.outgoing.active = false;
+      ridge.remaining = 0;
+      ridge.centre = last ? 6 + 88 * (taps[i].point.at / last) : 50;
+      ridge.side = hand > ridge.centre ? 1 : hand < ridge.centre ? -1 : 0;
+    }
+    return;
+  }
   spacing = 1;
   place(0, m.spacing());
 
@@ -188,17 +206,19 @@ void contact_source::strike(
 }
 
 void contact_source::render_tap(
+    tap& state,
     unsigned row,
     const contact_controls& controls,
     const render_slice& slice,
     source_output& out,
-    bool listen
+    bool listen,
+    unsigned retire_at
 ) noexcept {
-  auto& state = taps[row];
+  const unsigned length = retire_at < slice.frames ? retire_at + ridge::release : slice.frames;
   const auto& point = state.point;
   const double step = 1000. / slice.rate;
   const auto sample_at = [&](double ms) {
-    return unsigned(std::ceil(std::clamp(ms / step, 0., double(slice.frames)) - 1e-8));
+    return unsigned(std::ceil(std::clamp(ms / step, 0., double(length)) - 1e-8));
   };
   const auto age = [&](unsigned j) {
     return (offset - point.at + double(frames + j) * interval) * controls.time;
@@ -206,11 +226,12 @@ void contact_source::render_tap(
 
   const double start = age(0);
   const unsigned first = sample_at(-start);
-  if (first == slice.frames) {
+  if (first == length) {
     return;
   }
 
   contact_shape shape(point, controls, slice.rate);
+  shape.level *= state.strength;
   if (state.pending) {
     state.pending = false;
     if (out.events) {
@@ -243,8 +264,24 @@ void contact_source::render_tap(
     const double sample = shape.width
                               ? band(std::max(0., grain + t * knot_rate), circle(cycles))
                               : signal::sine(.25 + cycles);
-    shape.touch = pressure(j - first);
-    const float value = float(sample * shape.gain(t) * gain(j - first));
+    const unsigned k = std::min(j - first, span.frames + span.remaining);
+    shape.touch = pressure(k);
+    float value = float(sample * shape.gain(t) * gain(k));
+    if (j >= retire_at) {
+      const double u = double(j - retire_at) / ridge::release;
+      value *= float(1 - signal::smoothstep(u));
+      if (j >= slice.frames) {
+        auto& mark = ridges[row];
+        const unsigned at = j - slice.frames;
+        if (at < mark.remaining) {
+          mark.tail[at] += value;
+        } else {
+          mark.tail[at] = value;
+          mark.remaining = at + 1;
+        }
+        continue;
+      }
+    }
     out.audio[j] += value;
     if (listen) {
       out.detail[j] += value;
@@ -255,6 +292,71 @@ void contact_source::render_tap(
   state.phase = phase + shape.cycles(age(stop));
   state.grain = grain + age(stop) * knot_rate;
   state.active = stop == slice.frames;
+}
+
+void contact_source::cross(
+    const control_values& m,
+    const contact_controls& controls,
+    const render_slice& slice,
+    source_output& out,
+    unsigned mask
+) noexcept {
+  const auto path = slice.ramp_to(hand, m.seek());
+  const int travel = path.step > 0 ? 1 : -1;
+  const bool enabled = !m.direction() || m.direction() == (travel > 0 ? 1 : 2);
+  const double speed = std::abs(path.step) * slice.rate * .01;
+  const double strength = std::min(1., .3 + .35 * std::sqrt(speed));
+
+  // One MIDI increment is less than the distance between the two edges.
+  // A resting hand can wobble about the centre without a stream of retriggers.
+  constexpr double margin = .45;
+  for (unsigned i = 0; i < size; ++i) {
+    auto& mark = ridges[i];
+    auto& hit = taps[i];
+    const bool listen = mask & (1u << i);
+    if (mark.remaining) {
+      const unsigned count = std::min(mark.remaining, slice.frames);
+      for (unsigned j = 0; j < count; ++j) {
+        out.audio[j] += mark.tail[j];
+        if (listen) {
+          out.detail[j] += mark.tail[j];
+        }
+      }
+      mark.remaining -= count;
+      std::move(
+          mark.tail.begin() + count,
+          mark.tail.begin() + count + mark.remaining,
+          mark.tail.begin()
+      );
+    }
+    const double edge = mark.centre + travel * margin;
+    if (path.step && travel * (hand - edge) >= 0 && mark.side != travel) {
+      if (enabled && mark.side == -travel) {
+        // Crossings between samples belong to the interval just traversed.
+        // Ramp length includes any remaining fragment of this control step.
+        const double crossing = (edge - path.start) / path.step;
+        const double first =
+            std::clamp(std::ceil(crossing - 1e-8), 1., double(slice.frames)) - 1;
+        if (hit.active) {
+          if (mark.outgoing.active) {
+            render_tap(mark.outgoing, i, controls, slice, out, listen, unsigned(first));
+          }
+          mark.outgoing = hit;
+        }
+        hit = {hit.point};
+        hit.point.at = position() + first * interval;
+        hit.strength = strength;
+        hit.pending = true;
+      }
+      mark.side = travel;
+    }
+    if (mark.outgoing.active) {
+      render_tap(mark.outgoing, i, controls, slice, out, listen);
+    }
+    if (hit.active || hit.pending) {
+      render_tap(hit, i, controls, slice, out, listen);
+    }
+  }
 }
 
 double contact_source::render(
@@ -272,9 +374,9 @@ double contact_source::render(
   const contact_controls controls(m, slice.hz, slice.duration);
   const double time = controls.time;
   const double step = 1000. / (slice.rate * time);
-  if (std::abs(expected - slice.age_ms) > .1) {
+  if (std::abs(expected - slice.age_ms) > .1 || raking != (m.clock() == 1)) {
     strike(pattern, m, slice.age_ms / time, step);
-  } else if (controls.spacing != spacing) {
+  } else if (!raking && controls.spacing != spacing) {
     place(position(), controls.spacing);
   }
   expected = slice.age_ms + slice.frames * 1000. / slice.rate;
@@ -287,6 +389,12 @@ double contact_source::render(
     interval = step;
   }
 
+  if (raking) {
+    cross(m, controls, slice, out, mask);
+    frames += slice.frames;
+    return hand * .01;
+  }
+
   // short points may be extended by the minimum rise and fall in samples.
   if (position() > end + std::max(5 * step, .15 / time)) {
     frames += slice.frames;
@@ -294,7 +402,7 @@ double contact_source::render(
   }
 
   for (unsigned i = 0; i < size; ++i) {
-    render_tap(i, controls, slice, out, mask & (1u << i));
+    render_tap(taps[i], i, controls, slice, out, mask & (1u << i));
   }
   frames += slice.frames;
   return position();

@@ -19,6 +19,7 @@ void check_snare();
 void check_string();
 void check_bridge();
 void check_contact();
+void check_receive();
 void check_sources();
 void check_source_peak();
 void check_formant();
@@ -48,6 +49,7 @@ int main() {
   check_string();
   check_bridge();
   check_contact();
+  check_receive();
   check_sources();
   check_source_peak();
   check_formant();

@@ -164,6 +164,103 @@ void check_overlapping_edits(double rate) {
   CHECK(std::ranges::all_of(b.audio, [](float value) { return value == 0; }));
 }
 
+void check_rake(double rate) {
+  auto m = defaults(module_kind::contact);
+  m[param::clock] = 1;
+  auto pattern = stroke_shape;
+  // Deliberately out of order. The hand sees rows 1, 3, 0, 2.
+  pattern.points[0].at = 56;
+  pattern.points[1].at = 0;
+  pattern.points[2].at = 100;
+  pattern.points[3].at = 21;
+  const auto check = [&](unsigned direction) {
+    m[param::direction] = direction;
+    contact_source whole, fragments;
+    source_output a, b;
+    trigger_events events, partial;
+    a.events = &events;
+    b.events = &partial;
+    unsigned time = 0;
+    const auto play = [&](double position, std::initializer_list<unsigned> order) {
+      m[param::seek] = position;
+      const render_slice slice{rate, 261, time * 1000. / rate, quantum};
+      events.clear();
+      whole.render(m, pattern, slice, a, 0b0110);
+      CHECK(events.read().size() == order.size());
+      unsigned j = 0;
+      for (auto row : order) {
+        CHECK(events.read()[j++].row == row);
+      }
+
+      // Splitting one control interval must preserve the sweep's timing,
+      // its dynamic accent and the tails of the previous stroke.
+      unsigned hit = 0;
+      for (unsigned i = 0; i < quantum; i += 13) {
+        const auto n = std::min(13u, quantum - i);
+        const render_slice piece{rate, 261, (time + i) * 1000. / rate, n, i, quantum - i - n};
+        partial.clear();
+        fragments.render(m, pattern, piece, b, 0b0110);
+        for (const auto& e : partial.read()) {
+          CHECK(hit < order.size());
+          const auto& expected = events.read()[hit++];
+          CHECK(e.row == expected.row && e.frame + i == expected.frame);
+          CHECK(e.strength == expected.strength);
+        }
+        for (unsigned k = 0; k < n; ++k) {
+          CHECK(std::abs(a.audio[i + k] - b.audio[k]) < 2e-6f);
+          CHECK(std::abs(a.detail[i + k] - b.detail[k]) < 2e-6f);
+        }
+      }
+      CHECK(hit == order.size());
+      time += quantum;
+    };
+
+    play(0, {});
+    play(0, {});
+    if (direction != 2) {
+      play(100, {1, 3, 0, 2});
+    } else {
+      play(100, {});
+    }
+    play(100, {});
+    if (direction != 1) {
+      play(0, {2, 0, 3, 1});
+    } else {
+      play(0, {});
+    }
+    // A rapid zigzag can revisit a ridge while both attacks still ring.
+    if (!direction) {
+      for (int turn = 0; turn < 4; ++turn) {
+        play(100, {1, 3, 0, 2});
+        play(0, {2, 0, 3, 1});
+      }
+    }
+    for (unsigned i = 0; i < rate * .073; i += quantum) {
+      play(0, {});
+    }
+    CHECK(std::ranges::all_of(a.audio, [](float y) { return y == 0; }));
+    play(5.8, {});
+    play(6.3, {});
+    play(5.7, {});
+    if (direction != 2) {
+      play(8, {1});
+    } else {
+      play(8, {});
+    }
+    play(6.1, {});
+    play(5.9, {});
+    play(6.3, {});
+    if (direction != 1) {
+      play(5, {1});
+    } else {
+      play(5, {});
+    }
+  };
+  check(0);
+  check(1);
+  check(2);
+}
+
 } // namespace
 
 void check_contact() {
@@ -171,6 +268,7 @@ void check_contact() {
   check_spacing();
   for (double rate : {8000., 22050., 44100., 48000., 96000., 192000., 384000.}) {
     check_stroke(rate);
+    check_rake(rate);
     check_overlapping_edits(rate);
   }
 }

@@ -97,7 +97,12 @@ struct drawing_cache {
 };
 
 void stage_drawings(std::string_view batch, const recordings& media, drawing_cache&);
-result prepare(std::string_view packet, const recordings& media, drawing_cache&);
+result prepare(
+    std::string_view packet,
+    const recordings& media,
+    drawing_cache&,
+    double rate = dsp::maximum_rate
+);
 const char* read_phrase(std::string_view, phrase&);
 bool stage_edit(
     drawing_batch&,

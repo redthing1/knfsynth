@@ -20,7 +20,7 @@ function slotFor(sound) {
 // Only this adapter knows which edits the native session needs to persist.
 // The device, transport and sounding voices continue to belong to the host.
 function client(ui, send) {
-  const port = { mode: 'Native', sampleRate: 0, running: false, started: true }
+  const port = { mode: 'Native', canKeep: true, sampleRate: 0, running: false, started: true }
   const encode = commands()
   const tables = waves()
   let audio, meters, revision, published, host, samples, waiting, follow
@@ -149,13 +149,14 @@ function client(ui, send) {
   }
 
   function connect(events) {
-    port.capture = (id, samples, recent) =>
+    port.capture = (id, samples, recent, held) =>
       send(
         JSON.stringify({
           type: 'capture',
           id,
           rate: samples && Math.round(port.sampleRate),
-          recent
+          recent,
+          held: nodeNumber(held)
         })
       )
     audio = playback(port, events)

@@ -174,6 +174,10 @@ void monitor::balance(node_id id, double dry_energy, double wet_energy) noexcept
   }
 }
 
+void monitor::captured(node_id id, dsp::receive_tape::window cut) noexcept {
+  record(report::captured, id, cut.age, cut.back, cut.length);
+}
+
 void monitor::levels(node_id id, double input, double output) noexcept {
   record(report::levels, id, input, output);
 }

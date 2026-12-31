@@ -1,4 +1,5 @@
 #include "host/editor/recorder.hpp"
+#include "knf/player/instrument.hpp"
 
 #include <algorithm>
 
@@ -82,12 +83,12 @@ void recorder::recall(unsigned rate) {
   }
 }
 
-void recorder::start(unsigned id, unsigned rate, bool past) {
+void recorder::start(unsigned id, unsigned rate, bool past, unsigned source) {
+  stop();
   sent = 0;
   ticket = id;
-  recent = past;
+  recent = past && !source;
   if (recent) {
-    stop();
     recall(rate);
     return;
   }
@@ -101,18 +102,32 @@ void recorder::start(unsigned id, unsigned rate, bool past) {
   if (++generation == 0) {
     ++generation;
   }
-  armed.store({generation, limit}, std::memory_order_release);
+  if (source) {
+    pickup.store({generation, source}, std::memory_order_release);
+  } else {
+    armed.store({generation, limit}, std::memory_order_release);
+  }
 }
 
 void recorder::append(
     unsigned rate,
     std::span<const float> left,
     std::span<const float> right,
-    unsigned recent_frames
+    unsigned recent_frames,
+    const player::instrument* synth
 ) noexcept {
   remember(rate, left, right, recent_frames);
   const auto active = armed.load(std::memory_order_acquire);
   if (!active.generation) {
+    // The first audio callback copies the cut. Later callbacks cannot overwrite
+    // it, even if the last finger lifts while the window reads the take.
+    const auto cut = pickup.load(std::memory_order_acquire);
+    if (cut.generation && cut.generation != writing.generation) {
+      const auto size = limits::max_rate * limits::recording_seconds;
+      const auto n = synth ? synth->held_audio(cut.source, {samples.get(), size}) : 0;
+      writing = {cut.generation, n};
+      published.store(writing, std::memory_order_release);
+    }
     return;
   }
   if (writing.generation != active.generation) {
@@ -130,6 +145,9 @@ recorder::chunk recorder::read() noexcept {
     return {};
   }
   const auto prefix = published.load(std::memory_order_acquire);
+  if (pickup.load(std::memory_order_relaxed).generation && prefix.generation != generation) {
+    return {};
+  }
   const auto recorded = prefix.generation == generation ? prefix.frames : 0u;
   const auto count = recent ? unsigned(snapshot.size()) : recorded;
   const auto n = std::min(count - sent, 16384u);

@@ -4,7 +4,7 @@ import { cmd, mark, span } from '../../fabric/elements.js'
 import { ms } from '../../fabric/parameter.js'
 import { symbol } from '../../fabric/symbols.js'
 import { contact } from '../../model/contact.js'
-import { contactOwner, get } from '../../workspace/context.js'
+import { contactOwner, get, val } from '../../workspace/context.js'
 import {
   index,
   listenContacts,
@@ -21,7 +21,8 @@ import {
 export function strikeScope(plot, wire) {
   const source = get(wire.from)
   const hand = contactOwner(source)
-  if (!hand) return
+  // Rake uses each contact’s time as its place on the surface.
+  if (!hand || val(hand, 'clock')) return
 
   const label = span('tap-name')
   let latest

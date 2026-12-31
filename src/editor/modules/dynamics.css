@@ -136,3 +136,104 @@
   color: var(--ink);
   background-color: var(--knf-grid);
 }
+.knf .module .receive-display {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 580;
+}
+.knf .receive-display .select {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+}
+.receive-from {
+  color: var(--knf-blue);
+}
+.receive-to {
+  max-width: 35%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.receive-window {
+  margin-left: 5px;
+  color: var(--knf-muted);
+}
+.plot.receive-levels .incoming {
+  fill: color-mix(in srgb, var(--knf-blue) 22%, transparent);
+  stroke: var(--knf-blue);
+}
+.plot.receive-levels .receive-cut {
+  fill: color-mix(in srgb, var(--knf-blue) 20%, transparent);
+  stroke: none;
+}
+.plot.receive-levels .receive-head {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+.knf .module .board-display {
+  gap: 2px;
+}
+.knf .board-start,
+.knf .board-end {
+  color: var(--knf-muted);
+  white-space: nowrap;
+}
+.knf .board-end {
+  min-width: 28px;
+}
+.board-wires .wire-track {
+  fill: color-mix(in srgb, var(--ink) 12%, transparent);
+  stroke: none;
+}
+.board-wires .wire-track.black {
+  fill: color-mix(in srgb, var(--knf-canvas) 65%, transparent);
+}
+.board-wires .wire-track.lit {
+  fill: color-mix(in srgb, var(--knf-signal) 32%, transparent);
+}
+.board-wires .wire-meter {
+  fill: var(--knf-blue);
+  stroke: none;
+}
+.board-wires .wire-pickup {
+  fill: var(--knf-signal);
+  stroke: none;
+}
+.board-wires .wire-mic {
+  stroke: var(--knf-signal);
+  stroke-width: 1.5;
+  fill: none;
+}
+.board-wires .wire-help {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 3px 6px;
+  white-space: nowrap;
+  border-radius: 3px;
+  background: var(--knf-panel);
+  color: var(--ink);
+  pointer-events: none;
+}
+.board-display .board-caption {
+  display: block;
+  position: relative;
+  height: 12px;
+  line-height: 11px;
+  font-size: 9px;
+  font-weight: 580;
+  color: var(--knf-muted);
+  margin: 0 1px;
+}
+.board-display .wire-key {
+  position: absolute;
+  transform: translateX(-50%);
+}
+.board-display .wire-key.lit {
+  color: var(--knf-signal);
+}

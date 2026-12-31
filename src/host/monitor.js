@@ -33,6 +33,7 @@ const ports = [
   'outlets',
   'contribution',
   'stack',
+  'captured',
   'control'
 ]
 export const report = Object.fromEntries(ports.map((name, i) => [name, i]))
@@ -147,6 +148,7 @@ function monitor(nodeIds, announce) {
       accents = {},
       timing = {},
       levels = {},
+      captured = {},
       balance = {},
       compression = {},
       lift = {},
@@ -207,6 +209,8 @@ function monitor(nodeIds, announce) {
       else if (type === report.beats) beats = value
       else if (type === report.loss) loss[key] = value
       else if (type === report.cells) cells[key] = value
+      else if (type === report.captured)
+        captured[key] = { age: value, back: numbers[i++], length: numbers[i++] }
       else if (type === report.levels) levels[key] = { input: value, output: numbers[i++] }
       else if (type === report.decay) decay[key] = { age: value, selected: numbers[i++] }
       else if (type === report.variation) {
@@ -288,6 +292,7 @@ function monitor(nodeIds, announce) {
       loss,
       cells,
       levels,
+      captured,
       balance,
       compression,
       lift,

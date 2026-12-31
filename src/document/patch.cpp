@@ -150,6 +150,10 @@ void side::layers(value data, patch& sound) {
           "Invalid oscillator output"
       );
       auto& source = layer.sources.emplace_back(member(src, &layer));
+      if (auto part = get(src, "listen")) {
+        check(is_live_source(source.module.kind()), "Invalid part input");
+        sound.listeners.push_back({source.module.id, reference(part)});
+      }
       source.output = reference(get(src, "output"), true);
       source.follows = reference(get(src, "follows"), true);
       source.trigger_from = reference(get(src, "triggerFrom"), true);
@@ -406,7 +410,9 @@ void side::views(value data) {
   });
 }
 
-std::unique_ptr<player::program> side::read(value data, bool playing, result* published) {
+std::unique_ptr<player::program> side::read(
+    value data, bool playing, result* published, double rate
+) {
   const auto device = string(get(data, "device"));
   const auto version = integer(get(data, "version"), 1, "Invalid instrument file");
   if (!check(
@@ -454,7 +460,7 @@ std::unique_ptr<player::program> side::read(value data, bool playing, result* pu
       published->pads.push_back({pad.key, slots.at(pad.settings.id).name()});
     }
   }
-  auto ready = player::program::prepare(std::move(sound), std::move(preview));
+  auto ready = player::program::prepare(std::move(sound), std::move(preview), rate);
   check(bool(ready), reason);
   return ready;
 }

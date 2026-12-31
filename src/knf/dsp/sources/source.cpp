@@ -22,6 +22,12 @@ void source_voices::prepare(module_kind kind, unsigned count, table_workspace* w
   case module_kind::wave:
     engines.prepare<harmonic_voice>(count);
     break;
+  case module_kind::soundboard:
+    engines.prepare<board_voice>(count);
+    break;
+  case module_kind::receive:
+    engines.prepare<receive_voice>(count);
+    break;
   case module_kind::noise:
     engines.prepare<noise_source>(count);
     break;
@@ -168,6 +174,8 @@ void source_voices::render(
         wave.oscillator.render(model, slice, input, out, {.harmonics = &wave.harmonics});
         cursor = m.wander() ? wave.oscillator.wander_cursor() : -1;
       },
+      [&](board_voice& mic) { cursor = mic.render(m, slice, input, out); },
+      [&](receive_voice& receiver) { cursor = receiver.render(m, slice, input, out); },
       [&](noise_source& noise) { noise.render(m, slice, out.audio); },
       [&](dust_source& dust) { cursor = dust.render(m, slice, out.audio, out.events); },
       [&](field_source& field) {

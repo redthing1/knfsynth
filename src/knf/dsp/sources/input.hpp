@@ -9,6 +9,8 @@
 namespace knf::dsp {
 
 struct source_output;
+class receive_tape;
+class soundboard;
 
 // the centre clock runs before phase offsets and unison. its track lives
 // until every receiver in this slice has consumed it.
@@ -59,6 +61,11 @@ struct sync_impulse {
 };
 
 struct source_input {
+  const stereo* part{};
+  receive_tape* tape{};
+  soundboard* board{};
+  unsigned offset{};
+  std::int64_t key_age{};
   sample_block phase, frequency, ring;
   std::array<sync_impulse, quantum> sync;
 

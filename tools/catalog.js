@@ -46,6 +46,7 @@ import {
   oscillators,
   audioDrivers,
   impactSources,
+  liveSources,
   sourceBands,
   sourceTaps,
   hasPeakBand,
@@ -330,6 +331,7 @@ constexpr bool is_filter(module_kind k) noexcept { return ${kindTest(filterEngin
 constexpr bool shared_only(module_kind k) noexcept { return ${kindTest(sharedEffects)}; }
 constexpr bool stereo_effect(module_kind k) noexcept { return ${kindTest(stereoEffects)}; }
 constexpr bool is_mod_effect(module_kind k) noexcept { return ${kindTest(modEffects)}; }
+constexpr bool is_live_source(module_kind k) noexcept { return ${kindTest(liveSources)}; }
 constexpr bool is_mix_input(module_kind k) noexcept { return ${kindTest(mixInputs)}; }
 constexpr bool has_detector(module_kind k) noexcept { return ${kindTest(detectorEffects)}; }
 constexpr bool has_feedback_path(module_kind k) noexcept { return ${kindTest(Object.keys(feedbackPaths))}; }

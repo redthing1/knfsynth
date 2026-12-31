@@ -20,7 +20,7 @@ const silence = 0.00003
 
 // Leave the gaps between hits alone. Keep a millisecond either side
 // of the audible region so a soft entrance doesn't turn into a click.
-export function cutTake({ samples, rate }, title, key) {
+export function cutTake({ samples, rate }, title, key, keepEdges = false) {
   let first = samples.length,
     end = 0,
     peak = 0
@@ -34,7 +34,7 @@ export function cutTake({ samples, rate }, title, key) {
   }
   if (!end) throw Error('No sound captured')
   const margin = Math.ceil(rate / 1000)
-  samples = samples.slice(Math.max(0, first - margin), end + margin)
+  if (!keepEdges) samples = samples.slice(Math.max(0, first - margin), end + margin)
   if (peak > 1) {
     for (let i = 0; i < samples.length; i++) samples[i] /= peak
     peak = 1

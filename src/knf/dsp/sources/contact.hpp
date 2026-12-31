@@ -28,11 +28,28 @@ struct contact_shape {
 class contact_source {
   struct tap {
     contact_point point;
-    double phase{}, grain{}, level{}, touch{};
+    double phase{}, grain{}, level{}, touch{}, strength{1};
     bool active{}, pending{};
   };
 
   std::array<tap, limits::contacts> taps{};
+
+  // One outgoing attack per ridge can finish across a reversal. The
+  // downstream resonator keeps its own, much longer history.
+  struct ridge {
+    tap outgoing{};
+    // A third crossing retires the oldest attack at the exact crossing
+    // sample. Its short fade can straddle the end of the host buffer.
+    static constexpr unsigned release = 32;
+    std::array<float, release> tail{};
+    unsigned remaining{};
+    double centre{};
+    int side{};
+  };
+
+  std::array<ridge, limits::contacts> ridges{};
+  double hand{};
+  bool raking{};
   unsigned size{};
   std::uint32_t address{};
   double fraction{};
@@ -46,7 +63,21 @@ class contact_source {
   void place(double origin, double factor) noexcept;
   void strike(const contact_pattern&, const control_values&, double at, double step) noexcept;
   void render_tap(
-      unsigned row, const contact_controls&, const render_slice&, source_output&, bool listen
+      tap&,
+      unsigned row,
+      const contact_controls&,
+      const render_slice&,
+      source_output&,
+      bool listen,
+      unsigned retire_at = ~0u
+  ) noexcept;
+
+  void cross(
+      const control_values&,
+      const contact_controls&,
+      const render_slice&,
+      source_output&,
+      unsigned mask
   ) noexcept;
 
 public:

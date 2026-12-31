@@ -1,3 +1,4 @@
+import { liveSources } from '../../knf/patch/catalog.js'
 import { media } from '../model/material.js'
 import { hitSource, oscillatorInputs } from '../model/oscillators.js'
 import { editor, signal, soundingPitch, tempo, waveSettings } from './context.js'
@@ -27,6 +28,8 @@ export function oscillatorView(owner, m) {
       duration: signal(owner.amp, 'duration', info?.controls)
     }
   }
+  // The static wave cannot reconstruct a chord being played in another part.
+  const receivers = new Set(inputs.filter((n) => liveSources.includes(n.kind)).map((n) => n.id))
   const links = inputs.filter((node) => node.kind === 'wire' && node.to === m.id)
-  return { coupled, driven, links, frame, before: (info) => read(dry, info) }
+  return { coupled, driven, links, receivers, frame, before: (info) => read(dry, info) }
 }
