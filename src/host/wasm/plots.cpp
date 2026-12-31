@@ -3,6 +3,7 @@
 #include "host/wasm/waveform.hpp"
 #include "knf/dsp/contour.hpp"
 #include "knf/dsp/effects/chorus.hpp"
+#include "knf/dsp/effects/comb.hpp"
 #include "knf/dsp/effects/compressor.hpp"
 #include "knf/dsp/effects/convolver.hpp"
 #include "knf/dsp/effects/delay.hpp"
@@ -262,6 +263,13 @@ double rise_limit(double cutoff, double lift) KNF_EXPORT(rise_limit) {
 const double* filter_pitches(unsigned kind, double key, double rate) KNF_EXPORT(
     filter_pitches
 ) {
+  if (kind == unsigned(module_kind::comb)) {
+    const dsp::comb_tuning t(read(module_kind::comb), key, rate);
+    const double pitch = rate / t.period;
+    const double root = rate / t.ring_period();
+    result = {pitch, rate / t.spacing, t.feedback ? root : 0, 0};
+    return result.data();
+  }
   if (kind >= unsigned(module_kind::count) || !is_filter(module_kind(kind))) {
     return nullptr;
   }
@@ -462,6 +470,20 @@ const float* convolver_curve(double rate, unsigned count, double input_rate) KNF
     }
     out[2 * i] = float(mix.dry + mix.wet * (a - c * b));
     out[2 * i + 1] = float(-mix.wet * std::sin(angle) * b);
+  }
+  return out;
+}
+
+const float* comb_response(double rate, unsigned count, double key) KNF_EXPORT(comb_response) {
+  if (count > wave.buffer.size() / 3 || rate < dsp::minimum_rate || rate > dsp::maximum_rate) {
+    return nullptr;
+  }
+  const dsp::comb_filter filter({read(module_kind::comb), key, rate});
+  auto* out = wave.buffer.data() + count;
+  for (unsigned i = 0; i < count; ++i) {
+    const auto value = filter.response(wave.buffer[i] / rate);
+    out[i * 2] = float(value.real());
+    out[i * 2 + 1] = float(value.imag());
   }
   return out;
 }

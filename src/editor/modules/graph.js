@@ -15,6 +15,7 @@ import { chorus } from './chorus.js'
 import { diffuser } from './diffuser.js'
 import { convolve } from './convolve.js'
 import { shifter } from './shifter.js'
+import { comb } from './filter/comb.js'
 import { phaser } from './phaser.js'
 import { transpose } from './transpose.js'
 import { bow } from './bow.js'
@@ -187,6 +188,7 @@ function chart(m) {
     formant,
     wave: harmonics,
     body: resonator,
+    comb,
     string: stringBody,
     snare,
     bow,

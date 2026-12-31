@@ -74,7 +74,8 @@
   stroke-width: 1;
 }
 .plot .node.lift-end,
-.plot .node.ladder-dip {
+.plot .node.ladder-dip,
+.plot .node.comb-tap {
   background: var(--knf-gold);
   border-color: var(--knf-panel);
   border-radius: 1px;
@@ -195,6 +196,11 @@
   display: flex;
   flex: 1;
   padding: 5px 17px;
+}
+.plot .response-range {
+  fill: var(--ink);
+  stroke: none;
+  opacity: 0.22;
 }
 .plot.filter-result {
   --grid-x: 10%;

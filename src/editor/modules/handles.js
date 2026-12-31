@@ -49,8 +49,8 @@ function handleOffsets(points, w, h, previous = [], labelWidth) {
   })
 }
 
-function filterPosition({ cut, q }) {
-  return { x: cut.fraction(), y: 0.91 - 0.82 * q.fraction() }
+function filterPosition({ cut, q, axis = cut }) {
+  return { x: axis.fraction(cut.value), y: 0.91 - 0.82 * q.fraction() }
 }
 
 export function plotHandles(plot, controls, positionOf = filterPosition) {

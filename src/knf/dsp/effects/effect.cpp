@@ -1,5 +1,6 @@
 #include "knf/dsp/effects/effect.hpp"
 #include "knf/dsp/effects/chorus.hpp"
+#include "knf/dsp/effects/comb.hpp"
 #include "knf/dsp/effects/compressor.hpp"
 #include "knf/dsp/effects/convolver.hpp"
 #include "knf/dsp/effects/delay.hpp"
@@ -178,6 +179,8 @@ void effect::prepare(module_kind kind, unsigned count) {
     states.prepare<snare_state>(count);
   } else if (kind == module_kind::string) {
     states.prepare<string_state>(count);
+  } else if (kind == module_kind::comb) {
+    states.prepare<comb_state>(count);
   } else if (kind == module_kind::body) {
     states.prepare<pair<resonator_state>>(count);
   } else if (kind == module_kind::parallel) {
@@ -273,6 +276,7 @@ void effect::process(
           );
         }
       },
+      [&](comb_state& comb) { comb.run(m, key, rate, block); },
       [&](snare_state& wires) { wires.run(m, rate, block); },
       [&](string_state& string) {
         const auto right = block.audio.size() > 1 ? block.samples(1) : std::span<float>{};
@@ -397,6 +401,9 @@ double effect::ringing_decay(unsigned slot, module_kind kind) const noexcept {
   }
   if (kind == module_kind::string) {
     return states.get<string_state>(slot).tail_ms;
+  }
+  if (kind == module_kind::comb) {
+    return states.get<comb_state>(slot).tail_ms;
   }
   return states.get<pair<resonator_state>>(slot)[0].tail_ms;
 }

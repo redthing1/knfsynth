@@ -260,6 +260,9 @@ function lines(m, big) {
       ]
     case 'noise':
       return [choice(m, 'color', { arrows: false }), pair(m, 'seed', 'Seed', true)]
+    case 'comb':
+      if (big) return []
+      return [pair(m, 'ratio'), ...(available(editor.session, m, 'key') ? [pair(m, 'key')] : [])]
     case 'string':
       return !big && available(editor.session, m, 'key') ? [pair(m, 'key')] : []
     case 'room':
@@ -339,6 +342,10 @@ function dials(m, big) {
       return ['cut', 'q', 'key', 'mix']
     case 'snare':
       return ['tune', 'threshold', 'decay', ['bite', 'Hard'], 'spread', 'mix']
+    case 'comb':
+      return big
+        ? ['tune', 'feedback', 'damp', 'tap', 'ratio', 'key', 'mix']
+        : ['tune', 'feedback', 'damp', 'tap', 'mix']
     case 'string':
       return big
         ? ['tune', 'decay', 'damp', ['stiffness', 'Stiff'], 'position', 'key', 'mix']

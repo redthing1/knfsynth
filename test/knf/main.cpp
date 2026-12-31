@@ -17,6 +17,7 @@ void check_diffuser();
 void check_convolver();
 void check_snare();
 void check_string();
+void check_comb();
 void check_bridge();
 void check_contact();
 void check_receive();
@@ -47,6 +48,7 @@ int main() {
   check_convolver();
   check_snare();
   check_string();
+  check_comb();
   check_bridge();
   check_contact();
   check_receive();

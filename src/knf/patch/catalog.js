@@ -1334,6 +1334,20 @@ const defs = {
     }),
     seed: number('Seed', 1, 1, 999, '', 0, { step: 1 }),
     ...sourceLevel(90)
+  },
+  comb: {
+    on: toggle,
+    ...resonatorPitch,
+    feedback: { ...percent('Feedback', 45), detents: [0], hint: 'Reverse the loop below zero' },
+    damp: { ...range('Damp', 34), hint: 'Fade high frequencies with every repeat' },
+    tap: { ...percent('Tap', 75), detents: [0], hint: 'Add or subtract a delayed copy' },
+    ratio: number('Spacing', 3, 1, 8, '×', 7, {
+      digits: 3,
+      log: true,
+      detents: ratioStops.filter((r) => r >= 1 && r <= 8),
+      hint: 'Notch spacing relative to pitch'
+    }),
+    mix: range('Mix', 100)
   }
 }
 const labels = {
@@ -1358,6 +1372,7 @@ const labels = {
   edge: 'Edge',
   junction: 'Junction',
   rise: 'Rise',
+  comb: 'Comb',
   body: 'Resonator',
   string: 'String',
   drive: 'Drive',
@@ -1649,7 +1664,9 @@ const shapes = {
 
 for (const kind of oscillators) optionalPorts[kind].push('offsetHz', ...stackTunes)
 for (const kind of synths) optionalPorts[kind] = [...(optionalPorts[kind] ?? []), 'pan']
-const voiceEffects = [...filterEngines, 'body', 'string', 'snare', 'drive', 'eq', 'phaser', 'shifter']
+const voiceEffects = [
+  ...filterEngines, 'comb', 'body', 'string', 'snare', 'drive', 'eq', 'phaser', 'shifter'
+]
 const feedbackPaths = { echo: 'Repeats', trails: 'Repeats', room: 'Tail' }
 // The order within each effect is also the monitor outlet number, starting at 1.
 const stereoTaps = {
@@ -1671,6 +1688,7 @@ export const detectorEffects = stereoEffects.filter((kind) => stereoTaps[kind].i
 export const roomReturns = ['early', 'late']
 export const menuTaps = {
   ...stereoTaps,
+  comb: ['wet'],
   room: [...stereoTaps.room, ...roomReturns],
   phaser: ['wet'],
   snare: ['wet'],

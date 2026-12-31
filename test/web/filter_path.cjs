@@ -99,7 +99,7 @@ test('Stripes and Gaps pass alternate phase crossings and rejoin at the dry leve
   assert.equal(turns.length, 7)
   for (const [i, f] of turns.entries()) {
     const level = Math.hypot(curve[2 * i], curve[2 * i + 1])
-    assert.ok(Math.abs(level - (1 - i % 2)) < 0.00001, f + ' Hz')
+    assert.ok(Math.abs(level - (1 - (i % 2))) < 0.00001, f + ' Hz')
   }
   verify([m], turns)
   m.lanes[1].level = 0
@@ -143,18 +143,34 @@ test('A flat wet Phaser cancels the dry branch at every odd half turn', () => {
   }
 })
 
-test('Phaser headphones keep the wet signal at zero Mix on a part or a shared return', () => {
-  for (const shared of [false, true]) {
-    const p = build('Headphones')
-    const b = addPart(p, 'osc')
-    const m = insert(p, shared ? null : b, 'phaser', { mix: 0 })
-    const dry = play(p, m)(4000).samples
-    const wet = play(p, m, 'wet')(4000).samples
-    assert.ok(difference(dry, wet) > 0.01)
-    m.mix = 100
-    assert.deepEqual(play(p, m)(4000).samples, wet)
-  }
+test('Comb keeps its pitch when moving the tap and its phase at a parallel join', () => {
+  const p = build('Comb')
+  const split = insert(p, addPart(p), 'parallel')
+  const m = insert(p, split.lanes[1], 'comb', { tune: 375, feedback: -71, damp: 51, ratio: 1 })
+  const path = filterPath(p, m)
+  assert.deepEqual(path.fields, [m.id + '.tune'])
+  const tuning = math.filterPitches(m, 72)
+  assert.equal(tuning.ring, 375)
+  assert.equal(tuning.second, 750)
+  m.ratio = 3
+  assert.deepEqual(math.filterPitches(m, 72), { ...tuning, second: 2250 })
+  verify(path.stages, [187.5, 375, 562.5, 711, 1125, 5467])
 })
+
+for (const kind of ['phaser', 'comb']) {
+  test(kind + ' headphones keep the wet signal at zero Mix on a part or a shared return', () => {
+    for (const shared of [false, true]) {
+      const p = build('Headphones')
+      const b = addPart(p, 'osc')
+      const m = insert(p, shared ? null : b, kind, { mix: 0 })
+      const dry = play(p, m)(4000).samples
+      const wet = play(p, m, 'wet')(4000).samples
+      assert.ok(difference(dry, wet) > 0.01)
+      m.mix = 100
+      assert.deepEqual(play(p, m)(4000).samples, wet)
+    }
+  })
+}
 
 test('A long combined response keeps the last EQ and Phaser readings', () => {
   const hz = Array.from({ length: 1800 }, (_, i) => 100 + 3 * i)

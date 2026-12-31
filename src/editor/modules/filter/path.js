@@ -1,6 +1,6 @@
 import { defs, eqBands, fields, splitInputs } from '../../../knf/patch/catalog.js'
 import { math } from '../../../host/wasm/module.js'
-import { canvas, fill } from '../../fabric/plot.js'
+import { canvas } from '../../fabric/plot.js'
 import { $, cmd, div, gap, head, panel, row, short, span } from '../../fabric/elements.js'
 import { menu } from '../../fabric/controls.js'
 import { freq, Parameter } from '../../fabric/parameter.js'
@@ -14,10 +14,19 @@ import { live, activePlot } from '../../workspace/live.js'
 import { tap } from '../../workspace/listening.js'
 import { highlight, open, openGroup } from '../../workspace/navigation.js'
 import { browseChain } from '../../workspace/scroll.js'
-import { frequencyGrid, responseLine, responseTick, filterDrag, probe, ringing } from './curve.js'
+import {
+  frequencyGrid,
+  responseLine,
+  responsePlot,
+  responseTick,
+  filterDrag,
+  probe,
+  ringing
+} from './curve.js'
 import { plotHandles } from '../handles.js'
 import { selectedBand } from '../eq.js'
 import { phaserPoints } from '../phaser.js'
+import { combPoints } from './comb.js'
 import { recordingFor } from '../recording.js'
 
 function topology({ stages, splits }) {
@@ -80,6 +89,11 @@ function makeControl(m, plot, index) {
   // One number per processor. An EQ exposes the point selected on its card.
   const control = { m, handle, button }
   function bind() {
+    if (m.kind === 'comb') {
+      control.cut = param(m, 'tune')
+      control.q = param(m, 'feedback')
+      return
+    }
     const band = m.kind === 'eq' && selectedBand(m)
     control.cut = param(m, band ? band.freq : 'cut')
     control.q = param(m, band ? band.gain : 'q')
@@ -94,9 +108,8 @@ function graph(path) {
   const plot = canvas('Drag a filter number or the selected impulse', 'filter-result')
   plot.trace('gate-line')('M0 40H360')
   const label = ringing(plot)
-  const area = plot.trace('shade')
   const reference = plot.trace('base-line')
-  const line = plot.trace()
+  const drawResult = responsePlot(plot)
   const tick = plot.trace('filter-tick')
   const inspect = probe(plot)
   let index = 0
@@ -107,8 +120,9 @@ function graph(path) {
   })
   const numbered = controls.filter((c) => c.handle)
   const impulses = new Map(controls.filter((c) => c.sample).map((c) => [c.m, c.sample]))
-  const handles = plotHandles(plot, numbered)
   const axis = new Parameter(defs.filter.cut)
+  for (const c of numbered) c.axis = axis
+  const handles = plotHandles(plot, numbered)
   const owner = part(path.filters[0].id)
   let current = controls[0],
     over,
@@ -182,13 +196,14 @@ function graph(path) {
       } else {
         const tuning = math.filterPitches(model, pitch, rate)
         tunings.set(m, tuning)
-        points.push(tuning)
+        if (m.kind === 'comb') points.push(...combPoints(tuning, model, rate))
+        else points.push(tuning)
       }
     }
     const grid = frequencyGrid(axis, points, rate, 244)
     const tuning = tunings.get(focus.m)
     const x = tuning && axis.fraction(tuning.cutoff)
-    const moving = tuning && info && Math.abs(x - focus.cut.fraction()) > 0.035
+    const moving = tuning && info && Math.abs(x - axis.fraction(focus.cut.value)) > 0.035
     const active = new Set()
     let selected, mark
     const combined = responseOf(
@@ -210,9 +225,7 @@ function graph(path) {
       () => math.filterReference(grid.hz, rate)
     )
 
-    const trace = responseLine(grid, combined)
-    area(fill(trace))
-    line(trace)
+    drawResult(grid, combined)
     reference(selected || '')
     tick(mark || '')
     inspect(grid, combined)
@@ -237,7 +250,7 @@ function graph(path) {
     }
     if (focus.band) name += ' · Band ' + (eqBands.indexOf(focus.band) + 1)
     const base = mark ? freq(focus.cut.value) + ' → ' : ''
-    plot.text(name + ' · ' + base + label(focus.cut, tuning) + ' · ' + focus.q.format())
+    plot.text(name + ' · ' + base + label(axis, tuning) + ' · ' + focus.q.format())
   }
 
   live(plot, () => {

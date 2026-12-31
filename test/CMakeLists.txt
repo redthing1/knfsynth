@@ -40,6 +40,7 @@ add_executable(knf_test
   knf/convolver.cpp
   knf/snare.cpp
   knf/string.cpp
+  knf/comb.cpp
   knf/bridge.cpp
   knf/contact.cpp
   knf/receive.cpp

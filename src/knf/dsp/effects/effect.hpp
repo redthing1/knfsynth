@@ -40,6 +40,7 @@ class pitch_shift;
 class snare_state;
 struct snare_meter;
 class string_state;
+class comb_state;
 
 struct return_peaks {
   double input{}, output{};
@@ -100,6 +101,7 @@ class effect {
       return_path<branch_route>,
       snare_state,
       string_state,
+      comb_state,
       chorus,
       diffuser,
       convolver,

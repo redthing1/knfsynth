@@ -360,7 +360,7 @@ export function plots(api) {
 
   // A chain of narrow phasers can put more turning points in one
   // response than fit in the shared waveform buffer.
-  function responseGrid(kind, m, frequencies, rate, selected) {
+  function responseGrid(kind, m, frequencies, rate, { band = 0, key = 60 } = {}) {
     if (kind === 'convolve') writeCut(m.recording.samples, 1)
     bind()
     const split = kind === 'phaser' && m.kind === 'parallel'
@@ -372,11 +372,11 @@ export function plots(api) {
       const hz = step >= frequencies.length ? frequencies : frequencies.slice(i, i + step)
       const n = hz.length
       new Float32Array(buffer, api.plot_grid(), n).set(hz)
-      const at = delay
-        ? api.phaser_curve(rate, n, split)
-        : kind === 'convolve'
-          ? api.convolver_curve(rate, n, m.recording.rate)
-          : api.eq_curve(rate, n, selected)
+      let at
+      if (kind === 'phaser') at = api.phaser_curve(rate, n, split)
+      else if (kind === 'convolve') at = api.convolver_curve(rate, n, m.recording.rate)
+      else if (kind === 'comb') at = api.comb_response(rate, n, key)
+      else at = api.eq_curve(rate, n, band)
       if (!at) throw Error('Invalid filter preview')
       curve.set(new Float32Array(buffer, at, 2 * n), 2 * i)
       if (delay) delay.set(new Float32Array(buffer, at + 8 * n, n), i)
@@ -385,7 +385,7 @@ export function plots(api) {
   }
 
   function eqCurve(m, frequencies, rate = 48000, selected = 0) {
-    return responseGrid('eq', m, frequencies, rate, selected).curve
+    return responseGrid('eq', m, frequencies, rate, { band: selected }).curve
   }
 
   function phaserCurve(m, frequencies, rate = 48000) {
@@ -393,12 +393,10 @@ export function plots(api) {
   }
 
   function filterStage(m, frequencies, key, rate, played) {
-    if (m.kind === 'convolve') return { ...responseGrid(m.kind, m, frequencies, rate), depth: 0 }
+    if (m.kind === 'convolve' || m.kind === 'comb')
+      return { ...responseGrid(m.kind, m, frequencies, rate, { key }), depth: 0 }
     if (m.kind === 'eq') return { curve: eqCurve(m, frequencies, rate), depth: 0 }
-    if (
-      m.kind === 'phaser' ||
-      (m.kind === 'parallel' && splitInputs[m.type]?.id === 'stripes')
-    )
+    if (m.kind === 'phaser' || (m.kind === 'parallel' && splitInputs[m.type]?.id === 'stripes'))
       return { curve: phaserCurve(m, frequencies, rate).curve, depth: 0 }
     const type = set(m.kind, m)
     const curve = new Float64Array(frequencies.length * 2)

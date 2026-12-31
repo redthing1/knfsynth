@@ -1,5 +1,6 @@
 import { freq, ms } from '../../fabric/parameter.js'
 import { span } from '../../fabric/elements.js'
+import { fill } from '../../fabric/plot.js'
 import { notes } from '../../model/notes.js'
 import { editor } from '../../workspace/context.js'
 import { math } from '../../../host/wasm/module.js'
@@ -9,7 +10,9 @@ import { math } from '../../../host/wasm/module.js'
 export function frequencyGrid(cut, tunings, rate, count) {
   const limit = cut.fraction(rate * 0.49999)
   const x = Array.from({ length: count + 1 }, (_, i) => (limit * i) / count)
-  for (const { cutoff, second, dip } of tunings) {
+  let interval = Infinity
+  for (const { cutoff, second, dip, step } of tunings) {
+    if (step) interval = Math.min(interval, step)
     x.push(cut.fraction(cutoff))
     if (second >= cut.min && second <= cut.max) x.push(cut.fraction(second))
     if (dip && dip < rate / 2 && dip <= cut.max) {
@@ -24,7 +27,7 @@ export function frequencyGrid(cut, tunings, rate, count) {
   }
   x.sort((a, b) => a - b)
   const hz = x.map((t) => cut.min * (cut.max / cut.min) ** t)
-  return { x, hz }
+  return { x, hz, interval }
 }
 
 export function responseHeight(level) {
@@ -43,13 +46,60 @@ export function responseTick(grid, values, x) {
   return 'M' + (360 * x).toFixed(2) + ' ' + (100 * y - 2.5).toFixed(2) + 'v5'
 }
 
-export function responseLine(grid, values, height = responseHeight) {
+export function responseLine(grid, values, height = responseHeight, open = false) {
   let path = ''
   for (const [i, x] of grid.x.entries()) {
     const y = height(gainAt(values, i))
     path += (i ? 'L' : 'M') + (360 * x).toFixed(2) + ' ' + (100 * y).toFixed(2)
   }
-  return grid.x.at(-1) < 1 ? path + 'V102' : path
+  return !open && grid.x.at(-1) < 1 ? path + 'V102' : path
+}
+
+// once a tooth is narrower than a few pixels, draw its measured range.
+// a sampled zigzag there would move in the opposite direction on a sweep.
+function denseRange(grid, values, start, span) {
+  const upper = [],
+    lower = []
+  let i = start
+  while (i < grid.hz.length) {
+    const hz = grid.hz[i]
+    const stop = hz + Math.max(1.25 * grid.interval, hz * span)
+    let low = Infinity,
+      high = 0
+    const first = i
+    do {
+      const value = gainAt(values, i++)
+      low = Math.min(low, value)
+      high = Math.max(high, value)
+    } while (i < grid.hz.length && grid.hz[i] < stop)
+    const x = (180 * (grid.x[first] + grid.x[i - 1])).toFixed(2) + ' '
+    upper.push(x + (100 * responseHeight(high)).toFixed(2))
+    lower.push(x + (100 * responseHeight(low)).toFixed(2))
+  }
+  return { upper, lower }
+}
+
+export function responsePlot(plot) {
+  const shade = plot.trace('shade')
+  const range = plot.trace('response-range')
+  const line = plot.trace()
+  return (grid, values) => {
+    const width = Math.max(180, plot.clientWidth)
+    const span = (3 * Math.log(grid.hz.at(-1) / grid.hz[0])) / width
+    const start = grid.hz.findIndex((hz) => hz * span > grid.interval)
+    if (start < 0) {
+      const path = responseLine(grid, values)
+      line(path)
+      shade(fill(path))
+      range('')
+      return
+    }
+    const { upper, lower } = denseRange(grid, values, start, span)
+    const path = responseLine({ x: grid.x.slice(0, start) }, values, responseHeight, true)
+    line(path + 'L' + upper.join('L'))
+    shade(fill(path + 'L' + lower.join('L')))
+    range('M' + upper.join('L') + 'L' + lower.reverse().join('L') + 'Z')
+  }
 }
 
 export function response(model, key, rate, cut, inspect, played) {
@@ -72,8 +122,8 @@ export function ringing(plot) {
   }
 }
 
-export function filterDrag({ m, cut, q }, start) {
-  let x = cut.fraction(),
+export function filterDrag({ m, cut, q, axis = cut }, start) {
+  let x = axis.fraction(cut.value),
     y = q.fraction()
   let place = false
   // clicking away from a single handle places it immediately. on a
@@ -89,7 +139,7 @@ export function filterDrag({ m, cut, q }, start) {
   }
   return (point) => {
     const { dx, dy, stepX, stepY } = point.travel()
-    if (place || stepX) editor.session.update(m, cut.key, cut.at(x + dx))
+    if (place || stepX) editor.session.update(m, cut.key, cut.clamp(axis.at(x + dx)))
     if (place || stepY) editor.session.update(m, q.key, q.at(y - dy / 0.82))
     place = false
   }
