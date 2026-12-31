@@ -189,7 +189,7 @@ void wrapped_triangle() {
 
 void split_harmonics() {
   harmonic_frames data{};
-  for (auto& frame : data) {
+  for (auto& frame : data.tones) {
     frame[0] = .72;
     frame[2] = .23;
     frame[6] = .17;
@@ -204,9 +204,9 @@ void split_harmonics() {
   const auto drawing = make_drawing(data);
   const auto part = [&](double phase, bool high) {
     double sum = 0;
-    for (unsigned j = 0; j < data[0].size(); ++j) {
+    for (unsigned j = 0; j < data.tones[0].size(); ++j) {
       if ((j + 1 >= m.split()) == high) {
-        sum += data[0][j] * std::sin((j + 1) * signal::tau * phase);
+        sum += data.tones[0][j] * std::sin((j + 1) * signal::tau * phase);
       }
     }
     return .92 * (high ? .91 : .76) * sum;

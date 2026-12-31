@@ -973,7 +973,7 @@ const double* string_modes(double key, double rate, unsigned count) KNF_EXPORT(s
 }
 
 double* frame(unsigned index) KNF_EXPORT(frame) {
-  return frames.at(index).data();
+  return index == 2 ? frames.pace.data() : frames.tones.at(index).data();
 }
 
 const double* levels() KNF_EXPORT(levels) {

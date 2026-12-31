@@ -26,7 +26,14 @@ struct mode_shape {
   bool operator==(const mode_shape&) const = default;
 };
 
-using harmonic_frames = std::array<std::array<double, limits::harmonics>, 2>;
+struct harmonic_frames {
+  using row = std::array<double, limits::harmonics>;
+
+  std::array<row, 2> tones{};
+  row pace{};
+
+  bool operator==(const harmonic_frames&) const = default;
+};
 
 enum class articulation : std::uint8_t { hit, rest, tie };
 

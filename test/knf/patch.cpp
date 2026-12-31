@@ -32,7 +32,7 @@ void check_layers() {
   module_spec wave(module_kind::wave, 1);
   CHECK(!wave.valid());
   harmonic_frames drawing{};
-  drawing[0][3] = 1;
+  drawing.tones[0][3] = 1;
   CHECK(wave.set_drawing(stroke::shared, make_drawing(drawing)));
   CHECK(wave.valid());
 
@@ -42,7 +42,8 @@ void check_layers() {
 
   wave.enable_strokes();
   auto alternate = drawing;
-  alternate[1][6] = .75;
+  alternate.tones[1][6] = .75;
+  alternate.pace[6] = -.7;
   CHECK(wave.set_drawing(stroke::alternate, make_drawing(alternate)));
   CHECK(drawing_as<harmonic_frames>(wave.shape(stroke::main)) == drawing);
   CHECK(drawing_as<harmonic_frames>(wave.shape(stroke::alternate)) == alternate);

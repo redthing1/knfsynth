@@ -436,8 +436,8 @@ void projected_pair(const drawing_data& drawing) {
 
 void member_bands() {
   harmonic_frames frames{};
-  frames[0][0] = frames[1][0] = .6;
-  frames[0][12] = frames[1][12] = .3;
+  frames.tones[0][0] = frames.tones[1][0] = .6;
+  frames.tones[0][12] = frames.tones[1][12] = .3;
   const auto shape = make_drawing(frames);
   tuned_pair(module_kind::wave, shape);
   projected_pair(shape);
@@ -460,8 +460,8 @@ void member_bands() {
 
 void centre_clock(module_kind kind) {
   harmonic_frames frames{};
-  frames[0][0] = frames[1][0] = 1.;
-  frames[0][12] = frames[1][12] = .6;
+  frames.tones[0][0] = frames.tones[1][0] = 1.;
+  frames.tones[0][12] = frames.tones[1][12] = .6;
   const auto shape = make_drawing(frames);
   const bool wave = kind == module_kind::wave;
   auto m = defaults(kind);

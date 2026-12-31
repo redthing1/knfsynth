@@ -32,7 +32,7 @@ export function plots(api) {
     parameters = new Float64Array(buffer, api.parameters(), limits.ports)
     values = new Float64Array(buffer)
     modes = [0, 1, 2].map((i) => new Float64Array(buffer, api.mode_input(i), limits.modes))
-    frames = [0, 1].map((i) => new Float64Array(buffer, api.frame(i), limits.harmonics))
+    frames = [0, 1, 2].map((i) => new Float64Array(buffer, api.frame(i), limits.harmonics))
   }
   bind()
 
@@ -59,6 +59,8 @@ export function plots(api) {
   function drawing(m) {
     frames[0].set(m.frames[0])
     frames[1].set(m.frames[1])
+    if (m.frames[2]) frames[2].set(m.frames[2])
+    else frames[2].fill(0)
   }
 
   function writeCycle(i, { at, samples }) {

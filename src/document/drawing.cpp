@@ -123,11 +123,14 @@ drawing_data drawing(reader& r, module_kind kind, value data, assets& media) {
   case module_kind::wave: {
     harmonic_frames frames{};
     constexpr auto reason = "Invalid harmonics";
-    if (!r.check(yyjson_arr_size(data) == frames.size(), reason)) {
+    const auto count = yyjson_arr_size(data);
+    if (!r.check(count == 2 || count == 3, reason)) {
       return {};
     }
-    for (unsigned i = 0; i < frames.size(); ++i) {
-      numbers(r, yyjson_arr_get(data, i), frames[i], reason);
+    numbers(r, yyjson_arr_get(data, 0), frames.tones[0], reason);
+    numbers(r, yyjson_arr_get(data, 1), frames.tones[1], reason);
+    if (count == 3) {
+      numbers(r, yyjson_arr_get(data, 2), frames.pace, reason);
     }
     return make_drawing(frames);
   }

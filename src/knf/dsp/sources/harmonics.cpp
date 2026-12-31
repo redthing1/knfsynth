@@ -13,6 +13,13 @@ void harmonic_state::update(
   // morphing costs one interpolation per partial. rebuild the endpoints
   // only when the drawing or the spectral balance changes.
   if (shape != data || tilt != m.tilt() || odd != m.odd()) {
+    // the guide bends the shared morph position. the player can read it
+    // backwards or stop halfway without starting a second clock.
+    if (shape.pace != data.pace) {
+      for (unsigned i = 0; i < pace.size(); ++i) {
+        pace[i] = data.pace[i] ? signal::factor(100 * data.pace[i]) : 0;
+      }
+    }
     shape = data;
     tilt = m.tilt();
     odd = m.odd();
@@ -20,8 +27,8 @@ void harmonic_state::update(
 
     for (unsigned i = 0; i < base.size(); ++i) {
       const double gain = emphasis(tilt, odd, i);
-      base[i] = data[0][i] * gain;
-      delta[i] = (data[1][i] * gain - base[i]) * .01;
+      base[i] = data.tones[0][i] * gain;
+      delta[i] = (data.tones[1][i] * gain - base[i]) * .01;
     }
   }
 
@@ -35,7 +42,8 @@ void harmonic_state::update(
   partition = unset;
   double power = 0;
   for (unsigned i = 0; i < roll; ++i) {
-    levels[i] = base[i] + morph * delta[i];
+    const double at = pace[i] ? 100 * signal::bend(.01 * morph, pace[i]) : morph;
+    levels[i] = base[i] + at * delta[i];
     power += levels[i] * levels[i];
     if (levels[i]) {
       last = i + 1;

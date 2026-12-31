@@ -534,8 +534,8 @@ void check_sync_spectrum() {
   wire[param::window] = 0;
 
   harmonic_frames levels{};
-  levels[0][0] = levels[1][0] = .72;
-  levels[0][2] = levels[1][2] = .65;
+  levels.tones[0][0] = levels.tones[1][0] = .72;
+  levels.tones[0][2] = levels.tones[1][2] = .65;
   drawing = make_drawing(levels);
   carrier = defaults(module_kind::wave);
   carrier[param::pitch] = 15;
@@ -1501,8 +1501,8 @@ void check_double_fm() {
 void check_harmonic_blocks() {
   harmonic_frames levels{};
   for (unsigned i = 0; i < limits::harmonics; ++i) {
-    levels[0][i] = .7 / (i + 1);
-    levels[1][i] = i % 2 ? .1 : .2;
+    levels.tones[0][i] = .7 / (i + 1);
+    levels.tones[1][i] = i % 2 ? .1 : .2;
   }
   const auto shape = make_drawing(levels);
   auto values = defaults(module_kind::wave);
@@ -1576,8 +1576,8 @@ void check_sources() {
   check_harmonic_blocks();
 
   harmonic_frames h{};
-  h[0][0] = 1;
-  h[1][4] = 1;
+  h.tones[0][0] = 1;
+  h.tones[1][4] = 1;
 
   noise_field noise;
   noise.frames.resize(2);

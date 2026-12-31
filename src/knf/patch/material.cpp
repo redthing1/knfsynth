@@ -132,7 +132,8 @@ bool valid(const wavetable& table) noexcept {
 }
 
 bool valid(const harmonic_frames& frames) noexcept {
-  return within(frames[0], 0, 1) && within(frames[1], 0, 1);
+  return within(frames.tones[0], 0, 1) && within(frames.tones[1], 0, 1) &&
+         within(frames.pace, -1, 1);
 }
 
 template <typename T> const T* find(const drawing_data& data) noexcept {

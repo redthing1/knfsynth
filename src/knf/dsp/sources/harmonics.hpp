@@ -17,7 +17,7 @@ struct sync_jump;
 
 struct harmonic_state {
   harmonic_frames shape{};
-  std::array<double, limits::harmonics> base{}, delta{}, levels{};
+  harmonic_frames::row base{}, delta{}, pace{}, levels{};
   double tilt{}, odd{}, morph{-1}, scale{};
   unsigned roll{}, last{};
 
