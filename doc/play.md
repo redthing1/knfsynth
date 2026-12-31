@@ -59,6 +59,8 @@ Open **Links**. **+ Input** adds a driver. **+ Target** sends this oscillator to
 
 Drag the waveform to set depth. The dashed line shows the receiver without that connection. Add more targets to control each depth separately. Use the row menu to change either end and keep its modulation.
 
+On a filter, use **+ FM** to try an oscillator and set its depth. Drag the gold diamond across the cutoff to reverse the bend. Shading shows the range played by the last note.
+
 ## Tune a stack
 
 Use **+ Pair** or the **Tune** menu to add a sub, a detuned voice or an inverted copy. Drag the combined wave sideways for phase or vertically for level. The angle buttons set the phase relative to the first oscillator.
