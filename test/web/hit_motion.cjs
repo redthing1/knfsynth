@@ -11,6 +11,7 @@ const {
   route
 } = require('../../src/editor/model/compose.js')
 const { scalingChoice, connectionChoice } = require('../../src/editor/model/choices.js')
+const { chooseHits, hitPartner, hitRule } = require('../../src/editor/model/hit_pattern.js')
 const { ranges } = require('../../src/editor/model/ranges.js')
 const { write } = require('../../src/editor/model/patch.js')
 const {
@@ -317,6 +318,34 @@ test('Use just the strikes that launch the contour for depth and reuse a matchin
   assert.ok(Math.abs(read(355) - 0.69) < 1e-5)
   s.undo()
   assert.deepEqual(s.p, p)
+})
+
+test('Paint a contour and its strength together, then edit either independently', () => {
+  const { p, snap } = instrument([0, 60, 110, 230, 380])
+  const s = new Session(p)
+  const edge = s.byId.get(snap.id)
+  const link = s.p.links.find((m) => m.from === edge.id)
+  assert.equal(hitPartner(s, edge), undefined)
+  const { via } = scalingChoice(s, link, hitStrength(s, link).create).commit()
+  const force = s.byId.get(via)
+  const pair = hitPartner(s, edge)
+  assert.deepEqual(pair, { player: force, split: false })
+  assert.equal(hitPartner(s, force).player, edge)
+  const before = structuredClone(s.p)
+  const picked = { first: 1, every: 5, hitMask: 0b01011 }
+  const trial = chooseHits(s, edge, picked, pair)
+  const heard = trial.hear()
+  assert.deepEqual(s.p, before)
+  trial.commit()
+  assert.deepEqual(s.p, heard.patch)
+  assert.deepEqual(hitRule(s, force), picked)
+  assert.deepEqual(hitRule(s, edge), picked)
+  chooseHits(s, force, { ...picked, hitMask: 0b01001 }).commit()
+  assert.deepEqual(hitRule(s, edge), picked)
+  assert.equal(s.val(force, 'hitMask'), 0b01001)
+  s.undo()
+  s.undo()
+  assert.deepEqual(s.p, before)
 })
 
 test('A hand-picked rhythm gates both the contour and its strength, including tap sixteen', () => {

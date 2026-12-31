@@ -1,16 +1,9 @@
 import { bandName, outletName, separated } from '../model/outlets.js'
 import { field, grainPlayers, hitReaders, incoming, motionSource } from '../model/patch.js'
+import { playsGrains } from '../model/hit_pattern.js'
 import { harmonicRange } from '../model/harmonics.js'
 import { frameAt } from '../model/wavetable.js'
-import {
-  hitLaunch,
-  readsHits,
-  fields,
-  grainRead,
-  hasPeakBand,
-  peakControls,
-  shapes
-} from '../../knf/patch/catalog.js'
+import { readsHits, fields, hasPeakBand, peakControls, shapes } from '../../knf/patch/catalog.js'
 import { Parameter } from '../fabric/parameter.js'
 import { axes } from '../model/resonator.js'
 import { bank } from '../model/bank.js'
@@ -190,7 +183,7 @@ export function modeSelection(m) {
 }
 
 export function playsHits(m) {
-  return m?.kind === 'take' && val(m, 'clock') === grainRead && val(m, 'gate') === hitLaunch
+  return playsGrains(editor.session, m)
 }
 
 export function contactOwner(m) {

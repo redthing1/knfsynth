@@ -14,6 +14,7 @@ const { hitPairs, hitChoice } = require('../../src/editor/model/hit_choices.js')
 const {
   alternateHits,
   chooseHits,
+  hitPartner,
   hitGrid,
   simplifyHits
 } = require('../../src/editor/model/hit_pattern.js')
@@ -337,7 +338,9 @@ test('Giving the other hits to a second sound is optional and undoes as one stro
   const alone = chooseHits(s, a, picked).hear().patch.local[s.local]
   assert.equal(alone[a.id + '.hitMask'], picked.hitMask)
   assert.equal(alone[b.id + '.hitMask'], undefined)
-  const trial = chooseHits(s, a, picked, b)
+  const partner = hitPartner(s, a)
+  assert.deepEqual(partner, { player: b, split: true })
+  const trial = chooseHits(s, a, picked, partner)
   const heard = trial.hear()
   trial.commit()
   assert.deepEqual(s.p, heard.patch)

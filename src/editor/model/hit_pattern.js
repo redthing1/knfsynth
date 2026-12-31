@@ -1,7 +1,14 @@
-import { hitFields, hitSteps, limits } from '../../knf/patch/catalog.js'
+import {
+  grainRead,
+  hitLaunch,
+  hitFields,
+  hitSteps,
+  limits,
+  readsHits
+} from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
 import { choice } from './choices.js'
-import { lookup, write } from './patch.js'
+import { grainPlayers, lookup, write } from './patch.js'
 
 export function hitRule(s, m) {
   return Object.fromEntries(hitSteps.map((k) => [k, s.val(m, k)]))
@@ -74,13 +81,38 @@ export function writeHits(s, p, m, settings) {
   return player
 }
 
-export function chooseHits(s, m, picked, other) {
-  return choice(s, s.owners.get(m.id), 'Pick hits', (p) => {
-    if (!picked) return lookup(p, m.id)
-    if (other) {
-      const rest = allHits(picked.every) ^ picked.hitMask
-      writeHits(s, p, other, simplifyHits({ ...picked, hitMask: rest }))
+export function playsGrains(s, m) {
+  return m?.kind === 'take' && s.val(m, 'clock') === grainRead && s.val(m, 'gate') === hitLaunch
+}
+
+// Samples share a hand. Movements also need to meet on the same route.
+export function hitPartner(s, m) {
+  const hand = s.byId.get(m.triggerFrom)
+  if (!hand) return
+  const split = playsGrains(s, m)
+  let peers
+  if (split) {
+    peers = grainPlayers(s.owners.get(m.id), hand).filter((n) => playsGrains(s, n))
+  } else if (readsHits(m)) {
+    const paired = new Set()
+    for (const { from, via } of s.p.links) {
+      if (from === m.id) paired.add(via)
+      if (via === m.id) paired.add(from)
     }
-    return writeHits(s, p, m, simplifyHits(picked))
+    peers = s.p.mods.filter((n) => paired.has(n.id) && n.triggerFrom === hand.id && readsHits(n))
+  } else return
+  const matches = peers.filter((n) => n !== m && s.val(n, 'direction') === s.val(m, 'direction'))
+  if (matches.length === 1) return { player: matches[0], split }
+}
+
+export function chooseHits(s, m, picked, partner) {
+  return choice(s, s.owners.get(m.id), 'Pick hits', (p) => {
+    const rule = picked ? simplifyHits(picked) : hitRule(s, m)
+    if (partner?.split) {
+      const grid = picked || hitGrid(rule)
+      const rest = allHits(grid.every) ^ grid.hitMask
+      writeHits(s, p, partner.player, simplifyHits({ ...grid, hitMask: rest }))
+    } else if (partner) writeHits(s, p, partner.player, rule)
+    return writeHits(s, p, m, rule)
   })
 }

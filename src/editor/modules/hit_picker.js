@@ -5,9 +5,16 @@ import { captureDrag } from '../fabric/input.js'
 import { positionPopup } from '../fabric/menu.js'
 import { Parameter, ms } from '../fabric/parameter.js'
 import { symbol } from '../fabric/symbols.js'
-import { allHits, chooseHits, hitCount, hitGrid, hitRule } from '../model/hit_pattern.js'
+import {
+  allHits,
+  chooseHits,
+  hitCount,
+  hitGrid,
+  hitRule,
+  hitPartner
+} from '../model/hit_pattern.js'
 import { audibleItem } from '../workspace/audition.js'
-import { editor, get, grainTargets, part, val } from '../workspace/context.js'
+import { editor, get, part, val } from '../workspace/context.js'
 import { pair } from '../workspace/controls.js'
 import { activePlot, live, triggerAge } from '../workspace/live.js'
 import { compareItems } from '../workspace/model_comparison.js'
@@ -105,7 +112,7 @@ function pick(anchor, m) {
     const every = length.value
     const hitMask = mask & allHits(every)
     const changed = every !== start.every || hitMask !== start.hitMask
-    const picked = changed || answer ? { first: start.first, every, hitMask } : null
+    const picked = changed ? { first: start.first, every, hitMask } : null
     const choice = chooseHits(s, m, picked, answer)
     const last = rows[Math.min(rows.length, start.first - 1 + every) - 1]
     if (rake || !last) return choice
@@ -156,19 +163,15 @@ function pick(anchor, m) {
     textButton('Invert', () => paint(mask ^ allHits(length.value)))
   )
   const header = div('hit-picks', tools, cells)
-  if (m.kind === 'take') {
-    const others = grainTargets(hand).filter(
-      (n) => n !== m && val(n, 'direction') === val(m, 'direction')
-    )
-    if (others.length === 1) {
-      const other = others[0]
-      const toggle = textButton('Other hits → ' + other.name, () => {
-        answer = answer ? null : other
-        pressed(toggle, answer)
-        item.trial.refresh({ sustain: true })
-      })
-      header.append(pressed(toggle, false))
-    }
+  const other = hitPartner(s, m)
+  if (other) {
+    const label = other.split ? 'Other hits' : 'Same hits'
+    const toggle = textButton(label + ' → ' + other.player.name, () => {
+      answer = answer ? null : other
+      pressed(toggle, answer)
+      item.trial.refresh({ sustain: true })
+    })
+    header.append(pressed(toggle, false))
   }
   item.hint = m.name
   entries(list, 'Pick hits', compareItems([item]))

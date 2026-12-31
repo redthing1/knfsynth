@@ -12,7 +12,7 @@ import {
   readsHits
 } from '../../knf/patch/catalog.js'
 import { choice, destination } from './choices.js'
-import { hitRule, hitCount, alternateHits, writeHits } from './hit_pattern.js'
+import { hitRule, hitCount, alternateHits, playsGrains, writeHits } from './hit_pattern.js'
 import { addMod, addSource } from './compose.js'
 import { media } from './material.js'
 import { addWire, connected, hitSource, wiresFrom } from './oscillators.js'
@@ -90,8 +90,7 @@ export function hitResponse(s, hand, kind, to, key, amount) {
 export function hitPairs(s, take) {
   const pairs = {}
   const part = s.owners.get(take.id)
-  if (!part || part.sources.length >= limits.chain || take.kind !== 'take') return pairs
-  if (s.val(take, 'clock') !== grainRead || s.val(take, 'gate') !== hitLaunch) return pairs
+  if (!part || part.sources.length >= limits.chain || !playsGrains(s, take)) return pairs
   const hand = hitSource(part, take)
   if (!hand) return pairs
   const outputs = wiresFrom(part, take).filter(
