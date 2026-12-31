@@ -13,7 +13,7 @@ import { editor, param } from '../workspace/context.js'
 import { axisMotion, choice, drag, pair, plotField } from '../workspace/controls.js'
 import { tap, followMonitor } from '../workspace/listening.js'
 import { live, motion, refresh } from '../workspace/live.js'
-import { chooseRhythm, rhythmTitle } from '../workspace/rhythm_picker.js'
+import { chooseRhythm, hasRhythm, rhythmTitle } from '../workspace/rhythm_picker.js'
 import { plotHandles } from './handles.js'
 import { delayRuler } from './delay.js'
 import { freeze } from './feedback.js'
@@ -254,7 +254,7 @@ export function taps(m) {
     }
     handles.position(tuning ? 23 : 0)
     position.disabled = !current.at
-    rhythm.disabled = !s.p.seq.events.length
+    rhythm.disabled = !hasRhythm(s)
     add.disabled = !free()
     remove.disabled = !current.level.value
     paint(editor.audio?.info, true)

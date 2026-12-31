@@ -17,7 +17,7 @@ import { listen } from './listening.js'
 import { say } from './messages.js'
 import { copyModule, pasteDrawing } from './module_items.js'
 import { open } from './navigation.js'
-import { chooseRhythm, rhythmTitle } from './rhythm_picker.js'
+import { chooseRhythm, hasRhythm, rhythmTitle } from './rhythm_picker.js'
 
 function edit(name, change) {
   try {
@@ -241,7 +241,7 @@ function insertActions(node) {
     if (paths.length > 1 || list.length)
       list.push(cmd('Move to…', (anchor) => chooseMove(anchor, node, paths)))
     list.unshift(copyModule(node, place.part), ...pasteDrawing(node))
-    if (node.kind === 'echo' && s.p.seq.events.length)
+    if (node.kind === 'echo' && hasRhythm(s))
       list.push(cmd(rhythmTitle + '…', (anchor) => chooseRhythm(anchor, node)))
   }
   const room = freeSlots(place.part)

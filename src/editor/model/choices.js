@@ -688,7 +688,12 @@ const drawings = {
 export function drawingChoice(s, target, name, values) {
   const scope = s.scopeFor(target)
   const owner = s.owners.get(target.id)
-  const changes = Object.entries(values).filter(([k, value]) => s.val(target, k) !== value)
+  // A calculated drawing can round differently across engines after a save.
+  const changes = Object.entries(values).filter(([k, value]) => {
+    const prior = s.val(target, k)
+    if (typeof value !== 'number' || typeof prior !== 'number') return prior !== value
+    return Math.abs(prior - value) > 4 * Number.EPSILON * Math.max(1, Math.abs(value))
+  })
   const apply = (p) => {
     const m = lookup(p, target.id)
     for (const [k, value] of changes) write(p, m, k, value, scope)

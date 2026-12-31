@@ -10,7 +10,8 @@ const {
   tapRhythms,
   rhythmLevels,
   recordedTaps,
-  roomRhythm
+  roomRhythm,
+  strikeRhythms
 } = require('../../src/editor/model/tap_rhythm.js')
 const { echoClock } = require('../../src/editor/model/timing.js')
 
@@ -43,6 +44,54 @@ test('Two walls reaching the listener together make one tap. An empty room offer
   near(points[0].at, 100)
   assert.equal(roomRhythm({ ...room, distance: 0 }), undefined)
   assert.equal(roomRhythm({ ...room, reflectLeft: 0, reflectRight: 0 }), undefined)
+})
+
+test('A hand lends unequal gaps and accents, including simultaneous and inverted hits', () => {
+  const points = [
+    { at: 0, level: -3 },
+    { at: 4, level: 1 },
+    { at: 0, level: 4 },
+    { at: 7, level: 0 },
+    { at: 10, level: 2 }
+  ]
+  const [roll] = strikeRhythms(points)
+  const taps = rhythmLevels(roll)
+  near(taps.tapLevel8 / taps.tapLevel1, 5)
+  near(taps.tapLevel2 / taps.tapLevel1, 2)
+  near(taps.tapAt1, (100 * 4) / 15)
+  near(taps.tapAt2, (100 * 10) / 15)
+  const [dust] = strikeRhythms(points, 20)
+  near(rhythmLevels(dust).tapAt2, 50)
+  assert.deepEqual(strikeRhythms(points.filter((p) => !p.at)), [])
+})
+
+test('Rake spacing leaves both edges alone and splits a long hand before dropping a mark', () => {
+  const run = (count) => Array.from({ length: count }, (_, i) => ({ at: i * 5 + 4, level: i + 1 }))
+  const [short] = strikeRhythms(run(5), 100)
+  near(rhythmLevels(short).tapAt1, 4)
+  near(rhythmLevels(short).tapAt5, 24)
+  assert.equal(rhythmLevels(short).tapLevel8, 0)
+  for (const count of [8, 9, 15, 16]) {
+    const phrases = strikeRhythms(run(count), 100)
+    let placed = 0
+    for (const phrase of phrases) {
+      const fields = rhythmLevels(phrase)
+      for (const [key, value] of Object.entries(fields)) {
+        assert.ok(value >= 0 && value <= 100)
+        if (key.startsWith('tapLevel') && value) placed++
+      }
+    }
+    assert.equal(placed, count)
+  }
+})
+
+test('A rhythm made in another editor stays selected across a rounding difference', () => {
+  const p = library.get('latch').open().patch
+  const m = insert(p, null, 'echo', { tapLevel8: 60 })
+  const s = new Session(p)
+  const pick = (tapLevel8) => drawingChoice(s, s.byId.get(m.id), 'Taps', { tapLevel8 })
+  assert.ok(pick(60 * (1 + Number.EPSILON)).current)
+  assert.ok(!pick(60.0001).current)
 })
 
 test('Beat and odd Bar cuts follow the clock, long cuts halve and free lengths stay free', () => {

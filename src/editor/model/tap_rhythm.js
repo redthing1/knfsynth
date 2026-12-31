@@ -44,6 +44,42 @@ export function roomRhythm(room, rate) {
   if (points.length) return { points: balance(points) }
 }
 
+// A hit on the downbeat returns at End. Dust knows the next downbeat.
+// For an isolated roll leave one average gap after the last hit instead.
+export function strikeRhythms(rows, period) {
+  const levels = new Map()
+  for (const { at, level } of rows) {
+    if (level) levels.set(at, Math.hypot(levels.get(at) ?? 0, level))
+  }
+  if (levels.size < 2) return []
+  const hits = Array.from(levels, ([at, level]) => ({ at, level })).sort((a, b) => a.at - b.at)
+  const phrases = []
+  function divide(first, end) {
+    const count = end - first
+    const from = first ? hits[first].at : 0
+    const last = hits[end - 1].at - from
+    const downbeat = hits[first].at === from
+    const next = hits[end]?.at ?? period
+    const duration = next != null ? next - from : downbeat ? (last * count) / (count - 1) : last
+    // A rake has a fixed run. Both edges can be empty, leaving just
+    // the movable taps available. Keep every accent in a shorter phrase.
+    const movable = count - Number(downbeat || last === duration)
+    if (movable >= delayTaps.length) {
+      const cut = first + Math.floor(count / 2)
+      divide(first, cut)
+      divide(cut, end)
+      return
+    }
+    const points = hits.slice(first, end).map(({ at, level }) => ({
+      at: at === from ? 100 : 100 * ((at - from) / duration),
+      level
+    }))
+    phrases.push({ first, end, points: balance(points) })
+  }
+  divide(0, hits.length)
+  return phrases
+}
+
 // Keep the accent of a chord, including that note's timing.
 function strikes(events) {
   const steps = new Map()
