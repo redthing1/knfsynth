@@ -221,6 +221,13 @@
   stroke: var(--knf-gold);
   stroke-width: 2;
 }
+.touch-plots .air-profile {
+  flex: 1.25;
+}
+.plot.air-bars {
+  --ink: var(--knf-green);
+  cursor: pointer;
+}
 .touch-bars .column.upper {
   fill: var(--ink);
 }

@@ -6,6 +6,9 @@ const { limits } = require('../../src/knf/patch/catalog.js')
 const { math, engine } = require('./setup.cjs')
 const { build, create } = require('../../src/editor/model/create.js')
 const { addPart, insert } = require('../../src/editor/model/compose.js')
+const { Session } = require('../../src/editor/model/session.js')
+const { available, controlUse } = require('../../src/editor/model/assignment.js')
+const { groupName, mask, toggleRange } = require('../../src/editor/model/tone_group.js')
 const { copy, lookup } = require('../../src/editor/model/patch.js')
 const { notes } = require('../../src/editor/model/notes.js')
 const { Parameter } = require('../../src/editor/fabric/parameter.js')
@@ -263,6 +266,38 @@ for (const shared of [false, true]) {
     }
   )
 }
+
+test('brush Air onto the upper rings without changing the root or silencing the return', () => {
+  const p = build('Skin')
+  const part = addPart(p, 'noise', 'Tap', '', { level: 25 }, { a: 1, s: 55 })
+  const m = insert(p, part, 'body', { tune: 290, airWidth: 88, mix: 100 })
+  const root = hammer(p, m, 0)
+  const second = hammer(p, m, 1)
+  const s = new Session(p)
+  const head = s.byId.get(m.id)
+  const idle = (key) => !!controlUse(s, head, key)?.idle
+  assert.equal(idle('airWidth'), true)
+  assert.equal(available(s, head, 'airWidth'), true)
+  assert.equal(groupName(head.modes), 'All')
+  s.update(head, 'air', 93)
+  assert.equal(idle('airWidth'), false)
+  s.reshape(head, (x) => {
+    const brush = toggleRange(x, 0)
+    brush.set(x, 0, brush.value())
+  })
+  assert.equal(groupName(head.modes), '2–8')
+  const pure = hammer(s.p, head, 0)
+  const airy = hammer(s.p, head, 1)
+  assert.deepEqual(pure.probe, root.probe)
+  assert.ok(difference(airy.probe[0], second.probe[0]) > 0.001)
+  assert.deepEqual(airy.resumed, pure.resumed)
+  s.reshape(head, (x) => mask(x, 'None'))
+  assert.equal(idle('air'), true)
+  assert.deepEqual(hammer(s.p, head, 1), second)
+  s.reshape(head, (x) => mask(x, 'All'))
+  assert.equal(head.modes.group, undefined)
+  assert.ok(difference(hammer(s.p, head, 0).probe[0], root.probe[0]) > 0.001)
+})
 
 test('striking either side of a node launches opposite motion into a single ring', () => {
   const p = build('Bar')

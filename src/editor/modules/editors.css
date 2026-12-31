@@ -464,9 +464,17 @@
     display: none !important;
   }
 }
-@container (width >= 322px) and (width < 401px) {
+@container (width < 465px) {
+  .module-title:has(.module-pages .segment:nth-child(5)) .parent:not(.path-parent) {
+    display: none;
+  }
+}
+@container (width < 401px) {
   .module-title:has(.module-pages .segment:nth-child(4)) .parent:not(.path-parent) {
     display: none;
+  }
+  .knf .module-title .module-pages .segment {
+    padding-inline: 3px;
   }
   .knf .module-title .parent {
     max-width: 60px;
@@ -1108,6 +1116,21 @@
 .plot.source-spectrum .peak-focus {
   stroke: var(--knf-signal);
   stroke-width: 3;
+}
+.plot.air-profile {
+  --ink: var(--knf-green);
+  --grid-x: 12.5%;
+  cursor: move;
+}
+.plot.air-profile .air-tone {
+  stroke: var(--knf-label);
+  stroke-width: 2;
+}
+.plot.air-profile .shade {
+  opacity: 0.23;
+}
+.plot.air-profile .node.edge {
+  border-radius: 1px;
 }
 .plot .column {
   fill: var(--knf-subtle);

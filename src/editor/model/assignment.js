@@ -34,6 +34,7 @@ import {
   stepSources
 } from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
+import { groupOf } from './tone_group.js'
 import { chain } from './chain.js'
 import { isGroupControl, mainKey, pathFor, mainPath } from './scans.js'
 import { connected, wiresFrom } from './oscillators.js'
@@ -280,16 +281,21 @@ export function hasEarly(s, m) {
 const wallControl = (m, key) => m.kind === 'room' && (key === 'wallSpan' || key === 'ceiling')
 
 const groupControls = ['gain', 'tune', 'stagger', 'life', 'firstPan', 'lastPan', 'air', 'airWidth']
-const partialGroup = (m, key) => m.kind === 'bank' && groupControls.includes(key)
+const grouped = (m, key) =>
+  (m.kind === 'bank' && groupControls.includes(key)) ||
+  (m.kind === 'body' && (key === 'air' || key === 'airWidth'))
 
 // keep the dials assignable while the group is quiet. a player can wire
 // the movement first, then bring up the tone that makes it audible.
 function groupUse(s, m, key) {
-  const { group, points, rings } = s.val(m, 'partials')
-  if (!group.includes(1)) return { idle: true, label: 'Select partials in Group' }
-  if (!points.some((p) => p.levels.some((v, i) => v && group[i])))
+  const body = m.kind === 'body'
+  const drawing = s.val(m, body ? 'modes' : 'partials')
+  const group = groupOf(drawing)
+  if (!group.includes(1))
+    return { idle: true, label: body ? 'Select rings in Air' : 'Select partials in Group' }
+  if (!(drawing.points ?? [drawing]).some((p) => p.levels.some((v, i) => v && group[i])))
     return { idle: true, label: 'Group levels are zero' }
-  if (key === 'life' && !rings?.some((t, i) => t && group[i]))
+  if (key === 'life' && !drawing.rings?.some((t, i) => t && group[i]))
     return { idle: true, label: 'Set Ring on a group member' }
   if (key === 'airWidth' && !hasLevel(s, m, 'air') && !s.p.automation?.includes(m.id + '.air'))
     return { idle: true, label: 'Raise Air' }
@@ -305,7 +311,7 @@ function loopReturn(m, key) {
 export function tracksUsage(m, key) {
   return (
     spreadControl(m, key) ||
-    partialGroup(m, key) ||
+    grouped(m, key) ||
     wallControl(m, key) ||
     loopReturn(m, key) ||
     (m.kind === 'phaser' && key === 'spread') ||
@@ -351,7 +357,7 @@ function fixed(s, m, key, value) {
 }
 
 export function controlUse(s, m, key) {
-  if (partialGroup(m, key)) return groupUse(s, m, key)
+  if (grouped(m, key)) return groupUse(s, m, key)
   if (wallControl(m, key) && !hasEarly(s, m)) return { idle: true, label: 'Place the source first' }
   if (spreadControl(m, key) && s.val(s.owners.get(m.id), 'stack') === 1)
     return { idle: true, label: 'One voice' }

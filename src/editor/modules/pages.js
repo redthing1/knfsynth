@@ -14,6 +14,7 @@ import { divide } from './divide.js'
 import { travel } from './table/travel.js'
 import { bodyPair } from './resonator/pair.js'
 import { strike } from './resonator/strike.js'
+import { air } from './resonator/air.js'
 import { touch } from './resonator/touch.js'
 import { taps } from './taps.js'
 import { absorption } from './room.js'
@@ -27,6 +28,7 @@ const views = {
   strike,
   touch,
   pair: bodyPair,
+  air,
   taps,
   place,
   absorption

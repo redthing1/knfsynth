@@ -53,6 +53,13 @@ const touch = {
   owns: (k) => Object.hasOwn(touchControls, k),
   also: ['mode', 'decay', 'damp']
 }
+const air = {
+  id: 'air',
+  label: 'Air',
+  dials: ['air', 'airWidth', 'tune', 'decay', 'damp'],
+  owns: (key) => key === 'air' || key === 'airWidth',
+  also: ['tune', 'decay', 'damp']
+}
 const pair = {
   id: 'pair',
   label: 'Pair',
@@ -81,7 +88,7 @@ const classic = { ...stack, pages: [tone, divide, unison, wires] }
 const driver = { pages: [tone, { ...wires, dials: [], also: [] }], shared: stack.shared }
 const table = { ...stack, pages: [...tones, scan, groupScan, wires] }
 const body = {
-  pages: [{ id: 'modes', label: 'Modes', also: ['position'] }, strike, touch, pair],
+  pages: [{ id: 'modes', label: 'Modes', also: ['position'] }, strike, touch, pair, air],
   shared: ['mix']
 }
 const room = {

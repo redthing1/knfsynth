@@ -1,9 +1,9 @@
-import { math } from '../../../host/wasm/module.js'
-import { defs } from '../../../knf/patch/catalog.js'
-import { canvas, curve, plotPoint } from '../../fabric/plot.js'
-import { val } from '../../workspace/context.js'
-import { dragAxis, plotField } from '../../workspace/controls.js'
-import { live, activePlot, plotChanges } from '../../workspace/live.js'
+import { math } from '../../host/wasm/module.js'
+import { defs } from '../../knf/patch/catalog.js'
+import { canvas, curve, plotPoint } from '../fabric/plot.js'
+import { val } from '../workspace/context.js'
+import { dragAxis, plotField } from '../workspace/controls.js'
+import { live, activePlot, plotChanges } from '../workspace/live.js'
 
 const scale = 0.32 / defs.bank.airWidth.max
 const height = (power) => 0.87 - 0.74 * power
@@ -29,9 +29,13 @@ export function airBand(centre, width, bottom, height) {
 // the line is the energy left in the tone. the handles straddle
 // the noise profile at half its peak power.
 export function airPlot(m) {
-  const plot = canvas('Up for Air · Out for Width · M to hear the group', 'partial-air')
+  const bank = m.kind === 'bank'
+  const plot = canvas(
+    'Up for Air · Out for Width' + (bank ? ' · M to hear the group' : ''),
+    'air-profile'
+  )
   plot.dataset.listen = m.id
-  plot.dataset.band = 'band'
+  if (bank) plot.dataset.band = 'band'
   const base = plot.trace('base-line')
   const shade = plot.trace('shade')
   const band = plot.trace()
