@@ -15,7 +15,7 @@ import { inputTree, sourceReferences } from '../model/oscillators.js'
 import { forStroke } from '../model/selection.js'
 import { copyInsert, copySource } from '../model/transfer.js'
 import { spec, title } from '../model/patch.js'
-import { inspectModels } from './model_comparison.js'
+import { compareItems, inspectModels } from './model_comparison.js'
 import { acceptChoice, audibleItem } from './audition.js'
 import { clipboard, editor, getSource, strokeLabel, val } from './context.js'
 import { linkMode } from './driver.js'
@@ -34,7 +34,7 @@ export function moduleMenu(name, build, ...style) {
         symbol('headphones')
       )
     }
-    return options
+    return compareItems(options)
   }
   const button = menu(name, items, ...style)
   button.setAttribute('aria-haspopup', 'dialog')

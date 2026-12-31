@@ -14,6 +14,7 @@ import { audibleItem, endAudition } from './audition.js'
 import { editor, get, part, val } from './context.js'
 import { scoped } from './commands.js'
 import { segments } from './controls.js'
+import { compareItems } from './model_comparison.js'
 import { editInput, open, openField } from './navigation.js'
 import { say } from './messages.js'
 import { entries, pickerButton, showPicker } from './module_picker.js'
@@ -98,7 +99,7 @@ export function wirePicker(anchor, pivot, input, move) {
   if (!choices.length) return say('No available connections')
   function show(i) {
     endAudition()
-    entries(list, name, choices[i].items)
+    entries(list, name, compareItems(choices[i].items))
   }
   const first = choices[0]
   const type =

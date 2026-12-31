@@ -18,7 +18,7 @@ export function compareItems(items, loop = listening()) {
     (i) => items[i].trial.prepare()
   )
   for (const item of items) {
-    if (!item.trial) continue
+    if (!item.trial || item.inspect) continue
     item.trial.loop = loop
     item.inspect = inspect
   }

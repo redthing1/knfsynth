@@ -62,7 +62,7 @@ function inputs(take) {
         openCommands(
           button,
           name,
-          recordingItems(take, make, (reader) => editInput(reader.id))
+          compareItems(recordingItems(take, make, (reader) => editInput(reader.id)))
         )
       )
     )
@@ -71,18 +71,18 @@ function inputs(take) {
   pair('Return with', pairs.returning)
   if (from) items.push(cmd('Disconnect', () => grainChoice(editor.session, null, take).commit()))
   if (!items.length) items.push({ name: 'No hit source in this part', disabled: true })
-  return compareItems(items)
+  return items
 }
 
 export function grainDestinations(source) {
   const owner = part(source.id)
   const items = grainPlayers(owner).map((take) => connect(take.name, source, take))
   if (owner.sources.length < limits.chain) items.push(connect('+ Sample', source))
-  return compareItems(items)
+  return items
 }
 
 function chooseHits(button, take) {
-  return openCommands(button, 'Hits for ' + take.name, inputs(take))
+  return openCommands(button, 'Hits for ' + take.name, compareItems(inputs(take)))
 }
 
 export const hitAction = (take) => cmd('Play from hits…', (button) => chooseHits(button, take))

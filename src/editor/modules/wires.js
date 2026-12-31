@@ -16,6 +16,7 @@ import { tap } from '../workspace/listening.js'
 import { listenLabel } from '../workspace/listen_path.js'
 import { live } from '../workspace/live.js'
 import { modInsert } from '../workspace/insert_actions.js'
+import { moduleMenu } from '../workspace/module_items.js'
 import { pickerButton } from '../workspace/module_picker.js'
 import { editInput, follow, open } from '../workspace/navigation.js'
 import { addTarget, modesFor, wirePicker } from '../workspace/wire_picker.js'
@@ -39,7 +40,7 @@ function type(wire, from, to) {
     return items
   }
   const name = 'Connection · ' + compactName(wire)
-  const button = menu(name, list, '…', 'key wire-type')
+  const button = moduleMenu(name, list, '…', 'key wire-type')
   button.disabled = !connected(wire, from, to)
   return live(button, (n) => {
     const mode = linkMode(wire)

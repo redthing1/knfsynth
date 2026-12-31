@@ -9,6 +9,7 @@ import { sourceChoice } from '../model/choices.js'
 import { inputOptions, outputsOf, wireBetween } from '../model/oscillators.js'
 import { audibleItem, endAudition } from './audition.js'
 import { modes } from './wire_picker.js'
+import { compareItems } from './model_comparison.js'
 import { pasteSources } from './module_items.js'
 import { scoped } from './commands.js'
 import { editor } from './context.js'
@@ -81,11 +82,8 @@ function chooseSource(anchor, part) {
     const borrow = cmd('Borrow source…', () =>
       browse('source', { part, target: drive ? target.selected() : null, mode })
     )
-    entries(list, 'Source', [
-      ...pasteSources(part, drive ? target : null, mode),
-      ...options,
-      borrow
-    ])
+    const pasted = pasteSources(part, drive ? target : null, mode)
+    entries(list, 'Source', compareItems([...pasted, ...options, borrow]))
   }
   show(0)
   showPicker(anchor, 'Add source to ' + part.name, header, list)
