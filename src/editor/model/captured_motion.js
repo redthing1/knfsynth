@@ -30,7 +30,7 @@ function amplitude(take, type) {
 
 // A hat can start while a much louder kick is ringing. Listen to the
 // high end separately, but keep it quiet when the whole cut is dark.
-function findHits(take) {
+function findHits(take, gap = 44) {
   const { samples, rate } = take
   const stride = Math.max(1, Math.round(rate / 1000))
   const step = (1000 * stride) / rate
@@ -41,11 +41,13 @@ function findHits(take) {
   for (let i = lag; i < high.length; ++i) high[i] = (samples[i] - samples[i - lag]) * 0.5
   const top = envelope({ samples: high, rate }, 1, stride)
   const rise = new Float32Array(all.levels.length)
+  const history = Math.min(Math.round(gap / step), 35)
   function add({ levels }, gain) {
-    // Compare with a full bass cycle so the next crest isn't a new note.
+    // A full bass cycle keeps the next crest out of the count. For a
+    // close roll let the previous hit leave the window a little sooner.
     for (let i = 0; i < levels.length; i++) {
       let prior = 0
-      for (let j = Math.max(0, i - 35); j < i - 4; j++) prior = Math.max(prior, levels[j])
+      for (let j = Math.max(0, i - history); j < i - 4; j++) prior = Math.max(prior, levels[j])
       rise[i] += gain * Math.max(0, levels[i] - prior)
     }
   }
@@ -63,14 +65,14 @@ function findHits(take) {
     const level = Math.sqrt(rise[i] / peak)
     // A clap's loudest burst can come well after its first one.
     const last = hits.at(-1)
-    if (last && at - last.at < 44) last.level = Math.max(last.level, level)
+    if (last && at - last.at < gap) last.level = Math.max(last.level, level)
     else hits.push({ at, level })
   }
   return hits
 }
 
-export function recordedHits(take) {
-  const hits = findHits(take)
+export function recordedHits(take, gap) {
+  const hits = findHits(take, gap)
   if (!hits.length) throw Error('Choose a cut with sound')
   return { hits, time: (1000 * take.samples.length) / take.rate }
 }

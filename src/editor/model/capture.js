@@ -7,6 +7,7 @@ import { preview, previewAt } from './choices.js'
 import { addPad, addPart, insert } from './compose.js'
 import { build } from './create.js'
 import { contact } from './contact.js'
+import { recordedContacts } from './contact_capture.js'
 import { extractTable } from './extract.js'
 import { cycleBank, extractBank, resonatorBank } from './overtones.js'
 import { extractBody } from './ringing.js'
@@ -157,6 +158,7 @@ const material = {
   take: fromRecording,
   convolve: fromRecording,
   echo: (take) => recordedTaps(recordedHits(take)),
+  contact: (take) => ({ contacts: recordedContacts(take) }),
   bank: (take) => ({ partials: extractBank(take).partials }),
   table: (take) => ({ cycles: extractTable(take).cycles }),
   field: (take) => ({ points: extractField(take).points }),

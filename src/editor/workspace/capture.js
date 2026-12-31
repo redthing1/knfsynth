@@ -48,7 +48,7 @@ import {
 import { motion } from './live.js'
 import { listen, monitorName } from './listening.js'
 import { say } from './messages.js'
-import { open, openField } from './navigation.js'
+import { open, openDrawing, openField } from './navigation.js'
 
 let recording, ready, latestKey
 
@@ -149,6 +149,7 @@ function replace(m, range, title) {
   const item = apply(title, range, (take) => {
     const target = replaceMaterial(editor.session, m, take)
     if (target.kind === 'echo') showTaps(target)
+    else if (target.kind === 'contact') openDrawing(target)
     else if (editor.view.focus !== target.id) open(target.id)
   })
   item.target = m
