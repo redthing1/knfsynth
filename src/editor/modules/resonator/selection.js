@@ -1,9 +1,10 @@
 import { limits } from '../../../knf/patch/catalog.js'
 import { number } from '../../fabric/controls.js'
 import { Parameter } from '../../fabric/parameter.js'
-import { modeSelection } from '../../workspace/context.js'
+import { segments } from '../../workspace/controls.js'
+import { pairedBody, modeSelection } from '../../workspace/context.js'
 import { listenAcross } from '../../workspace/listen_path.js'
-import { followSelection } from '../../workspace/listening.js'
+import { followRing, followSelection, tap } from '../../workspace/listening.js'
 import { live, refresh } from '../../workspace/live.js'
 
 // the mode editor and the contact view follow the same ring through a solo.
@@ -37,4 +38,24 @@ export function modePicker(m, plot) {
   })
   index.classList.add('mode-number')
   return { view, at, choose, index, listen }
+}
+
+// Strike and Air edit the same numbered rings on both bodies.
+export function ringSide(m, bars, picker, label) {
+  const taps = [tap(m, 'mode'), tap(m, 'modeB')]
+  const partner = () => pairedBody(m) && !!picker.view.partner
+  const bodies = segments(label + ' · Body', ['A', 'B'], partner() ? 'B' : 'A', (_, side) => {
+    picker.view.partner = !!side
+    followRing(m, partner())
+    refresh()
+  })
+  live(bodies, () => {
+    const b = partner()
+    bodies.hidden = !pairedBody(m)
+    bodies.parameter.set(Number(b), true)
+    bars.dataset.band = b ? 'modeB' : 'mode'
+    taps[0].hidden = b
+    taps[1].hidden = !b
+  })
+  return { bodies, partner, taps }
 }

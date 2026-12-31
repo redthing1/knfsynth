@@ -5,7 +5,7 @@ import { clamp } from '../../model/patch.js'
 import { drag } from '../../workspace/controls.js'
 import { read } from '../../workspace/readout.js'
 
-export function modeBars(plot, picker, describe) {
+export function ringBars(plot, picker) {
   const width = 360 / limits.modes
   const bars = Array.from({ length: limits.modes }, (_, i) => {
     const left = (i + 0.1) * width
@@ -17,21 +17,7 @@ export function modeBars(plot, picker, describe) {
   plot.svg.prepend(focus)
   const rest = plot.trace('bar-end')
   const liveLevel = plot.trace('touch-energy')
-  drag(
-    plot,
-    null,
-    () => true,
-    (q) => picker.choose(picker.at(q.x))
-  )
-  let heard
-  plot.addEventListener('pointermove', (e) => {
-    if (!heard || e.buttons) return
-    const i = picker.at(e.offsetX / plot.clientWidth)
-    const mode = heard[i]
-    read('#' + (i + 1) + ' · ' + freq(mode.frequency), describe(mode))
-  })
-  function paint(rows, power, height, reference) {
-    heard = rows
+  function paint(rows, power, height, reference, group) {
     const x = String(width * picker.view.i)
     if (focus.getAttribute('x') !== x) focus.setAttribute('x', x)
     const tick = (i, level) =>
@@ -46,8 +32,8 @@ export function modeBars(plot, picker, describe) {
         b.setAttribute('height', h)
       }
       b.classList.toggle('silenced', !r.level)
-      b.classList.toggle('upper', i === picker.view.i)
-      outline += tick(i, reference(r, i))
+      b.classList.toggle('upper', group ? !!group[i] : i === picker.view.i)
+      if (reference) outline += tick(i, reference(r, i))
       const energy = power?.[i]
       if (energy > 1e-8) active += tick(i, clamp(1 + Math.log10(energy) / 8))
     }
@@ -55,4 +41,25 @@ export function modeBars(plot, picker, describe) {
     liveLevel(active)
   }
   return paint
+}
+
+export function modeBars(plot, picker, describe) {
+  drag(
+    plot,
+    null,
+    () => true,
+    (q) => picker.choose(picker.at(q.x))
+  )
+  let heard
+  plot.addEventListener('pointermove', (e) => {
+    if (!heard || e.buttons) return
+    const i = picker.at(e.offsetX / plot.clientWidth)
+    const mode = heard[i]
+    read('#' + (i + 1) + ' · ' + freq(mode.frequency), describe(mode))
+  })
+  const paint = ringBars(plot, picker)
+  return (rows, power, height, reference) => {
+    heard = rows
+    paint(rows, power, height, reference)
+  }
 }

@@ -3,12 +3,11 @@ import { div, mark, row, span } from '../../fabric/elements.js'
 import { freq } from '../../fabric/parameter.js'
 import { canvas } from '../../fabric/plot.js'
 import { pairedBody } from '../../workspace/context.js'
-import { choice, segments } from '../../workspace/controls.js'
-import { tap, followRing } from '../../workspace/listening.js'
-import { activePlot, live, refresh } from '../../workspace/live.js'
+import { choice } from '../../workspace/controls.js'
+import { activePlot, live } from '../../workspace/live.js'
 import { inspectSettings } from '../../workspace/model_comparison.js'
 import { measure } from './modes.js'
-import { modePicker } from './selection.js'
+import { modePicker, ringSide } from './selection.js'
 import { modeBars } from './bars.js'
 import { strikePosition } from './strike_position.js'
 
@@ -28,13 +27,7 @@ export function strike(m) {
   const detail = span('touch-detail')
   const label = span('touch-caption')
   const position = strikePosition(m, plot, picker)
-  const taps = [tap(m, 'mode'), tap(m, 'modeB')]
-  const partner = () => pairedBody(m) && !!picker.view.partner
-  const bodies = segments('Strike profile · Body', ['A', 'B'], partner() ? 'B' : 'A', (_, side) => {
-    picker.view.partner = !!side
-    followRing(m, partner())
-    refresh()
-  })
+  const { bodies, partner, taps } = ringSide(m, bars, picker, 'Strike profile')
   let feed = 1
   let indirect
   const gain = (ring) => indirect || level(ring.level * feed)
@@ -65,7 +58,7 @@ export function strike(m) {
       (indirect ? 'Coupled' : 'Direct strike') +
       ' · ' +
       text +
-      (paired() ? ' · Balance on Pair' : '')
+      (pairedBody(m) ? ' · Balance on Pair' : '')
     if (detail.textContent !== text) detail.textContent = text
     if (detail.title !== hint) mark(detail, hint)
     const axis = model.strikeMap && geometry === 2 ? 'Centre → Rim' : name
@@ -79,15 +72,7 @@ export function strike(m) {
       else if (value == null) paint(null)
     })
   })
-  live(plot, () => {
-    const b = partner()
-    bodies.hidden = !pairedBody(m)
-    bodies.parameter.set(Number(b), true)
-    bars.dataset.band = b ? 'modeB' : 'mode'
-    taps[0].hidden = b
-    taps[1].hidden = !b
-    paint(null)
-  })
+  live(plot, () => paint(null))
   activePlot(plot, m, paint)
   const tools = row(
     'mode-controls touch-tools strike-tools',
