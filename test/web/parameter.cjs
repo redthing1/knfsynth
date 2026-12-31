@@ -202,6 +202,23 @@ test('binding a view paints once and sends no initial edit', () => {
   assert.deepEqual(changes, [0.7])
 })
 
+test('A pitched drawing steps by semitones without losing an off-grid frequency', () => {
+  require('./setup.cjs')
+  const { contactPoint } = require('../../src/knf/patch/catalog.js')
+  const { noteField } = require('../../src/editor/model/notes.js')
+  const p = new Parameter({ ...noteField(contactPoint.hz), initial: 442 })
+  assert.equal(p.compact(), 'A4 +8')
+  assert.equal(p.secondary(), '442 Hz')
+  const steps = p.positions()
+  const i = steps.indexOf(442)
+  assert.equal(steps[i - 1], 440)
+  assert.equal(p.format(steps[i + 1]), 'A#4')
+  p.set(p.parse('Bb4'))
+  p.nudge(-1)
+  assert.equal(p.value, 440)
+  assert.equal(p.parse('442 Hz'), 442)
+})
+
 test('pitched controls accept notes, accidentals and offsets while keeping Hz as their value', () => {
   const { math } = require('./setup.cjs')
   const { Session } = require('../../src/editor/model/session.js')

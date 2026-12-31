@@ -1,6 +1,7 @@
 import { contactPoint } from '../../../knf/patch/catalog.js'
 import { freq, ms } from '../../fabric/parameter.js'
 import { canvas } from '../../fabric/plot.js'
+import { notes } from '../../model/notes.js'
 import { clamp } from '../../model/patch.js'
 import { editor } from '../../workspace/context.js'
 import { drag } from '../../workspace/controls.js'
@@ -64,7 +65,8 @@ export function pitchGraph(m) {
     line('M' + path(0).join('L'))
     start(x(0), y(p.samples[2]))
     finish(x(p.sweep), y(point.hz))
-    plot.text(freq(p.samples[2]) + ' → ' + freq(point.hz))
+    const startPitch = point.bend ? freq(p.samples[2]) + ' → ' : ''
+    plot.text(startPitch + freq(point.hz) + ' · ' + notes.format(point.hz))
   })
 
   drag(

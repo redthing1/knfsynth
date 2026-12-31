@@ -1,5 +1,5 @@
 import { math } from '../../host/wasm/module.js'
-import { midi } from '../fabric/parameter.js'
+import { freq, midi } from '../fabric/parameter.js'
 
 const steps = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }
 const accidental = { '': 0, '#': 1, '♯': 1, b: -1, '♭': -1 }
@@ -39,6 +39,20 @@ const pitch = (hz) => 69 + 12 * Math.log2(hz / math.hz(69))
 
 function format(hz) {
   return hz > 0 ? formatKey(pitch(hz)) : ''
+}
+
+// Store frequencies even when editing by note. Shift or a fine touch
+// gesture can still put the sound anywhere between two semitones.
+export function noteField(spec) {
+  const first = Math.ceil(pitch(spec.min))
+  const length = Math.floor(pitch(spec.max)) - first + 1
+  return {
+    ...spec,
+    stops: Array.from({ length }, (_, i) => math.hz(first + i)),
+    format,
+    compact: (hz) => format(hz).replace(' ct', ''),
+    notes: { parse, format: freq }
+  }
 }
 
 // preserve the model's pitch when the adjustment returns to zero cents.

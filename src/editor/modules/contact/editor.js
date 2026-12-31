@@ -2,6 +2,7 @@ import { contactPoint } from '../../../knf/patch/catalog.js'
 import { available } from '../../model/assignment.js'
 import { capture } from '../../model/contact_group.js'
 import { place, positions } from '../../model/contact_surface.js'
+import { noteField } from '../../model/notes.js'
 import { div, row, span, panel, short, gap, icon, pressed } from '../../fabric/elements.js'
 import { menu } from '../../fabric/controls.js'
 import { symbol } from '../../fabric/symbols.js'
@@ -28,8 +29,7 @@ import { timeline } from './timeline.js'
 import { overview } from './wave.js'
 import { pitchGraph } from './pitch.js'
 
-function field(m, key) {
-  const spec = key === 'place' ? place : contactPoint[key]
+function field(m, key, spec = key === 'place' ? place : contactPoint[key]) {
   const widget = drawingNumber(
     m,
     { ...spec, name: 'Contact ' + spec.name, home: spec.home ?? spec.initial },
@@ -39,8 +39,12 @@ function field(m, key) {
   return row('pair', span('pair-name', spec.name), gap(), widget)
 }
 
-function singleFields(m) {
-  const fields = (...keys) => div('contact-fields', ...keys.map((k) => field(m, k)))
+function singleFields(m, tuned) {
+  const fields = (...keys) =>
+    div(
+      'contact-fields',
+      keys.map((k) => field(m, k, tuned && k === 'hz' ? noteField(contactPoint.hz) : undefined))
+    )
   return [
     pitchGraph(m),
     fields('hz', 'width', 'bend', 'sweep'),
@@ -99,18 +103,20 @@ function detail(m, { receiver, picker }) {
   const grain = field(m, 'seed')
   const body = div('contact-inspect')
   const box = panel('contact-point', tools, body, row('contact-finish', flip, grain))
-  let previous, selection
+  let previous, selection, named
   return live(box, () => {
     const indices = selected(m)
     const group = indices.length > 1
+    const tuned = receiver !== m && val(receiver, 'pitchSource')
     if (group) selection = capture(points(m), indices, raking(m))
-    if (previous !== indices) {
+    if (previous !== indices || named !== tuned) {
       previous = indices
+      named = tuned
       title.hidden = group
       count.hidden = !group
       title.textContent = name(m)
       count.textContent = indices.length + ' contacts'
-      body.replaceChildren(...(group ? groupFields(m, () => selection) : singleFields(m)))
+      body.replaceChildren(...(group ? groupFields(m, () => selection) : singleFields(m, tuned)))
       refresh()
     }
     if (group) flip.removeAttribute('aria-pressed')

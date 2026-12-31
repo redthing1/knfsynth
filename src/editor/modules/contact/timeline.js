@@ -7,8 +7,9 @@ import { contact } from '../../model/contact.js'
 import { bounceRoom } from '../../model/contact_bounce.js'
 import { capture, dragGroup, shape } from '../../model/contact_group.js'
 import { positions } from '../../model/contact_surface.js'
+import { notes } from '../../model/notes.js'
 import { clamp } from '../../model/patch.js'
-import { editor, contactSelection } from '../../workspace/context.js'
+import { editor, contactSelection, val } from '../../workspace/context.js'
 import { choice, drag } from '../../workspace/controls.js'
 import { refresh, live, activePlot } from '../../workspace/live.js'
 import { read } from '../../workspace/readout.js'
@@ -165,7 +166,7 @@ function lane(m, i, axis, receiver) {
       identify.setAttribute('aria-label', 'Select ' + title)
       toggle.setAttribute('aria-label', 'Include ' + title)
     }
-    const pitch = freq(p.hz)
+    const pitch = receiver !== m && val(receiver, 'pitchSource') ? notes.format(p.hz) : freq(p.hz)
     if (detail.textContent !== pitch) detail.textContent = pitch
     const x = (t) => (t - axis.left) / axis.span
     const mark = x(axis.guide) * 360
