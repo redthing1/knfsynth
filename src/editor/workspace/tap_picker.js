@@ -2,13 +2,14 @@ import { delayTaps, isImpactSource } from '../../knf/patch/catalog.js'
 import { div, gap, icon, row, span } from '../fabric/elements.js'
 import { fmt } from '../fabric/parameter.js'
 import { svg } from '../fabric/plot.js'
-import { pitchRows } from '../model/pitch_rows.js'
+import { hitRule } from '../model/hit_pattern.js'
+import { pitchRows, stepPitches } from '../model/pitch_rows.js'
 import { tuningScales } from '../model/scales.js'
 import { soundingTaps, tapTunes } from '../model/tap_pitch.js'
 import { drawingChoice } from '../model/choices.js'
 import { tapRhythms, rhythmLevels, roomRhythm, strikeRhythms } from '../model/tap_rhythm.js'
 import { handStrikes } from '../modules/hit_rows.js'
-import { editor, param } from './context.js'
+import { editor, hitTargets, param } from './context.js'
 import { segments } from './controls.js'
 import { endAudition } from './audition.js'
 import { moduleItem } from './module_items.js'
@@ -40,27 +41,51 @@ function thumbnail(points, melody) {
 
 export const tapTitle = 'Tap patterns'
 
-// Read the same strike positions as the hit picker, including a backwards
-// rake. One extra Dust hit tells us how long the last gap should be.
+function* phrasesFor(name, phrases, melody = false) {
+  for (const phrase of phrases) {
+    const range = phrases.length > 1 ? ' · ' + (phrase.first + 1) + '–' + phrase.end : ''
+    yield { ...phrase, name: name + range, melody }
+  }
+}
+
+// Keep the strike reader's direction and gaps. For Dust, ask for one
+// more accepted pulse than there are taps to find the end of the cycle.
+function* handPatterns(s, hand) {
+  const stream = hand.kind === 'dust'
+  const end = !stream && s.val(hand, 'clock') ? 100 : undefined
+  const hits = handStrikes(hand, delayTaps.length + 1)
+  const part = s.owners.get(hand.id)
+  const owner = s.byId.get(part?.pad) ?? (s.p.parts.length > 1 ? part : null)
+  const name = owner && owner.name !== hand.name ? owner.name + ' · ' + hand.name : hand.name
+  const period = stream ? hits.pop()?.at : end
+  yield* phrasesFor(name, strikeRhythms(hits, period))
+
+  for (const row of hitTargets(hand)) {
+    if (row.kind !== 'steps' || !s.val(row, 'on')) continue
+    const rule = hitRule(s, row)
+    const count = rule.first - 1 + rule.every * (delayTaps.length + 1)
+    const marks = !stream && !row.direction ? hits : handStrikes(hand, count, row)
+    const lines = new Map()
+    for (const link of s.p.links) {
+      if (link.from !== row.id || !s.val(link, 'on')) continue
+      const pitches = stepPitches(s, row, link)
+      if (!pitches || pitches.every((n) => n === pitches[0]) || lines.has(String(pitches))) continue
+      const phrases = strikeRhythms(marks, end, { pitches, rule, stream, follow: row.order })
+      if (phrases.length) lines.set(String(pitches), { phrases, target: s.byId.get(link.to).name })
+    }
+    for (const { phrases, target } of lines.values()) {
+      const suffix = lines.size > 1 ? ' · ' + target : ''
+      yield* phrasesFor(hand.name + ' → ' + row.name + suffix, phrases, true)
+    }
+  }
+}
+
 function* patchRhythms(s) {
   for (const m of s.byId.values()) {
     if (m.kind === 'room') {
       const phrase = roomRhythm(m)
       if (phrase) yield { ...phrase, name: m.name }
-      continue
-    }
-    if (!isImpactSource(m)) continue
-    if (m.kind === 'contact' && s.val(m, 'contacts').length < 2) continue
-    const hits = handStrikes(m, delayTaps.length + 1)
-    const end = m.kind === 'dust' ? hits.pop()?.at : s.val(m, 'clock') ? 100 : undefined
-    const phrases = strikeRhythms(hits, end)
-    const b = s.owners.get(m.id)
-    const source = s.byId.get(b?.pad) ?? (s.p.parts.length > 1 ? b : null)
-    const name = source && source.name !== m.name ? source.name + ' · ' + m.name : m.name
-    for (const phrase of phrases) {
-      const range = phrases.length > 1 ? ' · ' + (phrase.first + 1) + '–' + phrase.end : ''
-      yield { ...phrase, name: name + range }
-    }
+    } else if (isImpactSource(m)) yield* handPatterns(s, m)
   }
 }
 
@@ -71,7 +96,9 @@ export function chooseTaps(anchor, delay) {
   const s = editor.session
   const bars = tapRhythms(s.p)
   const taps = soundingTaps(s, delay)
-  const modules = [...patchRhythms(s)].map(({ name, points }) => rhythm(name, points))
+  const modules = [...patchRhythms(s)].map(({ name, points, melody }) =>
+    rhythm(name, points, melody)
+  )
   const tabs = []
   if (bars.length) tabs.push('Pattern')
   if (modules.length) tabs.push('Modules')

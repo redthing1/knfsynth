@@ -27,6 +27,7 @@ export function handStrikes(hand, count, receiver) {
     rows.forEach((row, i) => (row.at = back ? 100 - places[i] : places[i]))
   }
   return contact.order(rows, rake ? 0 : model.rate / 1000).map((i) => ({
+    index: i,
     at: rows[i].at,
     level: rows[i].level,
     name: taps[i].name

@@ -137,6 +137,78 @@ test('A hand lends unequal gaps and accents, including simultaneous and inverted
   assert.deepEqual(strikeRhythms(points.filter((p) => !p.at)), [])
 })
 
+test('a backward hand keeps pitch on its marks and moves the downbeat to End', () => {
+  const hits = [3, 1, 2, 0].map((index, i) => ({ index, at: i * 25, level: 4 - i }))
+  const line = { pitches: [0, 7, 3, 10], rule: { first: 1, every: 1 }, follow: true }
+  const play = () => strikeRhythms(hits, 100, line)[0]
+  assert.deepEqual(
+    play().points.map((p) => p.tune),
+    [7, 3, 0, 10]
+  )
+  const taps = rhythmLevels(play(), true)
+  near(taps.tapLevel8 / taps.tapLevel1, 4 / 3)
+  assert.equal(taps.tapTune8, 10)
+  line.follow = false
+  assert.deepEqual(
+    play().points.map((p) => p.tune),
+    [7, 3, 10, 0]
+  )
+  line.rule = { first: 2, every: 2 }
+  assert.deepEqual(
+    play().points.map((p) => [p.at, p.tune]),
+    [
+      [25, 0],
+      [75, 7]
+    ]
+  )
+  line.follow = true
+  assert.deepEqual(
+    play().points.map((p) => p.tune),
+    [7, 0]
+  )
+})
+
+test('a picked roll leaves both rests and a simultaneous accent takes one turn', () => {
+  const hits = [0, 4, 4, 8, 12, 16].map((at, i) => ({ at, level: i === 1 ? 2 : 5 }))
+  const line = {
+    pitches: [0, 2, 5, 7, 9, 12],
+    rule: { first: 2, every: 6, hitMask: 0b1011 },
+    follow: true
+  }
+  const play = () => strikeRhythms(hits, undefined, line)[0].points
+  assert.deepEqual(
+    play().map((p) => [p.at, p.tune]),
+    [
+      [20, 5],
+      [60, 9]
+    ]
+  )
+  line.follow = false
+  assert.deepEqual(
+    play().map((p) => p.tune),
+    [0, 2]
+  )
+})
+
+test('a Dust phrase keeps pulse numbers through a late start and a sparse mask', () => {
+  const hits = Array.from({ length: 159 }, (_, i) => ({ at: i * 10, level: 0.8 }))
+  const line = {
+    pitches: [0, 2, 5, 7, 9],
+    rule: { first: 16, every: 16, hitMask: 1 << 15 },
+    follow: true,
+    stream: true
+  }
+  const rows = strikeRhythms(hits, undefined, line)
+  assert.equal(rows.length, 1)
+  const points = rows[0].points
+  assert.deepEqual(
+    points.map((p) => p.tune),
+    [0, 2, 5, 7, 9, 0, 2]
+  )
+  near(points[0].at, (100 * 30) / 142)
+  near(points.at(-1).at, (100 * 126) / 142)
+})
+
 test('Rake spacing leaves both edges alone and splits a long hand before dropping a mark', () => {
   const run = (count) => Array.from({ length: count }, (_, i) => ({ at: i * 5 + 4, level: i + 1 }))
   const [short] = strikeRhythms(run(5), 100)

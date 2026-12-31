@@ -27,6 +27,12 @@ export function melodies(s, except, { event, noteLane } = {}, instrument) {
   return [...phrases, ...pitchRows(s, except, instrument)]
 }
 
+export function stepPitches(s, row, link) {
+  const { semitones } = stepScale(s, link)
+  if (!semitones) return
+  return stepCells.slice(0, s.val(row, 'slots')).map((k) => semitones(s.val(row, k)))
+}
+
 // Borrow written intervals, independent of the held key or a moving Via.
 export function pitchRows(s, except, instrument) {
   const rows = []
@@ -53,11 +59,8 @@ export function pitchRows(s, except, instrument) {
   for (const link of s.p.links) {
     const row = s.byId.get(link.from)
     if (row === except || (row.kind !== 'steps' && row.kind !== 'variation')) continue
-    const { semitones } = stepScale(s, link)
-    if (!semitones) continue
-    const keys = stepCells.slice(0, s.val(row, 'slots'))
-    const steps = keys.map((k) => semitones(s.val(row, k)))
-    add(row, steps, s.byId.get(link.to).name)
+    const pitches = stepPitches(s, row, link)
+    if (pitches) add(row, pitches, s.byId.get(link.to).name)
   }
   return rows.map(({ name, pitches, target }) => {
     const shared = target && rows.filter((r) => r.name === name).length > 1

@@ -47,23 +47,51 @@ export function roomRhythm(room, rate) {
   if (points.length) return { points: balance(points) }
 }
 
-// A hit on the downbeat returns at End. Dust knows the next downbeat.
-// For an isolated roll leave one average gap after the last hit instead.
-export function strikeRhythms(rows, period) {
-  const levels = new Map()
-  for (const { at, level } of rows) {
-    if (level) levels.set(at, Math.hypot(levels.get(at) ?? 0, level))
+function strikeAccents(rows, rule) {
+  const moments = new Map()
+  let turn = 0
+  for (const [i, { at, level, index = i }] of rows.entries()) {
+    if (!level) continue
+    const hit = moments.get(at) ?? { at, level: 0, strength: 0 }
+    moments.set(at, hit)
+    turn++
+    if (rule && !math.playsHit(turn, rule)) continue
+    hit.level = Math.hypot(hit.level, level)
+    // Simultaneous taps add their levels. Steps follows the strongest
+    // mark and breaks ties by the index in the drawing.
+    const strength = Math.abs(level)
+    if (strength > hit.strength || (strength === hit.strength && index < hit.index)) {
+      hit.strength = strength
+      hit.index = index
+    }
   }
-  if (levels.size < 2) return []
-  const hits = Array.from(levels, ([at, level]) => ({ at, level })).sort((a, b) => a.at - b.at)
+  return [...moments.values()].sort((a, b) => a.at - b.at)
+}
+
+// The first accent comes back at End. Leave an average gap after the last
+// hit of a roll and keep that same clock if the player skips either end.
+export function strikeRhythms(rows, period, line) {
+  const all = strikeAccents(rows, line?.rule)
+  const hits = all.filter((h) => h.level)
+  if (hits.length < 2) return []
+  if (line?.stream) {
+    const count = delayTaps.length - Number(hits[0].at > 0)
+    period = hits.splice(count)[0]?.at
+  }
+  period ??= all.at(-1).at * (all[0].at ? 1 : all.length / (all.length - 1))
+  if (line) {
+    for (const [i, hit] of hits.entries()) {
+      const slot = (line.follow ? hit.index : i) % line.pitches.length
+      hit.tune = tapInterval(line.pitches[slot])
+    }
+  }
   const phrases = []
   function divide(first, end) {
     const count = end - first
     const from = first ? hits[first].at : 0
     const last = hits[end - 1].at - from
     const downbeat = hits[first].at === from
-    const next = hits[end]?.at ?? period
-    const duration = next != null ? next - from : downbeat ? (last * count) / (count - 1) : last
+    const duration = (hits[end]?.at ?? period) - from
     // A rake has a fixed run. Both edges can be empty, leaving just
     // the movable taps available. Keep every accent in a shorter phrase.
     const movable = count - Number(downbeat || last === duration)
@@ -73,9 +101,10 @@ export function strikeRhythms(rows, period) {
       divide(cut, end)
       return
     }
-    const points = hits.slice(first, end).map(({ at, level }) => ({
+    const points = hits.slice(first, end).map(({ at, level, tune }) => ({
       at: at === from ? 100 : 100 * ((at - from) / duration),
-      level
+      level,
+      ...(line && { tune })
     }))
     phrases.push({ first, end, points: balance(points) })
   }
