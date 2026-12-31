@@ -206,6 +206,7 @@
       "velocity": 108
     },
     "bowline": { "category": "Kits", "style": "Struck string", "pad": "n1", "dock": "Strip", "velocity": 110 },
+    "tumbler": { "category": "Kits", "style": "Steel pan", "pad": "n1", "dock": "Motion", "zoom": 500, "velocity": 112 },
     "rivet": { "category": "Kits", "style": "Cymbals", "pad": "n1", "dock": "Strip", "zoom": 500, "velocity": 110 },
     "palm": { "category": "Kits", "style": "Hand drums", "dock": "Strip", "zoom": 125, "velocity": 110 },
     "squeeze": {
