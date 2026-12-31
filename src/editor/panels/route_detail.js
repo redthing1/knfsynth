@@ -232,12 +232,21 @@ function anchor(origin) {
   const region = $('#' + origin.region)
   if (!region) return
   const targets = $$('[data-target="' + origin.path + '"]', region)
-  const preferred = targets[origin.index]
-  const setting = preferred?.getClientRects().length
-    ? preferred
-    : targets.find((n) => n.getClientRects().length)
-  if (!setting || setting.matches('button')) return setting
-  return $('.mod-mark', setting)
+  // a strip and its dial can share a destination. only the dial has
+  // a modulation control to focus when the panel closes.
+  const marks = targets.map((n) => (n.matches('button') ? n : $('.mod-mark', n)))
+  const preferred = marks[origin.index]
+  if (preferred?.getClientRects().length) return preferred
+  const area = region.getBoundingClientRect()
+  const shown = marks.filter((m) => m?.getClientRects().length)
+  return (
+    shown.find((m) => {
+      const r = m.getBoundingClientRect()
+      return (
+        r.top < area.bottom && r.bottom > area.top && r.left < area.right && r.right > area.left
+      )
+    }) || shown[0]
+  )
 }
 
 function selectingVoice(el, target) {
