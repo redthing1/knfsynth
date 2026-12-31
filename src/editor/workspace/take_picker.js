@@ -44,12 +44,14 @@ export function chooseCut(anchor, range, items, targets) {
   let preview, reader
   const trials = takeTrials(editor.session)
   const loop = listening()
+  const issue = span('cut-issue')
+  issue.setAttribute('role', 'status')
+  function report(message) {
+    issue.textContent = message
+  }
+  const failed = (error) => report(error.message)
   function tool(prepare, name = 'Hear') {
-    const trial = audition(
-      () => prepare(trials, range.take),
-      (e) => say(e.message),
-      name
-    )
+    const trial = audition(() => prepare(trials, range.take), failed, name)
     trial.loop = loop
     return trial.button
   }
@@ -57,22 +59,21 @@ export function chooseCut(anchor, range, items, targets) {
     if (!item.create) continue
     item.tool = tool((trials, take) => trials.hear(take, item.create), 'Hear ' + item.name)
   }
-  const hearing = audition(
-    () => {
-      if (!range.take) return say('Choose a cut with sound')
-      preview ??= media.preview(source)
-      const trial = hearTake(device, range, preview.id)
-      reader = trial.parts[0].sources[0].id
-      return trial
-    },
-    (e) => say(e.message)
-  )
+  const hearing = audition(() => {
+    if (!range.take) return report('Choose a cut with sound')
+    preview ??= media.preview(source)
+    const trial = hearTake(device, range, preview.id)
+    reader = trial.parts[0].sources[0].id
+    return trial
+  }, failed)
   function stop() {
+    report('')
     hearing.stop()
     loop.playing?.stop()
     trials.release()
   }
   const { header, cursor } = takeTrim(range, hearing, stop, seq)
+  header.append(issue)
   hearing.draw = (info) => cursor(info?.cursor?.[reader] ?? -1)
   function release() {
     stop()
@@ -80,14 +81,14 @@ export function chooseCut(anchor, range, items, targets) {
     preview = null
   }
   function use(item) {
-    if (!range.take) return say('Choose a cut with sound')
+    if (!range.take) return report('Choose a cut with sound')
     release()
-    dialog.close()
-    item.action(anchor)
+    if (item.action(anchor, report) !== false) dialog.close()
   }
   const list = optionList(source.title, items, null, (i) => use(items[i]), { columns: 3 })
   const replace = replacement(targets, use, tool, stop)
   const picker = div('module-picker', header, list, replace)
+  picker.addEventListener('pointerdown', () => report(''), true)
   picker.fitMenu = list.fitMenu
   const dialog = popup(anchor, source.title, picker)
   dialog.addEventListener('close', release)

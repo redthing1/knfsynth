@@ -119,13 +119,14 @@ export function shapeFromTake(m, key) {
 }
 
 function apply(name, range, change, create) {
-  const item = cmd(name, () => {
+  const item = cmd(name, (_, report = say) => {
     const take = range?.take
     try {
       change(take)
       if (take) used(take)
     } catch (e) {
-      say(e.message)
+      report(e.message)
+      return false
     }
   })
   item.create = create

@@ -17,6 +17,18 @@
   min-height: clamp(52px, 12vh, 104px);
   cursor: ew-resize;
 }
+.cut-issue:not(:empty) {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  width: max-content;
+  max-width: 96%;
+  padding: 5px 9px;
+  background: var(--knf-canvas);
+  color: var(--knf-ink);
+  border-radius: 4px;
+}
 .knf .take-trim .locator {
   background: var(--knf-pointer);
 }
