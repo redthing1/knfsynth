@@ -13,12 +13,14 @@
 .knf .count-setting .kf-number {
   --knf-number-width: 28px;
 }
-.knf .stripe-control {
+.knf .split-control {
+  container: split / inline-size;
   flex: none;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 3px 8px;
   padding: 2px 10px 5px;
 }
-.stripe-control .plot {
+.split-control .plot {
   --grid-y: 0;
   height: 40px;
   min-height: 0;
@@ -33,15 +35,79 @@
 .stripe-curve .gaps {
   fill: var(--knf-blue);
 }
+.stripe-curve[data-side='1'] .stripes,
+.stripe-curve[data-side='2'] .gaps {
+  fill-opacity: 0.52;
+}
+.split-control .harmonic-curve {
+  --grid-x: calc(100% / var(--teeth));
+  --key-height: 17px;
+  flex: 1 0 min(100%, 280px);
+  height: 51px;
+  cursor: crosshair;
+  min-width: 0;
+}
+@container split (width < 430px) {
+  .knf .module .harmonic-curve + .parameters {
+    width: 94px;
+  }
+  .knf .module .harmonic-curve + .parameters .kf-number {
+    --knf-number-width: 47px;
+  }
+}
+@container split (width < 382px) {
+  .knf .module .harmonic-curve + .parameters {
+    width: 100%;
+    flex-direction: row;
+    gap: 12px;
+  }
+  .knf .harmonic-curve + .parameters .pair + .pair {
+    padding-inline-start: 8px;
+  }
+}
+.harmonic-curve > svg {
+  height: calc(100% - var(--key-height));
+}
+.harmonic-keys {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--key-height);
+  display: grid;
+  grid-template-columns: repeat(var(--teeth), minmax(0, 1fr));
+}
+.knf .harmonic-keys > button {
+  --tint: var(--knf-blue);
+  appearance: none;
+  border: none;
+  padding: 0;
+  margin-left: 1px;
+  font: inherit;
+  font-size: var(--knf-compact);
+  font-variant-numeric: tabular-nums;
+  color: var(--tint);
+  background: color-mix(in srgb, var(--knf-well), var(--tint) 13%);
+  cursor: inherit;
+}
+.knf .harmonic-keys > [aria-pressed='true'] {
+  --tint: var(--knf-gold);
+  background: color-mix(in srgb, var(--knf-well), var(--tint) 22%);
+}
+.knf .harmonic-keys > .beyond {
+  opacity: 0.45;
+}
+.knf .harmonic-keys > :is(:hover, :focus-visible) {
+  background: var(--tint);
+  color: var(--knf-well);
+}
 .stripe-curve .centre {
   stroke: var(--knf-ink);
   stroke-width: 1px;
   stroke-dasharray: 2 3;
 }
-.knf .path-chain .kf-btn[data-stripe='1'] {
+.knf .path-chain .kf-btn[data-side='1'] {
   background-color: color-mix(in srgb, var(--knf-key), var(--knf-gold) 21%);
 }
-.knf .path-chain .kf-btn[data-stripe='2'] {
+.knf .path-chain .kf-btn[data-side='2'] {
   background-color: color-mix(in srgb, var(--knf-key), var(--knf-blue) 21%);
 }
 .knf .count-label {

@@ -22,6 +22,7 @@ import {
 import { pitchLabel } from './pitch.js'
 import { plotHandles } from '../handles.js'
 import { selectedBand } from '../eq.js'
+import { harmonicPoints } from '../harmonic_split.js'
 import { phaserPoints } from '../phaser.js'
 import { combPoints } from './comb.js'
 import { meshPoints } from './mesh.js'
@@ -157,6 +158,8 @@ export function responseGraph(path) {
       for (const key of split.controls) model[key] = read(m, key)
       models.set(m, model)
       if (split.id === 'stripes') points.push(...phaserPoints(model, rate))
+      else if (split.id === 'harmonics')
+        points.push(...harmonicPoints(model, math.filterPitches(model, pitch, rate), rate))
       else points.push({ cutoff: model.cut })
     }
     for (const { m, band, sample } of controls) {

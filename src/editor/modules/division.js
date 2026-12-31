@@ -10,9 +10,11 @@ import { chain } from '../model/chain.js'
 import { clamp } from '../model/patch.js'
 import { editor, param, signal, val } from '../workspace/context.js'
 import { drag, dragAxis, number, pair, plotField } from '../workspace/controls.js'
-import { activePlot, live, motion, plotChanges } from '../workspace/live.js'
+import { activePlot, live, motion, paintControls, plotChanges } from '../workspace/live.js'
 import { showParam } from '../workspace/readout.js'
 import { frequencyGrid } from './filter/curve.js'
+import { harmonicControl } from './harmonic_split.js'
+import { splitCurve } from './split_curve.js'
 import { phaserPoints } from './phaser.js'
 
 const division = (stage) => splitInputs[val(stage, 'type')]
@@ -87,30 +89,21 @@ function cycleCount(stage) {
   return row('count-setting', plot, span('count-label', 'Every'), number(stage, 'every'))
 }
 
-// The two squared gains sum to one. The line separates the share of
-// each frequency sent to Stripes (below) and Gaps (above).
-export function stripeControl(stage) {
-  const plot = canvas('Centre ↔ · Focus ↕', 'stripe-curve')
+function stripeControl(stage) {
+  const plot = canvas('Centre ↔ · Focus ↕ · M to listen', 'stripe-curve')
   const centre = param(stage, 'cut')
-  const gaps = plot.trace('gaps')
-  const passed = plot.trace('stripes')
-  const line = plot.trace()
+  const chart = splitCurve(plot, stage)
   const mark = plot.trace('centre')
   const paint = plotChanges(stage, stripes.controls, (model, rate) => {
     const grid = frequencyGrid(centre, phaserPoints(model, rate), rate, 174)
     const { curve } = math.phaserCurve(model, grid.hz, rate)
-    let path = ''
-    for (const [i, x] of grid.x.entries()) {
-      const power = curve[2 * i] ** 2 + curve[2 * i + 1] ** 2
-      path += plotPoint(x, 0.94 - 0.88 * power)
-    }
-    gaps(path + 'V0H0Z')
-    passed(path + 'V100H0Z')
-    line(path)
+    chart.draw(grid.x, curve)
     mark(plotPoint(centre.fraction(model.cut), 0, true) + 'V100')
   })
-  activePlot(plot, stage, (info) => {
-    if (division(stage) === stripes) paint(info)
+  activePlot(plot, stage, paint)
+  live(plot, () => {
+    chart.highlight()
+    paint()
   })
   plotField(plot, stage, (q) => (q.y < 0.3 ? 'q' : 'cut'))
   resetGesture(plot, (e) => plot.fieldAt({ x: e.clientX, y: e.clientY }))
@@ -120,9 +113,20 @@ export function stripeControl(stage) {
     return (p) => move(-p.dy, p.travel('y').fine)
   })
   const settings = div('parameters', pair(stage, 'spread'), pair(stage, 'q'))
-  return live(row('stripe-control', plot, settings), (n) => {
-    n.hidden = division(stage) !== stripes
-    if (!n.hidden) paint()
+  return [plot, settings]
+}
+
+const graphs = { stripes: stripeControl, harmonics: harmonicControl }
+
+export function divisionPlot(stage) {
+  let shown
+  return live(row('split-control'), (area) => {
+    const current = graphs[division(stage).id]
+    area.hidden = !current
+    if (current === shown) return
+    shown = current
+    area.replaceChildren(...(current ? current(stage) : []))
+    paintControls(area)
   })
 }
 
@@ -160,7 +164,7 @@ export function branchInput(lane, stage) {
     () => editor.session.branchInputs(stage),
     (i) => editor.session.update(lane, 'input', i),
     (n, i) => {
-      n.dataset.stripe = division(stage) === stripes ? i : ''
+      n.dataset.side = graphs[division(stage).id] ? i : ''
     }
   )
   button.dataset.listen = lane.id

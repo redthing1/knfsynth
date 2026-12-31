@@ -17,7 +17,7 @@ import { insertButton, insertGap, addPathButton, laneActions } from '../workspac
 import { listenOnHold, solo, tap } from '../workspace/listening.js'
 import { live, motion, refresh } from '../workspace/live.js'
 import { open } from '../workspace/navigation.js'
-import { branchInput, divider, stripeControl } from './division.js'
+import { branchInput, divider, divisionPlot } from './division.js'
 
 function meters(lane) {
   const before = span('before')
@@ -229,7 +229,7 @@ function nestedSplit(m, tools) {
   header.append(gap(), tabs)
   box.append(
     header,
-    stripeControl(m),
+    divisionPlot(m),
     div('returns nested-paths', lanes(m, tools, fader)),
     mixer(m)
   )
@@ -301,7 +301,7 @@ export function mountParallel(card, stage, tools) {
     : endpoint(stage, place, true)
   input.append(gap(), row('path-actions', tabs, addPathButton(stage), tap(stage, 'input')))
   const panels = [input]
-  if (!grouped) panels.push(stripeControl(stage))
+  if (!grouped) panels.push(divisionPlot(stage))
   card.append(...panels, paths, mixer(stage, endpoint(stage, place, false)))
   return card
 }

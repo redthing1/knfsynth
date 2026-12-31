@@ -1,5 +1,5 @@
 import { pressed, button, short, cmd } from '../fabric/elements.js'
-import { isOscillator, effectTaps } from '../../knf/patch/catalog.js'
+import { isOscillator, effectTaps, menuTaps } from '../../knf/patch/catalog.js'
 import { auditionKey } from './audition.js'
 import { followPath } from './listen_path.js'
 import { onHold, pressLatch } from '../fabric/input.js'
@@ -53,6 +53,7 @@ function available(m, band) {
   if (band === 'harmonic') return m.kind === 'wave'
   if (band === 'peak') return 'peakWidth' in m
   if (band === 'band' || band === 'rest') return hasBand(m)
+  if (effectTaps.parallel.includes(band)) return !!editor.session.branchInputs(m).length
   if (Object.values(effectTaps).some((taps) => taps.includes(band)))
     return effectTaps[m.kind]?.includes(band)
   return true
@@ -203,6 +204,10 @@ function pressTap(e) {
 }
 
 function tapName(m, band) {
+  if (m.kind === 'parallel' && effectTaps.parallel.includes(band)) {
+    const side = 1 + effectTaps.parallel.indexOf(band)
+    return m.name + ' · ' + editor.session.branchInputs(m)[side]
+  }
   if (effectTaps[m.kind]?.includes(band)) return m.name + ' · ' + band
   if (band === 'input') return m.name + ' input'
   if (band === 'band' || band === 'rest') return outputName(m, band)
@@ -229,7 +234,7 @@ function tapName(m, band) {
   return m.name
 }
 
-function tap(m, band = effectTaps[m.kind]?.[0] ?? '', text) {
+function tap(m, band = menuTaps[m.kind]?.[0] ?? '', text) {
   const name = m.kind === 'feed' ? soloName(m) : tapName(m, band)
   const el = button('Listen to ' + name + ' alone', {
     icon: text ? undefined : 'headphones',
