@@ -110,6 +110,16 @@ const lookup = (p, id) => all(p).find((o) => o.id === id)
 const partOf = (p, id) =>
   p.parts.find((b) => b.id === id || constituents(b).some((m) => m.id === id))
 const paths = (p, src) => p.links.filter((r) => r.from === src || r.via === src)
+export function usesControls(p, ids) {
+  const refers = (path) => path && ids.has(path.split('.')[0])
+  return (
+    p.links.some((link) => ids.has(link.to)) ||
+    p.automation?.some(refers) ||
+    p.views?.some((view) => view.fields.some(refers)) ||
+    Object.values(p.local).some((fields) => Object.keys(fields).some(refers))
+  )
+}
+
 export function soleTarget(p, id) {
   const links = paths(p, id)
   if (links.length === 1 && links[0].from === id) return links[0]

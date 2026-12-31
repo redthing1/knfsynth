@@ -523,7 +523,7 @@ const scansContour = (m) => m.kind === 'contour' && m.mode === scanMode
 const triggersContour = (m) => m.kind === 'contour' && m.mode === triggerMode
 const inputContour = (m) =>
   m.kind === 'contour' && (scansContour(m) || triggersContour(m) || readsHits(m))
-const songClock = Object.keys(contourClocks).indexOf('song')
+export const songClock = Object.keys(contourClocks).indexOf('song')
 const songContour = (m) => m.kind === 'contour' && m.clock === songClock && !inputContour(m)
 const drivenContour = (m) => inputContour(m) || songContour(m)
 const triggerControls = (gap) => ({

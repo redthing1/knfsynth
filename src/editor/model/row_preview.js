@@ -1,6 +1,6 @@
 import {
   defs,
-  lfoRates,
+  referenceBpm,
   limits,
   readsBeat,
   readsHits,
@@ -8,6 +8,7 @@ import {
   routeModes,
   stepCells
 } from '../../knf/patch/catalog.js'
+import { beatPeriods } from './timing.js'
 import { stepEdge } from './step_shape.js'
 import { publish } from './automation.js'
 import { pin } from './choices.js'
@@ -49,7 +50,7 @@ export function hearSteps(s, trial, id, bpm) {
   const m = item.kind === 'route' ? lookup(patch, item.from) : item
   const keys = stepCells.slice(0, m.slots)
   if (readsBeat(m)) {
-    const period = (Object.values(lfoRates)[m.division] * 60000) / bpm
+    const period = (beatPeriods[m.division] * referenceBpm) / bpm
     trial.listenMs = Math.min(4000, period * stepEdge(m, m.slots))
   } else if (readsHits(m)) {
     // A hand already plays the row in its own rhythm and direction.

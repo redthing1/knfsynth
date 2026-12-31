@@ -1,5 +1,6 @@
 import { stepSources } from '../../knf/patch/catalog.js'
 import { cmd } from '../fabric/elements.js'
+import { beatShapeChoice } from '../model/beat_shape.js'
 import { drawingChoice } from '../model/choices.js'
 import { hearSteps } from '../model/row_preview.js'
 import { copyMovement } from '../model/movements.js'
@@ -72,5 +73,7 @@ export function motionClipboard(m, row) {
       if (line) paste(label + ' · ' + source.name, { line })
     }
   }
+  const edit = beatShapeChoice(s, m)
+  if (edit) items.push(audibleItem(edit.name, () => edit.choice))
   return items
 }

@@ -1,5 +1,6 @@
 import { defs, readsBeat, referenceBpm, stepCells } from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
+import { beatPeriods } from './timing.js'
 import { contour } from './contour.js'
 import { clamp, copy } from './patch.js'
 
@@ -48,15 +49,24 @@ function pass(curve, row) {
   return { first, closed, at }
 }
 
-export function sampleCurve(curve, row) {
-  const { at } = pass(curve, row)
+function readCurve(curve, row, at) {
   return math.traceContour(curve, (sample) => ({
     name: curve.name,
     heights: Array.from({ length: row.slots }, (_, i) => {
-      const level = sample(at(i) * curve.time, curve.time)
-      return 200 * level - 100
+      const time = at(i)
+      return 200 * sample(time, time) - 100
     })
   }))
+}
+
+export function sampleCurve(curve, row) {
+  const { at } = pass(curve, row)
+  return readCurve(curve, row, (i) => at(i) * curve.time)
+}
+
+export function sampleCycle(curve, row) {
+  const period = beatPeriods[row.division]
+  return readCurve(curve, row, (i) => stepEdge(row, i) * period)
 }
 
 export function drawRow(curve, { source, shape }) {

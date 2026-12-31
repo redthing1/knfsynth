@@ -2,7 +2,13 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { math } = require('./setup.cjs')
-const { contourModes, hitClocks, stepCells } = require('../../src/knf/patch/catalog.js')
+const {
+  contourModes,
+  hitClocks,
+  stepCells,
+  lfoRates,
+  songClock
+} = require('../../src/knf/patch/catalog.js')
 const { build } = require('../../src/editor/model/create.js')
 const { addPart, addMod, route } = require('../../src/editor/model/compose.js')
 const {
@@ -11,6 +17,7 @@ const {
   sampleCurve,
   drawRow
 } = require('../../src/editor/model/step_shape.js')
+const { beatShapeChoice } = require('../../src/editor/model/beat_shape.js')
 const { stepScale } = require('../../src/editor/model/step_scale.js')
 const { drawingChoice } = require('../../src/editor/model/choices.js')
 const { copyMovement } = require('../../src/editor/model/movements.js')
@@ -117,4 +124,75 @@ test('pasting into a contour previews the whole edit and hides an identical curv
   assert.equal(paste().current, true)
   s.undo()
   assert.deepEqual(s.p, before)
+})
+
+test('convert a shifted, swung row in place and keep its outputs and Via connections', () => {
+  const { p, row, part } = phrase()
+  row.shift = -1
+  row.division = Object.keys(lfoRates).indexOf('1/8T')
+  route(p, row, part.amp, 'level', 7)
+  route(p, 'pressure', part.sources[0], 'pitch', 3, row)
+  const s = new Session(p)
+  const before = structuredClone(s.p)
+  const plan = () => beatShapeChoice(s, s.byId.get(row.id)).choice
+  const trial = plan().hear()
+  assert.deepEqual(s.p, before)
+  const curve = plan().commit()
+  assert.deepEqual(s.p, trial.patch)
+  assert.deepEqual(s.p.links, before.links)
+  assert.equal(curve.name, row.name)
+  assert.equal(curve.clock, songClock)
+  assert.equal(curve.line.held.length, 11)
+  near(curve.line.held[0].level, 0.75)
+  near(curve.line.held[5].at, 0.532)
+  near(curve.line.held[6].at, 0.6)
+  const back = plan().commit()
+  assert.equal(back.division, row.division)
+  assert.equal(back.slots, 5)
+  assert.equal(back.swing, 32)
+  for (const [i, y] of [75, 96, 13, 42, 0].entries()) near(back[stepCells[i]], y)
+  s.undo()
+  s.byId.get(row.id).line.held[6].level = 0.25
+  const edited = plan().commit()
+  assert.equal(edited.slots, 10)
+  near(edited.offset7, 25)
+  s.undo()
+  s.undo()
+  assert.deepEqual(s.p, before)
+})
+
+test('sample the whole bounce and keep the loop length', () => {
+  const { p, curve } = phrase()
+  Object.assign(curve, { clock: songClock, mode: mode('bounce'), sync: 1, time: 500 })
+  curve.line.held = [
+    { at: 0, level: 0 },
+    { at: 1, level: 1 }
+  ]
+  curve.line.loop = 0
+  const s = new Session(p)
+  const grid = beatShapeChoice(s, s.byId.get(curve.id)).choice.commit()
+  assert.equal(grid.slots, 8)
+  assert.equal(grid.clock, hitClocks.steps.beat)
+  assert.deepEqual(
+    stepCells.slice(0, 8).map((k) => grid[k]),
+    [0, 25, 50, 75, 100, 75, 50, 25]
+  )
+})
+
+test('conversion never discards a connection, a published knob or a one-off attack', () => {
+  const { p, row, curve } = phrase()
+  curve.mode = mode('loop')
+  curve.clock = songClock
+  curve.sync = 1
+  curve.time = 1000
+  const s = new Session(p)
+  assert.equal(beatShapeChoice(s, curve), undefined)
+  s.p.views = [{ name: 'Play', fields: [row.id + '.swing'] }]
+  assert.equal(beatShapeChoice(s, row), undefined)
+  s.p.views = []
+  s.p.automation = [row.id + '.offset1']
+  assert.equal(beatShapeChoice(s, row), undefined)
+  s.p.automation = []
+  route(s.p, 'wheel', row, 'shift', 2)
+  assert.equal(beatShapeChoice(s, row), undefined)
 })

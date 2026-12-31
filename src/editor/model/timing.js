@@ -1,6 +1,7 @@
 import {
   defs,
   referenceBpm,
+  lfoRates,
   noteLengths,
   limits,
   delayTaps,
@@ -40,6 +41,7 @@ export function partClock(age, gate, onset, duration) {
 }
 
 export const quarter = 60000 / referenceBpm
+export const beatPeriods = Object.values(lfoRates).map((beats) => beats * quarter)
 const steps = Object.entries(noteLengths).map(([name, beats]) => ({ name, time: beats * quarter }))
 const whole = 4 * quarter
 const fastSteps = [128, 64].map((n) => ({ name: '1/' + n, time: whole / n }))

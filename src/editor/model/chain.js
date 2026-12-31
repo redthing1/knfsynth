@@ -14,6 +14,7 @@ import { modCount, modOutputs, modPrefix, modTaps, modTargets, storedInputs } fr
 import { inputTree, sourceReferences } from './oscillators.js'
 import {
   chainNodes,
+  usesControls,
   flattenStroke,
   insertNodes,
   modulationNodes,
@@ -485,13 +486,7 @@ function equalBranches(p, stage) {
     ids.add(path.id)
   }
 
-  const usesMixer = (path) => path && ids.has(path.split('.')[0])
-  return (
-    !p.links.some((link) => ids.has(link.to)) &&
-    !p.automation?.some(usesMixer) &&
-    !p.views?.some((view) => view.fields.some(usesMixer)) &&
-    !Object.values(p.local).some((fields) => Object.keys(fields).some(usesMixer))
-  )
+  return !usesControls(p, ids)
 }
 
 function flatten(p, stage, keep = stage.lanes) {
