@@ -6,6 +6,23 @@
 #include <utility>
 
 namespace knf::player {
+namespace {
+
+// each part has at most one post-insert send to a given input. a muted
+// route remains in the output list until its level ramp reaches zero.
+const group_level* part_send(
+    node_id id, std::span<const feed> sends, std::span<const group_level> outputs
+) noexcept {
+  for (const auto& send : sends) {
+    if (send.controls.spec().id == id) {
+      const auto level = std::ranges::find(outputs, send.destination, &group_level::slot);
+      return level != outputs.end() ? &*level : nullptr;
+    }
+  }
+  return nullptr;
+}
+
+} // namespace
 
 void stereo_mix::clear(unsigned frames, unsigned count) noexcept {
   dry.clear(frames);
@@ -157,17 +174,22 @@ void mixer::sum(
   };
 
   const auto outputs = prepare_outputs(audio, time.frames);
+  const auto sent = [&](const group_level& output, unsigned i, dsp::sample_pair dry) {
+    const double level = output.gain(i * audio.slew);
+    return dsp::sample_pair{dry.left * level, dry.right * level};
+  };
   const auto add = [&](stereo_mix& mix, unsigned i, dsp::sample_pair dry) {
     mix.dry.add(i, dry);
     for (const auto& output : outputs) {
-      const double level = output.gain(i * audio.slew);
-      mix.inputs[output.slot].add(i, {dry.left * level, dry.right * level});
+      mix.inputs[output.slot].add(i, sent(output, i, dry));
     }
   };
 
   const auto [left, right, width] = signal::pan(audio.pan);
-  const bool include =
+  const bool include_part =
       selected && (selected == layer.data.pad || selected == layer.data.settings.id);
+  const auto* send_only =
+      selected && !include_part ? part_send(selected, layer.sends, outputs) : nullptr;
 
   audio.with_layout([&]<bool stereo>() {
     const auto position = [&](double a, double b) -> dsp::sample_pair {
@@ -196,11 +218,13 @@ void mixer::sum(
       if (!send.from && !send.to) {
         continue;
       }
+      const bool include_copy =
+          include_part || (selected && layer.copies[j].controls.spec().id == selected);
       for (unsigned i = 0; i < time.frames; ++i) {
         const double gain = level_at(i) * send.gain(i * audio.slew);
         const auto value = position(copy.left[i] * gain, stereo ? copy.right[i] * gain : 0);
         full.inputs[send.slot].add(i, value);
-        if (include) {
+        if (include_copy) {
           isolated.inputs[send.slot].add(i, value);
         }
         if (audio.monitor_send == j) {
@@ -211,7 +235,8 @@ void mixer::sum(
 
     // keep the ordinary stereo sum free of per-sample monitoring and fade branches.
     if (!layer.tap && !audio.amp_touch.moving && fade.settled(time.now) &&
-        selection.settled(time.now) && !include && audio.capture == part_audio::probe::none) {
+        selection.settled(time.now) && !include_part && !send_only &&
+        audio.capture == part_audio::probe::none) {
       const double gain = audio.output_gain(0) * fade.target * selection.target;
       for (unsigned i = 0; i < time.frames; ++i) {
         accumulate(i, gain);
@@ -225,16 +250,17 @@ void mixer::sum(
       if (layer.tap) {
         layer.tap->audio.add(i, dry);
       }
-      if (include) {
+      if (include_part) {
         add(isolated, i, dry);
+      } else if (send_only) {
+        isolated.inputs[send_only->slot].add(i, sent(*send_only, i, dry));
       }
       if (audio.capture == part_audio::probe::tap) {
         tap.add(i, position(audio.left.tap[i] * gain, other.tap[i] * gain));
       } else if (audio.capture == part_audio::probe::part) {
         tap.add(i, dry);
       } else if (audio.capture == part_audio::probe::group) {
-        const double level = audio.tapped.gain(i * audio.slew);
-        tap.add(i, {dry.left * level, dry.right * level});
+        tap.add(i, sent(audio.tapped, i, dry));
       }
     }
   });

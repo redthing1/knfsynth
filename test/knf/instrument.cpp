@@ -349,6 +349,91 @@ void return_from_audition() {
   CHECK(a == b && !a.silent());
 }
 
+void send_solo() {
+  auto sound = fixture::simple_patch();
+  sound.parts.emplace_back();
+  auto& part = sound.parts.front();
+  part.amp.base[param::r] = 1;
+  part.sources[0].module.base[param::pan] = -28;
+  part.sources.emplace_back(module_spec{module_kind::osc, 4}).module.base[param::pitch] = 7;
+  part.inserts.emplace_back(module_spec{module_kind::filter, 5}).module.base[param::cut] = 390;
+  part.sends = {
+      {module_spec{module_kind::feed, 6}, 12},
+      {module_spec{module_kind::feed, 7}, 12, 3},
+      {module_spec{module_kind::feed, 8}, 12, 3, source_port::band},
+      {module_spec{module_kind::feed, 9}, 12, 3, source_port::rest}
+  };
+  for (auto& send : part.sends) {
+    send.settings.base[param::level] = 43;
+  }
+
+  auto& groups = sound.inserts.emplace_back(module_spec{module_kind::groups, 10});
+  auto& muted = groups.children.emplace_back(module_spec{module_kind::lane, 11});
+  muted.module.base[param::level] = 0;
+  auto& lane = groups.children.emplace_back(module_spec{module_kind::lane, 12});
+  lane.module.base[param::level] = 72;
+  lane.children.emplace_back(module_spec{module_kind::drive, 13});
+  auto& echo = sound.inserts.emplace_back(module_spec{module_kind::echo, 14}).module.base;
+  echo[param::time] = 8;
+  echo[param::mix] = 53;
+
+  // another part plays directly into the same return.
+  auto& other = sound.parts.back();
+  other.settings.id = 15;
+  other.amp.id = 16;
+  other.amp.base[param::r] = 1;
+  other.sources.emplace_back(module_spec{module_kind::osc, 17});
+  other.output = 12;
+
+  constexpr unsigned release = 7, rejoin = 16;
+  const auto play = [](const patch& sound, node_id solo) {
+    instrument player(48000);
+    player.install(program::prepare(sound));
+    CHECK(player.current());
+    player.solo(solo);
+    player.note_on({1, 55, 93});
+
+    std::array<block, rejoin + 4> heard;
+    const auto level = fixture::parameter(module_kind::feed, "level");
+    for (unsigned i = 0; i < heard.size(); ++i) {
+      if (i == 2) {
+        for (const auto& send : sound.parts.front().sends) {
+          CHECK(player.set({send.settings.id, level, stroke::shared, 81}));
+        }
+      }
+      if (i == release) {
+        player.note_off(1);
+      }
+      if (i == rejoin) {
+        CHECK(!player.inspect().count);
+        player.solo(0);
+      }
+      heard[i].render(player);
+    }
+    return heard;
+  };
+
+  const auto full = play(sound, 0);
+  CHECK(!full.back().silent());
+  for (auto& send : part.sends) {
+    // compare with the same return fed by one wire, diverting dry to a muted lane.
+    auto single = sound;
+    single.parts.pop_back();
+    single.parts[0].output = 11;
+    single.parts[0].sends = {send};
+    const auto expected = play(single, 0);
+    const auto heard = play(sound, send.settings.id);
+    CHECK(!expected[release - 1].silent());
+    CHECK(!expected[rejoin - 1].silent());
+    CHECK(std::equal(expected.begin(), expected.begin() + rejoin, heard.begin()));
+    CHECK(heard.back() == full.back());
+
+    send.settings.base[param::on] = 0;
+    CHECK(play(sound, send.settings.id)[release - 1].silent());
+    send.settings.base[param::on] = 1;
+  }
+}
+
 void live_phrase() {
   auto data = fixture::simple_patch();
   data.inserts.emplace_back(module_spec{module_kind::echo, 15}).module.base[param::time] = 8;
@@ -1213,6 +1298,7 @@ void check_instrument() {
   live_changes();
   power_comparison();
   return_from_audition();
+  send_solo();
   live_phrase();
   midi_performance();
   playing_mode_edits();
