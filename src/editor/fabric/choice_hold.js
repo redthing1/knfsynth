@@ -17,25 +17,53 @@ function compare(trigger, press) {
   const group = first.modelChoice.group
   const events = new AbortController()
   const options = { capture: true, signal: events.signal }
-  let current
+  const original = group.original?.()
+  let current, heard, marked
+  let back = false
   const audition = group.begin(stop, press)
 
   function stop(event) {
     if (events.signal.aborted) return
     events.abort()
-    current?.removeAttribute('data-heard')
+    marked?.removeAttribute('data-heard')
     audition.finish()
     // a click in the list must reach its row before the dialog closes.
     if (list && !(event?.type === 'pointerdown' && list.contains(event.target))) list.close()
   }
 
+  const choices = () =>
+    $$('[data-model-choice]').filter(
+      (b) => b.modelChoice.group === group && !b.disabled && b.offsetWidth
+    )
+
+  function listen() {
+    const kind = back ? original : current.modelChoice.kind
+    if (heard === kind) return
+    marked?.removeAttribute('data-heard')
+    heard = kind
+    marked = back ? choices().find((b) => b.modelChoice.kind === kind) : current
+    if (marked) marked.dataset.heard = ''
+    audition.visit(kind)
+  }
+
   function visit(button) {
     if (button === current || button?.disabled || button?.modelChoice?.group !== group) return
     if (!button.isConnected) return stop()
-    current?.removeAttribute('data-heard')
     current = button
-    current.dataset.heard = ''
-    audition.visit(button.modelChoice.kind)
+    // Enter should keep the row under the pointer, even if the last
+    // arrow key left focus on a different choice.
+    if (press.type === 'keydown' && original != null) button.focus({ preventScroll: true })
+    listen()
+  }
+
+  if (original != null) {
+    const revert = (e) => {
+      if (e.key !== 'Shift' || e.repeat) return
+      back = e.type === 'keydown'
+      listen()
+    }
+    window.addEventListener('keydown', revert, options)
+    window.addEventListener('keyup', revert, options)
   }
 
   window.addEventListener(
@@ -62,7 +90,7 @@ function compare(trigger, press) {
     window.addEventListener(
       'keydown',
       (e) => {
-        if (e.key === 'Escape') {
+        if (e.key === 'Escape' || (e.key === 'Enter' && back)) {
           e.preventDefault()
           e.stopPropagation()
           return stop()
@@ -71,12 +99,10 @@ function compare(trigger, press) {
         if (!step) return
         e.preventDefault()
         e.stopPropagation()
-        const buttons = $$('[data-model-choice]').filter(
-          (b) => b.modelChoice.group === group && !b.disabled && b.offsetWidth
-        )
+        const buttons = choices()
         if (!buttons.length) return stop()
         const next = buttons[(buttons.indexOf(current) + buttons.length + step) % buttons.length]
-        next?.focus()
+        next.focus()
         visit(next)
       },
       options
@@ -138,7 +164,7 @@ export function holdChoice(button, kind, group, tool) {
 export function holdSelect(button, open) {
   button.dataset.compareSelect = ''
   button.openChoices = open
-  button.title += ' · Hold or M to compare'
+  button.title += ' · Hold or M to compare · Shift for original'
   hold(button)
 }
 

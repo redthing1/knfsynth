@@ -7,7 +7,7 @@ import { say } from './messages.js'
 export function inspectModels(m, kinds, preview) {
   const prepare = (kind) => exchangeChoice(editor.session, m, kind).hear()
   const tip = editor.session.kit ? 'Change both strokes' : ''
-  return inspectCandidates(kinds, prepare, preview, { tip })
+  return inspectCandidates(kinds, prepare, preview, { tip, original: () => m.kind })
 }
 
 // The headphones and the names share one set of choices. Holding either
@@ -32,7 +32,10 @@ export function inspectSettings(m, key, preview, stops) {
   const values = stops ?? editor.session.param(m, key).options.map((_, i) => i)
   const prepare = (value) => listenSetting(editor.session, m, key, value)
   // dragging between stops already owns the press. keep M for listening.
-  return inspectCandidates(values, prepare, preview, { bind: stops ? compareChoice : holdChoice })
+  return inspectCandidates(values, prepare, preview, {
+    bind: stops ? compareChoice : holdChoice,
+    original: () => editor.session.val(m, key)
+  })
 }
 
 export function inspectRoutes(links, output) {
@@ -55,8 +58,9 @@ export function inspectCandidates(
   kinds,
   prepare,
   preview,
-  { tip, bind = holdChoice, action = 'compare', live } = {}
+  { tip, bind = holdChoice, action = 'compare', live, original } = {}
 ) {
+  let listening = false
   function begin(stop, press) {
     const { session, audio } = editor
     const voice = auditionVoice(audio)
@@ -68,6 +72,7 @@ export function inspectCandidates(
       },
       { live }
     )
+    listening = true
     return {
       visit(next) {
         if (editor.session !== session || session.pending) return stop()
@@ -82,6 +87,7 @@ export function inspectCandidates(
         }
       },
       finish() {
+        listening = false
         release()
         voice.release()
         if (editor.session === session) audio.audition(null)
@@ -89,7 +95,9 @@ export function inspectCandidates(
       }
     }
   }
-  const group = { begin, preview }
+  // a hover can change the drawing between played frames. while
+  // listening, only the sound under comparison owns the overlay.
+  const group = { begin, original, preview: preview && ((kind) => !listening && preview(kind)) }
   function inspect(button, i, item) {
     bind(button, kinds[i], group, item?.tool)
     if (item?.trial)
@@ -103,7 +111,8 @@ export function inspectCandidates(
           }
       }
     const gesture = bind === holdChoice ? 'Hold or M' : 'M'
-    button.title = [button.title, tip, gesture + ' to ' + action].filter(Boolean).join(' · ')
+    const back = original ? 'Shift for original' : ''
+    button.title = [button.title, tip, gesture + ' to ' + action, back].filter(Boolean).join(' · ')
   }
   if (bind === holdChoice) inspect.picker = holdSelect
   return inspect
