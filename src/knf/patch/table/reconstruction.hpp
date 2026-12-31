@@ -5,6 +5,6 @@
 namespace knf::table {
 
 // the inverse transform compensates the frequency response of these taps.
-extern const cycle_kernel::bank reconstruction;
+alignas(64) extern const cycle_kernel::bank reconstruction;
 
 } // namespace knf::table

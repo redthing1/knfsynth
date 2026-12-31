@@ -75,7 +75,7 @@ const auto shifts = [] {
 
 } // namespace
 
-const cycle_kernel::bank reconstruction = [] {
+alignas(64) const cycle_kernel::bank reconstruction = [] {
   cycle_kernel::bank result;
   constexpr int size = cycle_kernel::size;
   constexpr int radius = int(shape.size());

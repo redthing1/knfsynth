@@ -131,16 +131,14 @@ class table_scan {
 
   template <std::size_t n> struct addresses {
     std::array<unsigned, n> offset;
-    std::array<double, n> location;
+    std::array<cycle_kernel::location, n> location;
 
     addresses(
-        const wavetable::band& level, std::array<double, n> phase, unsigned start
+        const wavetable::band& level, const std::array<double, n>& phase, unsigned start
     ) noexcept {
       for (unsigned i = 0; i < n; ++i) {
-        location[i] = phase[i] * level.length;
-        // the tap and its fractional delay use the same power-of-two subgrid.
-        const auto substep = unsigned(location[i] * cycle_kernel::steps);
-        const auto index = substep / cycle_kernel::steps;
+        location[i] = cycle_kernel::locate(phase[i], level.length);
+        const auto index = location[i].sample();
         const auto wrapped = index < level.length ? index : 0;
         offset[i] = start + wrapped;
       }

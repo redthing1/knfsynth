@@ -167,17 +167,32 @@ private:
   cycle_windows<1> weights;
 
 public:
-  // take the fractional part on the power-of-two subgrid. the caller
-  // can supply a whole sample position without rounding it twice.
+  // use the same subgrid for the window offset and fractional delay.
+  struct location {
+    unsigned substep;
+    float blend;
+
+    unsigned sample() const noexcept {
+      return substep / steps;
+    }
+  };
+
+  static location locate(double position, unsigned length = 1) noexcept {
+    const double x = position * (length * steps);
+    const auto index = unsigned(x);
+    return {index, float(x - index)};
+  }
+
+  explicit cycle_kernel(double position, const bank& kernels = cycle_kernel::kernels) noexcept
+      : cycle_kernel(locate(position), kernels) {}
+
 #if defined(NDEBUG) && !defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
   [[gnu::always_inline]]
 #endif
-  explicit cycle_kernel(double position, const bank& kernels = cycle_kernel::kernels) noexcept {
-    const double x = position * steps;
-    const auto index = unsigned(x);
-    const auto k = index % steps;
+  cycle_kernel(location point, const bank& kernels) noexcept {
+    const auto k = point.substep % steps;
     const auto a = cycle_windows<1>::load(kernels[k].data());
-    weights = a.mix(cycle_windows<1>::load(kernels[k + 1].data()), float(x - index));
+    weights = a.mix(cycle_windows<1>::load(kernels[k + 1].data()), point.blend);
   }
 
   template <std::size_t n>
