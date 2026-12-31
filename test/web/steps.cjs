@@ -22,6 +22,30 @@ function keys(input) {
   return { p, osc, row, change, pitch }
 }
 
+test('a double tap resets a step in one undo and leaves the previous edit intact', () => {
+  const { p, row } = keys('pressure')
+  row.offset2 = 50
+  const s = new Session(p)
+  const step = (n) => s.byId.get(row.id)['offset' + n]
+  function tap(n, value, first) {
+    s.begin('Draw steps')
+    const before = s.pending.p
+    s.update(s.byId.get(row.id), 'offset' + n, value)
+    s.finish(false, first)
+    return before
+  }
+  tap(1, 25)
+  tap(2, 0, tap(2, 70))
+  assert.equal(step(2), 0)
+  s.undo()
+  assert.deepEqual([step(1), step(2)], [25, 50])
+  s.undo(true)
+  assert.equal(step(2), 0)
+  tap(2, 0, tap(2, 72))
+  s.undo()
+  assert.equal(step(2), 50)
+})
+
 function tapped(times) {
   const { p, row, pitch } = keys('pressure')
   const contacts = times.map((at) => ({ ...contact.make(), at }))

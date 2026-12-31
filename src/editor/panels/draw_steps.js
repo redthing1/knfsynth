@@ -1,9 +1,27 @@
-import { valueShortcut } from '../fabric/input.js'
+import { resetGesture, valueShortcut } from '../fabric/input.js'
 import { columnAt, columnStroke } from '../model/stroke.js'
+import { editor } from '../workspace/context.js'
 import { drag } from '../workspace/controls.js'
 
 // The caller owns the edit, so a drawing can change several values atomically.
 export function drawSteps(lane, label, width, controls, level, paint, { erase = false } = {}) {
+  // The graph owns the pointer. Keep the double tap on a single column.
+  const resets = controls.map((field, i) => ({
+    reset(before) {
+      paint([[i, erase ? undefined : field.parameter.home]], true)
+      editor.session.finish(false, before)
+    }
+  }))
+  resetGesture(
+    lane,
+    (e) => {
+      const box = lane.getBoundingClientRect()
+      const i = columnAt((e.clientX - box.left) / box.width, width())
+      if (editor.session.pending && !controls[i].inert) return resets[i]
+    },
+    () => editor.session.pending?.p
+  )
+
   return drag(
     lane,
     label,

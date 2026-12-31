@@ -191,7 +191,7 @@ class Session {
         ? { name, pattern: copy(phrase(this.p)) }
         : { name, p: snapshot(this.p) }
   }
-  finish(cancel = false) {
+  finish(cancel = false, firstTap) {
     const old = this.pending
     this.resetControl()
     if (!old) return
@@ -202,9 +202,16 @@ class Session {
       this.refresh({ edits: old.atomic ? [] : changes(before, this.p) })
       return
     }
+    // A double tap can reset the value just painted by the first tap.
+    // Join only that exact stroke, never a neighbouring edit.
+    const join = firstTap && this.state.past.at(-1)?.p === firstTap
+    if (join) old.p = this.state.past.pop().p
     const previous = old.pattern || old.p
     const current = old.pattern ? phrase(this.p) : this.p
-    if (same(previous, current)) return
+    if (same(previous, current)) {
+      if (join) this.notify('history', { before: previous })
+      return
+    }
 
     // One cell can show one strike. Resolve a chord collision on release,
     // so sweeping over other notes never permutes the entire chord.

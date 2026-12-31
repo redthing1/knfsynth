@@ -93,14 +93,16 @@ function valueShortcut(e, el) {
 
 // Touch browsers can omit dblclick or send it after the second tap.
 // A plot may have several handles, so match the parameter too.
-export function resetGesture(el, parameterAt) {
+// A tap that paints immediately needs a checkpoint for Undo. Detect
+// its second press before the stroke commits, including on desktop.
+export function resetGesture(el, parameterAt, checkpoint) {
   let first, start, touch
   const cancel = () => {
     start = first = null
   }
   el.addEventListener('pointerdown', (e) => {
     touch = e.pointerType === 'touch'
-    if (!touch || !e.isPrimary || e.button !== 0 || !enabled(el)) return cancel()
+    if ((!touch && !checkpoint) || !e.isPrimary || e.button !== 0 || !enabled(el)) return cancel()
     start = e
   })
   el.addEventListener('pointermove', (e) => {
@@ -110,15 +112,30 @@ export function resetGesture(el, parameterAt) {
     if (!start || start.pointerId !== e.pointerId) return
     if (dragged(start, e) || e.timeStamp - start.timeStamp > 300) return cancel()
     const p = parameterAt(start)
-    if (p && first?.p === p && start.timeStamp - first.time < 330) {
+    if (
+      p &&
+      first?.p === p &&
+      start.timeStamp - first.time < 330 &&
+      first.type === start.pointerType &&
+      Math.hypot(first.x - start.clientX, first.y - start.clientY) < 20
+    ) {
+      const before = first.before
       cancel()
-      p.reset()
+      p.reset(before)
     } else {
-      first = { p, time: e.timeStamp }
+      first = {
+        p,
+        time: e.timeStamp,
+        type: start.pointerType,
+        x: start.clientX,
+        y: start.clientY,
+        before: checkpoint?.()
+      }
       start = null
     }
   })
   el.addEventListener('pointercancel', cancel)
+  if (checkpoint) return
   el.addEventListener('dblclick', (e) => {
     if (!touch && enabled(el)) parameterAt(e)?.reset()
   })

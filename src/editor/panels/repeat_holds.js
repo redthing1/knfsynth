@@ -1,11 +1,10 @@
 import { menu, number } from '../fabric/controls.js'
 import { cmd, div, marker, pressed, short, span } from '../fabric/elements.js'
-import { entry, resetGesture } from '../fabric/input.js'
+import { entry } from '../fabric/input.js'
 import { onContext, openCommands } from '../fabric/menu.js'
 import { fmt } from '../fabric/parameter.js'
 import { symbol } from '../fabric/symbols.js'
 import { repeat } from '../model/repeat.js'
-import { columnAt } from '../model/stroke.js'
 import { color, editor, tint } from '../workspace/context.js'
 import { live } from '../workspace/live.js'
 import { editRepeat } from '../workspace/navigation.js'
@@ -68,18 +67,6 @@ function holdLane(rule, { source, active }, count, width) {
     if (at(i) != null) items.push(cmd('Free ' + name, () => write(i)))
     else if (macro && enabled(i)) items.push(cmd('Hold ' + name, () => write(i, free())))
     if (items.length) return openCommands(column, control.name, items, point)
-  })
-
-  // the lane captures the pointer, including both taps of a reset.
-  const resets = controls.map((_, i) => ({
-    reset() {
-      write(i % count)
-      session.finish()
-    }
-  }))
-  resetGesture(lane, (e) => {
-    const rect = lane.getBoundingClientRect()
-    return resets[columnAt((e.clientX - rect.left) / rect.width, width)]
   })
 
   const sample = controls[0].parameter
