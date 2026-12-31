@@ -368,6 +368,9 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
     carry_slots(next.auditions, loaded->auditions);
   }
   const group_order groups(loaded->inputs, next.inputs);
+  if (next.inputs.count() && loaded->inputs.lanes != next.inputs.lanes) {
+    mix.move_inputs(std::span(groups.outputs).first(loaded->inputs.count()));
+  }
   for (auto& path : next.paths) {
     const auto origin = path.origin();
     auto before = origin;

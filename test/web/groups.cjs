@@ -3,6 +3,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const strike = require('./support/render.cjs')
 const { play, aligned, difference } = require('./support/stereo.cjs')
+const { host } = require('./support/host.cjs')
 const { groups } = require('../../src/editor/model/groups.js')
 const { chain } = require('../../src/editor/model/chain.js')
 const { build } = require('../../src/editor/model/create.js')
@@ -33,6 +34,40 @@ function chord() {
 const frames = 3217
 const render = (p, probe, band) => play(p, probe, band)(frames)
 const sum = (a, b) => a.map((v, i) => v + b[i])
+
+test('Taking a voice fades its send without affecting a held bass or the new attack', () => {
+  const p = build('Overlap')
+  p.main.voices = 2
+  p.main.level = -18
+  const tone = { shape: 0, width: 0 }
+  const tail = { a: 0.5, s: 100, r: 400 }
+  const bass = addPart(p, 'osc', 'Bass', '', tone, { ...tail, pan: -100 })
+  const high = addPart(p, 'osc', 'Top', '', tone, { ...tail, pan: 100 })
+  bass.keyHigh = 47
+  high.keyLow = 48
+  const wet = groups.addReturn(p, 'Room')
+  groups.send(p, high, wet, { from: high.sources[0].id, level: 100 })
+  const playKeys = (old, fresh, block) => {
+    high.keyHigh = fresh ? 127 : 59
+    const a = host(p)
+    a.on(38, 'bass')
+    if (old) a.on(54, 'chord')
+    a.run(137)
+    if (old) a.off('chord')
+    const before = a.render(240)[1].at(-1)
+    a.on(66, 'new')
+    const [left, right] = a.render(256, block)
+    return { before, left, right }
+  }
+  const together = playKeys(true, true, 13)
+  const fading = playKeys(true, false, 128)
+  const fresh = playKeys(false, true, 128)
+  assert.deepEqual(together.left, fresh.left)
+  assert.ok(Math.abs(fading.right[0]) > 0.001)
+  assert.ok(Math.abs(fading.right[0] - fading.before) < 1e-6)
+  assert.equal(fading.right.at(-1), 0)
+  assert.ok(difference(together.right, sum(fading.right, fresh.right)) < 1e-6)
+})
 
 test('following a send reaches the last stage or the chosen source across a moving amp', () => {
   const { p, a } = chord()

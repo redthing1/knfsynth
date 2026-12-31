@@ -1,8 +1,8 @@
 #pragma once
 
-#include "knf/dsp/block.hpp"
 #include "knf/dsp/follower.hpp"
 #include "knf/patch/module.hpp"
+#include "knf/player/voice_sum.hpp"
 
 namespace knf::player {
 
@@ -19,7 +19,7 @@ struct mix_tap {
   };
 
   node_id source;
-  dsp::stereo audio{};
+  voice_sum audio{};
   std::vector<reading> listeners;
   bool metered{};
   float maximum{};

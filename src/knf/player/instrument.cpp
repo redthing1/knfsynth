@@ -558,7 +558,7 @@ bool instrument::play_voice(voice& v, const render_time& time, unsigned pass) no
         if (listen.measure) {
           measured[i] = member.slot;
         }
-        mix.sum(layer, part_buffer, member, time);
+        mix.sum(layer, part_buffer, member, notes.index(v), time);
         v.active.set(i);
       }
       alive |= state == activity::sounding || state == activity::waiting;
@@ -622,7 +622,11 @@ void instrument::render(std::span<float> left, std::span<float> right) noexcept 
     // intervals split by a MIDI event or the end of a host buffer.
     time.bpm = project.tempo_at(now + (frames - 1) * .5, loaded->sequence.clock.base.bpm());
 
-    mix.begin(frames, loaded->inputs.count());
+    const auto stolen = notes.take_stolen();
+    mix.begin(frames, loaded->inputs.count(), stolen);
+    for (auto& input : loaded->taps) {
+      input.audio.begin(frames, stolen, rate);
+    }
     if (notes.size() || have_tail) {
       controllers.sample(*loaded, time, live);
     }

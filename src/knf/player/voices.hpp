@@ -7,6 +7,7 @@
 #include <bitset>
 #include <cstdint>
 #include <optional>
+#include <utility>
 
 namespace knf::player {
 
@@ -165,7 +166,7 @@ struct key_match {
 class voices {
   std::array<voice, limits::voices> pool{};
   std::array<unsigned, limits::voices> order{};
-  unsigned count{};
+  unsigned count{}, stolen{};
 
   // a held key can outlive every voice it has started.
   std::array<key_state, limits::held_keys> held{};
@@ -194,6 +195,16 @@ public:
 
   unsigned size() const noexcept {
     return count;
+  }
+
+  // Unlike a part's oscillator slot, a pool index identifies the same
+  // playing key across pads, stacks and all passes of the mixer.
+  unsigned index(const voice& note) const noexcept {
+    return unsigned(&note - pool.data());
+  }
+
+  unsigned take_stolen() noexcept {
+    return std::exchange(stolen, 0u);
   }
 
   const voice& operator[](unsigned i) const noexcept {

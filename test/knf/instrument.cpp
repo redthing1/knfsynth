@@ -157,14 +157,20 @@ void phase_across_rests() {
     return audio;
   };
 
-  // a stolen, still-playing slot and one that slept must agree.
+  // Isolate the end of the stolen key by moving its replacement out
+  // of range. The new oscillator must still agree with one that slept.
+  layer.settings.base[param::key_high] = 64;
+  const auto tail = play(128, false);
+  CHECK(!tail.silent());
+  CHECK(tail.left.back() == 0 && tail.right.back() == 0);
+  layer.settings.base[param::key_high] = 127;
   const auto held = play(128, false);
   CHECK(!held.silent());
   for (unsigned chunk : {1, 17, 128}) {
     const auto rested = play(chunk, true);
     for (unsigned i = 0; i < held.left.size(); ++i) {
-      CHECK(std::abs(held.left[i] - rested.left[i]) < 1e-6);
-      CHECK(std::abs(held.right[i] - rested.right[i]) < 1e-6);
+      CHECK(std::abs(held.left[i] - tail.left[i] - rested.left[i]) < 1e-6);
+      CHECK(std::abs(held.right[i] - tail.right[i] - rested.right[i]) < 1e-6);
     }
   }
 }

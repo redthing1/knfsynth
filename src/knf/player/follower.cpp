@@ -149,6 +149,7 @@ void program::reset_listeners(program* previous) noexcept {
   for (auto& input : taps) {
     input.maximum = 0;
     const auto match = std::ranges::find(prior, input.source, &mix_tap::source);
+    input.audio = match != prior.end() ? match->audio : voice_sum{};
     std::span<const mix_tap::reading> listeners;
     if (match != prior.end()) {
       listeners = match->listeners;
@@ -179,7 +180,6 @@ void mix_tap::publish() noexcept {
 
 void mix_tap::finish(double rate, unsigned frames) noexcept {
   if (listeners.empty() && !metered) {
-    audio.clear(frames);
     return;
   }
   // all detectors share the same full-wave signal. keep antiphase
@@ -213,7 +213,6 @@ void mix_tap::finish(double rate, unsigned frames) noexcept {
       state.pending = std::max(state.pending, state.detector.step(audio.left[i]));
     }
   }
-  audio.clear(frames);
 }
 
 } // namespace knf::player

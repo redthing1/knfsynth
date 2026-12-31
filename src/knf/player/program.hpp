@@ -204,7 +204,7 @@ struct path {
   const part& data;
   chord held;
   repeat_rule* rule{};
-  std::vector<dsp::stereo*> listeners;
+  std::vector<voice_sum*> listeners;
   unsigned destination{};
   unsigned outputs{};
   std::vector<feed> sends;

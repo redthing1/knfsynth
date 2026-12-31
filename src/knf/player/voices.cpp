@@ -153,6 +153,7 @@ chord voices::held_chord(voice_origin origin, frame now) const noexcept {
 
 void voices::reset() noexcept {
   count = 0;
+  stolen = 0;
   keys = 0;
   lead = nullptr;
 }
@@ -204,7 +205,9 @@ voice* voices::acquire(unsigned capacity, frame now, bool generated) noexcept {
         return nullptr;
       }
     }
-    retire(first < count ? first : 0);
+    const unsigned victim = first < count ? first : 0;
+    stolen |= 1u << order[victim];
+    retire(victim);
   }
 
   auto& next = pool[order[count++]];

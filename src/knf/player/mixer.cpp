@@ -3,6 +3,7 @@
 #include "knf/math/spectrum.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <utility>
 
@@ -25,11 +26,43 @@ const group_level* part_send(
 
 } // namespace
 
-void stereo_mix::clear(unsigned frames, unsigned count) noexcept {
-  dry.clear(frames);
-  // the direct input starts each block sharing the dry sum.
-  for (unsigned i = 1; i < count; ++i) {
-    inputs[i].clear(frames);
+void voice_sum::begin(unsigned frames, unsigned stolen, double rate) noexcept {
+  clear(frames);
+  dsp::sample_pair ended{};
+  for (auto bits = stolen; bits; bits &= bits - 1) {
+    const auto& point = last[std::countr_zero(bits)];
+    ended.left += point.left;
+    ended.right += point.right;
+  }
+  last.fill({});
+  if (ended.left || ended.right) {
+    const auto gain = signal::smoothstep(remaining);
+    release = {ended.left + gain * release.left, ended.right + gain * release.right};
+    remaining = 1;
+  }
+  for (unsigned i = 0; i < frames && remaining > 0; ++i) {
+    const auto gain = signal::smoothstep(remaining);
+    left[i] = release.left * gain;
+    right[i] = release.right * gain;
+    remaining = std::max(0., remaining - 500 / rate);
+  }
+  previous = {left[frames - 1], right[frames - 1]};
+}
+
+bool stereo_mix::begin(unsigned frames, unsigned count, unsigned stolen, double rate) noexcept {
+  const bool joining = dry.remaining || inputs[0].remaining || stolen;
+  dry.begin(frames, stolen, rate);
+  for (unsigned i = 0; i < count; ++i) {
+    inputs[i].begin(frames, stolen, rate);
+  }
+  // A cut send can have a different tail from its dry signal.
+  return count && !joining;
+}
+
+void stereo_mix::remember(unsigned index, unsigned end, unsigned count, bool direct) noexcept {
+  dry.remember(index, end, dry);
+  for (unsigned i = 0; i < count; ++i) {
+    inputs[i].remember(index, end, direct && !i ? dry : inputs[i]);
   }
 }
 
@@ -56,6 +89,9 @@ void mixer::handover::apply(dsp::stereo& audio, unsigned frames, double rate) no
 mixer::mixer(double rate) : rate(rate), observed(spectrum::frames(rate)) {}
 
 void mixer::reset(std::span<insert> bus) noexcept {
+  full = {};
+  isolated = {};
+  tap = {};
   observed.clear();
   for (auto& effect : bus) {
     for (unsigned slot = 0; slot < effect.processor.size(); ++slot) {
@@ -73,6 +109,25 @@ void mixer::reset(std::span<insert> bus) noexcept {
   volume = peak = 0;
 }
 
+void mixer::move_inputs(std::span<const unsigned> destinations) noexcept {
+  // Keep a fading send with its return through a live reorder. A new
+  // group starts silent, even if its index used to belong to another.
+  const auto move = [destinations](stereo_mix& mix) {
+    const auto previous = mix.inputs;
+    mix.inputs = {};
+    mix.inputs[0] = destinations.empty() ? mix.dry : previous[0];
+    for (unsigned i = 1; i < destinations.size(); ++i) {
+      if (destinations[i]) {
+        mix.inputs[destinations[i]] = previous[i];
+      }
+    }
+  };
+  move(full);
+  if (selected) {
+    move(isolated);
+  }
+}
+
 void mixer::solo(node_id id, std::span<insert> bus) noexcept {
   if (id == audition.solo) {
     return;
@@ -81,6 +136,7 @@ void mixer::solo(node_id id, std::span<insert> bus) noexcept {
   heard = 0;
 
   if (id && id != selected) {
+    isolated = {};
     if (solo_gain > 0) {
       solo_change.start();
     }
@@ -123,6 +179,9 @@ void mixer::listen(
     };
     const bool narrow = pressed && std::isfinite(hz) && hz > 0;
     const bool change = audition.probe != id || changes_tap() || narrow != cursor.active();
+    if (change) {
+      tap = {};
+    }
     if (immediate) {
       tap_change = {};
     } else if (probe_gain > 0 && change) {
@@ -141,20 +200,19 @@ void mixer::listen(
   }
 }
 
-void mixer::begin(unsigned frames, unsigned inputs) noexcept {
+void mixer::begin(unsigned frames, unsigned inputs, unsigned stolen) noexcept {
   audition.observed = observed.range().first ? &observed : nullptr;
   if (audition.observed) {
     observed.begin(frames);
   }
 
   input_count = inputs;
-  direct_is_dry = inputs != 0;
-  full.clear(frames, input_count);
+  direct_is_dry = full.begin(frames, inputs, stolen, rate);
   if (selected) {
-    isolated.clear(frames, input_count);
+    direct_is_dry = isolated.begin(frames, inputs, stolen, rate) && direct_is_dry;
   }
   if (audition.probe || probe_gain > 0) {
-    tap.clear(frames);
+    tap.begin(frames, stolen, rate);
   }
 }
 
@@ -188,7 +246,11 @@ std::span<const group_level> mixer::prepare_outputs(
 }
 
 void mixer::sum(
-    path& layer, const part_audio& audio, part_voice member, const render_time& time
+    path& layer,
+    const part_audio& audio,
+    part_voice member,
+    unsigned index,
+    const render_time& time
 ) noexcept {
   const auto& fade = member.note.fade;
   const auto& selection = layer.timing[member.slot].selection;
@@ -287,6 +349,17 @@ void mixer::sum(
       }
     }
   });
+  const unsigned end = time.frames - 1;
+  full.remember(index, end, input_count, direct_is_dry);
+  if (selected) {
+    isolated.remember(index, end, input_count, direct_is_dry);
+  }
+  if (audition.probe || probe_gain > 0) {
+    tap.remember(index, end, tap);
+  }
+  for (auto* input : layer.listeners) {
+    input->remember(index, end, *input);
+  }
 }
 
 void mixer::process_bus(

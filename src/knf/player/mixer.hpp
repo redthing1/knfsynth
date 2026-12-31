@@ -2,14 +2,16 @@
 
 #include "knf/player/listen_band.hpp"
 #include "knf/player/render.hpp"
+#include "knf/player/voice_sum.hpp"
 
 namespace knf::player {
 
 struct stereo_mix {
-  dsp::stereo dry;
-  std::array<dsp::stereo, limits::bus> inputs;
+  voice_sum dry;
+  std::array<voice_sum, limits::bus> inputs;
 
-  void clear(unsigned frames, unsigned count) noexcept;
+  bool begin(unsigned frames, unsigned count, unsigned stolen, double rate) noexcept;
+  void remember(unsigned index, unsigned end, unsigned count, bool direct) noexcept;
 };
 
 // solo runs a second copy of the shared effects only. the original mix keeps
@@ -25,8 +27,8 @@ class mixer {
   };
 
   const double rate;
-  stereo_mix full, isolated;
-  dsp::stereo tap;
+  stereo_mix full{}, isolated{};
+  voice_sum tap{};
   control_values current;
   unsigned input_count{};
   insert_renderer<2> inserts;
@@ -53,6 +55,7 @@ public:
   explicit mixer(double rate);
 
   void reset(std::span<insert>) noexcept;
+  void move_inputs(std::span<const unsigned> destinations) noexcept;
   void solo(node_id, std::span<insert>) noexcept;
   void listen(
       const module_spec*,
@@ -71,9 +74,9 @@ public:
     return pressed || audition.solo ? heard : history;
   }
 
-  void begin(unsigned frames, unsigned inputs) noexcept;
+  void begin(unsigned frames, unsigned inputs, unsigned stolen) noexcept;
 
-  void sum(path&, const part_audio&, part_voice, const render_time&) noexcept;
+  void sum(path&, const part_audio&, part_voice, unsigned index, const render_time&) noexcept;
 
   void finish(
       std::span<insert>,
