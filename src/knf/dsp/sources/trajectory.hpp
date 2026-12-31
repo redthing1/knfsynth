@@ -2,6 +2,7 @@
 
 #include "knf/dsp/block.hpp"
 #include "knf/dsp/sources/cycle_integral.hpp"
+#include "knf/dsp/sources/edges.hpp"
 #include "knf/dsp/sources/slice.hpp"
 
 #include <algorithm>
@@ -13,7 +14,6 @@ namespace knf::dsp {
 struct cycle_bend;
 struct source_input;
 struct source_output;
-struct phase_motion;
 
 // two straight segments with an optional centred parabola over the cycle.
 // the parabola adds no dc and changes the slope jump only at reset.
@@ -32,6 +32,10 @@ struct cycle_edges {
   segment line(double z) const noexcept {
     return {-(reset + split) - slope * z, (split + .5 * slope * z) * z};
   }
+};
+
+struct cycle_corner {
+  double phase, velocity, jump, slope;
 };
 
 struct projection_band {
@@ -145,6 +149,9 @@ public:
 
     double linear(
         unsigned i, double phase, double rate, double weight, cycle_edges
+    ) const noexcept;
+    double piecewise(
+        unsigned i, double phase, double rate, double weight, std::span<const cycle_corner>
     ) const noexcept;
     double curved(
         unsigned i, double p, double rate, double weight, const cycle_bend& bend, bool fold

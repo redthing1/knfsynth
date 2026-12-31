@@ -12,6 +12,7 @@
 #include "knf/dsp/sources/table_warp.hpp"
 #include "knf/dsp/sources/trajectory.hpp"
 #include "knf/dsp/sources/wander.hpp"
+#include "knf/dsp/sources/wrap.hpp"
 #include "knf/patch/module.hpp"
 
 #include <algorithm>
@@ -42,10 +43,6 @@ struct oscillator_rates {
 
   oscillator_rates(const control_values& m, const render_slice& slice) noexcept
       : oscillator_rates(m, tuned_hz(m, slice.hz), slice.rate) {}
-};
-
-struct phase_motion {
-  double shift, change, peak, mean, increment;
 };
 
 // the peak bounds the cache for every member. the instantaneous shift
@@ -138,6 +135,7 @@ struct oscillator_source {
   table_frame table{};
   sync_events* events{};
   const pulse_wave* pulse{};
+  const wrap_wave* wrapped{};
   table_motion trace{};
   const oscillator_rest* rest{};
   std::uint8_t* launch{};
@@ -221,6 +219,7 @@ class oscillator_bank {
   double rotation{};
 
   classic_state classic{};
+  wrap_state wrapping{};
   pulse_state contour{};
 
   struct modulation_history {

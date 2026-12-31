@@ -53,34 +53,11 @@ class classic_wave {
     }
   };
 
-  struct sweep {
-    double shift, amount;
-  };
-
   // a rising saw can share the pulse's reset edge. its rise is two per cycle.
   struct pulse_layer {
     std::span<const double> clock;
     double rise;
   };
-
-  static sweep movement(double step, const phase_motion& motion) noexcept {
-    // shallow fm needs a steady taper. as the phase begins to reverse,
-    // use the local velocity for bandwidth alone. never change the phase.
-    const double scale = 1 / std::max(std::abs(step), .0001);
-    const double excursion = motion.peak * scale;
-    if (excursion <= .25) {
-      return {motion.mean, 0};
-    }
-
-    const double change = swept_edges.radius * motion.change * scale;
-    if (excursion >= 1) {
-      return {motion.shift, signal::smoothstep(signal::unit(change))};
-    }
-
-    const double depth = signal::smoothstep((excursion - .25) / .75);
-    const double shift = motion.mean + depth * (motion.shift - motion.mean);
-    return {shift, signal::smoothstep(signal::unit(change * depth))};
-  }
 
   // level matching and droop are shared across unison, double and
   // fractional sync. hold one setting until a control starts moving.
@@ -182,7 +159,8 @@ class classic_wave {
         }
       }
 
-      const auto edge = modulated ? movement(rate, modulation[start + i]) : sweep{};
+      const auto edge =
+          modulated ? modulation[start + i].movement(rate) : phase_motion::sweep{};
       const auto correct = [&](double pos, double nominal, double jump, double slope = 0) {
         if constexpr (!modulated) {
           const double value = edges.periodic<local>(pos, std::abs(nominal), jump, slope);
@@ -264,7 +242,7 @@ class classic_wave {
           }
           // widen the curved wave's taper as the edge bandwidth opens.
           const auto [shift, amount] =
-              modulation.empty() ? sweep{} : movement(step, modulation[start + i]);
+              modulation.empty() ? phase_motion::sweep{} : modulation[start + i].movement(step);
           const double width = 1 - (1 - edge_bandwidth) * amount;
           const double rate = std::min(.5, std::abs(step + shift) * width);
           apply<stop, extra, false>(

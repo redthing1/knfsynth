@@ -448,7 +448,8 @@ void member_bands() {
     point.samples[i] = float(.6 * std::sin(phase) + .3 * std::sin(13 * phase));
   }
   tuned_pair(module_kind::table, make_drawing(wavetable({&point, 1}, nullptr, {10, 14})));
-  for (auto kind : {module_kind::osc, module_kind::pulse, module_kind::formant}) {
+  for (auto kind :
+       {module_kind::osc, module_kind::pulse, module_kind::formant, module_kind::wrap}) {
     tuned_pair(kind);
   }
 }
@@ -525,7 +526,11 @@ void check_unison() {
   member_bands();
   spread_shapes();
   for (auto kind :
-       {module_kind::osc, module_kind::wave, module_kind::pulse, module_kind::formant}) {
+       {module_kind::osc,
+        module_kind::wave,
+        module_kind::pulse,
+        module_kind::formant,
+        module_kind::wrap}) {
     centre_clock(kind);
   }
 }

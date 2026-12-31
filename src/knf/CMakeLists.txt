@@ -57,6 +57,7 @@ add_library(knf STATIC
   dsp/sources/trajectory.cpp
   dsp/sources/unison.cpp
   dsp/sources/wander.cpp
+  dsp/sources/wrap.cpp
   dsp/sources/contact.cpp
   dsp/sources/dust.cpp
   dsp/sources/noise.cpp

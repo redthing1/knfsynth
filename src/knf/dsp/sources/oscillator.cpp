@@ -243,9 +243,9 @@ void oscillator_state::render(
   }
 
   const auto play = [&](const auto& voice) {
-    // classic already measures both clocks, including through a reset.
+    // edge-based waves measure both clocks, including through a reset.
     const auto bandwidth = [&](unsigned i) {
-      if (classic || !active) {
+      if (classic || source.wrapped || !active) {
         return voice.step;
       }
       return std::min(.5, std::abs(step + input->frequency[i]));
@@ -267,6 +267,13 @@ void oscillator_state::render(
       return change.cycle(voice, bandwidth(i), i, doubled ? .5 : 1.);
     });
   };
+
+  if (source.wrapped) {
+    const wrap_wave::member wave{*source.wrapped, {projector, shift.level, shift.pan}, spread};
+    return play(
+        oscillator_voice{wave, step + shift.phase.step, side_rate + shift.phase.step, spread}
+    );
+  }
 
   if (kind == module_kind::formant) {
     formant_wave cycle(formant, m, slice, step, side_rate);

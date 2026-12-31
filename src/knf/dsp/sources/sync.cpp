@@ -2,6 +2,7 @@
 #include "knf/dsp/sources/formant.hpp"
 #include "knf/dsp/sources/source.hpp"
 #include "knf/dsp/sources/voice.hpp"
+#include "knf/dsp/sources/wrap.hpp"
 
 namespace knf::dsp {
 using signal::fraction;
@@ -138,6 +139,9 @@ template sync_delta sync_jump::cycle(
 ) const noexcept;
 template sync_delta sync_jump::cycle(
     const oscillator_voice<formant_wave>&, double, unsigned, double
+) const noexcept;
+template sync_delta sync_jump::cycle(
+    const oscillator_voice<wrap_wave::member>&, double, unsigned, double
 ) const noexcept;
 
 sync_events::sync_events(const source_input* mod, unsigned frames) noexcept

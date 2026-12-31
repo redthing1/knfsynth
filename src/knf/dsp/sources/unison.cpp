@@ -468,6 +468,14 @@ void oscillator_bank::play(
     cycle.emplace(controls, slice.frames, speed, projected.active() ? &projected : nullptr);
   }
 
+  std::optional<wrap_wave> wrapped;
+  if (m.kind() == module_kind::wrap) {
+    predict([](oscillator_rates) { return projection_band{}; });
+    wrapped.emplace(
+        wrapping, m, slice, !active, speed, projected.active() ? &projected : nullptr
+    );
+  }
+
   // the pulse contour moves once for the whole stack, including a silent centre.
   std::optional<pulse_wave> pulse;
   if (m.kind() == module_kind::pulse) {
@@ -497,6 +505,7 @@ void oscillator_bank::play(
       .table = table,
       .events = events.input ? &events : nullptr,
       .pulse = pulse ? &*pulse : nullptr,
+      .wrapped = wrapped ? &*wrapped : nullptr,
       .trace =
           table_motion{
               m.kind() == module_kind::table ? speed : std::span<const phase_motion>{}

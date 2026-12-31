@@ -100,6 +100,33 @@ inline const edge_table<14> edges(edge_bandwidth);
 // changes in speed with less ringing at the expense of a broader shoulder.
 inline const edge_table<4> swept_edges(1.);
 
+struct phase_motion {
+  double shift, change, peak, mean, increment;
+
+  struct sweep {
+    double shift, amount;
+  };
+
+  sweep movement(double step) const noexcept {
+    // shallow fm needs a steady taper. as the phase begins to reverse,
+    // use the local velocity for bandwidth alone. never change the phase.
+    const double scale = 1 / std::max(std::abs(step), .0001);
+    const double excursion = peak * scale;
+    if (excursion <= .25) {
+      return {mean, 0};
+    }
+
+    const double variation = swept_edges.radius * change * scale;
+    if (excursion >= 1) {
+      return {shift, signal::smoothstep(signal::unit(variation))};
+    }
+
+    const double depth = signal::smoothstep((excursion - .25) / .75);
+    const double local = mean + depth * (shift - mean);
+    return {local, signal::smoothstep(signal::unit(variation * depth))};
+  }
+};
+
 inline double swept_edge(
     double phase, double speed, double amount, double jump, double slope
 ) noexcept {

@@ -1375,6 +1375,27 @@ const defs = {
     decay: { ...time('Ring', 600, 8000, 40), hint: 'Time for low tones to fade 60 dB' },
     damp: wireControls.damp,
     mix: range('Mix', 78)
+  },
+  wrap: {
+    ...oscillator,
+    width: { ...oscillator.width, initial: 0 },
+    turns: number('Drive', 1.4, 1, 5, '×', 4, {
+      digits: 3,
+      detents: [2, 3, 4],
+      hint: 'Push the triangle through the edge of the wave'
+    }),
+    symmetry: number('Rise', 50, 5, 95, '%', 90, {
+      digits: 1,
+      detents: [50],
+      hint: 'Position of the triangle peak'
+    }),
+    fold: {
+      ...blendStops('Edge', 0, ['Wrap', 'Gap', 'Fold']),
+      hint: 'Wrap around, leave a gap or fold back at each edge'
+    },
+    core: { ...range('Core'), hint: 'Mix the original triangle back in' },
+    ...peakControls,
+    ...stackControls
   }
 }
 const labels = {
@@ -1391,6 +1412,7 @@ const labels = {
   field: 'Noise field',
   pulse: 'Pulse train',
   formant: 'Formant',
+  wrap: 'Wrap',
   filter: 'Filter',
   ladder: 'Ladder',
   sweep: 'Sweep',
@@ -1470,7 +1492,7 @@ const fixed = [
   ['damp', 'Damp', 'green'],
   ['stackIndex', 'Stack position', 'lime']
 ].map(([id, name, color]) => ({ id, name, color, kind: 'input' }))
-const oscillators = ['osc', 'table', 'wave', 'pulse', 'formant']
+const oscillators = ['osc', 'table', 'wave', 'pulse', 'formant', 'wrap']
 // These sources supply a signal without a pitch reference or cycle clock.
 const liveSources = ['receive', 'soundboard']
 export const impactSources = ['contact', 'dust']
@@ -1483,7 +1505,8 @@ export const sourceBands = {
   bank: ['Rest', 'Group'],
   table: ['Rest', 'Group'],
   osc: peakBand,
-  pulse: peakBand
+  pulse: peakBand,
+  wrap: peakBand
 }
 export const hasPeakBand = (kind) => sourceBands[kind] === peakBand
 const stackTunes = Array.from({ length: stackControls.unison.max }, (_, i) => 'stackTune' + (i + 1))
@@ -1574,6 +1597,7 @@ const optionalPorts = {
   pulse: ['restart', 'ratio', ...Object.keys(stackControls)],
   wave: ['restart', 'ratio', 'low', ...Object.keys(stackControls)],
   formant: ['weight'],
+  wrap: [],
   table: [
     'restart',
     'spacing',

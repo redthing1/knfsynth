@@ -22,12 +22,16 @@ double modulation(double phase) {
 
 // sweep a single period slowly enough to separate the intended sidebands
 // from the ones that would fold at playing speed.
-spectrum reference(const auto& wave) {
+spectrum reference(const auto& wave, unsigned divisions = 1) {
   spectrum bins{};
   for (unsigned i = 0; i < size; ++i) {
-    const double t = double(i) / size;
-    const double phase = signal::fraction(start_phase + t + modulation(t));
-    bins[i].real = float(wave(phase) / size);
+    // a hard step can fall between samples of the reference itself.
+    double sum = 0;
+    for (unsigned j = 0; j < divisions; ++j) {
+      const double t = (i + ((j + .5) / divisions - .5)) / size;
+      sum += wave(signal::fraction(start_phase + t + modulation(t)));
+    }
+    bins[i].real = float(sum / (size * divisions));
   }
   fft::forward(bins);
   return bins;
@@ -146,6 +150,28 @@ void swept_pulse() {
   }
 }
 
+void wrapped_triangle() {
+  auto m = defaults(module_kind::wrap);
+  m[param::turns] = 4.5;
+  m[param::symmetry] = 36;
+  m[param::core] = 25;
+  for (double fold : {0., .6, 1.}) {
+    m[param::fold] = fold * 2;
+    const auto target = reference(
+        [&](double phase) {
+          const double t = 2 * std::min(phase / .36, (1 - phase) / .64) - 1;
+          const double x = t * 4.5;
+          const double turns = std::floor((x + 1) * .5);
+          const double wrap = x - 2 * turns;
+          const double mirror = (int(turns) & 1) ? -wrap : wrap;
+          return .25 * t + .75 * (wrap + fold * (mirror - wrap));
+        },
+        32
+    );
+    check_cycle({m, {}}, 45, target);
+  }
+}
+
 void split_harmonics() {
   harmonic_frames data{};
   for (auto& frame : data) {
@@ -181,6 +207,7 @@ void split_harmonics() {
 void check_projected_cycle() {
   warped_table();
   swept_pulse();
+  wrapped_triangle();
   split_harmonics();
   const auto m = defaults(module_kind::formant);
   for (unsigned turns : {45u, 75u, 179u}) {

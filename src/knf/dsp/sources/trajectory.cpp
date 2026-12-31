@@ -298,6 +298,23 @@ double projected_cycle::voice::linear(
   return add(i, p, rate, weight, [&](phase_arc path) { return arc{path}.linear(edges); });
 }
 
+double projected_cycle::voice::piecewise(
+    unsigned i, double p, double rate, double weight, std::span<const cycle_corner> corners
+) const noexcept {
+  return add(i, p, rate, weight, [&](phase_arc path) {
+    const arc a{path};
+    moment out{};
+    // each corner and its compensating slope at reset define one
+    // zero-mean two-segment cycle. their moments add in any order.
+    for (const auto& corner : corners) {
+      const auto piece = a.linear({corner.phase, 0, corner.jump, -corner.slope});
+      out.area += piece.area;
+      out.tilt += piece.tilt;
+    }
+    return out;
+  });
+}
+
 double projected_cycle::voice::curved(
     unsigned i, double p, double rate, double weight, const cycle_bend& shape, bool fold
 ) const noexcept {
