@@ -5,13 +5,14 @@ import { openCommands } from '../fabric/menu.js'
 import { fmt } from '../fabric/parameter.js'
 import { drawingChoice } from '../model/choices.js'
 import { incoming, spec, title } from '../model/patch.js'
+import { melodies } from '../model/pitch_rows.js'
 import { launchControl } from '../modules/hit_input.js'
 import { inputButton } from '../workspace/assignments.js'
 import { audibleItem } from '../workspace/audition.js'
 import { editor, get, getSource, param, stepLinks } from '../workspace/context.js'
 import { choice, number } from '../workspace/controls.js'
 import { live } from '../workspace/live.js'
-import { inspectSettings } from '../workspace/model_comparison.js'
+import { compareItems, inspectSettings } from '../workspace/model_comparison.js'
 
 // choosing units edits the same row through one of its destinations.
 export function stepDestination(m, path) {
@@ -47,8 +48,8 @@ function shapes(m, scale) {
   const offset = (v) => (scale ? scale.write(v) : v)
   const low = !scale && m.kind === 'steps' ? 0 : -100
   const snap = (value) => offset(scale ? scale.snap(value) : value)
-  const runs = scale?.runs(keys.length)
-  const tune = cmd('Scale…', (anchor) => {
+  const runs = scale?.runs(keys.length, melodies(editor.session, m, editor.view))
+  const tune = cmd('Tune row…', (anchor) => {
     const items = runs.map(({ name, steps, raw }) => {
       const offsets = Object.fromEntries(keys.map((k, i) => [k, raw[i]]))
       const make = () => drawingChoice(editor.session, m, name, offsets).choice
@@ -57,7 +58,7 @@ function shapes(m, scale) {
       item.hint = steps.join(' ')
       return item
     })
-    openCommands(anchor, 'Scale', items)
+    openCommands(anchor, 'Tune row', compareItems(items))
   })
   const fill = (name, value) =>
     cmd(name, () => {

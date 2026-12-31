@@ -167,10 +167,10 @@ test('Pattern takes the written pitches of just one instrument and avoids duplic
     { pad: 'q', key: 56, pitch: 0 }
   ]
   const sets = new Map(noteSets([...phrase, ...toms]))
-  assert.deepEqual(sets.get('Pattern'), [0, 3, 5, 7, 10])
+  assert.deepEqual(sets.get('Pattern scale'), [0, 3, 5, 7, 10])
   assert.ok(!sets.has('Minor pentatonic'))
-  assert.deepEqual(new Map(noteSets(toms, 'p')).get('Pattern'), [0, 4])
-  assert.deepEqual(noteSets(toms, 'q'), noteSets())
+  assert.deepEqual(new Map(noteSets(toms, { id: 'p', name: 'Tom' })).get('Tom scale'), [0, 4])
+  assert.deepEqual(noteSets(toms, { id: 'q' }), noteSets())
   const m = create('body', 'n1', 'Keys', { mode: 2 })
   const { run } = barTuning(m.modes, math.resonances(m))
   assert.equal(run([0, 4]), undefined)

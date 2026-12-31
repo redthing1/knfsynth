@@ -6,7 +6,7 @@ import { strikeBar } from '../../model/bar_strike.js'
 import { drawingChoice } from '../../model/choices.js'
 import { copy } from '../../model/patch.js'
 import { barTuning, bodySettings } from '../../model/resonator.js'
-import { noteSets } from '../../model/scales.js'
+import { tuningScales } from '../../model/scales.js'
 import { input } from '../../panels/play.js'
 import { audibleItem, audition } from '../../workspace/audition.js'
 import { editor, part, referenceKey, signal, soundingPitch, val } from '../../workspace/context.js'
@@ -44,7 +44,7 @@ export function tunings(m) {
   const { model, rows } = measure(m)
   const { run } = barTuning(model.modes, rows)
   const items = []
-  for (const [name, intervals] of noteSets(s.p.seq.events, part(m.id)?.pad)) {
+  for (const [name, intervals] of tuningScales(s, m)) {
     const row = run(intervals)
     if (!row) continue
     const modes = copy(model.modes)

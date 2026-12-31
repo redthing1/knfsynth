@@ -3,7 +3,7 @@ import { math } from '../../host/wasm/module.js'
 import { oscillator } from '../../knf/patch/catalog.js'
 import { interval, transfer } from './assignment.js'
 import { clamp, spec } from './patch.js'
-import { noteSets, stepRun } from './scales.js'
+import { fitPhrase, stepRun, tuningScales } from './scales.js'
 
 // The source is shared. Express the effect of this route alone, without
 // baking in other movements or rewriting an offset when a limit clips it.
@@ -74,16 +74,19 @@ export function stepScale(s, link) {
     return stops.reduce((a, b) => (Math.abs(a - y) <= Math.abs(b - y) ? a : b))
   }
 
-  function runs(count) {
+  function runs(count, phrases = []) {
     const rows = []
     if (!notes && !d.logPitch) return rows
-    const pad = s.owners.get(m.id)?.pad || s.pad
-    for (const [name, intervals] of noteSets(s.p.seq.events, pad)) {
-      const steps = stepRun(intervals, count, low, high)
-      if (!steps || rows.some((row) => String(steps) === String(row.steps))) continue
+    function add(name, steps) {
+      if (!steps || steps.every((step) => step === steps[0])) return
+      if (rows.some((row) => String(steps) === String(row.steps))) return
       const raw = steps.map((step) => clamp(write(position(step)), start, 100))
       rows.push({ name, steps, raw })
     }
+    const bounds = Array(count).fill([low, high])
+    for (const { name, pitches } of phrases) add(name, fitPhrase(pitches, bounds))
+    for (const [name, intervals] of tuningScales(s, m))
+      add(name, stepRun(intervals, count, low, high))
     return rows
   }
   return {

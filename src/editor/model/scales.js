@@ -14,14 +14,18 @@ const scales = [
 // Drum MIDI keys select pads. The pitch lane holds the written intervals.
 export const writtenPitch = (event) => (event.pad ? event.pitch : event.key)
 
-export function noteSets(events = [], pad = '') {
-  const pitches = events.filter((e) => (e.pad || '') === pad).map(writtenPitch)
+export function noteSets(events = [], pad) {
+  const pitches = events.filter((e) => (e.pad || '') === (pad?.id || '')).map(writtenPitch)
   if (!pitches.length) return scales
   const root = Math.min(...pitches)
   const notes = [...new Set(pitches.map((n) => (n - root) % 12))].sort((a, b) => a - b)
   if (notes.length < 2) return scales
   const rest = scales.filter(([, keys]) => String(notes) !== String(keys))
-  return [['Pattern', notes], ...rest]
+  return [[(pad?.name || 'Pattern') + ' scale', notes], ...rest]
+}
+
+export function tuningScales(s, m) {
+  return noteSets(s.p.seq.events, s.padFor(m) || s.byId.get(s.pad))
 }
 
 // Place a phrase by octaves alone. Carry every register that fits the

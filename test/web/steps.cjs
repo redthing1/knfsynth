@@ -269,6 +269,28 @@ test('a pitch shape plays the named intervals through bent, negative and short r
   assert.deepEqual(stepScale(s, link).runs(5), [])
 })
 
+test('a borrowed melody survives bend, reverse and a destination below the root', () => {
+  const { p, change } = keys('wheel')
+  const s = new Session(p)
+  const link = s.byId.get(change.id)
+  s.update(link, 'curve', 63)
+  s.update(link, 'scale', 2)
+  s.update(link, 'amount', -12)
+  const scale = stepScale(s, link)
+  const line = { name: 'Bars', pitches: [0, 4, 7, 4] }
+  const runs = scale.runs(5, [line, { ...line, name: 'Echo' }])
+  assert.equal(runs[0].name, 'Bars')
+  assert.equal(
+    runs.some((x) => x.name === 'Echo'),
+    false
+  )
+  assert.deepEqual(runs[0].steps, [-12, -8, -5, -8, -12])
+  for (const [i, x] of runs[0].raw.entries()) {
+    assert.ok(x >= 0 && x <= 100)
+    assert.ok(Math.abs(scale.semitones(x) - runs[0].steps[i]) < 1e-7)
+  }
+})
+
 test('the row reads destination units through either orientation of a bent movement', () => {
   const { p, row, change } = keys('wheel')
   const s = new Session(p)

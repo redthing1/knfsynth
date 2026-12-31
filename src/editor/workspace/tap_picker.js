@@ -3,7 +3,7 @@ import { div, gap, icon, row, span } from '../fabric/elements.js'
 import { fmt } from '../fabric/parameter.js'
 import { svg } from '../fabric/plot.js'
 import { pitchRows } from '../model/pitch_rows.js'
-import { noteSets } from '../model/scales.js'
+import { tuningScales } from '../model/scales.js'
 import { soundingTaps, tapTunes } from '../model/tap_pitch.js'
 import { drawingChoice } from '../model/choices.js'
 import { tapRhythms, rhythmLevels, roomRhythm, strikeRhythms } from '../model/tap_rhythm.js'
@@ -106,12 +106,10 @@ export function chooseTaps(anchor, delay) {
     }
     if (!tuning) return items
     items.push(...pitchRows(s, delay))
-    const pad = s.padFor(delay) || s.byId.get(s.pad)
-    const sets = noteSets(s.p.seq.events, pad?.id)
-    return tapTunes(taps, items, sets).map(({ name, values, steps }) => {
-      const label = name === 'Pattern' ? (pad?.name || name) + ' scale' : name
-      return item(label, values, steps.map((n) => fmt(n)).join(' '))
-    })
+    const sets = tuningScales(s, delay)
+    return tapTunes(taps, items, sets).map(({ name, values, steps }) =>
+      item(name, values, steps.map((n) => fmt(n)).join(' '))
+    )
   }
 
   const step = s.p.seq.events.find((e) => e.id === editor.view.event)?.step
