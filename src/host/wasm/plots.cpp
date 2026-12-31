@@ -93,9 +93,14 @@ drawing_data table_for(node_id id, std::span<const wavetable::row> input) {
   return current;
 }
 
-module_spec oscillator(module_kind kind, node_id id, unsigned count) {
+contact_pattern read_contacts(unsigned count);
+
+module_spec wave_source(module_kind kind, node_id id, unsigned count) {
   module_spec node(kind);
   node.base = read(kind);
+  if (kind == module_kind::contact && count && count <= limits::contacts) {
+    node.drawing = make_drawing(read_contacts(count));
+  }
   if (kind == module_kind::wave) {
     node.drawing = make_drawing(frames);
   }
@@ -384,7 +389,7 @@ const float* warped_cycle(
   }
 
   // inspect the centre voice at its playing pitch, before stacking or audio inputs.
-  auto node = oscillator(module_kind::table, id, row_count);
+  auto node = wave_source(module_kind::table, id, row_count);
   auto& m = node.base;
   const dsp::oscillator_rates clock(m, hz, rate);
   const dsp::render_slice slice{rate, hz, 0, 1};
@@ -930,6 +935,17 @@ static contact_point contact_at(unsigned i) {
   return point;
 }
 
+namespace {
+contact_pattern read_contacts(unsigned count) {
+  contact_pattern pattern;
+  pattern.points.reserve(count);
+  for (unsigned i = 0; i < count; ++i) {
+    pattern.points.push_back(contact_at(i));
+  }
+  return pattern;
+}
+} // namespace
+
 const double* contact_curve(double key, double duration, double rate) KNF_EXPORT(
     contact_curve
 ) {
@@ -967,11 +983,7 @@ const float* contact_wave(
       !(rate >= dsp::minimum_rate && rate <= dsp::maximum_rate) || samples > 2 * rate) {
     return nullptr;
   }
-  contact_pattern pattern;
-  pattern.points.reserve(count);
-  for (unsigned i = 0; i < count; ++i) {
-    pattern.points.push_back(contact_at(i));
-  }
+  const auto pattern = read_contacts(count);
 
   const auto m = read(module_kind::contact);
   dsp::contact_source source;
@@ -1208,7 +1220,7 @@ bool wave_input(
   if (kind >= unsigned(module_kind::count) || index >= limits::chain - 1) {
     return false;
   }
-  return wave.input(index, follows, oscillator(module_kind(kind), id, rows));
+  return wave.input(index, follows, wave_source(module_kind(kind), id, rows));
 }
 
 bool wave_effect(unsigned kind) KNF_EXPORT(wave_effect) {
@@ -1269,7 +1281,7 @@ const float* trace(
     return nullptr;
   }
   return wave.render(
-      oscillator(module_kind(kind), id, rows),
+      wave_source(module_kind(kind), id, rows),
       follows,
       count,
       rate,

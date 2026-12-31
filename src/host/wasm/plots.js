@@ -48,6 +48,12 @@ export function plots(api) {
     for (const key of contactKeys) values[offset++] = point[key]
   }
 
+  function writeContacts(points) {
+    if (!points.length || points.length > limits.contacts) throw Error('Invalid contact count')
+    points.forEach(writeContact)
+    return points.length
+  }
+
   function drawing(m) {
     frames[0].set(m.frames[0])
     frames[1].set(m.frames[1])
@@ -118,6 +124,7 @@ export function plots(api) {
   }
 
   function waveData(m) {
+    if (m.kind === 'contact') return writeContacts(m.contacts)
     if (m.kind === 'wave') drawing(m)
     if (m.kind !== 'table') return 0
     const { blend, rows, group } = gridOf(m.cycles)
@@ -709,12 +716,11 @@ export function plots(api) {
       return { at, rise, decay, sweep, width, level, time, steps, samples }
     },
     contactWave(points, { seed, texture }, ms, mask = 0, rate = 48000) {
-      if (!points.length || points.length > limits.contacts) throw Error('Invalid contact count')
       bind()
       set('contact', { seed, texture })
-      points.forEach(writeContact)
+      const count = writeContacts(points)
       const samples = Math.ceil(ms * rate * 0.001)
-      const ptr = api.contact_wave(points.length, mask, samples, rate)
+      const ptr = api.contact_wave(count, mask, samples, rate)
       if (!ptr) throw Error('Invalid contact preview')
       bind()
       return new Float32Array(buffer, ptr, samples).slice()

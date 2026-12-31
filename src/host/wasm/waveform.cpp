@@ -9,10 +9,8 @@ namespace knf::host::plots {
 namespace {
 
 struct channel {
-  dsp::oscillator_bank oscillator;
+  dsp::source_voices voices;
   dsp::sync_clock clock;
-  dsp::table_heads heads;
-  dsp::harmonic_state harmonics;
   dsp::source_input modulation;
   std::vector<player::insert> mod_fx;
   std::vector<dsp::wire_motion> motion;
@@ -26,7 +24,8 @@ bool waveform::input(unsigned index, node_id follows, module_spec source) {
     sources.clear();
     wires.clear();
   }
-  if (index != sources.size() || index + 1 >= limits::chain || !is_oscillator(source.kind()) ||
+  if (index != sources.size() || index + 1 >= limits::chain ||
+      (!is_oscillator(source.kind()) && !is_audio_driver(source.kind())) ||
       !valid_drawing(source.kind(), source.drawing)) {
     return false;
   }
@@ -66,6 +65,7 @@ bool waveform::connect(node_id from, node_id to, int stop, control_values values
   }
   wire.settings.id = limits::chain + node_id(wires.size());
   wire.from = from;
+  wire.audio_only = is_audio_driver(sources[from - 2].module.kind());
   wire.to = to;
   wire.settings.base = values;
   return wire.settings.valid();
@@ -94,6 +94,9 @@ const float* waveform::render(
       !valid_drawing(kind, carrier.drawing)) {
     return nullptr;
   }
+  // Keep the shape editable while the carrier is muted. Upstream mutes
+  // still determine which inputs can change the shape.
+  carrier.base[param::on] = 1;
   carrier.id = 1;
   auto& output = sources.emplace_back(std::move(carrier));
   output.follows = follows;
@@ -137,7 +140,8 @@ const float* waveform::render(
   if (clock) {
     const auto it =
         std::ranges::find(order, clock, [](const auto& item) { return item.node->module.id; });
-    if (it == order.end() || clock == 1 || view == wave_view::capture) {
+    if (it == order.end() || clock == 1 || !is_oscillator(it->node->module.kind()) ||
+        view == wave_view::capture) {
       return nullptr;
     }
     const auto& timing = settings[it - order.begin()];
@@ -175,6 +179,7 @@ const float* waveform::render(
 
   std::vector<channel> channels(order.size());
   for (unsigned i = 0; i < order.size(); ++i) {
+    channels[i].voices.prepare(order[i].node->module.kind(), 1);
     channels[i].motion.resize(order[i].outputs.size());
     auto& chain = channels[i].mod_fx;
     const auto& stops = order[i].stops;
@@ -188,9 +193,7 @@ const float* waveform::render(
 
   player::insert_renderer<1> mono;
   const double key = hz > 0 ? 69 + 12 * std::log2(hz / 440) : 60;
-  dsp::noise_source noise;
   dsp::source_output block;
-  dsp::pulse_spectrum pulses;
   for (unsigned start = 0; start < samples.size(); start += dsp::quantum) {
     const auto frames = std::min(dsp::quantum, unsigned(samples.size()) - start);
     const double age = start * 1000. / rate;
@@ -209,21 +212,8 @@ const float* waveform::render(
       slice.hz = settings[i].reference;
       auto& state = channels[i];
       block.clock = outputs.empty() ? nullptr : &state.clock;
-      if (m.kind() == module_kind::noise) {
-        noise.render(m, slice, block.audio);
-      } else {
-        const auto model = *settings[i].model;
-        const auto* input = receives ? &state.modulation : nullptr;
-        if (m.kind() == module_kind::table) {
-          const dsp::table_reader reader(slice, input);
-          reader.render(state.heads, state.oscillator, model, block);
-        } else {
-          auto* spectrum = m.kind() == module_kind::wave ? &state.harmonics : nullptr;
-          state.oscillator.render(
-              model, slice, input, block, {.harmonics = spectrum, .pulses = &pulses}
-          );
-        }
-      }
+      const auto* input = receives ? &state.modulation : nullptr;
+      state.voices.render(0, *settings[i].model, slice, input, block);
       if (stops.empty() || !m.on()) {
         continue;
       }
