@@ -1,9 +1,9 @@
 import { filterEngines, carries, limits, groupPath, scansContour } from '../../knf/patch/catalog.js'
 import { Parameter } from '../fabric/parameter.js'
 import { available } from './assignment.js'
-import { fitPath, macroPath } from './macro_path.js'
+import { fitPath, macroPath, connectPath } from './gesture_path.js'
 import { changes as edits } from './changes.js'
-import { addMod, processResponse, route } from './compose.js'
+import { addMod, processResponse } from './compose.js'
 import {
   address,
   lookup,
@@ -242,26 +242,12 @@ function makeMacro(s, gesture, name) {
     throw Error('No room for those assignments')
   return s.edit('Create ' + name, (p) => {
     const macro = addMod(p, 'macro', name, { value: 100 })
-    for (const { m, key, d, path, base, amount, scale, owner, inherited, line } of edits) {
-      const scope = s.scopeFor(m)
-      if (scope) {
-        const data = (p.local[scope] ||= {})
-        if (inherited && base === m[key]) delete data[path]
-        else data[path] = base
-      } else m[key] = base
-      const link = s.localize(route(p, macro, m, key, amount, '', { scale }), owner?.pad)
-      if (line) {
+    for (const edit of edits) {
+      const link = connectPath(s, p, macro, edit)
+      if (edit.line) {
         const shape = processResponse(p, link)
-        shape.name = unique(p.mods, d.name)
-        shape.line.held = line
-      }
-      // a shared edit never moved a stroke with its own base. preserve
-      // that same exception at both ends of the new macro.
-      if (!scope && owner?.pad) {
-        for (const stroke of ['A', 'B']) {
-          const local = p.local[owner.pad + stroke]
-          if (local?.[path] != null) local[address(link, 'on')] = 0
-        }
+        shape.name = unique(p.mods, edit.d.name)
+        shape.line.held = edit.line
       }
     }
     return macro
