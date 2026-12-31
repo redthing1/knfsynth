@@ -9,11 +9,44 @@
 #include <limits>
 
 namespace knf::dsp {
+namespace {
 
-// a slow reversal leaves room for a longer, steeper edge correction.
+// A slow reversal leaves room for a longer, steeper edge correction.
 const edge_table<7> turning_edges(1.);
 
-double phase_motion::correct(
+struct cubic_motion {
+  double v, a, b;
+
+  cubic_motion(const phase_motion& m, double rate) noexcept
+      : v(rate + m.increment + .5 * m.second + m.third / 3), a(.5 * (m.second + m.third)),
+        b(m.third / 6) {}
+
+  double travel(double radius) const noexcept {
+    return radius * (std::abs(v) + radius * (std::abs(a) + radius * std::abs(b)));
+  }
+};
+
+} // namespace
+
+void phase_motion::advance(double before, double after) noexcept {
+  // Hold the excursion longer so passing through zero won't reopen
+  // the bandwidth twice a cycle.
+  const auto quiet = [](double x) { return std::abs(x) < 1e-12 ? 0. : x; };
+  shift = .5 * (before + after);
+  change = quiet(std::max(std::abs(after - before), .9375 * change));
+  peak = quiet(std::max(std::abs(shift), (255. / 256) * peak));
+  mean = quiet(mean + (shift - mean) / 64);
+  third = before - increment - second;
+  second = before - increment;
+  increment = before;
+
+  // Bound the driver's travel once for the whole stack. Each edge only
+  // needs to add the distance its own clock can cover in the longest window.
+  const double tangent = edges.radius * std::max(std::abs(shift), std::abs(mean));
+  reach = std::max(tangent, cubic_motion(*this, 0).travel(turning_edges.radius));
+}
+
+double phase_motion::crossing(
     double phase, double rate, sweep edge, double jump, double slope
 ) const noexcept {
   const auto direct = [&] {
@@ -28,22 +61,18 @@ double phase_motion::correct(
 
   // near a stall the same edge can cross, turn back and cross again.
   // fit a cubic through the current phase and its three predecessors.
-  const double v = rate + increment + .5 * second + third / 3;
-  const double a = .5 * (second + third);
-  const double b = third / 6;
-  const auto travel = [&](double r) {
-    return r * (std::abs(v) + r * (std::abs(a) + r * std::abs(b)));
-  };
+  const cubic_motion curve(*this, rate);
+  const auto [v, a, b] = curve;
 
   // use only a window in which the nearest copy of the edge suffices.
-  const bool wide = travel(turning_edges.radius) <= .5;
+  const bool wide = curve.travel(turning_edges.radius) <= .5;
   const double radius = wide ? turning_edges.radius : swept_edges.radius;
-  const double reach = travel(radius);
-  if (reach > .5) {
+  const double distance = curve.travel(radius);
+  if (distance > .5) {
     return direct();
   }
   const double p = phase < .5 ? phase : phase - 1;
-  if (std::abs(p) > reach) {
+  if (std::abs(p) > distance) {
     return 0;
   }
   const auto position = [&](double t) { return p + t * (v + t * (a + t * b)); };

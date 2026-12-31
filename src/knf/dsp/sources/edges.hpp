@@ -107,15 +107,22 @@ inline const edge_table<14> edges(edge_bandwidth);
 inline const edge_table<4> swept_edges(1.);
 
 struct phase_motion {
-  double shift, change, peak, mean, increment, second, third;
+  double shift, change, peak, mean, increment, second, third, reach;
 
   struct sweep {
     double shift, amount;
   };
 
+  void advance(double before, double after) noexcept;
+
   double correct(
       double phase, double rate, sweep edge, double jump, double slope
-  ) const noexcept;
+  ) const noexcept {
+    if (std::min(phase, 1 - phase) > edges.radius * std::abs(rate) + reach) {
+      return 0;
+    }
+    return crossing(phase, rate, edge, jump, slope);
+  }
 
   sweep movement(double step) const noexcept {
     // shallow fm needs a steady taper. as the phase begins to reverse,
@@ -135,6 +142,11 @@ struct phase_motion {
     const double local = mean + depth * (shift - mean);
     return {local, signal::smoothstep(signal::unit(variation * depth))};
   }
+
+private:
+  double crossing(
+      double phase, double rate, sweep edge, double jump, double slope
+  ) const noexcept;
 };
 
 inline double swept_edge(
