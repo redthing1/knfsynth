@@ -524,6 +524,13 @@ function settingTrial(s, target, settings, apply) {
     apply(p, node)
   })
 
+  // the signal graph is unchanged. keep the exact output in headphones,
+  // including a single unison member or an isolated harmonic group.
+  if (trial.monitor && trial.monitor === s.monitor && s.band) {
+    trial.band = s.band
+    trial.index = s.monitorIndex
+  }
+
   // meters only send moving values. fill the gaps from the audition,
   // keeping the host frame intact and leaving actual modulation on top.
   const ports = Object.keys(settings).map((key) => [key, fields[kind].indexOf(key)])
@@ -601,8 +608,7 @@ export function listenPosition(s, source, key, value = source[key]) {
 
 export function listenAlone(s, target, values) {
   const trial = listenFixed(s, target, values)
-  trial.monitor = target.id
-  return trial
+  return { ...trial, monitor: target.id, band: '', index: 0 }
 }
 
 // borrow an effect drawing. its receiver keeps the clock and assignments.

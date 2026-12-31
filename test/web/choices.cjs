@@ -521,6 +521,38 @@ async function heldFilter(s) {
   return { audio, sent, checkNote }
 }
 
+test('a value comparison preserves the selected wave, including the isolated cycle', () => {
+  const s = sound('rill')
+  const source = s.group[0].sources[0]
+  const cycle = source.cycles.rows[0].frames[0].samples
+  const audio = playback({ started: true }, {})
+  const sent = []
+  audio.attach((m) => sent.push(m))
+  audio.program(s.p)
+  s.setMonitor(source.id, 'harmonics')
+  audio.listen(s.monitor, s.band, s.monitorIndex, cycle)
+  sent.length = 0
+
+  const settings = { warp: 20 }
+  const preview = listenSettings(s, source, settings)
+  audio.audition(preview.patch, preview)
+  audio.audition(null)
+  assert.deepEqual(
+    sent.map((m) => m.type),
+    ['panel', 'panel']
+  )
+
+  const whole = listenAlone(s, source, settings)
+  audio.audition(whole.patch, whole)
+  audio.audition(null)
+  const taps = sent.filter((m) => m.type === 'listen')
+  assert.deepEqual(
+    taps.map((m) => m.band),
+    ['', 'harmonics']
+  )
+  assert.equal(taps[1].cycle, cycle)
+})
+
 test('hearing a stage at minimum lifts only that control and its movement', () => {
   const s = sound('stave')
   const filter = s.group[0].fx[0]

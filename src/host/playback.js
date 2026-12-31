@@ -139,7 +139,10 @@ function playback(port, { update, error }) {
   function audition(p, { whole = false, monitor, band, index, solo = '' } = {}) {
     if (!active || (!trial && !p)) return
     flush()
-    const next = p && { patch: p, whole, listen: listenTo(monitor, band, index), solo }
+    // a latched selection may carry a drawn cycle or captured strike.
+    const keep = monitor === listen.id && band === listen.band && index === listen.index
+    const tap = keep ? listen : listenTo(monitor, band, index)
+    const next = p && { patch: p, whole, listen: tap, solo }
     const adjusted = deliver && compare(next)
     trial = next
     if (deliver && !adjusted) publishTrial()
