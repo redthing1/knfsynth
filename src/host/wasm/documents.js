@@ -1,5 +1,6 @@
 import { limits, shapes } from '../../knf/patch/catalog.js'
 import { gridOf } from '../../knf/patch/cycles.js'
+import { bankSource } from './banks.js'
 import { tableSource } from './tables.js'
 import { passTable } from './pack.js'
 
@@ -32,12 +33,20 @@ export function reader(api) {
   }
 
   function checkEdit(patch, files, portable = (data) => data) {
-    const tables = []
-    const field = shapes.table.key
+    const drawings = []
+    const table = shapes.table.key
+    const bank = shapes.bank.key
     let replaced = 0
     const graph = encoder.encode(
       JSON.stringify(patch, function (key, data) {
-        if (!(key === field && this.kind === 'table') && !key.endsWith('.' + field)) return data
+        if ((key === bank && this.kind === 'bank') || key.endsWith('.' + bank)) {
+          const source = data && bankSource(data)
+          if (!source) return data
+          // each frame has two arrays plus its time, even for a sparse bank.
+          replaced += 32 * source.length + 48 * (data.points.length + 1)
+          return { ref: drawings.push(source) - 1 }
+        }
+        if (!(key === table && this.kind === 'table') && !key.endsWith('.' + table)) return data
 
         const source = tableSource(data)
         // use a conservative bound for finite json numbers. if the document
@@ -47,7 +56,7 @@ export function reader(api) {
           return key === 'samples' && frames.has(this) ? [] : value
         })
         replaced += encoder.encode(body).length + 32 * source.count * source.length
-        return { ref: tables.push(source) - 1 }
+        return { ref: drawings.push(source) - 1 }
       })
     )
 
@@ -64,7 +73,13 @@ export function reader(api) {
     }
 
     try {
-      for (const source of tables) passTable(api, api.table_input, source)
+      for (const source of drawings) {
+        if (source instanceof Float64Array) {
+          const ptr = api.reserve(source.length)
+          new Float64Array(api.memory.buffer, ptr, source.length).set(source)
+          if (!api.bank_input(ptr, source.length)) throw Error('Invalid partial bank')
+        } else passTable(api, api.table_input, source)
+      }
       for (const row of files) {
         const key = encoder.encode(row.id)
         api.reference(write(key), key.length, row.rate)

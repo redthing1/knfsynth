@@ -1,4 +1,5 @@
 #include "document/document.hpp"
+#include "host/wasm/banks.hpp"
 #include "host/wasm/export.hpp"
 #include "host/wasm/tables.hpp"
 
@@ -7,7 +8,7 @@ using namespace knf;
 std::vector<char> bytes;
 document::recordings decoded;
 std::string converted;
-std::vector<drawing_data> tables;
+std::vector<drawing_data> drawings;
 } // namespace
 
 // called from the editor's own instance. decoded audio stays valid until the
@@ -46,6 +47,10 @@ void reference(const char* id, unsigned size, double rate) KNF_EXPORT(reference)
   decoded.emplace(std::string(id, size), std::move(item));
 }
 
+bool bank_input(const double* data, unsigned size) KNF_EXPORT(bank_input) {
+  return host::append_banks({data, size}, drawings);
+}
+
 bool table_input(
     const double* knots,
     unsigned count,
@@ -64,13 +69,13 @@ bool table_input(
   if (!plan->valid()) {
     return false;
   }
-  tables.push_back(std::move(plan));
+  drawings.push_back(std::move(plan));
   return true;
 }
 
 const char* check_edit() KNF_EXPORT(check_edit) {
-  return document::snapshot({bytes.data(), bytes.size()}, decoded, false, {.supplied = tables})
-      .error;
+  const std::string_view data(bytes.data(), bytes.size());
+  return document::snapshot(data, decoded, false, {.supplied = drawings}).error;
 }
 
 const float* samples(const char* key, unsigned length) KNF_EXPORT(samples) {
@@ -80,5 +85,5 @@ const float* samples(const char* key, unsigned length) KNF_EXPORT(samples) {
 
 void release_samples() KNF_EXPORT(release_samples) {
   decoded.clear();
-  tables.clear();
+  drawings.clear();
 }

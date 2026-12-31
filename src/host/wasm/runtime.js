@@ -71,6 +71,11 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
     numbers.set(data, offset)
   }
 
+  function stageBanks(data, panel) {
+    writeNumbers(data)
+    if (!api.stage_banks(panel)) throw Error('Invalid partial bank')
+  }
+
   function panel(changes) {
     let drawing = 0
     for (const c of changes) {
@@ -120,6 +125,8 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
           if (c.drawing?.ticket) {
             if (transferred || !accept(c.drawing.ticket, true)) return false
             transferred = true
+          } else if (c.drawing instanceof Float64Array) {
+            stageBanks(c.drawing, true)
           } else if (c.drawing) {
             const { target, local, drawing } = c
             if (!api.stage_edit(target, local, write(drawing), drawing.length))
@@ -158,7 +165,8 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
   }
 
   function stage(rows) {
-    api.stage_drawings(write(rows), rows.length)
+    if (rows instanceof Float64Array) stageBanks(rows, false)
+    else api.stage_drawings(write(rows), rows.length)
   }
 
   function dispatch(m) {

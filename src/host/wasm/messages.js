@@ -1,5 +1,6 @@
 import { media } from '../../editor/model/material.js'
 import { commands } from '../commands.js'
+import { bankSource } from './banks.js'
 import { tableSource } from './tables.js'
 import { programEncoder } from './program.js'
 import { limits } from '../../knf/patch/catalog.js'
@@ -91,6 +92,8 @@ function encodeTo(send, prepare) {
           c.drawing = prepare(tableSource(c.drawing), pending)
           if (single) queued = c
           if (c.drawing === pending) return
+        } else if (c.kind === 'bank' && c.drawing) {
+          c.drawing = bankSource(c.drawing) ?? bytes(c.drawing)
         } else if ('drawing' in c) {
           c.drawing = c.drawing == null ? new Uint8Array() : bytes(c.drawing)
         }

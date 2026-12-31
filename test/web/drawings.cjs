@@ -7,6 +7,7 @@ const { encodeTo } = require('../../src/host/wasm/messages.js')
 const { delivery } = require('../../src/host/wasm/delivery.js')
 const { workletPort } = require('../../src/host/web/audio.js')
 const { limits, nodeIds } = require('../../src/knf/patch/catalog.js')
+const { validate, media } = require('../../src/editor/model/material.js')
 const { build, partials } = require('../../src/editor/model/create.js')
 const { copy } = require('../../src/editor/model/patch.js')
 const { addPart, addSource, addPad, insert } = require('../../src/editor/model/compose.js')
@@ -185,6 +186,66 @@ test('two layers share an unchanged bank, then diverge and rejoin while a note i
   listen()
   const cold = message({ type: 'program', patch, restart: true })
   assert.equal(cold.drawings[0].kind, 'bank')
+})
+
+test('dense banks keep their phase, ringing and stroke edits in a mixed drawing stream', () => {
+  const patch = build('Dense strokes', 'Drum')
+  const pad = addPad(patch, 'Plate', 38)
+  const tone = spectrum()
+  tone.points = Array.from({ length: 8 }, (_, i) => ({
+    at: i / 7,
+    phases: tone.offsets.map((_, h) => Math.sin(h + i) * 0.45),
+    levels: tone.offsets.map((_, h) => (1 - i / 8) / (1 + h))
+  }))
+  tone.offsets[3] = -23.7
+  tone.rings = tone.offsets.map((_, i) => 125 + 10 * i)
+  tone.group[0] = 1
+  const layer = addPart(patch, 'bank', 'Tone', pad.id, { partials: tone })
+  const field = addSource(patch, layer, 'field')
+  field.points = Array.from({ length: 32 }, (_, i) => ({
+    at: i / 31,
+    bands: [...field.points[0].bands]
+  }))
+  const source = layer.sources[0]
+  const other = copy(tone)
+  other.points[0].phases[1] = -0.4
+  const scope = pad.id + 'B'
+  patch.local[scope] = { [source.id + '.partials']: other }
+
+  const { message, listen } = compare()
+  const load = () => message({ type: 'program', patch: validate(patch) })
+  load()
+  assert.equal(load().drawings.filter(Number.isInteger).length, 3)
+  message({ type: 'on', id: 'hit', key: pad.key, v: 99, pad: pad.id, alt: true })
+  listen()
+
+  other.points[0].phases[1] = 0.12
+  message({ type: 'panel', changes: [{ id: source.id, key: 'partials', value: other, scope }] })
+  listen()
+  load()
+  listen()
+  assert.equal(load().drawings.filter(Number.isInteger).length, 3)
+})
+
+test('packed and saved banks reject the same malformed rows and accept the next edit', () => {
+  const patch = sparseBanks()
+  const bank = patch.parts[0].sources[0].partials
+  const point = bank.points[0]
+  for (const [row, value] of [
+    [bank.group, 1.3],
+    [bank.group, 256],
+    [bank.offsets, NaN],
+    [point.levels, '0'],
+    [point.levels, -0.01],
+    [point.phases, 0.501]
+  ]) {
+    const old = row[0]
+    row[0] = value
+    assert.throws(() => validate(patch), /Invalid/)
+    assert.throws(() => media.pack(patch), /Invalid/)
+    row[0] = old
+    validate(patch)
+  }
 })
 
 test('a rejected graph keeps the following noise field and pad override in their own slots', () => {

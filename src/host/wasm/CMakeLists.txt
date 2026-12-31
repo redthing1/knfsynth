@@ -1,4 +1,5 @@
 add_executable(knf_web
+  banks.cpp
   documents.cpp
   ../monitor.cpp
   entry.cpp

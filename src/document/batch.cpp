@@ -35,8 +35,8 @@ bool append(
 // every batch refers to the last complete list, even when a live gesture
 // has replaced a drawing in the playing sound.
 void append_tables(value tables, assets& media, drawing_cache& cache) {
-  constexpr auto limit = 3 * limits::parts * limits::chain;
-  const auto remaining = limit - unsigned(cache.pending.entries.size());
+  const auto used = unsigned(cache.pending.entries.size());
+  const auto remaining = drawing_batch::limit - std::min(used, drawing_batch::limit);
   reader list;
   list.list(tables, remaining, "Invalid drawing list", [&](value item) {
     if (yyjson_is_uint(item)) {

@@ -1,5 +1,6 @@
 #include "document/document.hpp"
 #include "host/monitor.hpp"
+#include "host/wasm/banks.hpp"
 #include "host/wasm/export.hpp"
 #include "host/wasm/tables.hpp"
 #include "knf/dsp/sources/operator.hpp"
@@ -93,6 +94,16 @@ bool finish_recording() KNF_EXPORT(finish_recording) {
 double* reserve_packet(unsigned count) KNF_EXPORT(reserve) {
   input.resize(count);
   return input.data();
+}
+
+bool stage_banks(bool panel) KNF_EXPORT(stage_banks) {
+  auto& batch = panel ? edits : drawings.pending;
+  const bool valid = host::append_banks(input, batch.entries) &&
+                     batch.entries.size() <= document::drawing_batch::limit;
+  if (!panel && !valid) {
+    drawings.invalid = true;
+  }
+  return valid;
 }
 
 bool stage_table(bool panel, bool valid) KNF_EXPORT(stage_table) {

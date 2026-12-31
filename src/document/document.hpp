@@ -78,6 +78,8 @@ double inherited_release(double decay) noexcept;
 // a live editor has already collected its samples. edits name the same nodes,
 // drawings and recordings as the full file, without retransmitting the pcm.
 struct drawing_batch {
+  static constexpr unsigned limit = 3 * limits::parts * limits::chain;
+
   struct task {
     std::size_t index;
     wavetable::preparation wave;
