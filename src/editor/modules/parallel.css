@@ -2,10 +2,22 @@
   flex-basis: 406px;
   min-height: 198px;
 }
-.knf .division {
+.knf .division,
+.knf .split-setting {
   gap: 3px;
   flex: none;
   --knf-number-width: 69px;
+}
+.knf .division .ab-fader {
+  gap: 4px;
+  width: clamp(84px, 23cqw, 150px);
+  font-size: var(--knf-compact);
+}
+.division .side-A {
+  --side: var(--knf-gold);
+}
+.division .side-B {
+  --side: var(--knf-blue);
 }
 .knf .count-setting {
   gap: 4px;

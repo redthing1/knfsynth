@@ -150,21 +150,6 @@
   font-size: var(--knf-compact);
   color: var(--knf-label);
 }
-.knf .surface-balance {
-  flex: 1;
-  gap: 6px;
-}
-.surface-balance :is(.side-A, .side-B) {
-  color: var(--side);
-}
-.surface-balance .setting {
-  flex: 1;
-  --knf-rail-size: 100%;
-}
-.knf .surface-balance .exception-tag {
-  top: -1px;
-  right: -11px;
-}
 .knf .body:not(.large) .coupled {
   --knf-select-width: 56px;
 }
@@ -181,11 +166,6 @@
 }
 .body:not(.large) .body-frequency {
   display: none;
-}
-@container (max-width:355px) {
-  .knf .surface-balance {
-    gap: 4px;
-  }
 }
 
 .knf .touch-plots {

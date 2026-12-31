@@ -7,7 +7,7 @@ import { clamp } from '../../model/patch.js'
 import { alignments, resonanceScale } from '../../model/resonator.js'
 import { fromResonator } from '../../workspace/capture.js'
 import { editor, param } from '../../workspace/context.js'
-import { choice, drag, fader, plotField } from '../../workspace/controls.js'
+import { balance, choice, drag, plotField } from '../../workspace/controls.js'
 import { tap } from '../../workspace/listening.js'
 import { activePlot, live, refresh } from '../../workspace/live.js'
 import { read } from '../../workspace/readout.js'
@@ -92,16 +92,6 @@ function tune(m, plot, model) {
     },
     (point, move) => move(point),
     () => refresh()
-  )
-}
-
-function balance(m, key, label) {
-  return row(
-    'surface-balance',
-    span('balance-caption', label),
-    span('side-A', 'A'),
-    fader(m, key, { horizontal: true }),
-    span('side-B', 'B')
   )
 }
 

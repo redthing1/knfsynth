@@ -259,6 +259,26 @@
   min-width: 0;
   position: relative;
 }
+.knf .ab-fader {
+  flex: 1;
+  gap: 6px;
+}
+.ab-fader :is(.side-A, .side-B) {
+  color: var(--side);
+}
+.ab-fader .setting {
+  flex: 1;
+  --knf-rail-size: 100%;
+}
+.knf .ab-fader .exception-tag {
+  top: -1px;
+  right: -11px;
+}
+@container (max-width:355px) {
+  .knf .ab-fader {
+    gap: 4px;
+  }
+}
 .knf .setting.level .kf-fader.horizontal {
   flex: 1;
   min-width: 0;

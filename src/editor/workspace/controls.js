@@ -81,6 +81,17 @@ const knob = (m, k, caption, attrs = {}) =>
   )
 const number = (m, k, attrs = {}) => field(m, k, controlNumber(param(m, k), attrs))
 const fader = (m, k, attrs = {}) => field(m, k, controlFader(param(m, k), attrs))
+
+function balance(m, key, label) {
+  return row(
+    'ab-fader',
+    label && span('balance-caption', label),
+    span('side-A', 'A'),
+    fader(m, key, { horizontal: true }),
+    span('side-B', 'B')
+  )
+}
+
 // a secondary readout shares the assignment and stroke override.
 function readout(box, m, k, format) {
   const display = controlNumber(param(m, k), { format })
@@ -350,6 +361,7 @@ export {
   knob,
   number,
   fader,
+  balance,
   dialValue,
   level,
   choice,

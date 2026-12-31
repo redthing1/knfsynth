@@ -9,7 +9,7 @@ import { symbol } from '../fabric/symbols.js'
 import { chain } from '../model/chain.js'
 import { clamp } from '../model/patch.js'
 import { editor, param, signal, val } from '../workspace/context.js'
-import { drag, dragAxis, number, pair, plotField } from '../workspace/controls.js'
+import { balance, drag, dragAxis, number, pair, plotField } from '../workspace/controls.js'
 import { activePlot, live, motion, paintControls, plotChanges } from '../workspace/live.js'
 import { showParam } from '../workspace/readout.js'
 import { frequencyGrid } from './filter/curve.js'
@@ -116,18 +116,24 @@ function stripeControl(stage) {
   return [plot, settings]
 }
 
+const quick = { every: cycleCount, balance }
 const graphs = { stripes: stripeControl, harmonics: harmonicControl }
 
-export function divisionPlot(stage) {
+function divisionArea(stage, name, build) {
   let shown
-  return live(row('split-control'), (area) => {
-    const current = graphs[division(stage).id]
-    area.hidden = !current
+  return live(row(name), (area) => {
+    const current = division(stage)
     if (current === shown) return
     shown = current
-    area.replaceChildren(...(current ? current(stage) : []))
+    const items = build(current) ?? []
+    area.hidden = !items.length
+    area.replaceChildren(...items)
     paintControls(area)
   })
+}
+
+export function divisionPlot(stage) {
+  return divisionArea(stage, 'split-control', ({ id }) => graphs[id]?.(stage))
 }
 
 export function divider(stage) {
@@ -141,20 +147,16 @@ export function divider(stage) {
         s.edit('Divide ' + stage.name, (p) => chain.divide(p, stage, type, s.scopeFor(stage)))
     }
   )
-  const primary = splitInputs.map((d) => d.controls?.[0]).filter(Boolean)
-  const controls = [...new Set(primary)].map((control) => {
-    const node = control === 'every' ? cycleCount(stage) : number(stage, control)
-    return live(span('split-setting', node), (n) => {
-      n.hidden = division(stage).controls?.[0] !== control
-    })
+  const controls = divisionArea(stage, 'split-setting', (mode) => {
+    const key = mode.controls?.[0]
+    if (!key) return
+    const make = quick[key] ?? number
+    const items = [make(stage, key)]
+    if (mode === stripes)
+      items.push(row('count-setting', span('count-label', '×'), number(stage, 'notches')))
+    return items
   })
-  const count = row('count-setting', span('count-label', '×'), number(stage, 'notches'))
-  return row(
-    'division',
-    select,
-    controls,
-    live(count, (n) => (n.hidden = division(stage) !== stripes))
-  )
+  return row('division', select, controls)
 }
 
 export function branchInput(lane, stage) {
@@ -164,7 +166,8 @@ export function branchInput(lane, stage) {
     () => editor.session.branchInputs(stage),
     (i) => editor.session.update(lane, 'input', i),
     (n, i) => {
-      n.dataset.side = graphs[division(stage).id] ? i : ''
+      const { id } = division(stage)
+      n.dataset.side = graphs[id] || id === 'balance' ? i : ''
     }
   )
   button.dataset.listen = lane.id
