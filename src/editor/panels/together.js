@@ -214,7 +214,7 @@ function board() {
     const compact = Math.floor(width / 346)
     const columns = count <= 3 || group.links ? Math.max(cols, compact) : cols
     // At two across, stack the player and its movement beside the destination.
-    const tall = !!group.links && count === 3 && columns === 2 && n.parentNode.clientHeight >= 380
+    const tall = !!group.links && count === 3 && columns === 2 && n.parentNode.clientHeight >= 360
     n.classList.toggle('tall-target', tall)
     const lead = !tall && group.links && count > columns && count % columns === 1 ? columns : 1
     n.firstElementChild.style.gridColumn = 'span ' + lead

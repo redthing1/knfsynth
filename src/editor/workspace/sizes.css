@@ -413,7 +413,7 @@
   grid-template-columns: repeat(var(--desk-columns, 2), minmax(0, 1fr));
 }
 .board.tall-target {
-  --one-editor: 188px;
+  --one-editor: 180px;
 }
 .tall-target > .module:last-child {
   grid-area: 1 / 2 / span 2;

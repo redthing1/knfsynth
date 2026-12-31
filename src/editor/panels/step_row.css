@@ -1,5 +1,6 @@
-.motion-header .step-units {
-  min-width: 0;
+.knf .motion-header .kf-btn.step-units {
+  height: var(--knf-button);
+  flex: 0 1 auto;
   max-width: min(38%, 128px);
 }
 .motion-header:has(.step-units) .kf-select {
