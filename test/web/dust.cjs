@@ -4,9 +4,102 @@ const assert = require('node:assert/strict')
 const { math } = require('./setup.cjs')
 const { host } = require('./support/host.cjs')
 const { build } = require('../../src/editor/model/create.js')
-const { addPart, addSource } = require('../../src/editor/model/compose.js')
+const { addPart, addSource, addPad, addMod, route } = require('../../src/editor/model/compose.js')
 const { addWire } = require('../../src/editor/model/oscillators.js')
 const { media } = require('../../src/editor/model/material.js')
+const { Session } = require('../../src/editor/model/session.js')
+const { dustTaps, keepDust } = require('../../src/editor/model/dust.js')
+const { read, write } = require('../../src/editor/model/patch.js')
+const {
+  grainRead,
+  hitLaunch,
+  hitClocks,
+  limits,
+  referenceBpm
+} = require('../../src/knf/patch/catalog.js')
+
+test('A run of Dust keeps the original gaps and strengths even when it starts partway through', () => {
+  const p = build('Spill')
+  const [dust] = addPart(p, 'dust', '', '', { rate: 12, scatter: 71, seed: 93 }).sources
+  for (const sync of [0, 1]) {
+    dust.sync = sync
+    const bpm = 91
+    const hits = math.dustImpacts(dust, 0, 65).impacts.slice()
+    const period = (1000 / dust.rate) * (sync ? referenceBpm / bpm : 1)
+    const contacts = dustTaps(dust, bpm, 51, 11)
+    assert.equal(contacts.length, 11)
+    let at = 0
+    for (const [i, tap] of contacts.entries()) {
+      assert.ok(Math.abs(tap.at - at) < 1e-8)
+      assert.equal(tap.level, 100 * hits[2 * (i + 51)])
+      at += period * hits[2 * (i + 51) + 1]
+    }
+  }
+  Object.assign(dust, { sync: 0, scatter: 0, rate: 0.5 })
+  const slow = dustTaps(dust, 120)
+  assert.equal(slow.length, 2)
+  assert.equal(slow[1].at, 2000)
+  dust.rate = 640
+  assert.equal(dustTaps(dust, 120).length, limits.contacts)
+})
+
+test('Move the same player into Contact with its wires, grains and hit response intact', () => {
+  const p = build('Stems')
+  const b = addPart(p, 'dust', '', '', { rate: 8, scatter: 0, level: 0 })
+  const [dust] = b.sources
+  b.amp.duration = 125
+  const tone = addSource(p, b, 'osc')
+  const take = addSource(p, b, 'take', { clock: grainRead, gate: hitLaunch, triggerFrom: dust.id })
+  addWire(p, b, dust, tone, { depth: 45 })
+  const held = addMod(p, 'hold', 'Force', {
+    clock: hitClocks.hold.value,
+    input: 1,
+    triggerFrom: dust.id
+  })
+  route(p, held, tone, 'pitch', 7)
+  route(p, 'wheel', dust, 'scatter', 72)
+  const s = new Session(p)
+  const before = structuredClone(s.p)
+  const trial = keepDust(s, s.byId.get(dust.id), { count: 7 })
+  const heard = trial.hear()
+  assert.deepEqual(s.p, before)
+  const hand = trial.commit()
+  assert.deepEqual(s.p, heard.patch)
+  assert.equal(hand.contacts.length, 7)
+  assert.equal(hand.stretch, 0.8)
+  assert.equal(hand.spacing, 1)
+  assert.equal(hand.contacts[6].at, 750)
+  assert.equal(hand.level, 0)
+  assert.equal(s.byId.get(take.id).triggerFrom, hand.id)
+  assert.equal(s.byId.get(held.id).triggerFrom, hand.id)
+  assert.equal(hand.variants.dust.parked[0].key, 'scatter')
+  assert.deepEqual(s.p.parts[0].wires, b.wires)
+  s.undo()
+  assert.deepEqual(s.p, before)
+})
+
+test('Keep the two strokes of a drum and edit just one on a second pass', () => {
+  const p = build('Pebbles', 'Drum')
+  const pad = addPad(p, 'Clap', 46)
+  const b = addPart(p, 'dust', '', pad.id, { rate: 10, scatter: 0 })
+  const [m] = b.sources
+  const B = pad.id + 'B'
+  write(p, m, 'rate', 20, B)
+  write(p, b.amp, 'duration', 200, B)
+  const s = new Session(p)
+  s.select(pad.id, 'B')
+  const swap = (count) => keepDust(s, s.byId.get(m.id), { count }).commit()
+  const hand = swap(4)
+  assert.equal(hand.contacts[1].at, 100)
+  assert.equal(read(s.p, hand, 'contacts', B)[1].at, 50)
+  assert.equal(read(s.p, hand, 'stretch', B), 0.5)
+  assert.ok(!s.p.local[pad.id + 'A'])
+  s.swapModule(hand, 'dust')
+  assert.equal(s.val(s.byId.get(m.id), 'rate'), 20)
+  const second = swap(3)
+  assert.equal(s.val(second, 'contacts').length, 3)
+  assert.equal(second.contacts.length, 4)
+})
 
 test('the live cursor crosses each drawn impact, even with irregular gaps', () => {
   const p = build('Beads')
