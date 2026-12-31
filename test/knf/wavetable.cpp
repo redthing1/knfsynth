@@ -404,6 +404,9 @@ void projected_rows(
     shared.nominal();
     group.nominal();
     shared.project_rows(workspace, slice.frames);
+    if (split) {
+      group.project_rows(workspace, slice.frames);
+    }
 
     // the projected clock can cross the last shared row, then return
     // to an earlier frame as modulation subsides. each probe keeps its own xy.

@@ -112,6 +112,12 @@ class table_voice {
       }
     }
 
+    bool project_rows(table_workspace& workspace, unsigned frames) noexcept {
+      const bool main = primary->project_rows(workspace, frames);
+      const bool other = !moved || moved->project_rows(workspace, frames);
+      return main && other;
+    }
+
     void hold(unsigned i, bool stereo) noexcept {
       primary->hold(storage, i, sync_jump::probe_reads, stereo);
       if (moved) {
@@ -144,7 +150,7 @@ class table_voice {
   };
 
   struct interval_reader {
-    table_scan::stream_plan path;
+    const table_scan::stream_plan& path;
     unsigned frame;
     double spread, offset, slip;
 
@@ -251,9 +257,9 @@ public:
       upper = std::max(upper, older.bands->highest());
     }
 
-    if (continuous && table.workspace) {
-      current.primary->project_rows(*table.workspace, unsigned(samples.size()));
-    }
+    bool shared = continuous && table.workspace &&
+                  current.project_rows(*table.workspace, unsigned(samples.size()));
+    std::optional<table_scan::stream_plan> stream;
 
     const double rate = rates.step + phase_step;
     const double slip = rates.side_rate - rates.step;
@@ -264,9 +270,12 @@ public:
         continue;
       }
       const unsigned frame = i + unsigned(send.cycle->advance(i) + .5);
-      // the last intervals can all project onto the same ramp endpoint.
-      if (last != frame) {
+      // after lookahead leaves the shared rows, the remaining probes
+      // use single-frame scratch, even if the clock later moves back.
+      if ((!shared || frame >= samples.size()) && last != frame) {
+        shared = false;
         hold(frame);
+        stream.reset();
         last = frame;
       }
 
@@ -288,7 +297,10 @@ public:
       }
 
       if (continuous) {
-        const interval_reader read{plan(), frame, spread, offset, slip};
+        if (!stream) {
+          stream.emplace(plan());
+        }
+        const interval_reader read{*stream, frame, spread, offset, slip};
         send.together<split>(i, sample.main, rate, slip, upper, read);
       } else {
         send.together<split>(i, sample.main, rate, slip, upper, [&](double p, double t) {

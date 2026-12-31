@@ -35,7 +35,8 @@ class table_scan {
   double from{}, to{};
   wavetable::range rows;
   wavetable::interval lower, upper{};
-  table_workspace::period direct, periods, projected;
+  table_workspace::period direct, periods, prefix;
+  unsigned narrow_distance{};
   unsigned slot{table_workspace::slots};
 
   wavetable::interval segment(double x, unsigned row) const noexcept {
@@ -315,20 +316,45 @@ public:
     sweep = nullptr;
   }
 
-  // after the sweep, every point in a streaming interval uses the nominal
-  // bands. a shared row can stand in for the single-frame scratch below.
-  void project_rows(table_workspace& workspace, unsigned frames) noexcept {
-    if (slot == table_workspace::slots || (output != table_output::all && !periods.data) ||
-        (direct.stride && prepared())) {
-      return;
+  // one plan covers every projected phase when each head has either a
+  // fixed drawing or a shared strip for the duration of this slice.
+  bool project_rows(table_workspace& workspace, unsigned frames) noexcept {
+    if (slot == table_workspace::slots) {
+      return !position.step && !height.step;
     }
 
     const auto& pass = pitch.nominal;
-    const std::span levels{pass.first(), pass.band + 1};
-    projected = share<false>(workspace, frames, {.levels = levels});
-    if (projected.data) {
-      origin = levels.front().offset - wavetable::guard;
+    if (output != table_output::all) {
+      // inside a moved group, the lower prefix takes the selected row's
+      // place. only the moved head needs the full pitch bands.
+      if (pass.group.below && !pass.group.upper) {
+        prefix = share<true>(workspace, frames, {.levels = {&waves.storage().below, 1}});
+        if (!prefix.data) {
+          return false;
+        }
+        if (output != table_output::group) {
+          return prefix_only();
+        }
+      } else if (!periods.data || output == table_output::group) {
+        return periods.data != nullptr;
+      }
     }
+
+    if (direct.stride && prepared()) {
+      return true;
+    }
+    const std::span levels{pass.first(), pass.band + 1};
+    const auto rows = share<false>(workspace, frames, {.levels = levels});
+    if (!rows.data) {
+      return false;
+    }
+
+    // direct points at the wide period's guard. pitch fades also read
+    // the narrower period immediately before it.
+    direct = rows;
+    narrow_distance = pass.band->offset - pass.first()->offset;
+    direct.data += narrow_distance;
+    return true;
   }
 
   // when no other scans or bends are active the period is all we need.
@@ -351,16 +377,12 @@ public:
   // each reset or projected interval revisits one frame at many phases.
   // use the shared rows until the projected clock passes the end of the slice.
   void hold(scratch& samples, unsigned frame, unsigned reads, bool stereo) noexcept {
-    projected.expire(frame);
-    if (projected.data) {
-      direct = {projected.at(frame)};
-      return;
-    }
-
     direct.expire(frame);
     periods.expire(frame);
-    const bool shared =
-        (direct.stride && prepared()) || (periods.data && !sweep && isolated(pitch.nominal));
+    prefix.expire(frame);
+    const bool shared = (direct.stride && prepared()) ||
+                        (periods.data && !sweep && isolated(pitch.nominal)) ||
+                        (prefix.data && prefix_only());
     if ((position.step || height.step) && !shared) {
       prepare(samples, reads, stereo, frame);
     }
@@ -781,7 +803,7 @@ private:
       scratch& samples, unsigned frames, bool stereo, std::optional<unsigned> held = {}
   ) noexcept {
     direct = {};
-    origin = group_origin = 0;
+    narrow_distance = origin = group_origin = 0;
 
     const auto p = at(held.value_or(0));
     const bool balance_moves = !held && odd.step;
@@ -870,9 +892,14 @@ private:
     return output == table_output::group && !pass.group.wide && !pass.group.narrow;
   }
 
+  bool prefix_only() const noexcept {
+    const auto& pass = pitch.nominal;
+    return output == table_output::remainder && pass.group.wide &&
+           (!pass.blend || pass.group.narrow);
+  }
+
   bool prepared() const noexcept {
-    // a held row includes every active band. shared rows contain just the widest.
-    return direct.data && (!direct.stride || !pitch.nominal.blend);
+    return direct.data && (!direct.stride || narrow_distance || !pitch.nominal.blend);
   }
 
   template <std::size_t n> static std::array<double, n> phases(const projection& p) noexcept {
@@ -1083,7 +1110,9 @@ private:
 
     const auto* ready = !limited && direct.stride ? direct.at(frame) : nullptr;
     const auto* row = mode != lookup::full && periods.data ? periods.at(frame) : nullptr;
-    const bool cached = held || (ready && !blend) || (row && selection_only);
+    const auto* low = prefix.data ? prefix.at(frame) : nullptr;
+    const bool cached =
+        held || (ready && !blend) || (row && selection_only) || (low && prefix_only());
     const auto where = cached ? point{} : at<shifted>(frame);
 
     std::array<double, n> full{}, detail{};
@@ -1113,7 +1142,8 @@ private:
       full = wide;
       if (blend) {
         if (mode == lookup::full || needed(group.narrow)) {
-          narrow = sample<held>(band[-1], phase, where);
+          const auto* prior = ready && narrow_distance ? ready - narrow_distance : nullptr;
+          narrow = sample<held>(band[-1], phase, where, prior);
         }
         for (unsigned i = 0; i < n; ++i) {
           const auto weight = shifted && i >= n / 2 ? delayed.blend : blend;
@@ -1131,7 +1161,9 @@ private:
       }
       if (const auto gain = group.below) {
         include(
-            sample<held, true>(waves.storage().below, phase, where), gain, delayed.group.below
+            sample<held, true>(waves.storage().below, phase, where, low),
+            gain,
+            delayed.group.below
         );
       }
     }
