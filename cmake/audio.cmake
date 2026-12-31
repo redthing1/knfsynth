@@ -14,7 +14,6 @@ FetchContent_Declare(rtmidi
 )
 FetchContent_MakeAvailable(miniaudio rtmidi)
 
-find_package(Threads REQUIRED)
 add_library(knf_devices STATIC
   "${miniaudio_SOURCE_DIR}/miniaudio.c"
   "${rtmidi_SOURCE_DIR}/RtMidi.cpp"
@@ -41,8 +40,6 @@ elseif(WIN32)
   target_compile_definitions(knf_devices PRIVATE RTMIDI_API_WINMM)
   target_link_libraries(knf_devices PRIVATE winmm ole32)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  find_package(PkgConfig REQUIRED)
-  pkg_check_modules(ALSA REQUIRED IMPORTED_TARGET alsa)
   target_compile_definitions(knf_devices PUBLIC MA_ENABLE_PULSEAUDIO MA_ENABLE_ALSA)
   target_compile_definitions(knf_devices PRIVATE RTMIDI_API_ALSA)
   target_link_libraries(knf_devices PRIVATE PkgConfig::ALSA ${CMAKE_DL_LIBS} m)
