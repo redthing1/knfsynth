@@ -143,16 +143,17 @@ function compare({ press, cancel, shift, strike = false }) {
   }
   endTap = cancel ?? (() => finish(false))
 
-  // a snare can die before the next row. repeat its attack on arrival,
-  // keeping one key as the cursor moves within a graph.
+  // strike again at the next stage or picked drum component. a continuous
+  // sweep through a spectrum keeps the same key under the cursor.
   let key
   function visit(id, band, detail) {
     if (editor.session !== s) return
-    const attack = strike && (!key || id !== s.monitor || band !== s.band || detail?.play)
+    const picked = key?.pad && detail && !cursors.includes(band)
+    const attack = strike && (!key || id !== s.monitor || band !== s.band || detail?.play || picked)
     hear(id, band, detail)
-    if (attack && id) {
+    if (attack) {
       key?.release(true)
-      key = detail?.play ? detail.play() : auditionKey(get(id))
+      key = detail?.play ? detail.play() : auditionKey(get(id) || s.p.main)
     }
   }
   const stop = followPath(press, visit, endTap, shift)
@@ -169,8 +170,14 @@ function compare({ press, cancel, shift, strike = false }) {
   return finish
 }
 
+function idle() {
+  const { info } = editor.audio
+  const held = info?.key != null && info.gate == null
+  return !editor.playing && !info?.playing && !held
+}
+
 export function listenAlong(shift) {
-  if (!endTap) compare({ shift })
+  if (!endTap) compare({ shift, strike: idle() })
 }
 
 export function cancelListen() {
@@ -182,10 +189,7 @@ export function cancelListen() {
 export function listenOnHold(button) {
   onHold(button, (currentTarget, { pointerId, shiftKey }, cancel) => {
     const press = { currentTarget, pointerId, shiftKey }
-    const { info } = editor.audio
-    const held = info?.key != null && info.gate == null
-    const strike = !editor.playing && !info?.playing && !held
-    return compare({ press, cancel, strike })
+    return compare({ press, cancel, strike: idle() })
   })
 }
 
