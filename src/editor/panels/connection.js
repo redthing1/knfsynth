@@ -34,7 +34,7 @@ import {
 import { knob, number, fader, choice, source, drag } from '../workspace/controls.js'
 import { live, motion } from '../workspace/live.js'
 import { editInput, follow, groupTargets, inputPair } from '../workspace/navigation.js'
-import { chooseMovement } from '../workspace/modulation_picker.js'
+import { chooseBlend, chooseMovement } from '../workspace/modulation_picker.js'
 import { pickerButton } from '../workspace/module_picker.js'
 import { say } from '../workspace/messages.js'
 import { targetPath } from './route_target.js'
@@ -65,6 +65,11 @@ export function separateSource(l) {
   })
 }
 
+function showMovement(l, visit, node) {
+  if (visit) visit(node.id, node.kind)
+  else follow({ from: node.id }, l.id)
+}
+
 export function responseAction(l, visit, kind = 'contour', curve) {
   const from = getSource(l.from)
   if (from.on === 0 || (kind === 'contour' && scansContour(from))) return
@@ -76,8 +81,7 @@ export function responseAction(l, visit, kind = 'contour', curve) {
   return cmd(name, () => {
     try {
       const node = editor.session.edit(name, (p) => processResponse(p, l, kind, curve))
-      if (visit) visit(node.id, kind)
-      else follow({ from: node.id }, l.id)
+      showMovement(l, visit, node)
     } catch (error) {
       say(error.message)
     }
@@ -102,6 +106,11 @@ function routeActions(l, visit) {
   const list = [
     responseAction(l, visit),
     curve?.kind === 'contour' && responseAction(l, visit, 'contour', curve),
+    from.on !== 0 &&
+      cmd('Blend with…', (anchor) => {
+        const others = availableSources(l.to).filter((m) => m.id !== from.id && m.on !== 0)
+        chooseBlend(anchor, l, others, (node) => showMovement(l, visit, node))
+      }),
     ...motionProcessors.map((kind) => responseAction(l, visit, kind))
   ].filter(Boolean)
   if (from.kind !== 'input' && paths(editor.session.p, l.from).length > 1)

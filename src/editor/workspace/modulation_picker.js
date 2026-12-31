@@ -1,8 +1,8 @@
-import { hitClocks, labels, modulators, motionProcessors } from '../../knf/patch/catalog.js'
+import { defs, hitClocks, labels, modulators, motionProcessors } from '../../knf/patch/catalog.js'
 import { fader, number, select as picker } from '../fabric/controls.js'
 import { cmd, div, row, span } from '../fabric/elements.js'
 import { Parameter } from '../fabric/parameter.js'
-import { modulationChoice } from '../model/choices.js'
+import { blendChoice, modulationChoice } from '../model/choices.js'
 import { hitResponse, hitSources } from '../model/hit_choices.js'
 import { routeStart } from '../model/compose.js'
 import { acceptChoice, audibleItem, listening } from './audition.js'
@@ -44,6 +44,22 @@ function hitSelector(s, hands, to, change) {
     initial: at < 0 ? Math.max(0, near) : at,
     change
   })
+}
+
+function pick(anchor, name, header, items, loop) {
+  const list = div('')
+  entries(list, name, compareItems(items, loop), { columns: innerWidth >= 480 ? 2 : 1 })
+  showPicker(anchor, name, header, list)
+}
+
+export function chooseBlend(anchor, link, sources, select) {
+  const mix = new Parameter(defs.combine.mix)
+  const loop = listening()
+  mix.onValue(() => loop.playing?.refresh({ sustain: true }))
+  const items = sources.map(({ id, name }) =>
+    audibleItem(name, () => blendChoice(editor.session, link, id, mix.value), select)
+  )
+  pick(anchor, 'Blend with', previewControl(mix), items, loop)
 }
 
 export function chooseMovement(anchor, { to, key }, select) {
@@ -99,7 +115,5 @@ export function chooseMovement(anchor, { to, key }, select) {
       items.push(item)
     }
   }
-  const list = div('')
-  entries(list, 'New source', compareItems(items, loop), { columns: innerWidth >= 480 ? 2 : 1 })
-  showPicker(anchor, 'New source', header, list)
+  pick(anchor, 'New source', header, items, loop)
 }
