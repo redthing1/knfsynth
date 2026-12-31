@@ -4,6 +4,7 @@ import { hann, powerSpectrum, peakOffset } from './analysis.js'
 import { modeShape } from './resonator.js'
 import { clamp } from './patch.js'
 
+const cleanCoherence = 0.998
 const tau = 2 * Math.PI
 const size = limits.tableSamples
 const fullBand = (rate) => Math.max(1, Math.round(rate / 50000))
@@ -50,7 +51,14 @@ function split(series) {
   return [isolate(left, right), isolate(right, left)]
 }
 
-function track(input, rate, window, bin) {
+// A pair must beat while both tones are audible. Stop counting after
+// the faster tone falls by 20 dB, even if the room keeps ringing.
+function beating([a, b], seconds) {
+  const together = Math.min(seconds, Math.min(a.decay, b.decay) / 3000)
+  return Math.abs(a.hz - b.hz) * together > 0.7
+}
+
+function track(input, rate, window, bin, confidence) {
   const width = window.length
   const step = width / 4
   const phase = (tau * bin) / width
@@ -72,14 +80,13 @@ function track(input, rate, window, bin) {
     )
       break
   }
-  const mode = (path, paired = false) => measure(path, rate, window, bin, paired)
-  const single = mode(series)
+  const single = measure(series, rate, window, bin, confidence)
   if (series.length >= 8 && (!single || single.coherence < 0.9996)) {
-    const pair = split(series).map((path) => mode(path, true))
+    const pair = split(series).map((path) => measure(path, rate, window, bin, cleanCoherence, true))
     if (
       pair.length === 2 &&
       pair.every((m) => m && m.coherence > (single?.coherence ?? 0)) &&
-      Math.abs(pair[0].hz - pair[1].hz) * series.length * step > 0.7 * rate
+      beating(pair, (series.length * step) / rate)
     )
       return pair
   }
@@ -89,7 +96,7 @@ function track(input, rate, window, bin) {
 // A freely ringing mode rotates by the same angle and loses the same fraction
 // of its amplitude on each hop. Measure those on the original audio so aliases
 // from the coarse search are rejected.
-function measure(series, rate, window, bin, paired) {
+function measure(series, rate, window, bin, confidence, paired = false) {
   const width = window.length,
     step = width / 4
   const peak = energy(series[0])
@@ -111,7 +118,7 @@ function measure(series, rate, window, bin, paired) {
     count++
   }
   const coherence = (dot * dot + cross * cross) / (a * b)
-  if (count < 4 || !(a > b && coherence > 0.998)) return
+  if (count < 4 || !(a > b && coherence > confidence)) return
   const slip = Math.atan2(cross, dot) / tau - bin / 4
   const offset = (slip - Math.round(slip)) * 4
   if (Math.abs(offset) > (paired ? 1.35 : 0.68)) return
@@ -135,7 +142,7 @@ function measure(series, rate, window, bin, paired) {
   return { hz, level, decay, coherence }
 }
 
-function search(samples, rate, width) {
+function search(samples, rate, width, direct = false) {
   // Locate peaks using as much of the cut as fits, then track their phase
   // in shorter windows. A bin is only a fraction of a cycle in each one.
   const available = Math.min(fullBand(rate), Math.floor(samples.length / size))
@@ -150,19 +157,46 @@ function search(samples, rate, width) {
     size
   )
   const peak = Math.max(...power)
-  if (peak < power.reduce((a, b) => a + b, 0) * 0.016) return []
+  const total = power.reduce((a, b) => a + b, 0)
+  const prominent = total * 0.016
+  if (peak < prominent) return []
   const floor = peak * 0.0001
   const log = (i) => Math.log(Math.max(floor, power[i]))
   const peaks = []
   for (let i = Math.ceil(2 / cycles); i < power.length - 1; i++)
     if (power[i] > floor && power[i] > power[i - 1] && power[i] >= power[i + 1]) peaks.push(i)
-  return peaks
-    .sort((a, b) => power[b] - power[a])
-    .slice(0, 3 * limits.modes)
-    .map((i) =>
-      track(samples, rate, window, (i + peakOffset(log(i - 1), log(i), log(i + 1))) * cycles)
-    )
-    .filter((group) => group.length)
+  peaks.sort((a, b) => power[b] - power[a])
+
+  const groups = []
+  for (const i of peaks.slice(0, 3 * limits.modes)) {
+    // Keep quiet overtones only when a strong peak also rings.
+    if (power[i] < prominent && (direct || !groups.length)) break
+    const bin = (i + peakOffset(log(i - 1), log(i), log(i + 1))) * cycles
+    const confidence = direct ? Math.max(0.96, 1 - (0.25 * power[i]) / total) : cleanCoherence
+    const group = track(samples, rate, window, bin, confidence)
+    if (group.length) groups.push(group)
+  }
+  return groups
+}
+
+// Reflections break a smooth decay. Allow more phase scatter on strong
+// peaks, but insist on the same pitch and a similar decay one hop later
+// through a different window.
+function directSound(audio, rate) {
+  const width = (ms) => 4 * Math.round((rate * ms) / 4000)
+  const hop = width(24) / 4
+  const span = hop + 2 * width(32)
+  if (audio.length < span) return []
+  // The first ring must still be within 30 dB at the end of both readings.
+  const minimum = (2000 * span) / rate
+  const first = search(audio, rate, width(24), true)
+    .flat()
+    .filter((m) => m.decay >= minimum)
+  if (!first.length) return []
+  const later = search(audio.subarray(hop), rate, width(32), true).flat()
+  const matches = (m, n) =>
+    Math.abs(n.hz - m.hz) < 2 && Math.abs(Math.log(n.decay / m.decay)) < Math.log(1.5)
+  return first.filter((m) => later.some((n) => matches(m, n))).map((m) => [m])
 }
 
 function ringing({ samples, rate }) {
@@ -190,6 +224,7 @@ function ringing({ samples, rate }) {
   scan(width)
   if (fit(3) < width) scan(fit(3))
   scan(short, Math.min(audio.length - 2 * short, Math.round(rate * 0.022)))
+  if (!groups.length) groups.push(...directSound(audio, rate))
   const score = (group) => Math.min(...group.map((m) => m.coherence))
   for (const group of groups.sort((a, b) => score(b) - score(a))) {
     if (!group.some((m) => found.some((r) => Math.abs(m.hz - r.hz) < 4))) found.push(...group)

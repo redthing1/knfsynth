@@ -466,6 +466,36 @@ test('A 32 ms cut keeps the pitches and decays behind a noisy attack', () => {
   }
 })
 
+test('Early reflections leave the main pitch of a skin audible', () => {
+  const s = new Session(library.get('init').open().patch)
+  const hit = (t) =>
+    t < 0
+      ? 0
+      : 0.6 * sine(168, t) * 0.001 ** (t / 0.35) + 0.32 * sine(349, t) * 0.001 ** (t / 0.165)
+  for (const rate of [44100, 96000]) {
+    const samples = tone(
+      rate,
+      (t) =>
+        hit(t) +
+        0.2 *
+          (hit(t - 0.025) + 0.83 * hit(t - 0.037) + 0.64 * hit(t - 0.052) + 0.45 * hit(t - 0.071))
+    )
+    const shell = bodyPart(s, { rate, samples }).fx[0]
+    const [main] = math.resonances(shell).filter((r) => r.level)
+    assert.ok(Math.abs(main.frequency - 168) < 2)
+  }
+})
+
+test('A faint steady tone behind a pitch sweep cannot become the whole instrument', () => {
+  const s = new Session(library.get('init').open().patch)
+  const rate = 48000
+  const samples = tone(
+    rate,
+    (t) => sine(110 + 1200 * t, t) * Math.exp(-21 * t) + 0.02 * sine(2512, t) * Math.exp(-24 * t)
+  )
+  assert.throws(() => bodyPart(s, { rate, samples }), /No clear ringing/)
+})
+
 test('A brush uses the noise and ringing of one cut without storing the sample', () => {
   const s = new Session(library.get('init').open().patch)
   const rate = 48000
