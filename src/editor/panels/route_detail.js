@@ -44,41 +44,54 @@ function close(restore = false) {
   if (restore && mark.isConnected) mark.focus({ preventScroll: true })
 }
 
+// try the nearest clear edge of the whole module first. a route often
+// changes a curve elsewhere in the same module while the note is held.
+function beside(rect, field, bounds) {
+  const { width, height, edge, right, bottom } = bounds
+  const x = (field.left + field.right) / 2
+  const y = (field.top + field.bottom) / 2
+  const across = clamp(x - width / 2, edge, right - width)
+  const down = clamp(y - height / 2, edge, bottom - height)
+  const choices = [
+    { x: rect.right + edge, y: down, distance: rect.right - x },
+    { x: rect.left - width - edge, y: down, distance: x - rect.left },
+    { x: across, y: rect.bottom + edge, distance: rect.bottom - y },
+    { x: across, y: rect.top - height - edge, distance: y - rect.top }
+  ]
+  return choices
+    .filter((p) => p.x >= edge && p.x + width <= right && p.y >= edge && p.y + height <= bottom)
+    .sort((a, b) => a.distance - b.distance)[0]
+}
+
 function position() {
   if (!active) return
-  const { box, mark } = active
+  const { box, mark, setting } = active
   if (!mark.getClientRects().length) return close()
-  const field = active.setting.getBoundingClientRect()
-  const area = mark.closest('#editors,#map,#play,#lower')?.getBoundingClientRect()
+  const field = setting.getBoundingClientRect()
+  const card = setting.closest('.module')?.getBoundingClientRect()
   const edge = 6
   const width = box.offsetWidth
-  const limitX = document.documentElement.clientWidth - width - edge
-  const end = Math.min(innerHeight, $('#play').getBoundingClientRect().top) - edge
+  const right = document.documentElement.clientWidth - edge
+  const bottom = Math.min(innerHeight, $('#play').getBoundingClientRect().top) - edge
 
-  // stay to one side of the dial when possible. on narrow hosts scroll
-  // the list instead of covering either the dial or the keyboard.
-  const right = field.right + edge
-  const left = field.left - edge - width
-  const beside = left >= edge || right <= limitX
-  const below = Math.max(field.bottom, mark.getBoundingClientRect().bottom) + edge
-  const above = field.top - edge
-  const up = above - edge >= end - below
-  const space = beside ? end - edge : up ? above - edge : end - below
+  // in a narrow host the list itself scrolls. leave both the target and
+  // the keys playable, even if some of the module must be covered.
+  const side = field.left - edge - width >= edge || field.right + edge + width <= right
+  const above = field.top - 2 * edge
+  const below = bottom - field.bottom - edge
+  const space = side ? bottom - edge : Math.max(above, below)
   box.classList.toggle('short', space < 145)
-  box.style.maxHeight = Math.min(Math.max(320, end * 0.7), Math.max(80, space)) + 'px'
+  box.style.maxHeight = Math.min(Math.max(320, bottom * 0.7), Math.max(80, space)) + 'px'
+
   const height = box.offsetHeight
-  const limitY = end - height
-  let x, y
-  if (beside) {
-    x = right <= limitX ? right : left
-    y = field.top + (field.height - height) / 2
-    if (area) y = clamp(y, area.top, area.bottom - height)
-  } else {
-    x = field.left + (field.width - width) / 2
-    y = up ? above - height : below
-  }
-  box.style.left = Math.round(clamp(x, edge, limitX)) + 'px'
-  box.style.top = Math.round(clamp(y, edge, limitY)) + 'px'
+  const bounds = { width, height, edge, right, bottom }
+  const place = (card && beside(card, field, bounds)) ||
+    beside(field, field, bounds) || {
+      x: edge,
+      y: above > below ? edge : Math.max(edge, bottom - height)
+    }
+  box.style.left = Math.round(place.x) + 'px'
+  box.style.top = Math.round(place.y) + 'px'
 }
 
 function visit(target, route, control = '.source') {
