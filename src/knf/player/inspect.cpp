@@ -341,7 +341,7 @@ snapshot instrument::read_meters(meter_sink& sink, node_id pad) noexcept {
           if (m.kind() == module_kind::variation) {
             return v.variation_step(m);
           }
-          if (reads_trigger(m)) {
+          if (movement.remembers_input()) {
             const double at = v.controls.history[slot].marker;
             return at < 0 ? unsigned(m.slots()) : unsigned(at);
           }

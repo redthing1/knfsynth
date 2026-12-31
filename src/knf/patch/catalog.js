@@ -486,11 +486,13 @@ const holdClocks = ['Beat', 'Trigger', 'At strike', 'Hits']
 const stepClocks = [
   { name: 'Input', hint: 'Pick by level' },
   { name: 'Hits', hint: 'Contact or Dust' },
-  { name: 'Trigger', hint: 'Next on each rise' }
+  { name: 'Trigger', hint: 'Next on each rise' },
+  { name: 'Beat', hint: 'One step per division' }
 ]
 const hitClock = (key, options, port) => ({
   key,
   value: options.indexOf('Hits'),
+  beat: options.indexOf('Beat'),
   trigger: options.indexOf('Trigger'),
   port
 })
@@ -502,6 +504,10 @@ export const hitClocks = {
 export const readsHits = (m) => {
   const clock = hitClocks[m?.kind]
   return !!clock && m[clock.key] === clock.value
+}
+export const readsBeat = (m) => {
+  const clock = hitClocks[m?.kind]
+  return !!clock && m[clock.key] === clock.beat
 }
 export const triggerPort = (m) => {
   const clock = hitClocks[m?.kind]
@@ -1468,6 +1474,7 @@ const defs = {
     level: range('Input'),
     ...stepRow(5, 'Step', 0, (i) => Math.min(i * 25, 100)),
     clock: choice('Advance', stepClocks),
+    division: { ...division('Step length', lfoRates), initial: 0 },
     shift: number('Shift', 0, 1 - stepCells.length, stepCells.length - 1, '', stepCells.length - 1, {
       step: 1, excursion: () => 1, hint: 'Move the row left or right on the next advance'
     }),
@@ -1816,7 +1823,7 @@ const optionalPorts = {
   contact: ['spacing', 'texture', 'clock', 'seek', 'direction'],
   hold: ['gap', ...hitFields, 'input'],
   combine: ['mix'],
-  steps: ['clock', ...hitFields, 'order', 'threshold', 'gap', 'shift'],
+  steps: ['clock', ...hitFields, 'order', 'threshold', 'gap', 'shift', 'division'],
   imprint: ['morph', ...imprintBands.map((b) => b.to)],
   follower: ['type', 'window'],
   parallel: ['type', ...new Set(splitInputs.flatMap((d) => d.controls ?? []))],

@@ -20,6 +20,7 @@ const { stepScale, stepShape, fitShape } = require('../../src/editor/model/step_
 const { pitchRows } = require('../../src/editor/model/pitch_rows.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { play } = require('./support/stereo.cjs')
+const { host } = require('./support/host.cjs')
 
 function keys(input) {
   const p = build('Steps')
@@ -286,6 +287,49 @@ test('Switching Steps back to Input restores the live gesture and rearms Hits', 
   set(hitClocks.steps.value)
   assert.equal(pitch(run(100).info()), 0)
   assert.equal(pitch(run(180).info()), 6)
+})
+
+test('Five sixteenths follow song time across count-in, tempo changes and seeks', () => {
+  const { p, row, pitch } = keys('wheel')
+  Object.assign(row, {
+    clock: hitClocks.steps.beat,
+    slots: 5,
+    offset1: 0,
+    offset2: 25,
+    offset3: 50,
+    offset4: 75,
+    offset5: 100
+  })
+  const a = host(p)
+  const seek = (beat, bpm) => a.post({ type: 'transport', playing: true, beat, bpm })
+  const step = (ms, i) => {
+    a.run(ms)
+    const info = a.info()
+    assert.equal(info.steps[row.id], i)
+    assert.equal(info.heldSteps[row.id], 1 << i)
+    assert.equal(pitch(info), i * 3)
+  }
+  a.on()
+  seek(-0.5, 120)
+  step(10, 3)
+  step(130, 4)
+  step(125, 0)
+  a.on(55, 'b')
+  seek(2.25, 60)
+  step(140, 4)
+  step(120, 0)
+  a.change(row, 'shift', -1)
+  step(20, 0)
+  step(230, 2)
+  seek(0, 120)
+  step(10, 1)
+  a.change(row, 'division', 1)
+  step(130, 1)
+  step(120, 2)
+  a.change(row, 'clock', 0)
+  step(10, 0)
+  a.change(row, 'clock', hitClocks.steps.beat)
+  step(10, 2)
 })
 
 test('Trigger moves once per crossing and ignores peaks inside Gap, even when held', () => {

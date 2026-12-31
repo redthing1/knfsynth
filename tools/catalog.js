@@ -116,6 +116,7 @@ const accessors = fields.map((key, i) => {
 
 const kindTest = (names) => names.map((k) => 'k == module_kind::' + k).join(' || ')
 const clockTest = (field) => Object.entries(hitClocks)
+  .filter(([, clock]) => clock[field] >= 0)
   .map(([kind, clock]) => `(m.kind() == module_kind::${kind} && m.${clock.key}() == ${clock[field]})`)
   .join(' ||\n         ')
 const outlets = Object.entries(effectTaps)
@@ -366,6 +367,9 @@ constexpr bool is_impact_source(module_kind k) noexcept { return ${kindTest(impa
 constexpr bool has_hit_clock(module_kind k) noexcept { return ${kindTest(Object.keys(hitClocks))}; }
 inline bool reads_hits(const control_values& m) noexcept {
   return ${clockTest('value')};
+}
+inline bool reads_beat(const control_values& m) noexcept {
+  return ${clockTest('beat')};
 }
 inline bool reads_trigger(const control_values& m) noexcept {
   return reads_hits(m) ||\n         ${clockTest('trigger')};

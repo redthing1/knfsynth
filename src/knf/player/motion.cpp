@@ -5,6 +5,10 @@
 namespace knf::player {
 namespace {
 
+double beat_step(const render_time& time, const control_values& m) noexcept {
+  return std::floor(time.beat / tempo::period_beats(m));
+}
+
 double global_cycle(
     const control_values& m, const render_time& time, lfo_time& running
 ) noexcept {
@@ -62,14 +66,23 @@ double motion_memory::step(
     edge.crosses(m, time.first, time.rate);
   }
   if (m.kind() == module_kind::steps) {
-    // One accent moves the row once, even when several voices struck together.
     const unsigned count = unsigned(m.slots());
-    if (edge.fired == time.first) {
-      const unsigned next = next_step < count ? next_step : 0;
-      const unsigned index = reads_hits(m) && m.order() ? accent.index % count : next;
+    const auto advance = [&](unsigned index) {
       next_step = std::uint8_t(index + 1);
       const int shift = int(std::floor(m.shift() + .5));
       marker = dsp::shifted_step(index, count, shift);
+    };
+    if (reads_beat(m)) {
+      // Follow the song through seeks and count-ins. Latch Shift at each boundary.
+      const double tick = std::fmod(beat_step(time, m), count);
+      const auto index = unsigned(tick < 0 ? tick + count : tick);
+      if (next_step != index + 1 || marker >= count) {
+        advance(index);
+      }
+    } else if (edge.fired == time.first) {
+      // Simultaneous hits share one advance.
+      const unsigned next = next_step < count ? next_step : 0;
+      advance(reads_hits(m) && m.order() ? accent.index % count : next);
     } else if (marker >= count) {
       marker = 0;
       next_step = 1;
@@ -101,8 +114,8 @@ double motion_memory::step(
   if (m.kind() == module_kind::slew) {
     const double ms = input > value ? m.a() : m.r();
     signal::smooth(value, input, signal::response_step(time.rate / elapsed, ms));
-  } else if (clock == 0) {
-    const double beat = std::floor(time.beat / tempo::period_beats(m));
+  } else if (reads_beat(m)) {
+    const double beat = beat_step(time, m);
     if (fresh || beat != marker) {
       value = input;
     }
