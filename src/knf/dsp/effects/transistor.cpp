@@ -13,7 +13,7 @@ struct ladder {
   transistor_return path;
   driven_ladder::junctions junctions;
   double g, slope_scale, first, second;
-  double amount{}, weight{}, correction{};
+  double amount{}, weight{}, correction{}, ring_power{};
   double coupling{}, headroom{}, slope_gain{};
   ladder_output output;
   ladder_bass bass;
@@ -29,6 +29,12 @@ struct ladder {
     weight = path.blend(amount);
     const double relative = value / catalog::resonance_onset;
     correction = relative > 1 ? (relative * relative - 1) * path.pull(junctions.cells) : 0;
+
+    // estimate the free swing at the last tap from the excess gain
+    // of the active mode. the lower mode uses the coupled return.
+    const double upper = .05 * (path.feedback - amount - 4);
+    const double lower = .55 * (relative - 1);
+    ring_power = std::max({0., upper, lower});
   }
 
   void tune(double cutoff) noexcept {
@@ -172,8 +178,7 @@ void transistor_state::run(
         }
       }
     }
-    const bool ringing = filter.path.ring(*return_level) != 0;
-    if (return_changed || feedback_changed || (cells_changed && ringing)) {
+    if (return_changed || feedback_changed || (cells_changed && filter.ring_power)) {
       filter.move(*return_level);
       if (!pitch.connected()) {
         filter.tune(pitch.base);
@@ -183,7 +188,7 @@ void transistor_state::run(
     // on the coupled mode the cells move at a quarter of the clock.
     const double motion_scale = 1 + filter.weight * (1 / transistor_return::squared - 1);
     for (unsigned i = 0; i < input.size(); ++i) {
-      level.approach(sides[i], ringing, motion_scale);
+      level.approach(sides[i], filter.ring_power, motion_scale);
     }
     return oversample(*this, input, pitch, balance, step);
   };

@@ -124,7 +124,7 @@ struct input_gain {
     return gain * (1 + step) / (1 - step);
   }
 
-  void approach(auto& side, bool ringing, double motion_scale = 1.) const noexcept {
+  void approach(auto& side, double ring_power = 0, double motion_scale = 1.) const noexcept {
     if (side.drive == target || side.circuit.sleeping()) {
       return;
     }
@@ -141,8 +141,17 @@ struct input_gain {
     // may grow louder as drive falls.
     constexpr double knee = .05 * .05;
     auto& state = side.circuit.state;
-    const bool preserve = ringing || side.drive > previous;
-    const double weight = preserve ? motion_scale * motion(state) / knee : 0;
+    const bool preserve = ring_power > 0 || side.drive > previous;
+    double weight = preserve ? motion_scale * motion(state) / knee : 0;
+
+    // a driven bass note can store much more charge than the loop can
+    // sustain. let that excess follow falling drive. the last drop
+    // catches the zero crossings of the fourth capacitor.
+    if (ring_power > 0 && side.drive < previous) {
+      const double drop = state[2] - state[3];
+      const double energy = state[3] * state[3] + .5 * drop * drop;
+      weight = std::min(weight, std::max(0., 2 - energy / (1.25 * ring_power)));
+    }
     if (weight >= 1) {
       return;
     }
@@ -241,7 +250,7 @@ void run_cells(
     }
 
     for (unsigned i = 0; i < input.size(); ++i) {
-      level.approach(sides[i], filter.feedback > onset);
+      level.approach(sides[i], filter.ring_power);
     }
     return oversample(memory, input, pitch, balance, step);
   };

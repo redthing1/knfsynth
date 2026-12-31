@@ -80,7 +80,7 @@ void ladder_state::run(
     filter.output = {control.tap, control.loop};
     filter.bass.set(control.balance);
     for (unsigned i = 0; i < input.size(); ++i) {
-      level.approach(sides[i], false);
+      level.approach(sides[i]);
     }
     return oversample(*this, input, pitch, balance, step);
   };

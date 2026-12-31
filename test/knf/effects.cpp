@@ -670,10 +670,31 @@ void check_filter_glide(module_kind kind, filter_move move = filter_move::cutoff
   CHECK(energy > 1 && residual < limit * energy);
 }
 
+void check_driven_bass(control_values m) {
+  // pull back the input by 29 dB while a bass tone keeps playing.
+  // the previous charge must not come through at the new makeup gain.
+  m[param::q] = 100;
+  m[param::cut] = 128;
+  m[param::push] = 36;
+  m[param::cells] = 75;
+  std::array<float, 8192> audio;
+  for (unsigned i = 0; i < audio.size(); ++i) {
+    audio[i] = float(.8 * std::cos(signal::tau * i / 1500));
+  }
+  filter_state filter;
+  filter.run(m, 60, 48000, {std::span(audio).first(4096)});
+  m[param::push] = 7;
+  auto release = std::span(audio).last(4096);
+  filter.run(m, 60, 48000, {release});
+  CHECK(std::ranges::all_of(release, [](float x) { return std::abs(x) < 2.5f; }));
+  CHECK(*std::ranges::max_element(release.last(1200)) > .25f);
+}
+
 void check_driven_ladder(module_kind kind) {
   check_filter_glide(kind, filter_move::cells);
   auto m = defaults(kind);
   check_ring_drive(m);
+  check_driven_bass(m);
   m[param::cut] = 2200;
   m[param::q] = 80;
   for (unsigned tap = 0; tap < 3; ++tap) {
