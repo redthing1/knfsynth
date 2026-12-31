@@ -147,6 +147,9 @@ drawing_data drawing(reader& r, module_kind kind, value data, assets& media) {
       numbers(r, get(data, "levels"), shape.levels, "Invalid mode levels");
       numbers(r, get(data, "cents"), shape.cents, "Invalid mode tuning");
       numbers(r, get(data, "lengths"), shape.lengths, "Invalid mode lengths");
+      if (const auto group = get(data, "group")) {
+        numbers(r, group, shape.group, "Invalid mode group");
+      }
     }
     return make_drawing(shape);
   }

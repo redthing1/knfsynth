@@ -1,6 +1,7 @@
 #include "check.hpp"
 #include "knf/dsp/effects/resonator.hpp"
 
+#include <tuple>
 #include <vector>
 
 namespace {
@@ -212,6 +213,51 @@ void matched_modes(double rate) {
   CHECK(reverse == b);
 }
 
+void air_pickup(double rate) {
+  pair rig;
+  mode_shape shape;
+  shape.levels[0] = shape.levels[1] = 1;
+  shape.group[0] = 0;
+  rig.drawing = make_drawing(shape);
+  rig.m[param::position] = 29;
+  rig.m[param::air_width] = 129;
+
+  const auto strike = [&](double mix, unsigned outlet, unsigned chunk) {
+    rig.m[param::air] = mix;
+    resonator_state z;
+    std::vector<float> sound(unsigned(.07 * rate)), tap(sound.size());
+    sound[0] = .1f;
+    for (unsigned i = 0; i < sound.size(); i += chunk) {
+      const auto n = std::min(chunk, unsigned(sound.size()) - i);
+      z.run(
+          {rig.m, rig.drawing},
+          60,
+          rate,
+          std::span(sound).subspan(i, n),
+          outlet,
+          std::span(tap).subspan(i, n)
+      );
+    }
+    return std::tuple{z, sound, tap};
+  };
+  auto [plain, dry, low] = strike(0, 1, 67);
+  auto [air, wet, kept] = strike(87, 1, 41);
+  CHECK(kept == low);
+  CHECK(wet != dry);
+  const auto [split, same, high] = strike(87, 2, 109);
+  CHECK(high != std::get<2>(strike(0, 2, 109)));
+  for (std::size_t i = 0; i < wet.size(); ++i) {
+    CHECK(std::abs(same[i] - wet[i]) < 1e-7);
+  }
+
+  // The moving pickup leaves the actual exchange between A and B alone.
+  modal_energy before{}, after{};
+  plain.measure(before);
+  air.measure(after);
+  CHECK(before.a == after.a);
+  CHECK(before.b == after.b);
+}
+
 void damper() {
   auto response = [](param control, double value, unsigned start, unsigned end) {
     pair rig;
@@ -264,6 +310,7 @@ void check_bridge() {
     matched_modes(rate);
     move_mallet(rate);
     touch_after_attack(rate);
+    air_pickup(rate);
   }
   damper();
 }

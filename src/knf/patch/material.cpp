@@ -127,7 +127,8 @@ bool valid(const repeat_grid& grid) noexcept {
 bool valid(const mode_shape& shape) noexcept {
   constexpr double cents = limits::mode_cents;
   return within(shape.levels, 0, 1) && within(shape.cents, -cents, cents) &&
-         within(shape.lengths, 1. / limits::mode_shorten, limits::mode_lengthen);
+         within(shape.lengths, 1. / limits::mode_shorten, limits::mode_lengthen) &&
+         std::ranges::all_of(shape.group, [](double v) { return v == 0 || v == 1; });
 }
 
 bool valid(const wavetable& table) noexcept {

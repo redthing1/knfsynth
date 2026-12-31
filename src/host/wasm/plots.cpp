@@ -884,6 +884,8 @@ double* mode_input(unsigned axis) KNF_EXPORT(mode_input) {
     return modes.cents.data();
   case 2:
     return modes.lengths.data();
+  case 3:
+    return modes.group.data();
   default:
     return nullptr;
   }

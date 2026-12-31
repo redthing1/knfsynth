@@ -573,6 +573,14 @@ export const splitInputs = [
   }
 ]
 
+const airControls = {
+  air: { ...range('Air'), hint: 'Spread the selected tones into noise' },
+  airWidth: {
+    ...hz('Width', 64, 1, 480),
+    hint: 'Width at half power · Drag Key here to follow pitch'
+  }
+}
+
 const partialLimit = 128
 const bandControls = {
   window: choice('Region', ['Group', 'Band']),
@@ -827,11 +835,7 @@ const defs = {
     },
     firstPan: percent('First pan'),
     lastPan: percent('Last pan'),
-    air: { ...range('Air'), hint: 'Turn the group from pure tones into bands of noise' },
-    airWidth: {
-      ...hz('Width', 64, 1, 480),
-      hint: 'Width at half power · Drag Key here to follow pitch'
-    }
+    ...airControls
   },
   pulse: {
     ...oscillator,
@@ -910,7 +914,8 @@ const defs = {
     mix: range('Mix', 88),
     ...bridgeControls,
     ...touchControls,
-    ...strikeControls
+    ...strikeControls,
+    ...airControls
   },
   amp: {
     on: toggle,
@@ -1690,13 +1695,14 @@ const optionalPorts = {
   body: [
     ...Object.keys(bridgeControls),
     ...Object.keys(touchControls),
-    ...Object.keys(strikeControls)
+    ...Object.keys(strikeControls),
+    ...Object.keys(airControls)
   ],
   filter: ['trim', ...Object.keys(vowelControls)],
   edge: ['load', 'bias'],
   transistor: ['feedback'],
   field: ['sync', 'ridges'],
-  bank: ['sync', ...Object.keys(bandControls), 'stagger', 'firstPan', 'lastPan', 'air', 'airWidth'],
+  bank: ['sync', ...Object.keys(bandControls), 'stagger', 'firstPan', 'lastPan', ...Object.keys(airControls)],
   echo: ['sync', 'type', ...tapFields]
 }
 

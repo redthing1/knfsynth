@@ -31,7 +31,7 @@ export function plots(api) {
     buffer = api.memory.buffer
     parameters = new Float64Array(buffer, api.parameters(), limits.ports)
     values = new Float64Array(buffer)
-    modes = [0, 1, 2].map((i) => new Float64Array(buffer, api.mode_input(i), limits.modes))
+    modes = [0, 1, 2, 3].map((i) => new Float64Array(buffer, api.mode_input(i), limits.modes))
     frames = [0, 1, 2].map((i) => new Float64Array(buffer, api.frame(i), limits.harmonics))
   }
   bind()
@@ -329,10 +329,12 @@ export function plots(api) {
     return new Float64Array(buffer, api.levels(), limits.harmonics)
   }
 
-  function writeModes({ levels, cents, lengths }) {
+  function writeModes({ levels, cents, lengths, group }) {
     modes[0].set(levels)
     modes[1].set(cents)
     modes[2].set(lengths)
+    if (group) modes[3].set(group)
+    else modes[3].fill(1)
   }
 
   function resonances(m, key = 60, partner = false) {

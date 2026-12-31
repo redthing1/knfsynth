@@ -1,4 +1,5 @@
 #include "knf/dsp/effects/resonator.hpp"
+#include "knf/dsp/air.hpp"
 #include "knf/dsp/signal.hpp"
 
 #include <algorithm>
@@ -13,6 +14,46 @@ constexpr double ratios[][limits::modes]{
     {1, 1.44, 2.31, 2.99, 4.08, 5.13, 6.2, 7.25},
     {1, 1.594, 2.136, 2.296, 2.653, 2.917, 3.156, 3.501},
     {1, 1.996, 2.714, 3.03, 4.166, 5.43, 6.78, 8.88}
+};
+
+// Rotate the pickup, leaving the actual vibration and the exchange
+// between two bodies untouched. A dry mode reads y as usual.
+struct pickups {
+  std::array<modal_motion, quantum> a, b;
+
+  void prepare(
+      const spectral_air& texture,
+      const mode_values& first,
+      const mode_values* second,
+      mode_values& group,
+      const mode_values& target,
+      double step,
+      unsigned count
+  ) noexcept {
+    for (unsigned j = 0; j < limits::modes; ++j) {
+      if (group[j] == 0 && target[j] == 0) {
+        for (unsigned i = 0; i < count; ++i) {
+          a[i].x[j] = b[i].x[j] = 1.;
+        }
+        continue;
+      }
+      const auto rotate = [&](auto& out, unsigned id, double frequency) {
+        auto band = texture.band(id, 0, frequency);
+        double mix = group[j];
+        for (unsigned i = 0; i < count; ++i) {
+          const auto z = band(i, {1, 0});
+          out[i].x[j] = 1. + mix * (z.real - 1.);
+          out[i].y[j] = mix * z.imag;
+          mix = std::clamp(target[j], mix - step, mix + step);
+        }
+        return mix;
+      };
+      if (second) {
+        rotate(b, j + limits::modes, (*second)[j]);
+      }
+      group[j] = rotate(a, j, first[j]);
+    }
+  }
 };
 
 } // namespace
@@ -50,7 +91,7 @@ resonance resonator_tuning::mode(const mode_shape& shape, unsigned i) const noex
 }
 
 double resonator_state::body::advance(
-    double sample, double loss, mode_values* monitor
+    double sample, double loss, mode_values* monitor, const modal_motion* weight
 ) noexcept {
   auto& [x, y] = motion;
   mode_values modes;
@@ -60,7 +101,7 @@ double resonator_state::body::advance(
   for (unsigned i = 0; i < limits::modes; ++i) {
     const double next_x = x[i] * real[i] - y[i] * imaginary[i] + input[i] * sample;
     const double next_y = y[i] * real[i] + x[i] * imaginary[i];
-    modes[i] = next_y;
+    modes[i] = weight ? next_y * weight->x[i] + next_x * weight->y[i] : next_y;
 
     // limit energy during sustained excitation without shortening quiet tails.
     const double energy = next_x * next_x + next_y * next_y;
@@ -86,13 +127,14 @@ double resonator_state::body::tune(
   double longest = 0;
   for (unsigned i = 0; i < limits::modes; ++i) {
     const auto mode = tuning.mode(drawing, i);
-    const double frequency = mode.frequency / rate;
-    rolloff[i] = signal::unit((.49 - frequency) * 16);
+    const double hz = mode.frequency / rate;
+    frequency[i] = hz;
+    rolloff[i] = signal::unit((.49 - hz) * 16);
     const double exponent = -fade / (.001 * rate * mode.decay);
     if (calibrated) {
       // a tiny radial interpolation error shortens long energy exchanges.
       // settle modes that slide beyond the playable band before they fold.
-      const double angle = signal::tau * std::min(.49, frequency);
+      const double angle = signal::tau * std::min(.49, hz);
       const double settle = 3000 * (1 - rolloff[i]);
       const double radius = std::exp(exponent - (mode.loss + settle) / rate);
       real[i] = radius * std::cos(angle);
@@ -100,8 +142,8 @@ double resonator_state::body::tune(
       joint.add(i, drawing.levels[i] * rolloff[i], mode.frequency);
     } else {
       const double radius = std::exp(exponent - mode.loss / rate);
-      real[i] = radius * signal::sine(frequency + .25);
-      imaginary[i] = radius * signal::sine(frequency);
+      real[i] = radius * signal::sine(hz + .25);
+      imaginary[i] = radius * signal::sine(hz);
     }
     longest = std::max(longest, mode.decay);
   }
@@ -195,30 +237,61 @@ void resonator_state::run(
   const unsigned index = tap_b ? outlet - listen_b : outlet;
   const auto read = [](double x) { return signal::saturation(x * .91); };
 
-  for (unsigned i = 0; i < audio.size(); ++i) {
-    auto& sample = audio[i];
-    if (aim != strike) {
-      aim = std::clamp(strike, aim - step, aim + step);
-    }
-    const double to_b = aim * sample;
-    const double primary = a.advance(sample - to_b, loss, tap_a);
-    double response = 0;
-    if (paired) {
-      response = b.advance(to_b, loss, tap_b);
-      bridge.exchange(a.joint, a.motion, b.joint, b.motion);
-    }
+  const auto play = [&](unsigned offset, unsigned count, const pickups* colour) {
+    for (unsigned j = 0; j < count; ++j) {
+      const unsigned i = j + offset;
+      auto& sample = audio[i];
+      if (aim != strike) {
+        aim = std::clamp(strike, aim - step, aim + step);
+      }
+      const double to_b = aim * sample;
+      const double primary =
+          a.advance(sample - to_b, loss, tap_a, colour ? &colour->a[j] : nullptr);
+      double response = 0;
+      if (paired) {
+        response = b.advance(to_b, loss, tap_b, colour ? &colour->b[j] : nullptr);
+        bridge.exchange(a.joint, a.motion, b.joint, b.motion);
+      }
 
-    if (pickup != balance) {
-      pickup = std::clamp(balance, pickup - step, pickup + step);
+      if (pickup != balance) {
+        pickup = std::clamp(balance, pickup - step, pickup + step);
+      }
+      const double wet = primary + pickup * (response - primary);
+      sample = float(sample + mix * (read(wet) - sample));
+      if (isolate) {
+        const auto tap = outlet == listen_a   ? primary
+                         : outlet == listen_b ? response
+                                              : modes[index - 1];
+        monitor[i] = float(read(tap));
+      }
     }
-    const double wet = primary + pickup * (response - primary);
-    sample = float(sample + mix * (read(wet) - sample));
-    if (isolate) {
-      const auto tap = outlet == listen_a   ? primary
-                       : outlet == listen_b ? response
-                                            : modes[index - 1];
-      monitor[i] = float(read(tap));
+  };
+
+  const unsigned size = unsigned(audio.size());
+  if (air.mix < 0) {
+    air.mix = m.air();
+    group = shape.group;
+  }
+  if (air.mix == 0 && m.air() == 0) {
+    group = shape.group;
+    return play(0, size, nullptr);
+  }
+  for (unsigned i = 0; i < size;) {
+    const unsigned count = std::min(quantum, size - i);
+    const double reach = 100 * step * count;
+    const double next = std::clamp(m.air(), air.mix - reach, air.mix + reach);
+    const auto fade = ramp::to(air.mix, next, count, 0);
+    const spectral_air texture(air, fade, m.air_width(), rate, count);
+    if (!texture.active()) {
+      play(i, count, nullptr);
+    } else {
+      pickups colour;
+      colour.prepare(
+          texture, a.frequency, paired ? &b.frequency : nullptr, group, shape.group, step, count
+      );
+      play(i, count, &colour);
     }
+    i += count;
   }
 }
 

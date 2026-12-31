@@ -16,12 +16,13 @@ namespace knf {
 using mode_values = std::array<double, limits::modes>;
 
 struct mode_shape {
-  mode_values levels{}, cents{};
-  mode_values lengths = [] {
+  static constexpr mode_values ones() {
     mode_values values;
     values.fill(1.);
     return values;
-  }();
+  }
+
+  mode_values levels{}, cents{}, lengths = ones(), group = ones();
 
   bool operator==(const mode_shape&) const = default;
 };
