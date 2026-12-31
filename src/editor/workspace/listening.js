@@ -1,4 +1,4 @@
-import { pressed, icon, short, cmd } from '../fabric/elements.js'
+import { pressed, button, short, cmd } from '../fabric/elements.js'
 import { isOscillator, effectTaps } from '../../knf/patch/catalog.js'
 import { followPath } from './listen_path.js'
 import { pressLatch } from '../fabric/input.js'
@@ -187,16 +187,16 @@ function tapName(m, band) {
   return m.name
 }
 
-function tap(m, band = effectTaps[m.kind]?.[0] ?? '') {
+function tap(m, band = effectTaps[m.kind]?.[0] ?? '', text) {
   const name = m.kind === 'feed' ? soloName(m) : tapName(m, band)
-  const el = icon(
-    'Listen to ' + name + ' alone',
-    'headphones',
-    (e) => {
+  const el = button('Listen to ' + name + ' alone', {
+    icon: text ? undefined : 'headphones',
+    text,
+    style: 'icon monitor',
+    action(e) {
       if (e.detail === 0) listen(m.id, band) // keyboard and assistive activation
-    },
-    'icon monitor'
-  )
+    }
+  })
   el.title = name + (m.kind === 'lane' ? ' · Pre-fader' : '') + ' · Hold or drag across names'
   el.addEventListener('pointerdown', pressTap)
   el.dataset.tap = m.id

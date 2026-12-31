@@ -339,9 +339,31 @@
   z-index: 1;
   background: var(--knf-panel);
 }
+.module.mesh .parameters {
+  width: auto;
+}
+.knf .mesh-line {
+  gap: 3px;
+  --knf-button: 18px;
+}
+.knf .mesh-line .monitor {
+  font-size: var(--knf-compact);
+  font-weight: 650;
+}
+.knf .module.mesh .mesh-line .kf-number {
+  --knf-number-width: 51px;
+}
+.knf .module.mesh .mesh-line .setting:last-child .kf-number {
+  --knf-number-width: 43px;
+}
 .plot.mesh-filter:not([data-active]) .filter-point {
   pointer-events: auto;
-  cursor: ew-resize;
+  cursor: grab;
+}
+.plot.mesh-filter .node.filter-point.selected {
+  z-index: 2;
+  color: var(--knf-panel);
+  background: var(--knf-gold);
 }
 .plot.filter-result:not([data-active]) .filter-point {
   pointer-events: auto;

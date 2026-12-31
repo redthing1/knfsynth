@@ -64,6 +64,7 @@ import { lift } from './lift.js'
 import { imprint } from './imprint.js'
 import { mountEQ } from './eq.js'
 import { filterBody } from './filter/editor.js'
+import { meshFields } from './filter/mesh.js'
 import { spectrumButton } from './filter/spectrum.js'
 import { responseButton } from './filter/path.js'
 import { sourceStrip } from './source_strip.js'
@@ -260,7 +261,7 @@ function lines(m, big) {
     case 'noise':
       return [choice(m, 'color', { arrows: false }), pair(m, 'seed', 'Seed', true)]
     case 'mesh':
-      return [pair(m, 'tune', 'A Pitch'), pair(m, 'ratioB'), pair(m, 'ratioC'), pair(m, 'ratioD')]
+      return meshFields(m)
     case 'comb':
       if (big) return []
       return [pair(m, 'ratio'), ...(available(editor.session, m, 'key') ? [pair(m, 'key')] : [])]

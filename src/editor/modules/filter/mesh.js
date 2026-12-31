@@ -1,13 +1,15 @@
 import { math } from '../../../host/wasm/module.js'
-import { defs, fields } from '../../../knf/patch/catalog.js'
+import { defs, fields, meshLines } from '../../../knf/patch/catalog.js'
 import { plotAxis } from '../../fabric/adjustment.js'
+import { row } from '../../fabric/elements.js'
 import { resetGesture } from '../../fabric/input.js'
 import { freq, Parameter } from '../../fabric/parameter.js'
 import { canvas, plotPoint } from '../../fabric/plot.js'
 import { notes } from '../../model/notes.js'
-import { param, part, soundingPitch } from '../../workspace/context.js'
-import { drag, plotField } from '../../workspace/controls.js'
+import { editor, param, part, soundingPitch } from '../../workspace/context.js'
+import { drag, number, plotField } from '../../workspace/controls.js'
 import { live, activePlot, plotChanges } from '../../workspace/live.js'
+import { tap } from '../../workspace/listening.js'
 import { showParam } from '../../workspace/readout.js'
 import { plotHandles } from '../handles.js'
 import { frequencyGrid, probe, responsePlot } from './curve.js'
@@ -53,24 +55,65 @@ export function meshPoints({ lines }, model, rate, key) {
   return points
 }
 
+export function meshFields(m) {
+  return meshLines.map(({ name, pitch, pickup, tap: outlet }) => {
+    const hear = tap(m, outlet, name)
+    hear.title = 'Listen to ' + name + ' before its pickup level'
+    return row(
+      'mesh-line',
+      hear,
+      number(m, pitch, { arrows: false }),
+      number(m, pickup, { arrows: false })
+    )
+  })
+}
+
+// the listen tap is a single pickup at unity, before level and Mix.
+// keep all four delays in the calculation, including the silent ones.
+function isolated(model, heard) {
+  if (!heard) return model
+  const solo = { ...model, mix: 100 }
+  for (const { pickup } of meshLines) solo[pickup] = pickup === heard.pickup ? 100 : 0
+  return solo
+}
+
+const taps = meshLines.map((line) => line.tap)
+const height = (line, value) => 0.86 - 0.72 * line.level.fraction(value)
+
 export function mesh(m) {
-  const plot = canvas('Drag A to transpose · B, C, D to tune each line', 'filter mesh-filter')
+  const plot = canvas(
+    'Pitch ↔ · Pickup ↕ · A transposes all four · Hold M to listen',
+    'filter mesh-filter'
+  )
   const axis = new Parameter(defs.filter.cut)
   const owner = part(m.id)
   const draw = responsePlot(plot)
   const guides = plot.trace('gate-line')
   const trails = plot.trace('control-travel')
-  const lines = ['tune', 'ratioB', 'ratioC', 'ratioD'].map((key, i) => {
-    const name = 'ABCD'[i]
+  const lines = meshLines.map(({ name, pitch, pickup }, index) => {
     const handle = plot.handle('', 'node filter-point')
     handle.element.textContent = name
-    return { name, handle, control: param(m, key), played: plot.handle('', 'node played') }
+    return {
+      index,
+      name,
+      pickup,
+      handle,
+      control: param(m, pitch),
+      level: param(m, pickup),
+      played: plot.handle('', 'node played')
+    }
   })
   const root = lines[0]
   const baseHz = (line) => root.control.value * (line === root ? 1 : line.control.value)
-  const base = (line) => ({ x: axis.fraction(baseHz(line)), y: 0.86 })
+  const base = (line) => ({ x: axis.fraction(baseHz(line)), y: height(line) })
   const handles = plotHandles(plot, lines, base)
   const closest = (p) => handles.closest(root, p)
+  const hearing = () => {
+    const { monitor, band } = editor.session
+    return monitor === m.id ? lines[taps.indexOf(band)] : undefined
+  }
+  const selected = () => hearing() ?? root
+  handles.listen(m, taps, selected)
   const inspect = probe(plot, m, {
     hit(p) {
       const line = closest(p)
@@ -80,11 +123,21 @@ export function mesh(m) {
     text(line) {
       const hz = baseHz(line)
       const played = Math.abs(hz - line.hz) > 0.1 ? ' → ' + freq(line.hz) : ''
-      return line.name + ' · ' + notes.format(hz) + ' · ' + freq(hz) + played
+      return (
+        line.name +
+        ' · ' +
+        notes.format(hz) +
+        ' · ' +
+        freq(hz) +
+        played +
+        ' · ' +
+        line.level.format()
+      )
     }
   })
 
-  const paint = plotChanges(m, fields.mesh, (model, rate, key) => {
+  const paint = plotChanges(m, fields.mesh, (values, rate, { key, heard }) => {
+    const model = isolated(values, heard)
     const tuning = math.filterPitches(model, key, rate)
     const grid = frequencyGrid(axis, meshPoints(tuning, model, rate, key), rate, 416)
     const { curve } = math.filterStage(model, grid.hz, key, rate)
@@ -94,10 +147,14 @@ export function mesh(m) {
       const { x, y } = base(line)
       line.hz = tuning.lines[i]
       const at = axis.fraction(line.hz)
-      marks += plotPoint(at, 0, true) + plotPoint(at, y, false)
-      line.played(at, y)
-      line.played.element.hidden = Math.abs(at - x) < 0.009
-      if (!line.played.element.hidden) travel += plotPoint(x, y, true) + plotPoint(at, y, false)
+      const up = height(line, values[line.pickup])
+      const point = line.handle.element
+      point.classList.toggle('selected', heard === line)
+      point.classList.toggle('off', !values[line.pickup] && heard !== line)
+      marks += plotPoint(at, 1, true) + plotPoint(at, up, false)
+      line.played(at, up)
+      line.played.element.hidden = Math.abs(at - x) < 0.009 && Math.abs(up - y) < 0.04
+      if (!line.played.element.hidden) travel += plotPoint(x, y, true) + plotPoint(at, up, false)
     }
     guides(marks)
     trails(travel)
@@ -105,27 +162,36 @@ export function mesh(m) {
     inspect(grid, curve)
   })
 
-  let playing
+  let playing, view
+  function update(info) {
+    const key = soundingPitch(owner, info)
+    const heard = editor.view.spectrum === m.id ? undefined : hearing()
+    if (!view || view.key !== key || view.heard !== heard) view = { key, heard }
+    paint(info, view)
+  }
+
   live(plot, () => {
     handles.position(18)
-    paint(playing, soundingPitch(owner, playing))
+    update(playing)
   })
   activePlot(plot, m, (info) => {
     playing = info
-    paint(info, soundingPitch(owner, info))
+    update(info)
   })
   plotField(plot, m, (p) => closest(p).control.key)
   resetGesture(plot, (e) => plot.fieldAt({ x: e.clientX, y: e.clientY }))
   return drag(
     plot,
-    'Tune mesh',
+    'Shape mesh',
     (p) => {
-      const { control } = closest(p)
+      const { control, level } = closest(p)
       const span = Math.log(control.max / control.min) / Math.log(axis.max / axis.min)
       const move = plotAxis(control, p.w, span * p.w)
+      const pickup = plotAxis(level, p.h, 0.72 * p.h)
       return (q) => {
         move(q.dx, q.ev.shiftKey)
-        showParam(control)
+        pickup(-q.dy, q.ev.shiftKey)
+        showParam(Math.abs(q.dx * p.w) > Math.abs(q.dy * p.h) ? control : level)
       }
     },
     (p, move) => move(p),
