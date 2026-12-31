@@ -429,7 +429,7 @@ projected_cycle::quadrature<n>::quadrature(half times, half weights) noexcept {
     const double x = radius - 1 + time[k];
     for (unsigned j = 0; j < taps; ++j) {
       const double h = weight[k] * low_pass(x - j);
-      filter[j][k] = h;
+      filter[k][j] = h;
       total += h;
     }
   }

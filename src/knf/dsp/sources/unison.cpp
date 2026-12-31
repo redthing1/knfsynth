@@ -389,7 +389,8 @@ void oscillator_bank::play(
   const auto& [wave, pulses, table, peak_band, divided] = frame;
   auto& [sync, peak, projection] = filters;
   const auto* group = table.group;
-  const auto read = table.read;
+  // a moved group needs its own scan even when only the sum is routed.
+  const auto read = group ? table_output::split : table.read;
   const double travel = table.step.travel;
   const auto& m = model.values;
   auto& centre = members.front();
@@ -449,6 +450,12 @@ void oscillator_bank::play(
   }
 
   projected_cycle projected(slice.frames + slice.remaining);
+  // the peak and sync filters consume the band to maintain their histories.
+  if (group && table.read == table_output::all && !m.peak_gain() && !peak.active() &&
+      !sync.audio.active()) {
+    projected.keep_detail_tail(slice.frames);
+  }
+
   const auto predict = [&](const auto& range) {
     // sync already supplies a fractional path and its own reconstruction.
     const auto path =

@@ -526,6 +526,48 @@ void split_gain(const drawing_data& drawing, control_values m) {
   }
 }
 
+void held_outlet(const drawing_data& drawing, control_values m) {
+  m[param::unison] = 5;
+  m[param::group_clock] = 3;
+  m[param::group_seek] = 21;
+
+  // switch the listener mid-note. the first sample must match a band
+  // that was routed separately all along, even in a short host call.
+  source_voices live, routed;
+  live.prepare(module_kind::table, 1);
+  routed.prepare(module_kind::table, 1);
+  unsigned at = 0;
+  const auto play = [&](unsigned frames, unsigned outlet = 0) {
+    const render_slice time{48000, 176, at / 48., frames};
+    source_input drive;
+    drive.clear(frames);
+    for (unsigned i = 0; i < frames; ++i) {
+      drive.phase[i] = float(.3 * std::sin(.031 * (at + i)));
+    }
+    source_output a{}, b{};
+    live.render(0, {m, drawing}, time, &drive, a, stroke::shared, outlet);
+    routed.render(0, {m, drawing}, time, &drive, b, stroke::shared, outlet, true);
+    for (unsigned i = 0; i < frames; ++i) {
+      CHECK(a.audio[i] == b.audio[i]);
+      CHECK(a.side[i] == b.side[i]);
+      if (outlet) {
+        CHECK(a.detail[i] == b.detail[i]);
+        CHECK(a.detail_side[i] == b.detail_side[i]);
+      }
+    }
+    at += frames;
+  };
+
+  for (unsigned block = 0; block < 12; ++block) {
+    play(quantum);
+  }
+  play(7, source_taps::band);
+  play(29, source_taps::rest);
+  play(43);
+  play(1, source_taps::rest);
+  play(17, source_taps::band);
+}
+
 void stacked_scan(double interval, bool shares_crossfade) {
   std::array<wavetable::point, 4> points{};
   for (unsigned i = 0; i < points.size(); ++i) {
@@ -563,6 +605,7 @@ void stacked_scan(double interval, bool shares_crossfade) {
   }
   if (interval == 2) {
     projected_chord(drawing, m);
+    held_outlet(drawing, m);
   }
   split_gain(drawing, m);
   bool paired_fade = false;

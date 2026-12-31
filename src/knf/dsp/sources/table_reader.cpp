@@ -56,9 +56,9 @@ void table_reader::render(
   if (other.level < 0) {
     other.level = independent ? 1 : 0;
   }
+  const auto read = split ? table_output::split : table_output::all;
   auto primary = model.values;
   if (!independent && !other.level) {
-    const auto read = split ? table_output::split : table_output::all;
     const auto step = advance(time, heads.main, primary);
     frame(bank, {primary, model.drawing}, out, step, read);
     return;
@@ -87,7 +87,7 @@ void table_reader::render(
   const auto group = advance(time, other.path, controls);
   const auto amount = time.ramp_to(other.level, independent ? 1 : 0);
   const table_group_scan next{controls, group, other.positions, amount};
-  frame(bank, {primary, model.drawing}, out, main, table_output::split, &next);
+  frame(bank, {primary, model.drawing}, out, main, read, &next);
   if (!other.level) {
     other = {.level = 0};
   }

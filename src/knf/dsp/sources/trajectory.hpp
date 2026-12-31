@@ -85,7 +85,8 @@ class projected_cycle {
   template <unsigned n> struct quadrature {
     using points = std::array<double, n>;
     points time;
-    std::array<points, phase_projection::taps> filter;
+    // consecutive taps of one node feed adjacent output samples.
+    std::array<phase_projection::line, n> filter;
 
     using half = std::array<double, n / 2>;
     quadrature(half times, half weights) noexcept;
@@ -93,10 +94,10 @@ class projected_cycle {
     void project(
         stream& out, unsigned i, const points& values, double level, double side
     ) const noexcept {
-      for (unsigned j = 0; j < filter.size(); ++j) {
+      for (unsigned j = 0; j < phase_projection::taps; ++j) {
         double sample = 0;
         for (unsigned k = 0; k < n; ++k) {
-          sample += values[k] * filter[j][k];
+          sample += values[k] * filter[k][j];
         }
         out.audio[i + j] += level * sample;
         out.side[i + j] += side * sample;
@@ -134,7 +135,7 @@ class projected_cycle {
   std::array<frame, quantum> frames;
   stream full, detail;
   bool enabled{};
-  unsigned horizon;
+  unsigned horizon, detail_start{};
 
   static const std::array<interval, phase_projection::taps> filter;
   static auto kernel() noexcept;
@@ -151,6 +152,13 @@ public:
   };
 
   explicit projected_cycle(unsigned known) noexcept : horizon(known) {}
+
+  // a hidden outlet can become audible on the very next host call.
+  // project every contribution that can reach across that boundary.
+  void keep_detail_tail(unsigned frames) noexcept {
+    constexpr unsigned history = phase_projection::taps - 1;
+    detail_start = frames > history ? frames - history : 0;
+  }
 
   // the projected interval lies ahead of the clock. read the same point
   // on each control ramp, stopping at its last known target.
@@ -272,7 +280,9 @@ public:
       const auto [centre, side] = levels(i, weight);
       rule.project(cycle->full, i, full, centre, side);
       if constexpr (split) {
-        rule.project(cycle->detail, i, detail, centre, side);
+        if (i >= cycle->detail_start) {
+          rule.project(cycle->detail, i, detail, centre, side);
+        }
       }
     }
 
