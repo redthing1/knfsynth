@@ -460,6 +460,44 @@
     linear-gradient(to right, var(--knf-minor-grid) 1px, transparent 1px) 0 0 / var(--grid-x) 100%,
     linear-gradient(to bottom, var(--knf-minor-grid) 1px, transparent 1px) 0 0/100% var(--grid-y);
 }
+.knf .axis-targets {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  align-items: stretch;
+  gap: 1px;
+  white-space: nowrap;
+  pointer-events: none;
+  container-type: inline-size;
+}
+.plot:is([data-drop='across'], [data-drop='up']) > .axis-targets {
+  display: flex;
+}
+.axis-targets > span {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 620;
+  background: color-mix(in srgb, var(--knf-canvas) 78%, transparent);
+}
+.plot[data-drop='across'] .axis-targets > :first-child,
+.plot[data-drop='up'] .axis-targets > :last-child {
+  color: var(--knf-pointer);
+  background: color-mix(in srgb, var(--knf-pressed) 90%, transparent);
+}
+@container (width < 130px) {
+  .axis-targets > span > span {
+    display: none;
+  }
+}
+.knf.assigning .plot-field[data-drop] {
+  background-color: var(--knf-hit);
+}
 .plot.draggable {
   cursor: crosshair;
 }

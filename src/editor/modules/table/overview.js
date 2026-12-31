@@ -1,7 +1,7 @@
 import { div, span, mark } from '../../fabric/elements.js'
 import { nearestFrame } from '../../../knf/patch/frames.js'
 import { val, editor, sounding } from '../../workspace/context.js'
-import { drag } from '../../workspace/controls.js'
+import { drag, plotField } from '../../workspace/controls.js'
 import { live, activePlot } from '../../workspace/live.js'
 import { read } from '../../workspace/readout.js'
 import { frameData, current, select, grid, currentRow } from './actions.js'
@@ -21,6 +21,7 @@ export function overview(m, compact = false) {
       ? 'Scan wavetable'
       : 'Drag to play · Shift to select'
   )
+  plotField(plot, m, () => 'seek')
   live(plot, () => {
     const frames = frameData(m)
     map.paint(frames)

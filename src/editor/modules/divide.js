@@ -5,7 +5,7 @@ import { fmt } from '../fabric/parameter.js'
 import { canvas } from '../fabric/plot.js'
 import { notes } from '../model/notes.js'
 import { part, soundingPitch, waveSettings } from '../workspace/context.js'
-import { dragAxis, plotAxes, plotField } from '../workspace/controls.js'
+import { dragAxis, plotAxes } from '../workspace/controls.js'
 import { tap } from '../workspace/listening.js'
 import { live, activePlot } from '../workspace/live.js'
 import { namedStops } from '../workspace/stops.js'
@@ -28,7 +28,6 @@ export function divide(m) {
   plot.dataset.band = 'divided'
   drawSource(plot, m, { divide: true })
   dragAxis(plot, m, 'Divide', 'subWave', 'sub')
-  plotField(plot, m, () => 'sub')
 
   const base = span('upper')
   const lower = span('lower')

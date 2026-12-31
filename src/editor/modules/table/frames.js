@@ -19,7 +19,7 @@ import { overview } from './overview.js'
 import { loadTable } from './load.js'
 import { audioDrop } from '../../workspace/audio_file.js'
 import { editor, val, sounding } from '../../workspace/context.js'
-import { drag } from '../../workspace/controls.js'
+import { drag, plotField } from '../../workspace/controls.js'
 import { activePlot, live } from '../../workspace/live.js'
 import { into } from '../../workspace/scroll.js'
 import { openDrawing } from '../../workspace/navigation.js'
@@ -58,6 +58,7 @@ function positionRail(m, compact) {
     div('cycle-rail', span('scan-track'), start, now, dots),
     'Drag to scan the wavetable'
   )
+  plotField(bar, m, () => 'seek')
   drag(
     bar,
     'Scan wavetable',

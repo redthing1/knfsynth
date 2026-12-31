@@ -15,7 +15,7 @@ import {
   soundingPitch
 } from '../workspace/context.js'
 import { read } from '../workspace/readout.js'
-import { drag, dragAxis, plotField } from '../workspace/controls.js'
+import { axisTargets, drag, dragAxis, plotField } from '../workspace/controls.js'
 import { live, timed, activePlot as active } from '../workspace/live.js'
 import { sourceTrace, fit, waveLine } from './source_trace.js'
 import { sourceScope } from './source_scope.js'
@@ -40,14 +40,17 @@ export function bindShapeComparison(card) {
 
 export function waveform(m) {
   const rows = m.kind === 'table' && val(m, 'cycles').rows.length > 1
-  const [x, y, hint] = {
-    osc: ['shape', 'skew', 'Wave ↔ · Warp ↕'],
-    table: rows ? ['seek', 'row', 'Wave ↔ · Row ↕'] : ['seek', 'warp', 'Position ↔ · Warp ↕'],
-    pulse: ['density', 'bend', 'Density ↔ · Sweep ↕'],
-    noise: ['tone', 'grain', 'Colour ↔ · Grain ↕']
+  const [x, y] = {
+    osc: ['shape', 'skew'],
+    table: ['seek', rows ? 'row' : 'warp'],
+    pulse: ['density', 'bend'],
+    noise: ['tone', 'grain']
   }[m.kind]
-  const g = canvas(hint, 'waveform')
+  const a = param(m, x)
+  const b = param(m, y)
+  const g = canvas(a.name + ' ↔ · ' + b.name + ' ↕', 'waveform')
   const scope = drawSource(g, m, { editing: true })
+  axisTargets(g, m, x, y, scope)
   if (m.kind === 'osc') {
     g.compareSetting = (key, value) => {
       if (g.compare?.[key] === value) return
@@ -65,8 +68,6 @@ export function waveform(m) {
     (point) => {
       if (scope?.editing()) return scope.begin(point)
       const { w, h } = point
-      const a = param(m, x),
-        b = param(m, y)
       const horizontal = plotAxis(a, w),
         vertical = plotAxis(b, h)
       return ({ dx, dy, ev }) => {

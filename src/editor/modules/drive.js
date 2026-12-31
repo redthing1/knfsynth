@@ -4,7 +4,7 @@ import { div, row } from '../fabric/elements.js'
 import { canvas, plotPoint } from '../fabric/plot.js'
 import { clamp } from '../model/patch.js'
 import { val } from '../workspace/context.js'
-import { dragAxis, plotField } from '../workspace/controls.js'
+import { dragAxis } from '../workspace/controls.js'
 import { live, motion, plotChanges, refresh } from '../workspace/live.js'
 import { driveWeights } from './drive_weights.js'
 
@@ -76,7 +76,6 @@ function transfer(m) {
   live(g, () => update())
   motion(g, update)
 
-  plotField(g, m, () => 'drive')
   dragAxis(g, m, 'Drive and mix', 'drive', 'mix')
   function compare(values) {
     other = values

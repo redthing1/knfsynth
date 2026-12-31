@@ -183,10 +183,22 @@ export function signalControl(button, m, key) {
 }
 
 export function plotField(plot, m, locate) {
+  if (!plot.classList.contains('plot')) plot.classList.add('plot-field')
   plot.fieldAt = (point) => {
     const { left, top, width: w, height: h } = plot.getBoundingClientRect()
     const key = locate({ x: (point.x - left) / w, y: (point.y - top) / h, w, h })
     if (key) return param(m, key)
+  }
+}
+
+// split an unmarked surface while assigning. tools with their own
+// handles keep their natural targets.
+export function axisTargets(plot, m, across, up, tool) {
+  const label = (key, arrow) => span('', span('', param(m, key).name), arrow)
+  plot.append(row('axis-targets', label(across, '↔'), label(up, '↕')))
+  plotField(plot, m, (p) => (tool?.editing() ? tool.field(p) : p.x < 0.5 ? across : up))
+  plot.dropSide = (key) => {
+    if (!tool?.editing()) return key === across ? 'across' : 'up'
   }
 }
 
@@ -204,6 +216,8 @@ export function plotAxes(m, across, up, reading) {
 // lock to the first deliberate direction so a long sweep on a small
 // plot can leave the other setting exactly where it was.
 export function dragAxis(plot, m, label, across, up, bind, finish) {
+  if (!plot.fieldAt && across !== up && typeof across === 'string' && typeof up === 'string')
+    axisTargets(plot, m, across, up)
   return drag(
     plot,
     label,

@@ -8,7 +8,7 @@ import { clamp } from '../../model/patch.js'
 import { frameCount } from '../../../knf/patch/cycles.js'
 import { moveFrame, frameAt } from '../../model/wavetable.js'
 import { val, signal, editor, sounding } from '../../workspace/context.js'
-import { drag, segments } from '../../workspace/controls.js'
+import { axisTargets, drag, plotField, segments } from '../../workspace/controls.js'
 import { live, activePlot } from '../../workspace/live.js'
 import { read } from '../../workspace/readout.js'
 import { drawingNumber } from '../drawing.js'
@@ -157,7 +157,13 @@ export function scanMap(m, view = 'frames') {
     paint()
   })
   activePlot(plot, m, paint)
-  if (spread) return spreadGesture(m, plot, multi, () => playing)
+  if (spread) {
+    if (multi) axisTargets(plot, m, 'spreadX', 'spreadY')
+    else plotField(plot, m, () => 'spreadX')
+    return spreadGesture(m, plot, multi, () => playing)
+  }
+  if (multi) axisTargets(plot, m, 'seek', 'row')
+  else plotField(plot, m, () => 'seek')
   if (anchors.follow) plot.title += ' · Shift to select'
   drag(
     plot,

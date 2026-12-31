@@ -87,7 +87,7 @@ export function contextMenus(root) {
       if (field?.parameter) return valueMenu(field, [], point)
       return
     }
-    const plot = point && target.closest('.plot')
+    const plot = point && target.closest('.plot,.plot-field')
     const plotted = plot?.fieldAt?.(point)
     if (plotted) {
       const actions = parameterActions(plotted)

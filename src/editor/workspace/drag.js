@@ -7,7 +7,7 @@ import { editor, get, tint } from './context.js'
 import { insertDrop } from './insert_actions.js'
 
 function modulationDrop(source, target, point) {
-  const element = target?.closest('[data-target],.plot')
+  const element = target?.closest('[data-target],.plot,.plot-field')
   if (!element) return
   const field = element.fieldAt?.({ x: point.clientX, y: point.clientY })
   const path = element.dataset.target ?? (field?.node && address(field.node, field.key))
@@ -20,6 +20,7 @@ function modulationDrop(source, target, point) {
   if (blockedSources(s.p, m).has(source.id)) return
   return {
     element,
+    side: element.dropSide?.(key),
     label: source.name + ' → ' + title(s.p, m, key),
     commit: () => editor.redraw.routes(element, source.id, path)
   }

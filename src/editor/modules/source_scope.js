@@ -3,7 +3,6 @@ import { icon, mark, pressed, row, short, span } from '../fabric/elements.js'
 import { scopeMode } from '../model/pages.js'
 import { incoming } from '../model/patch.js'
 import { editor, peakInUse, val } from '../workspace/context.js'
-import { plotField } from '../workspace/controls.js'
 import { live, refresh } from '../workspace/live.js'
 import { peakEditor } from './peak.js'
 import { sourceSpectrum } from './source_spectrum.js'
@@ -121,7 +120,6 @@ export function sourceScope(plot, source, trace, before, clock) {
     refresh()
   }
 
-  plotField(plot, source, (point) => (bars() ? 'peakGain' : shape?.field(point)))
   plot.attachFields = (body, fields) => {
     ordinary = fields
     hint = plot.title
@@ -140,6 +138,7 @@ export function sourceScope(plot, source, trace, before, clock) {
     enabled: mode,
     shaping,
     editing: () => bars() || shaping(),
+    field: (point) => (bars() ? 'peakGain' : shape?.field(point)),
     begin(point) {
       if (shape) return shape.begin(point)
       const opening = !peaking()
