@@ -67,7 +67,8 @@ function outputs(m, links) {
     )
     listen(button, i)
     const amount = knob(link, via ? 'viaAmount' : 'amount', '', { accent: 'var(--ink)' })
-    const output = row('motion-output', amount, button)
+    const bypass = editor.view.together?.links && !via && power(link)
+    const output = row('motion-output', bypass, amount, button)
     output.dataset.route = link.id
     live(output, (n) => n.classList.toggle('muted', !s.val(link, 'on')))
     rail.append(output)
