@@ -118,7 +118,7 @@
   color: var(--knf-pointer);
   background: var(--knf-key);
 }
-.steps {
+.sequence .steps {
   display: grid;
   grid-template-columns: repeat(var(--steps), minmax(11px, 1fr));
   height: 100%;
