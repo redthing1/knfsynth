@@ -328,7 +328,7 @@ const double* transfer(
 ) KNF_EXPORT(transfer) {
   const auto k = module_kind(kind);
   if (k == module_kind::parallel) {
-    const auto z = dsp::divider::response(read(k).cut(), freq, rate);
+    const auto z = dsp::divider::response(read(k), freq, rate);
     result = {z.real(), z.imag(), 0};
     return result.data();
   }

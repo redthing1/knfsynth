@@ -7,6 +7,10 @@ double prewarp(double hz, double rate) noexcept {
   return std::tan(signal::pi * std::min(hz / rate, .48));
 }
 
+double first_share(const control_values& m) noexcept {
+  return (100. - m.balance()) * .01;
+}
+
 // Move all weights together, even when a second edit interrupts a fade.
 template <typename T> void approach(T& blend, const T& target, double step) noexcept {
   double remaining = 0;
@@ -24,8 +28,14 @@ template <typename T> void approach(T& blend, const T& target, double step) noex
 
 } // namespace
 
-std::complex<double> divider::response(double cut, double frequency, double rate) noexcept {
-  return 1. / std::complex{1., std::tan(signal::pi * frequency / rate) / prewarp(cut, rate)};
+std::complex<double> divider::response(
+    const control_values& m, double frequency, double rate
+) noexcept {
+  if (split_mode(unsigned(m.type())) == split_mode::balance) {
+    return first_share(m);
+  }
+  return 1. /
+         std::complex{1., std::tan(signal::pi * frequency / rate) / prewarp(m.cut(), rate)};
 }
 
 void branch_route::select(
@@ -95,6 +105,7 @@ bool divider::render(
 ) noexcept {
   const auto type = split_mode(unsigned(m.type()));
   const double divided = type == split_mode::copy ? 0 : 1;
+  const bool entering = !ready || !amount;
   if (!ready) {
     amount = divided;
     ready = true;
@@ -108,8 +119,9 @@ bool divider::render(
   weights target = blend;
   if (divided) {
     target = {};
-    target[unsigned(type) - 1] = 1;
-    if (blend == weights{}) {
+    target[unsigned(type) - 1] = type == split_mode::balance ? first_share(m) : 1.;
+    // Fully feeding B also gives zero weights. Moving away from B still needs a ramp.
+    if (entering) {
       blend = target;
     }
   }
@@ -122,7 +134,7 @@ bool divider::render(
   }
   const double speed = signal::response_step(rate, 3);
   const double step = 2 * signal::switch_step(rate);
-  const auto& [bands, hit, mid, picked, stripe, tuned] = blend;
+  const auto& [bands, hit, mid, picked, stripe, tuned, share] = blend;
   if (type == split_mode::attack || hit) {
     envelope.transient(m.window(), 64, rate);
   }
@@ -153,7 +165,7 @@ bool divider::render(
     const double attack =
         hit ? envelope.fraction(std::max(std::abs(left), std::abs(right))) : 0;
     const double selected = picked ? cycles.step(centre, .5 * (left - right), rate, every) : 0;
-    const double fraction = hit * attack + picked * selected;
+    const double fraction = share + hit * attack + picked * selected;
     signal::smooth(cutoff, next, speed);
     for (unsigned ch = 0; ch < input.size(); ++ch) {
       const double x = (*input[ch])[i];

@@ -9,6 +9,9 @@ const { chain, insert } = require('../../src/editor/model/chain.js')
 const { addPad, addPart, route } = require('../../src/editor/model/compose.js')
 const { build } = require('../../src/editor/model/create.js')
 const { filterPath } = require('../../src/editor/model/filter_path.js')
+const { splitInputs } = require('../../src/knf/patch/catalog.js')
+
+const balance = splitInputs.findIndex((mode) => mode.id === 'balance')
 
 function source(level = 55) {
   const p = build('Strike')
@@ -38,6 +41,8 @@ test('Splits rejoin at unity while moving, changing modes and switching back to 
     [5, 527],
     [6, 503],
     [6, 17],
+    [balance, 78],
+    [balance, 26],
     [5, 13],
     [2, 23],
     [4, 381],
@@ -60,6 +65,7 @@ test('Splits rejoin at unity while moving, changing modes and switching back to 
         { id: split.id, key: 'type', value: type, scope: '' },
         { id: split.id, key: 'cut', value: 100 + (frames % 10) * 750, scope: '' },
         { id: split.id, key: 'teeth', value: frames, scope: '' },
+        { id: split.id, key: 'balance', value: frames % 100, scope: '' },
         ...split.lanes.map((m) => ({ id: m.id, key: 'level', value: m.level, scope: '' }))
       ]
     })
@@ -81,6 +87,22 @@ test('Nested splits rejoin at unity with velocity controlling the split point', 
   const full = play(p, extra)()
   assert.ok(difference(high.samples, full.samples) < 1e-7)
   assert.ok(difference(dry.samples, high.samples) > 0.02)
+})
+
+test('Balance sends a short burst to a delay and leaves its return ringing', () => {
+  const p = source()
+  const split = insert(p, null, 'parallel', { type: balance, balance: 100 })
+  const [a, b] = split.lanes
+  a.level = 0
+  insert(p, b, 'echo', { time: 80, mix: 100, feedback: 0, spread: 0 })
+  const run = play(p)
+  const { samples, post } = run(960)
+  assert.equal(rms(samples), 0)
+  post({ type: 'panel', changes: [{ id: split.id, key: 'balance', value: 0, scope: '' }] })
+  const echo = run(5760).samples
+  assert.equal(rms(echo.subarray(0, 2400)), 0)
+  assert.ok(rms(echo.subarray(3000, 3750)) > 0.001)
+  assert.ok(rms(echo.subarray(4800)) < 1e-6)
 })
 
 test('Attack isolates an onset at different levels and leaves steady noise to Body', () => {
@@ -182,7 +204,7 @@ test('Opening a narrow split on a held fundamental releases no peak', () => {
 })
 
 test('Hear both sides of a split before any branch takes them', () => {
-  for (const type of [5, 6]) {
+  for (const type of [5, 6, balance]) {
     const p = source(45)
     const split = insert(p, null, 'parallel', { type })
     for (const lane of split.lanes) {
@@ -234,6 +256,7 @@ test('Changing the split mode parks the other controls without losing their sett
   const s = new Session(p)
   const need = (key) => requires(s, stage, key)
   assert.equal(need('cut'), 'Bands')
+  assert.equal(need('balance'), 'Balance')
   assert.equal(need('window'), 'Attack')
   assert.equal(need('every'), undefined)
   assert.equal(need('q'), 'Stripes')

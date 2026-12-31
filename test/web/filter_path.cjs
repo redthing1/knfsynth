@@ -2,7 +2,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { math, library } = require('./setup.cjs')
-const { limits, meshLines } = require('../../src/knf/patch/catalog.js')
+const { limits, meshLines, splitInputs } = require('../../src/knf/patch/catalog.js')
 const { filterPath, responseOf } = require('../../src/editor/model/filter_path.js')
 const {
   frequencyAt,
@@ -237,6 +237,16 @@ function verify(stages, frequencies) {
     assert.ok(result.error < 0.00005, f + ' Hz ' + JSON.stringify(result))
   }
 }
+
+test('Input balance weights both paths in the combined response', () => {
+  const p = build('Balance')
+  const type = splitInputs.findIndex((mode) => mode.id === 'balance')
+  const split = insert(p, addPart(p), 'parallel', { type, balance: 71 })
+  const low = insert(p, split.lanes[0], 'filter', { cut: 330 })
+  const path = filterPath(p, low)
+  assert.deepEqual(path.stages, [split])
+  verify(path.stages, [120, 1260, 7800])
+})
 
 test('The response includes the crossover and the unprocessed complement at a band split', () => {
   const p = build('Bands')

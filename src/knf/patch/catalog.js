@@ -654,6 +654,13 @@ export const splitInputs = [
     ports: ['Harmonics', 'Rest'],
     controls: ['tune', 'key', 'q', 'teeth'],
     linear: true
+  },
+  {
+    id: 'balance',
+    name: 'Balance',
+    ports: ['Input A', 'Input B'],
+    controls: ['balance'],
+    linear: true
   }
 ]
 
@@ -1151,6 +1158,7 @@ const defs = {
     ...phaseBands(5, 60, number('Count', 5, 1, 24, '', 0, { step: 1 })),
     window: transientWindow,
     every: number('Every', 2, 2, 8, '', 6, { step: 1, hint: 'Count cycles between picks' }),
+    balance: { ...range('Feed B', 50), detents: [50], hint: 'Balance before the effects' },
     ...resonatorPitch,
     teeth: number('Picked harmonics', harmonicSelections['First eight'], 0, allTeeth, '', 0, {
       step: 1,
@@ -1805,7 +1813,7 @@ const optionalPorts = {
   steps: ['clock', ...hitFields, 'order', 'threshold', 'gap', 'shift'],
   imprint: ['morph', ...imprintBands.map((b) => b.to)],
   follower: ['type', 'window'],
-  parallel: ['type', 'cut', 'window', 'every', 'spread', 'q', 'notches', 'tune', 'key', 'teeth'],
+  parallel: ['type', ...new Set(splitInputs.flatMap((d) => d.controls ?? []))],
   lane: ['input', 'invert', 'pan', 'stereo'],
   room: [
     'bloom',

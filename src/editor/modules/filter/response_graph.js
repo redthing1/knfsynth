@@ -160,7 +160,7 @@ export function responseGraph(path) {
       if (split.id === 'stripes') points.push(...phaserPoints(model, rate))
       else if (split.id === 'harmonics')
         points.push(...harmonicPoints(model, math.filterPitches(model, pitch, rate), rate))
-      else points.push({ cutoff: model.cut })
+      else if (model.cut != null) points.push({ cutoff: model.cut })
     }
     for (const { m, band, sample } of controls) {
       const model = { kind: m.kind, driver: m.driver }

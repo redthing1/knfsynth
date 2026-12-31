@@ -42,7 +42,9 @@ public:
       buffers second
   ) noexcept;
 
-  static std::complex<double> response(double cut, double frequency, double rate) noexcept;
+  static std::complex<double> response(
+      const control_values&, double frequency, double rate
+  ) noexcept;
 };
 
 class branch_route {
