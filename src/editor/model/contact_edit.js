@@ -1,4 +1,4 @@
-import { preview } from './choices.js'
+import { preview } from './preview.js'
 import { contact } from './contact.js'
 import { anchor, placeGroup, positions } from './contact_surface.js'
 import { copy, lookup, write } from './patch.js'

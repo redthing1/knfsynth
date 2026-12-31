@@ -11,7 +11,8 @@ import {
   labels,
   readsHits
 } from '../../knf/patch/catalog.js'
-import { choice, connectMovement, destination } from './choices.js'
+import { connectMovement } from './choices.js'
+import { choice, destination } from './preview.js'
 import { hitRule, hitCount, alternateHits, playsGrains, writeHits } from './hit_pattern.js'
 import { addMod, addSource } from './compose.js'
 import { media } from './material.js'

@@ -7,7 +7,7 @@ import {
   readsHits
 } from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
-import { choice } from './choices.js'
+import { choice } from './preview.js'
 import { grainPlayers, lookup, write } from './patch.js'
 
 export function hitRule(s, m) {

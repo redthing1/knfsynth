@@ -1,6 +1,7 @@
 import { shapes } from '../../knf/patch/catalog.js'
 import { same } from './changes.js'
-import { choice, destination, pin } from './choices.js'
+import { pin } from './choices.js'
+import { choice, destination } from './preview.js'
 import { capture, shape } from './contact_group.js'
 import { copy, field, lookup, partOf, snapshot, write } from './patch.js'
 import { axes } from './resonator.js'
