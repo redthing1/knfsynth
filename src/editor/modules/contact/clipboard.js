@@ -4,12 +4,12 @@ import { copyContacts, pasteContacts } from '../../model/contact_edit.js'
 import { acceptChoice, audibleItem } from '../../workspace/audition.js'
 import { clipboard, editor, strokeLabel } from '../../workspace/context.js'
 import { say } from '../../workspace/messages.js'
-import { applyContacts, points, selected } from './state.js'
+import { applyContacts, points, raking, selected } from './state.js'
 
 const label = (n) => (n === 1 ? 'contact' : n + ' contacts')
 
 export function copySelection(m) {
-  clipboard.contacts = copyContacts(points(m), selected(m))
+  clipboard.contacts = copyContacts(points(m), selected(m), raking(m))
   const n = clipboard.contacts.length
   say((n === 1 ? 'Contact' : label(n)) + ' copied')
 }
@@ -38,7 +38,11 @@ export function clipboardItems(m, at) {
   if (at != null) {
     const plan = pasteContacts(s, m, rows, at)
     if (plan.shift)
-      items.push(audibleItem('Paste at ' + +plan.start.toFixed(2) + ' ms', () => choice(m, plan)))
+      items.push(
+        audibleItem('Paste at ' + +plan.start.toFixed(2) + (raking(m) ? '%' : ' ms'), () =>
+          choice(m, plan)
+        )
+      )
   }
   return items
 }

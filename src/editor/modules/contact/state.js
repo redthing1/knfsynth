@@ -2,6 +2,7 @@ import { math } from '../../../host/wasm/module.js'
 import { fields, limits } from '../../../knf/patch/catalog.js'
 import { $$ } from '../../fabric/elements.js'
 import { contact } from '../../model/contact.js'
+import { anchor, spaceRidges } from '../../model/contact_surface.js'
 import {
   editor,
   contactSelection,
@@ -16,6 +17,7 @@ import { refresh } from '../../workspace/live.js'
 import { ask } from '../../workspace/messages.js'
 
 const points = (m) => val(m, 'contacts')
+export const raking = (m) => val(m, 'clock') === 1
 
 export const grain = (m) => ({ seed: val(m, 'seed'), texture: val(m, 'texture') })
 
@@ -133,7 +135,7 @@ function add(m, kind, at) {
   change(
     m,
     title,
-    (x) => contact.add(x, i, kind, at, indices),
+    (x) => (raking(m) ? contact.addRidge : contact.add)(x, i, kind, at, indices),
     () => {
       choose(m, i + 1)
       if (count > 1) choose(m, i + count, 'range')
@@ -149,10 +151,21 @@ function remove(m) {
     m,
     'Remove contacts',
     (x) => {
+      if (raking(m)) anchor(x)
       for (const i of [...indices].reverse()) x.splice(i, 1)
     },
     () => choose(m, Math.min(left - 1, indices[0]))
   )
+}
+
+export function distribute(m) {
+  change(m, 'Space contacts evenly', (x) => spaceRidges(x, selected(m)))
+}
+
+export function followTiming(m) {
+  change(m, 'Use timed spacing', (x) => {
+    for (const i of selected(m)) delete x[i].place
+  })
 }
 
 function invert(m) {

@@ -1,6 +1,7 @@
 import { contactPoint } from '../../../knf/patch/catalog.js'
 import { available } from '../../model/assignment.js'
 import { capture } from '../../model/contact_group.js'
+import { place, positions } from '../../model/contact_surface.js'
 import { div, row, span, panel, short, gap, icon, pressed } from '../../fabric/elements.js'
 import { menu } from '../../fabric/controls.js'
 import { symbol } from '../../fabric/symbols.js'
@@ -10,18 +11,29 @@ import { pair, knob } from '../../workspace/controls.js'
 import { listen, tap } from '../../workspace/listening.js'
 import { live, refresh } from '../../workspace/live.js'
 import { drawingNumber } from '../drawing.js'
-import { contactDials, current, index, name, rename, selected, invert, points } from './state.js'
+import {
+  contactDials,
+  current,
+  index,
+  name,
+  rename,
+  raking,
+  selected,
+  invert,
+  points
+} from './state.js'
+import { rakeStrip } from './rake.js'
 import { groupFields } from './group.js'
 import { timeline } from './timeline.js'
 import { overview } from './wave.js'
 import { pitchGraph } from './pitch.js'
 
 function field(m, key) {
-  const spec = contactPoint[key]
+  const spec = key === 'place' ? place : contactPoint[key]
   const widget = drawingNumber(
     m,
-    { ...spec, name: 'Contact ' + spec.name, home: spec.initial },
-    () => current(m)[key],
+    { ...spec, name: 'Contact ' + spec.name, home: spec.home ?? spec.initial },
+    () => (key === 'place' ? positions(points(m))[index(m)] : current(m)[key]),
     (drawing, value) => (drawing[index(m)][key] = value)
   )
   return row('pair', span('pair-name', spec.name), gap(), widget)
@@ -32,7 +44,7 @@ function singleFields(m) {
   return [
     pitchGraph(m),
     fields('hz', 'width', 'bend', 'sweep'),
-    fields('at', 'level', 'rise', 'decay')
+    fields(raking(m) ? 'place' : 'at', 'level', 'rise', 'decay')
   ]
 }
 
@@ -91,7 +103,7 @@ function detail(m, { receiver, picker }) {
   return live(box, () => {
     const indices = selected(m)
     const group = indices.length > 1
-    if (group) selection = capture(points(m), indices)
+    if (group) selection = capture(points(m), indices, raking(m))
     if (previous !== indices) {
       previous = indices
       title.hidden = group
@@ -117,7 +129,11 @@ export function contactEditor(m) {
     knob(m, 'level', hearing.picker ? 'Direct' : undefined)
   )
   const texture = div('contact-grain', pair(m, 'texture'), pair(m, 'seed'))
-  const base = panel('contact-base', overview(m, axis), texture, controls)
+  const surface = raking(m)
+    ? rakeStrip(m, hearing.receiver === m ? null : hearing.receiver)
+    : overview(m, axis)
+  surface.classList.add('contact-wave')
+  const base = panel('contact-base', surface, texture, controls)
 
   live(base, () => {
     for (const [key, dial] of dials) dial.hidden = !available(editor.session, m, key)

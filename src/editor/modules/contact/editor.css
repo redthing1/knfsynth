@@ -152,10 +152,27 @@
   gap: 0;
   flex: none;
 }
+.knf .contact-ruler .kf-select {
+  width: 52px;
+  flex: 0 1 auto;
+}
+.knf .contact-actions > .kf-select {
+  width: 71px;
+}
 .knf .contact-check {
   width: 19px;
   padding: 0;
   flex: none;
+}
+@media (pointer: coarse) {
+  .knf .contact-check {
+    width: 30px;
+    height: 100%;
+    min-height: 26px;
+  }
+  .knf .contact-ruler {
+    height: 28px;
+  }
 }
 .contact-lanes.single .contact-check {
   display: none;
@@ -178,6 +195,12 @@
   grid-template-columns: repeat(8, 1fr);
   font-variant-numeric: tabular-nums;
   position: relative;
+}
+.raking .contact-scale {
+  grid-template-columns: repeat(10, 1fr);
+}
+.raking .contact-envelope {
+  --grid-x: 10%;
 }
 .knf .contact-lane {
   flex: 1;
@@ -226,6 +249,17 @@
 }
 .plot.contact-envelope .shade {
   opacity: 0.19;
+}
+.contact-envelope.ridge::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 var(--ridge-hand);
+  border-left: 1px solid var(--knf-signal);
+  pointer-events: none;
+}
+.contact-envelope.ridge .main-line {
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
 }
 .plot.contact-envelope[data-grip='tail'],
 .plot.contact-envelope[data-grip='rise'] {
@@ -425,6 +459,18 @@
   border-top: 1px solid var(--knf-edge);
   padding-top: 8px;
 }
+@container editors (width >= 665px) and (height < 320px) {
+  .contact-editor {
+    min-height: 274px;
+    grid-template-rows: minmax(206px, 1fr) 66px;
+  }
+  .knf .contact-point {
+    gap: 4px;
+  }
+  .contact-point .plot {
+    min-height: 30px;
+  }
+}
 @container editors (width < 665px) {
   .contact-editor {
     grid-template-columns: minmax(0, 1fr);
@@ -452,7 +498,7 @@
     height: 46px;
   }
   .contact-lanes {
-    --name-width: 76px;
+    --name-width: 94px;
   }
 }
 @container editors (width < 740px) {

@@ -5,10 +5,23 @@ import { bounceRoom } from '../../model/contact_bounce.js'
 import { listen } from '../../workspace/listening.js'
 import { bounceContacts } from './bounce.js'
 import { clipboardItems } from './clipboard.js'
-import { add, invert, name, points, remove, rename, select, selected } from './state.js'
+import {
+  add,
+  followTiming,
+  invert,
+  name,
+  points,
+  raking,
+  remove,
+  rename,
+  select,
+  selected
+} from './state.js'
 
 export function contactMenu(m, receiver, i, lane, pos, at) {
-  const time = at >= 0 && at <= contactPoint.at.max ? Math.round(at * 100) / 100 : null
+  const rake = raking(m)
+  const spot =
+    at >= 0 && at <= (rake ? 100 : contactPoint.at.max) ? Math.round(at * 100) / 100 : null
   if (!selected(m).includes(i)) select(m, i)
   const n = selected(m).length
   const count = points(m).length
@@ -18,18 +31,21 @@ export function contactMenu(m, receiver, i, lane, pos, at) {
       listen(receiver.id, 'contact')
     )
   ]
-  commands.push(...clipboardItems(m, time))
+  commands.push(...clipboardItems(m, spot))
   if (count < limits.contacts) {
-    if (time != null) {
+    if (spot != null) {
+      const where = spot + (rake ? '%' : ' ms')
       commands.push(
-        cmd('Tap at ' + time + ' ms', () => add(m, 'tap', time)),
-        cmd('Band at ' + time + ' ms', () => add(m, 'band', time))
+        cmd('Tap at ' + where, () => add(m, 'tap', spot)),
+        cmd('Band at ' + where, () => add(m, 'band', spot))
       )
     }
     if (count + n <= limits.contacts) commands.push(cmd('Duplicate', () => add(m, 'copy')))
-    if (bounceRoom(points(m), selected(m)).available)
+    if (!rake && bounceRoom(points(m), selected(m)).available)
       commands.push(cmd('Bounce…', () => bounceContacts(m)))
   }
+  if (rake && selected(m).some((j) => points(m)[j].place))
+    commands.push(cmd('Use timed spacing', () => followTiming(m)))
   commands.push(cmd('Flip polarity', () => invert(m)))
   if (n < count) commands.push(cmd('Remove', () => remove(m)))
   return openCommands(lane, n > 1 ? n + ' contacts' : name(m, i), commands, pos)

@@ -6,16 +6,20 @@ import { canvas, curve } from '../../fabric/plot.js'
 import { contact } from '../../model/contact.js'
 import { bounceRoom } from '../../model/contact_bounce.js'
 import { capture, dragGroup, shape } from '../../model/contact_group.js'
+import { positions } from '../../model/contact_surface.js'
 import { clamp } from '../../model/patch.js'
 import { editor, contactSelection } from '../../workspace/context.js'
-import { drag } from '../../workspace/controls.js'
-import { refresh, live } from '../../workspace/live.js'
+import { choice, drag } from '../../workspace/controls.js'
+import { refresh, live, activePlot } from '../../workspace/live.js'
 import { read } from '../../workspace/readout.js'
 import { bounceContacts } from './bounce.js'
 import { contactMenu } from './menu.js'
+import { handPosition } from './rake.js'
 import { copySelection, pasteSelection } from './clipboard.js'
 import {
   listenContacts,
+  raking,
+  distribute,
   points,
   name,
   index,
@@ -38,6 +42,7 @@ function trackMenu(m, lane, i, axis, receiver) {
 
 function gesture(m, g, i, axis, geometry) {
   const mode = (q) => {
+    if (axis.rake) return 'ridge'
     const { peak, tail } = geometry
     const dx = (x) => Math.abs(q.x - x) * q.w
     if (dx(tail) < 8 && q.y > 0.45 && dx(tail) < dx(peak)) return 'tail'
@@ -61,7 +66,7 @@ function gesture(m, g, i, axis, geometry) {
     (q) => {
       if (!selected(m).includes(i)) select(m, i)
       axis.hold = true
-      const origin = capture(points(m), selected(m))
+      const origin = capture(points(m), selected(m), axis.rake)
       return { origin, mode: mode(q) }
     },
     (q, held) => {
@@ -70,7 +75,7 @@ function gesture(m, g, i, axis, geometry) {
       const dt = offset.dx * axis.span
       const dy = offset.dy
       const { origin, mode } = held
-      const group = origin.rows.length > 1
+      const group = origin.rows.length > 1 || axis.rake
       const edit = group
         ? dragGroup(origin, i, mode, dt, dy)
         : contact.move(origin.rows[0], mode, dt, dy)
@@ -79,6 +84,11 @@ function gesture(m, g, i, axis, geometry) {
         else Object.assign(x[i], edit)
       })
       const p = points(m)[i]
+      if (axis.rake) {
+        axis.guide = p.place
+        read(name(m, i), +p.place.toFixed(1) + '% · ' + +p.level.toFixed(1) + '%')
+        return
+      }
       axis.guide = mode === 'tail' ? contact.end(p) : mode === 'rise' ? p.at + p.rise : p.at
       if (group && mode === 'tail') read('Span', ms(capture(points(m), selected(m)).span))
       else if (mode === 'place') read(name(m, i), ms(p.at) + ' · ' + +p.level.toFixed(2) + '%')
@@ -125,12 +135,14 @@ function lane(m, i, axis, receiver) {
     target.scrollIntoView({ block: 'nearest' })
   })
 
-  const g = canvas('Drag the tip for length · Alt-drag for rise', 'contact-envelope')
+  const g = axis.rake
+    ? canvas('Drag for position and gain', 'contact-envelope ridge')
+    : canvas('Drag the tip for length · Alt-drag for rise', 'contact-envelope')
   const area = g.trace('shade'),
     line = g.trace('main-line')
   const floor = 0.91
   const tip = g.handle(null, 'node tap-peak')
-  const edge = g.handle(null, 'node tap-tail')
+  const edge = !axis.rake && g.handle(null, 'node tap-tail')
   const base = g.trace('contact-bottom')
   const guide = g.trace('contact-cursor')
   const geometry = {}
@@ -155,11 +167,18 @@ function lane(m, i, axis, receiver) {
     }
     const pitch = freq(p.hz)
     if (detail.textContent !== pitch) detail.textContent = pitch
-    const shape = measure(m, p)
-    const { at, rise, decay, steps, samples } = shape
     const x = (t) => (t - axis.left) / axis.span
     const mark = x(axis.guide) * 360
     guide(axis.guide == null ? '' : 'M' + mark + ' 0V100')
+    if (axis.rake) {
+      const place = axis.places[i] * 0.01
+      const y = floor - 0.79 * Math.sqrt(Math.abs(p.level) * 0.01)
+      line('M' + place * 360 + ' 91V' + y * 100)
+      tip(place, y)
+      return
+    }
+    const shape = measure(m, p)
+    const { at, rise, decay, steps, samples } = shape
     const left = x(at)
     const peak = x(at + rise)
     const tail = x(at + rise + decay)
@@ -192,8 +211,14 @@ function ruler(m, axis) {
     },
     'flat contact-check'
   )
-  const label = row('contact-label', all, gap(), span('contact-unit', 'ms'))
-  const count = 8
+  const label = row(
+    'contact-label',
+    all,
+    choice(m, 'clock', { arrows: false }),
+    gap(),
+    span('contact-unit', axis.rake ? '%' : 'ms')
+  )
+  const count = axis.rake ? 10 : 8
   const ticks = Array.from({ length: count }, () => span(''))
   const guide = span('contact-guide')
   scale.append(...ticks, guide)
@@ -204,7 +229,7 @@ function ruler(m, axis) {
     if (!guide.hidden) {
       guide.style.left = x * 100 + '%'
       guide.classList.toggle('end', x > 0.78)
-      guide.textContent = +axis.guide.toFixed(2) + ' ms'
+      guide.textContent = axis.rake ? +axis.guide.toFixed(1) + '%' : +axis.guide.toFixed(2) + ' ms'
     }
     for (const [i, tick] of ticks.entries()) {
       const t = +(axis.left + (axis.span * i) / count).toFixed(2)
@@ -263,8 +288,19 @@ function timeAxis(m) {
   return { axis, frame, tools }
 }
 
+function surfaceAxis(m) {
+  const axis = { rake: true, left: 0, span: 100 }
+  return {
+    axis,
+    frame: () => {
+      axis.places = positions(points(m))
+    },
+    tools: choice(m, 'direction', { arrows: false })
+  }
+}
+
 export function timeline(m, receiver) {
-  const { axis, frame, tools } = timeAxis(m)
+  const { axis, frame, tools } = raking(m) ? surfaceAxis(m) : timeAxis(m)
   frame()
   const n = points(m).length
   const controls = row(
@@ -272,26 +308,42 @@ export function timeline(m, receiver) {
     short('Add tap', '+ Tap', () => add(m, 'tap')),
     short('Add noise band', '+ Band', () => add(m, 'band')),
     short('Duplicate contact', 'Duplicate', () => add(m, 'copy')),
-    short('Bounce contacts', 'Bounce…', () => bounceContacts(m)),
+    axis.rake
+      ? short('Space contacts evenly', 'Space evenly', () => distribute(m))
+      : short('Bounce contacts', 'Bounce…', () => bounceContacts(m)),
     icon('Remove contact', 'close', () => remove(m)),
     gap(),
     tools
   )
-  const [tap, band, copy, bounce, erase] = controls.children
+  const [tap, band, copy, repeat, erase] = controls.children
   tap.disabled = band.disabled = n >= limits.contacts
   live(controls, () => {
     copy.disabled = n + selected(m).length > limits.contacts
-    bounce.disabled = !bounceRoom(points(m), selected(m)).available
-    bounce.title = bounce.disabled
-      ? 'No room for another strike'
-      : 'Repeat the selection with timing and gain'
+    if (axis.rake) repeat.disabled = n < 2
+    else {
+      repeat.disabled = !bounceRoom(points(m), selected(m)).available
+      repeat.title = repeat.disabled
+        ? 'No room for another strike'
+        : 'Repeat the selection with timing and gain'
+    }
     erase.disabled = n === selected(m).length
   })
-  const lanes = live(
-    div('contact-lanes', ruler(m, axis), ...points(m).map((_, i) => lane(m, i, axis, receiver))),
-    frame
+  const lanes = div(
+    'contact-lanes',
+    ruler(m, axis),
+    ...points(m).map((_, i) => lane(m, i, axis, receiver))
   )
   lanes.classList.toggle('single', n === 1)
+  if (axis.rake) {
+    lanes.classList.add('raking')
+    const hand = (info) =>
+      lanes.style.setProperty('--ridge-hand', handPosition(m, info) * 100 + '%')
+    activePlot(lanes, m, hand)
+    live(lanes, () => {
+      frame()
+      hand()
+    })
+  } else live(lanes, frame)
   lanes.addEventListener('keydown', (e) => {
     if (!(e.ctrlKey || e.metaKey) || editor.session.pending || e.altKey || e.repeat) return
     const k = e.key.toLowerCase()

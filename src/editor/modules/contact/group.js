@@ -4,11 +4,12 @@ import { freq } from '../../fabric/parameter.js'
 import { canvas } from '../../fabric/plot.js'
 import { contact } from '../../model/contact.js'
 import { shape } from '../../model/contact_group.js'
+import { place } from '../../model/contact_surface.js'
 import { editor } from '../../workspace/context.js'
 import { drag } from '../../workspace/controls.js'
 import { live } from '../../workspace/live.js'
 import { drawingNumber } from '../drawing.js'
-import { points, selected, travel } from './state.js'
+import { points, raking, selected, travel } from './state.js'
 
 const { at, rise, decay, level, hz } = contactPoint
 const duration = { ...decay, min: rise.min + decay.min, max: at.max + rise.max + decay.max }
@@ -80,8 +81,15 @@ export function groupFields(m, selection) {
     ),
     div(
       'contact-fields',
-      field('at', 'Start', 'First start', at),
-      field('span', 'Span', 'Selection length', duration),
+      ...(raking(m)
+        ? [
+            field('place', 'Place', 'First ridge', place),
+            field('spread', 'Span', 'Distance between outer ridges', { ...place, min: 0, max: 99 })
+          ]
+        : [
+            field('at', 'Start', 'First start', at),
+            field('span', 'Span', 'Selection length', duration)
+          ]),
       field('rise', 'Rise', 'Longest rise', rise),
       field('decay', 'Tail', 'Longest tail', decay)
     )
