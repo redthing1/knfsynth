@@ -2121,19 +2121,28 @@
     display: none;
   }
 }
-@container (width < 376px) {
-  .knf .source-tools .kf-select {
-    --knf-select-width: 60px;
-  }
+@container (width < 348px) {
   .module > .rotaries:has(> :nth-child(7 of :not([hidden]))) {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, var(--knf-width)));
   }
+}
+@container (width < 376px) {
+  .knf .source-tools .kf-select {
+    --knf-select-width: 60px;
+  }
   .module > .rotaries:has(> :nth-child(9 of :not([hidden]))) {
+    display: grid;
     grid-template-columns: repeat(5, minmax(0, var(--knf-width)));
   }
   .module > .rotaries > .setting[data-knob$='.pan'] {
     grid-column: -3;
+  }
+}
+@container (348px <= width < 376px) {
+  .knf .module > .rotaries:has(> :nth-child(7 of :not([hidden]))) {
+    column-gap: 1px;
+    padding-inline: 1px;
   }
 }
 
