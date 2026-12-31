@@ -26,7 +26,7 @@ const columns = 8
 
 export function hitControls(m) {
   const label = span('')
-  const button = pickerButton('Pick hits', label, (anchor) => pick(anchor, m), 'key hit-picker')
+  const button = pickerButton('Pick hits', label, (anchor) => pickHits(anchor, m), 'key hit-picker')
   button.append(symbol('down'))
   let last, count
   live(button, () => {
@@ -91,7 +91,7 @@ function followHits(cells, hand, rows, first) {
   })
 }
 
-function pick(anchor, m) {
+export function pickHits(anchor, m) {
   const s = editor.session
   const hand = get(m.triggerFrom)
   const start = hitGrid(hitRule(s, m), hitCount(s, hand))

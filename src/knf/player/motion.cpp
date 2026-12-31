@@ -68,7 +68,8 @@ double motion_memory::step(
       const unsigned next = next_step < count ? next_step : 0;
       const unsigned index = reads_hits(m) && m.order() ? accent.index % count : next;
       next_step = std::uint8_t(index + 1);
-      marker = dsp::shifted_step(index, count, int(m.shift()));
+      const int shift = int(std::floor(m.shift() + .5));
+      marker = dsp::shifted_step(index, count, shift);
     } else if (marker >= count) {
       marker = 0;
       next_step = 1;

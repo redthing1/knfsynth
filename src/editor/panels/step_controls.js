@@ -1,4 +1,4 @@
-import { readsHits, stepCells, variationModes } from '../../knf/patch/catalog.js'
+import { clockedSteps, readsHits, stepCells, variationModes } from '../../knf/patch/catalog.js'
 import { menu, number as readout } from '../fabric/controls.js'
 import { cmd, row, short, span } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
@@ -11,10 +11,10 @@ import { melodies } from '../model/pitch_rows.js'
 import { launchControl } from '../modules/hit_input.js'
 import { inputButton } from '../workspace/assignments.js'
 import { audibleItem } from '../workspace/audition.js'
-import { clipboard, editor, get, getSource, param, stepLinks } from '../workspace/context.js'
+import { clipboard, editor, get, getSource, param, signal, stepLinks } from '../workspace/context.js'
 import { choice, number } from '../workspace/controls.js'
 import { motionClipboard, rowChoice } from '../workspace/motion_clipboard.js'
-import { live } from '../workspace/live.js'
+import { activePlot, live } from '../workspace/live.js'
 import { compareItems, inspectSettings } from '../workspace/model_comparison.js'
 import { input } from './play.js'
 
@@ -159,16 +159,28 @@ function advance(m, input) {
   return [level, hits]
 }
 
+function shiftField(m, played) {
+  const field = row('step-shift', span('pair-name', 'Shift'), number(m, 'shift'))
+  activePlot(field, m, (info) => {
+    const next = Math.round(signal(m, 'shift', info?.controls))
+    const text = next === m.shift ? '' : '→ ' + next
+    if (text !== played.textContent) played.textContent = text
+  })
+  return live(field, (n) => (n.hidden = !clockedSteps(m)))
+}
+
 export function stepControls(m, { separate, input }, scale) {
   const steps = m.kind === 'steps'
   const reading = span('offset-value')
+  const played = steps && span('step-rotation')
   const shape = menu('Shape offsets', () => shapes(m, scale()), 'Shape')
   const tools = row(
     'offset-tools',
     steps && input && launchControl(m),
     ...(steps ? advance(m, input) : [order(m)]),
     number(m, 'slots', { arrows: true }),
-    reading,
+    steps && shiftField(m, played),
+    row('offset-status', played, reading),
     separate && short(separate.name, 'Separate', separate.action),
     shape
   )

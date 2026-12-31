@@ -19,6 +19,7 @@ import { say } from '../workspace/messages.js'
 import { inspectCandidates } from '../workspace/model_comparison.js'
 import { read } from '../workspace/readout.js'
 import { chooseBar, stepControls } from './step_controls.js'
+import { incomingHits } from './step_hits.js'
 import { drawSteps } from './draw_steps.js'
 
 const signed = (v) => (v > 0 ? '+' : '') + fmt(v) + '%'
@@ -115,8 +116,11 @@ export function stepRow(m, link, options = {}) {
     focused,
     latest,
     held = 0
+  let hits
   const show = () => {
-    const at = compared ?? selected ?? focused ?? latest
+    const hovered = compared ?? selected ?? focused
+    hits?.point(hovered)
+    const at = hovered ?? latest
     const field = !scale?.idle && at != null && at < m.slots && fields[at]
     reading.textContent = field ? field.textContent : scale?.beforeVia ? 'Pre-Via' : ''
   }
@@ -189,6 +193,7 @@ export function stepRow(m, link, options = {}) {
   }
   const min = fields[0].parameter.min
   const level = (y) => Math.round(100 - (100 - min) * y)
+  const snap = (v, fine) => (scale && !fine ? scale.snap(v) : v)
   drawSteps(
     lane,
     m.kind === 'steps' ? 'Draw steps' : 'Draw offsets',
@@ -196,10 +201,11 @@ export function stepRow(m, link, options = {}) {
     fields,
     level,
     (changes, fine) => {
-      for (const [i, v] of changes) fields[i].parameter.set(scale && !fine ? scale.snap(v) : v)
+      for (const [i, v] of changes) fields[i].parameter.set(snap(v, fine))
     }
   )
   const clocked = m.kind === 'steps'
   const edge = clocked && live(triggerFields(m), (n) => (n.hidden = !triggerPort(m)))
-  return div('step-editor', lane, idle, clocked && hitInput(m), edge, tools)
+  if (options.large && clocked) hits = incomingHits(m, fields, cells, hear, snap)
+  return div('step-editor', lane, idle, hits, clocked && hitInput(m), edge, tools)
 }

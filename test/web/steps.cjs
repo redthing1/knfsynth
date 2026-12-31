@@ -8,6 +8,7 @@ const { build } = require('../../src/editor/model/create.js')
 const { addPart, addMod, route, processResponse } = require('../../src/editor/model/compose.js')
 const { contact } = require('../../src/editor/model/contact.js')
 const { hitResponse } = require('../../src/editor/model/hit_choices.js')
+const { stepHits } = require('../../src/editor/model/step_hits.js')
 const { followedContacts } = require('../../src/editor/model/hit_pattern.js')
 const { strikeContacts } = require('../../src/editor/model/contact_edit.js')
 const {
@@ -103,6 +104,42 @@ test('Steps waits for its first picked hit and keeps counting across the hand rh
   }
 })
 
+test('Seven hits and four values turn against each other, including skipped pulses', () => {
+  const rule = { slots: 4, first: 1, every: 7, hitMask: 0b1101011, shift: 0, order: 0 }
+  const turn = (n) => stepHits(rule, null, n * 7).map((hit) => hit.step)
+  assert.deepEqual(turn(0), [0, 1, null, 2, null, 3, 0])
+  assert.deepEqual(turn(1), [1, 2, null, 3, null, 0, 1])
+  assert.deepEqual(turn(40000), turn(0))
+  rule.shift = 1
+  assert.deepEqual(turn(1), [0, 1, null, 2, null, 3, 0])
+  rule.order = 1
+  assert.deepEqual(turn(1), [2, 3, null, 1, null, 3, 0])
+})
+
+test('The visible run groups a simultaneous strike and preserves a late start', () => {
+  const { row } = tapped([0, 10, 10, 20])
+  row.first = 2
+  const ordered = [
+    { index: 1, at: 0, level: 60 },
+    { index: 3, at: 10, level: 76 },
+    { index: 0, at: 10, level: 76 },
+    { index: 2, at: 20, level: 68 }
+  ]
+  const run = () => stepHits(row, ordered).map((x) => [x.number, x.end, x.step])
+  assert.deepEqual(run(), [
+    [1, 1, null],
+    [2, 3, 0],
+    [4, 4, 1]
+  ])
+  row.order = 1
+  row.shift = 1
+  assert.deepEqual(run(), [
+    [1, 1, null],
+    [2, 3, 2],
+    [4, 4, 1]
+  ])
+})
+
 test('Pressure shifts the next accent without changing the held step or losing the count', () => {
   const { p, row, pitch } = tapped([0, 12, 24, 36, 48])
   route(p, 'pressure', row, 'shift', 2)
@@ -119,6 +156,21 @@ test('Pressure shifts the next accent without changing the held step or losing t
   assert.equal(pitch(run(576).info()), 6)
   first.post({ type: 'panel', changes: [{ id: row.id, key: 'shift', value: -7 }] })
   assert.equal(pitch(run(576).info()), 3)
+})
+
+test('A continuous input moves to the nearest step in both directions', () => {
+  for (const depth of [2, -2]) {
+    const { p, row } = tapped([12, 24, 36, 48])
+    route(p, 'pressure', row, 'shift', depth)
+    const run = play(p)
+    const { post } = run(160)
+    for (const [i, value] of [0.24, 0.31, 0.72, 0.76].entries()) {
+      post({ type: 'keyPressure', id: 'hit', value })
+      const info = run(576).info()
+      const expected = (i + 3 - Math.round(depth * value)) % 3
+      assert.equal(info.steps[row.id], expected)
+    }
+  }
 })
 
 test('Shifting Follow keeps the labels attached to the right marks', () => {

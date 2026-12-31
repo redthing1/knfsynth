@@ -97,7 +97,7 @@ function modPanel(m, large = false) {
   } else if (m.kind === 'repeat') {
     section.append(repeatPreview(m))
   } else if (steps) {
-    section.append(stepRow(m, steps.link))
+    section.append(stepRow(m, steps.link, { large }))
   } else if (m.kind === 'follower' || motionProcessors.includes(m.kind)) {
     if (motionProcessors.includes(m.kind)) section.classList.add('process-panel')
     section.append(responsePanel(m))

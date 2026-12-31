@@ -190,6 +190,63 @@
     font-size: 9px;
   }
 }
+.offset-lane[hidden] ~ .step-turn {
+  display: none;
+}
+.step-turn {
+  gap: 7px;
+  min-width: 0;
+  flex: none;
+}
+.step-turn > .pair-name {
+  flex: none;
+  width: 68px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.step-hits {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  touch-action: none;
+}
+.step-hit {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--ink) 29%, var(--knf-canvas)) var(--level),
+    var(--knf-canvas) var(--level)
+  );
+  color: var(--knf-ink);
+  height: 23px;
+  font-size: var(--knf-compact);
+  font-variant-numeric: tabular-nums;
+  cursor: move;
+}
+.knf .step-hit.skip .kf-btn {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  color: var(--knf-quiet);
+}
+.step-hit.now {
+  box-shadow: inset 0 -2px var(--knf-playing);
+}
+.step-hit.pointed,
+.step-hit[data-heard] {
+  background: var(--ink);
+  color: var(--knf-panel);
+}
+.offset-cell.pointed .offset-fill {
+  border-color: var(--knf-focus);
+  background: color-mix(in srgb, var(--ink) 76%, var(--knf-canvas));
+}
 .step-input {
   flex: 0 1 198px;
 }
@@ -212,6 +269,37 @@
 .knf .step-editor > .trigger-fields,
 .knf .offset-tools > .setting {
   flex: none;
+}
+.knf .step-shift {
+  flex: none;
+  gap: 3px;
+  margin-left: 4px;
+  --knf-number-width: 31px;
+}
+.offset-status {
+  container: reading / inline-size;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.step-rotation {
+  color: var(--knf-playing);
+  font-size: var(--knf-compact);
+  white-space: nowrap;
+}
+.step-rotation:empty,
+.step-shift[hidden] ~ .offset-status .step-rotation {
+  display: none;
+}
+@container reading (width < 36px) {
+  .step-rotation {
+    display: none;
+  }
+}
+.knf .route-item .offset-tools:has(.step-shift:not([hidden])) {
+  --knf-select-width: 56px;
+}
+.route-item .step-order .pair-name {
+  display: none;
 }
 .knf .step-order {
   flex: none;
@@ -241,14 +329,14 @@
   place-items: center;
   color: var(--knf-muted);
 }
-@container steps (width < 360px) {
-  .offset-value:has(+ button + button) {
-    visibility: hidden;
+@container reading (width < 64px) {
+  .offset-value {
+    display: none;
   }
 }
-@container steps (width < 350px) {
-  .offset-value {
-    visibility: hidden;
+@container reading (width < 104px) {
+  .step-rotation:not(:empty) + .offset-value {
+    display: none;
   }
 }
 @container steps (width < 400px) {
