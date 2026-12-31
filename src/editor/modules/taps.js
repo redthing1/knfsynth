@@ -13,7 +13,7 @@ import { editor, param } from '../workspace/context.js'
 import { axisMotion, choice, drag, pair, plotField } from '../workspace/controls.js'
 import { tap, followMonitor } from '../workspace/listening.js'
 import { live, motion, refresh } from '../workspace/live.js'
-import { chooseRhythm, hasRhythm, rhythmTitle } from '../workspace/rhythm_picker.js'
+import { chooseTaps, hasTapPatterns, tapTitle } from '../workspace/tap_picker.js'
 import { plotHandles } from './handles.js'
 import { delayRuler } from './delay.js'
 import { freeze } from './feedback.js'
@@ -169,15 +169,16 @@ export function taps(m) {
   position.setAttribute('aria-haspopup', 'listbox')
   position.setAttribute('aria-expanded', 'false')
   position.append(glyph('down'))
-  const rhythm = icon(rhythmTitle, 'note', () => chooseRhythm(rhythm, m))
-  rhythm.setAttribute('aria-haspopup', 'dialog')
-  rhythm.setAttribute('aria-expanded', 'false')
+  const patterns = icon(tapTitle, 'note', () => chooseTaps(patterns, m), 'icon tap-patterns')
+  patterns.append(span('', 'Patterns'))
+  patterns.setAttribute('aria-haspopup', 'dialog')
+  patterns.setAttribute('aria-expanded', 'false')
   const tools = row(
     'tap-tools',
     points.map((p) => p.solo),
     position,
     gap(),
-    rhythm,
+    patterns,
     remove,
     add,
     freeze(m)
@@ -254,7 +255,7 @@ export function taps(m) {
     }
     handles.position(tuning ? 23 : 0)
     position.disabled = !current.at
-    rhythm.disabled = !hasRhythm(s)
+    patterns.disabled = !hasTapPatterns(s, m)
     add.disabled = !free()
     remove.disabled = !current.level.value
     paint(editor.audio?.info, true)

@@ -13,10 +13,60 @@ const {
   roomRhythm,
   strikeRhythms
 } = require('../../src/editor/model/tap_rhythm.js')
+const { soundingTaps, tapTunes } = require('../../src/editor/model/tap_pitch.js')
 const { echoClock } = require('../../src/editor/model/timing.js')
 
 const note = (step, v, offset = 0) => ({ step, v, offset })
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, a + ' vs ' + b)
+
+test('tuning follows audible arrivals without moving taps, automation or a silent End', () => {
+  const p = library.get('metro').open().patch
+  const m = insert(p, null, 'echo', {
+    tapAt1: 82,
+    tapLevel1: 36,
+    tapPan1: 23,
+    tapAt2: 12,
+    tapLevel2: 71,
+    tapTune2: 3,
+    tapAt3: 44,
+    tapTune3: 1,
+    tapTune4: -5,
+    tapLevel8: 0,
+    tapTune8: 7
+  })
+  route(p, 'wheel', m, 'tapLevel3', 60)
+  const s = new Session(p)
+  const delay = s.byId.get(m.id)
+  const taps = soundingTaps(s, delay)
+  assert.deepEqual(
+    taps.map((t) => t.key),
+    ['tapTune2', 'tapTune3', 'tapTune1']
+  )
+  const rows = tapTunes(taps, [{ name: 'Bass', pitches: [0, 7] }])
+  const { values } = rows[0]
+  assert.deepEqual(values, { tapTune1: 0, tapTune2: 0, tapTune3: 7 })
+  const before = copy(s.p)
+  const { key, choice } = drawingChoice(s, delay, 'Tune', values)
+  assert.equal(key, 'tapTune2')
+  const heard = choice.hear().patch
+  assert.deepEqual(s.p, before)
+  const expected = copy(before)
+  Object.assign(lookup(expected, m.id), values)
+  assert.deepEqual(heard, expected)
+  choice.commit()
+  assert.deepEqual(s.p, heard)
+  s.undo()
+  assert.deepEqual(s.p, before)
+})
+
+test('a scale finishes at the root on End and short phrases offer distinct rows', () => {
+  const taps = [1, 2, 3, 8].map((n, i) => ({ key: 'tapTune' + n, at: (i + 1) * 25 }))
+  const triad = tapTunes(taps, []).find((r) => r.name === 'Minor triad')
+  assert.deepEqual(triad.steps, [3, 7, 12, 0])
+  const short = tapTunes(taps.slice(-2), [])
+  assert.equal(new Set(short.map((r) => r.steps.join())).size, short.length)
+  assert.deepEqual(tapTunes(taps.slice(-1), []), [])
+})
 
 test('Room lends its timing and stereo image to any Delay clock', () => {
   for (const width of [0, 33, 100]) {

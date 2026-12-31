@@ -874,7 +874,7 @@
   .tap-tools {
     gap: 3px;
   }
-  .tap-tools .monitor span {
+  .tap-tools :is(.monitor, .tap-patterns) span {
     display: none;
   }
 }
@@ -1357,7 +1357,7 @@
   gap: 4px;
   width: 100%;
 }
-.knf :is(.eq-band, .feedback-path, .tap-tools) .kf-btn.icon.monitor {
+.knf :is(.eq-band, .feedback-path, .tap-tools) .kf-btn.icon:is(.monitor, .tap-patterns) {
   width: auto;
   gap: 3px;
   font-size: 10.5px;
