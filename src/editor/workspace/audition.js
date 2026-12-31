@@ -193,6 +193,11 @@ function audition(prepare, report, label) {
     }
   }
 
+  function expire() {
+    clearTimeout(timeout)
+    timeout = setTimeout(stop, duration ?? 1000)
+  }
+
   function refresh({ sustain = false } = {}) {
     if (!sounding) return
     const held = key || trial.loop?.current === trial
@@ -200,8 +205,12 @@ function audition(prepare, report, label) {
     try {
       const candidate = prepare()
       if (!candidate) return stop()
-      if (sustain) voice.update(candidate)
-      else voice.play(candidate, !!key?.shiftKey)
+      if (sustain) {
+        voice.update(candidate)
+        // keep the same attack through a slow drag. explicit audition
+        // lengths still end with the gesture they demonstrate.
+        if (timeout && !duration) expire()
+      } else voice.play(candidate, !!key?.shiftKey)
     } catch (error) {
       stop()
       report(error)
@@ -224,7 +233,7 @@ function audition(prepare, report, label) {
     // a tap toggles the loop. a hold compares against the last selection.
     if (tap) {
       if (old === trial) stop()
-      else if (!trial.loop || voice.note()) timeout = setTimeout(stop, duration ?? 1000)
+      else if (!trial.loop || voice.note()) expire()
     } else if (!old) stop()
     else if (old !== trial) old.play()
   }
