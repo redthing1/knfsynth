@@ -278,6 +278,40 @@ test('exchanging engines keeps pitch links where possible and parks the rest', (
   validate(p)
 })
 
+test('tuning and the wire return together whichever oscillator wakes first', () => {
+  for (const referenceFirst of [true, false]) {
+    const { p, b, top, low } = voice()
+    Object.assign(top, { unison: 5, detune: 24, restart: 1 })
+    const wire = addWire(p, b, top, low, { link: 1, depth: 12 })
+    route(p, 'velocity', wire, 'depth', 7)
+    const before = play(p)(4096)
+    const [first, second] = referenceFirst ? [top, low] : [low, top]
+
+    replace(p, first, 'noise')
+    replace(p, second, 'noise')
+    replace(p, first, 'osc')
+    assert.equal(low.follows, undefined)
+    const saved = media.open(media.pack(p)).patch
+    const [upper, lower] = saved.parts[0].sources
+    replace(saved, referenceFirst ? lower : upper, 'osc')
+    assert.equal(lower.follows, upper.id)
+    assert.deepEqual(play(saved)(4096).samples, before.samples)
+  }
+})
+
+test('a new pitch choice takes precedence over a returning loop', () => {
+  const { p, b, top, low } = voice()
+  const bass = addSource(p, b, 'osc', { follows: low.id })
+  replace(p, low, 'noise')
+  top.follows = bass.id
+  replace(p, low, 'wrap')
+
+  assert.equal(top.follows, bass.id)
+  assert.equal(low.follows, top.id)
+  assert.equal(bass.follows, undefined)
+  validate(p)
+})
+
 test('separating a tuned pair preserves the link while splitting harmonics shares the reference', () => {
   const { p, b, top, low } = voice()
   replace(p, low, 'wave')

@@ -9,7 +9,7 @@ import {
   modEffects,
   synths
 } from '../../knf/patch/catalog.js'
-import { audioGraph } from './oscillators.js'
+import { audioGraph, canFollow } from './oscillators.js'
 import { separated } from './outlets.js'
 import { clean } from './cleanup.js'
 import { chain } from './chain.js'
@@ -91,16 +91,31 @@ function takeControls(target, saved, live) {
   delete saved.follows
 }
 
-function restore(p, group, stored) {
-  const { parked = [], locals = {}, followers = [], ...settings } = stored
+// keep the link with the oscillator still parked. a newer pitch choice
+// takes priority, even if restoring an old chain would close a loop.
+function restorePitch(part, follower, reference) {
+  if (!follower || !reference || follower.follows) return
+  if (!isOscillator(reference)) {
+    const saved = Object.values(reference.variants || {}).find(isOscillator)
+    if (saved && !saved.followers?.includes(follower.id))
+      (saved.followers ||= []).push(follower.id)
+    return
+  }
+
+  const variants = Object.values(follower.variants || {})
+  if (variants.some((v) => v.follows)) return
+  const source = isOscillator(follower) ? follower : variants.find(isOscillator)
+  if (source && canFollow(part, source, reference)) source.follows = reference.id
+}
+
+function restore(p, part, stored) {
+  const { parked = [], locals = {}, follows, followers = [], ...settings } = stored
   for (const link of parked) if (!p.links.some((l) => l.id === link.id)) p.links.push(link)
   for (const [scope, fields] of Object.entries(locals))
     Object.assign((p.local[scope] ||= {}), fields)
-  // another connection made while this model was away has priority.
-  for (const id of followers) {
-    const op = group.find((o) => o.id === id)
-    if (op && !op.follows) op.follows = settings.id
-  }
+  const sibling = (id) => part.sources.find((o) => o.id === id)
+  if (follows) restorePitch(part, settings, sibling(follows))
+  for (const id of followers) restorePitch(part, sibling(id), settings)
   return settings
 }
 
@@ -134,7 +149,7 @@ export function replace(p, m, kind) {
   for (const other of Object.values(variants)) takeControls(target, other, false)
   takeControls(target, saved, true)
   variants[m.kind] = saved
-  const { name = labels[kind], ...values } = restore(p, group, target)
+  const { name = labels[kind], ...values } = restore(p, part, target)
   const next = create(
     kind,
     m.id,
@@ -144,7 +159,6 @@ export function replace(p, m, kind) {
     ),
     values
   )
-  if (!next.follows) delete next.follows
   if (m.output) next.output = m.output
   if (m.modFx) next.modFx = m.modFx
 
