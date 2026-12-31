@@ -17,6 +17,7 @@ import {
 } from '../../knf/patch/catalog.js'
 import { chain, insert } from './chain.js'
 import { build } from './create.js'
+import { roomRhythm, rhythmLevels } from './tap_rhythm.js'
 import { addEffect, addWetReturn, effectName } from './effect_recipes.js'
 import { addMod, addSource, multiplyVia } from './compose.js'
 import { groups } from './groups.js'
@@ -709,6 +710,12 @@ export function drawingChoice(s, target, name, values) {
 }
 
 export function drawingChoices(s, target, bundle) {
+  if (target.kind === 'echo' && bundle?.processor?.kind === 'room') {
+    const rhythm = roomRhythm(bundle.processor)
+    if (!rhythm) return []
+    const edit = drawingChoice(s, target, 'Paste reflections', rhythmLevels(rhythm))
+    return edit.current ? [] : [edit]
+  }
   const shape = drawings[target.kind]
   if (!shape || bundle?.processor?.kind !== target.kind) return []
   const sources = bundle.strokeNames

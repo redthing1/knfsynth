@@ -4,7 +4,7 @@ import { cycleSteps, meterOf, signature } from './meter.js'
 
 function balance(points) {
   const norm = Math.hypot(...points.map((p) => p.level))
-  for (const p of points) p.level = (100 * p.level) / norm
+  for (const p of points) p.level = 100 * (p.level / norm)
   return points.sort((a, b) => a.at - b.at)
 }
 
@@ -20,6 +20,28 @@ export function recordedTaps({ hits, time }) {
   points.splice(delayTaps.length - 1)
   if (end) points.push({ at: 100, level: end.level })
   return rhythmLevels({ points: balance(points) })
+}
+
+// Take the spacing and stereo accents, leaving the new delay's clock free.
+// A centred source can reach two walls in the same sample. They add before
+// converting back to the delay's equal-power pan law.
+export function roomRhythm(room, rate) {
+  const { early, lastReflection } = math.room(room, rate)
+  const sums = new Map()
+  for (const { ms, left, right } of early) {
+    if (!left && !right) continue
+    const ray = sums.get(ms) ?? { mid: 0, side: 0 }
+    ray.mid += left + right
+    ray.side += right - left
+    sums.set(ms, ray)
+  }
+  const width = (room.width ?? defs.room.width.initial) / 100
+  const points = Array.from(sums, ([ms, { mid, side }]) => ({
+    at: 100 * (ms / lastReflection),
+    level: Math.hypot(mid, side * width),
+    pan: (400 / Math.PI) * Math.atan2(side * width, mid)
+  }))
+  if (points.length) return { points: balance(points) }
 }
 
 // Keep the accent of a chord, including that note's timing.
@@ -87,13 +109,15 @@ export function tapRhythms({ seq, pads }) {
   }
 }
 
-// Preserve pan, wiring and the positions of unused taps.
+// Move only the properties supplied by the source. Keep the same
+// connections and leave the positions of unused taps alone.
 export function rhythmLevels({ points }, melody = false) {
   const values = Object.fromEntries(delayTaps.map(({ level }) => [level, 0]))
   for (const [i, p] of points.entries()) {
     const tap = p.at === 100 ? delayTaps.at(-1) : delayTaps[i]
     if (tap.at) values[tap.at] = p.at
     values[tap.level] = p.level
+    if (p.pan != null) values[tap.pan] = p.pan
     if (p.tune != null) values[tap.tune] = melody ? p.tune : 0
   }
   return values

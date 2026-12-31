@@ -1,16 +1,49 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { library } = require('./setup.cjs')
+const { library, math } = require('./setup.cjs')
 const { drawingChoice } = require('../../src/editor/model/choices.js')
 const { insert, route } = require('../../src/editor/model/compose.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { copy, lookup } = require('../../src/editor/model/patch.js')
-const { tapRhythms, rhythmLevels, recordedTaps } = require('../../src/editor/model/tap_rhythm.js')
+const {
+  tapRhythms,
+  rhythmLevels,
+  recordedTaps,
+  roomRhythm
+} = require('../../src/editor/model/tap_rhythm.js')
 const { echoClock } = require('../../src/editor/model/timing.js')
 
 const note = (step, v, offset = 0) => ({ step, v, offset })
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, a + ' vs ' + b)
+
+test('Room lends its timing and stereo image to any Delay clock', () => {
+  for (const width of [0, 33, 100]) {
+    const room = { width, time: 7, position: -36, distance: 76, reflectRight: 155, reflectFloor: 0 }
+    const { early, lastReflection } = math.room(room)
+    const audible = early.filter((r) => r.left || r.right).sort((a, b) => a.ms - b.ms)
+    const values = rhythmLevels(roomRhythm(room))
+    const [period, , , taps] = math.echo({ ...values, time: 550, spread: 0, feedback: 0 })
+    assert.equal(taps.length, 3 * audible.length)
+    for (const [i, ray] of audible.entries()) {
+      const [t, l, r] = taps.slice(3 * i, 3 * i + 3)
+      near(t / period, ray.ms / lastReflection)
+      const side = ((width / 100) * (ray.left - ray.right)) / (ray.left + ray.right)
+      assert.ok(Math.abs((l - r) / (l + r) - side) < 1e-5)
+    }
+  }
+})
+
+test('Two walls reaching the listener together make one tap. An empty room offers none', () => {
+  const room = { distance: 48, reflectFront: 0, reflectBack: 0, reflectFloor: 0, reflectCeiling: 0 }
+  const { points } = roomRhythm(room)
+  assert.equal(points.length, 1)
+  near(points[0].level, 100)
+  near(points[0].pan, 0)
+  near(points[0].at, 100)
+  assert.equal(roomRhythm({ ...room, distance: 0 }), undefined)
+  assert.equal(roomRhythm({ ...room, reflectLeft: 0, reflectRight: 0 }), undefined)
+})
 
 test('Beat and odd Bar cuts follow the clock, long cuts halve and free lengths stay free', () => {
   assert.deepEqual(echoClock(60000 / 127, 127), { time: 500, sync: 1 })
