@@ -211,7 +211,10 @@ function board() {
     const width = n.parentNode.clientWidth
     const compact = Math.floor(width / 346)
     const columns = count <= 3 || group.links ? Math.max(cols, compact) : cols
-    sizeBoard(n, Math.min(columns, count), count)
+    // Keep the last movement beside the control it plays.
+    const lead = group.links && count > columns && count % columns === 1 ? columns : 1
+    n.firstElementChild.style.gridColumn = 'span ' + lead
+    sizeBoard(n, Math.min(columns, count), count + lead - 1)
     if (count === 3 && columns >= 3) n.style.maxHeight = '510px'
   }
   return n

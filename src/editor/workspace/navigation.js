@@ -116,6 +116,7 @@ export function editInput(receiver) {
   if (together?.receiver === receiver) return open(focus === target.id ? source.id : target.id)
   openGroup(title, paths, { receiver })
   if (target.triggerFrom && paths.length > 2) open(target.id)
+  else if (get(receiver).kind === 'route') reveal(editor.view.focus)
 }
 
 function openGroup(title, paths, { response = false, receiver } = {}) {
