@@ -1,5 +1,6 @@
 import {
   audioLinks,
+  blendOperation,
   syncControls,
   canDrive,
   isOscillator,
@@ -44,6 +45,8 @@ import { bipolar, motionSource, signalChain } from './patch.js'
 
 // keep assignments when the destination temporarily leaves the signal path.
 export function requires(s, m, key) {
+  if (m.kind === 'combine' && key === 'mix' && s.val(m, 'operation') !== blendOperation)
+    return defs.combine.operation.options[blendOperation]
   if (
     m.kind === 'amp' &&
     key === 'velocityOut' &&
@@ -197,9 +200,16 @@ export function sourceRange(s, m, cache = new Map()) {
   } else if (m.kind === 'combine') {
     const a = inputRange(s, m, 'left', cache)
     const b = inputRange(s, m, 'right', cache)
-    const range = corners(a, b, (left, right) =>
-      math.combine({ operation: m.operation, left, right })
-    )
+    const operation = s.val(m, 'operation')
+    const bounds = (mix) =>
+      corners(a, b, (left, right) => math.combine({ operation, left, right, mix }))
+    const [lo, hi] = operation === blendOperation ? inputRange(s, m, 'mix', cache) : [0, 0]
+    const range = bounds(lo)
+    if (hi !== lo) {
+      const end = bounds(hi)
+      range[0] = Math.min(range[0], end[0])
+      range[1] = Math.max(range[1], end[1])
+    }
     cache.set(m, range)
   } else return [bipolar(m) ? -1 : 0, 1]
   return cache.get(m)

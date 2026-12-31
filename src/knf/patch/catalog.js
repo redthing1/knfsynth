@@ -445,8 +445,10 @@ const operations = {
   multiply: 'Multiply',
   subtract: 'Subtract',
   lower: 'Lower',
-  higher: 'Higher'
+  higher: 'Higher',
+  blend: 'Blend'
 }
+export const blendOperation = Object.keys(operations).indexOf('blend')
 const contourModes = {
   hold: 'Hold',
   bounce: 'Bounce',
@@ -1275,7 +1277,8 @@ const defs = {
     on: toggle,
     operation: choice('Operation', Object.values(operations)),
     left: { ...percent('A'), hint: 'Offset before combining' },
-    right: { ...percent('B'), hint: 'Offset before combining' }
+    right: { ...percent('B'), hint: 'Offset before combining' },
+    mix: { ...range('Blend', 50), detents: [50], hint: 'A → B' }
   },
   feed: {
     on: toggle,
@@ -1717,6 +1720,7 @@ const optionalPorts = {
   receive: ['clock', 'size', 'wait', 'root', 'track'],
   contact: ['spacing', 'texture', 'clock', 'seek', 'direction'],
   hold: ['gap', ...hitFields, 'input'],
+  combine: ['mix'],
   steps: ['clock', ...hitFields, 'order'],
   imprint: ['morph', ...imprintBands.map((b) => b.to)],
   follower: ['type', 'window'],

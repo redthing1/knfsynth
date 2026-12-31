@@ -67,6 +67,8 @@ double combine(const control_values& m) noexcept {
     return std::min(a, b);
   case operation::higher:
     return std::max(a, b);
+  case operation::blend:
+    return std::lerp(a, b, m.mix() * .01);
   }
   return 0;
 }

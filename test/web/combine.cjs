@@ -2,7 +2,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { engine, renderNote, math } = require('./setup.cjs')
-const { operations, limits, fields } = require('../../src/knf/patch/catalog.js')
+const { operations, limits, fields, blendOperation } = require('../../src/knf/patch/catalog.js')
 const { build } = require('../../src/editor/model/create.js')
 const {
   addPart,
@@ -13,11 +13,11 @@ const {
   copyResponse,
   pasteResponse
 } = require('../../src/editor/model/compose.js')
-const { validate } = require('../../src/editor/model/material.js')
+const { validate, media } = require('../../src/editor/model/material.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { scalingChoice } = require('../../src/editor/model/choices.js')
 const { copy } = require('../../src/editor/model/patch.js')
-const { sourceRange, reach } = require('../../src/editor/model/assignment.js')
+const { sourceRange, reach, available } = require('../../src/editor/model/assignment.js')
 const { copyParts, paste } = require('../../src/editor/model/transfer.js')
 
 function strike() {
@@ -46,14 +46,82 @@ test('The signed operations agree with their meters during playback', () => {
   const m = addMod(p, 'combine', 'Mix', { left: -75, right: 50 })
   route(p, m, source, 'level', 60)
   const read = play(p)
-  const values = { add: -0.25, multiply: -0.375, subtract: -1, lower: -0.75, higher: 0.5 }
+  const values = {
+    add: -0.25,
+    multiply: -0.375,
+    subtract: -1,
+    lower: -0.75,
+    higher: 0.5,
+    blend: -0.125
+  }
   for (const [i, name] of Object.keys(operations).entries()) {
     m.operation = i
     assert.equal(math.combine(m), values[name])
     assert.equal(read(m, 'operation', i).x[m.id], values[name])
   }
+  read(m, 'operation', 0)
   assert.equal(read(m, 'on', 0).x[m.id], 0)
-  assert.equal(read(m, 'on', 1).x[m.id], 0.5)
+  assert.equal(read(m, 'on', 1).x[m.id], values.add)
+})
+
+test('Blend follows the whole control and keeps its assignment when switching operations', () => {
+  const { p, source } = strike()
+  const m = addMod(p, 'combine', 'Hand', { operation: blendOperation, left: -75, right: 50 })
+  const dial = addMod(p, 'macro', 'Turn', { value: 0 })
+  const control = route(p, dial, m, 'mix')
+  assert.deepEqual([control.amount, control.scale], [50, 1])
+  route(p, m, source, 'level', 72)
+  const s = new Session(p)
+  const read = play(p)
+  const current = s.byId.get(m.id)
+  for (const [value, expected] of [
+    [0, -0.75],
+    [50, -0.125],
+    [100, 0.5]
+  ]) {
+    s.update(s.byId.get(dial.id), 'value', value)
+    assert.equal(read(dial, 'value', value).x[m.id], expected)
+    assert.deepEqual(sourceRange(s, current), [expected, expected])
+  }
+  s.update(current, 'operation', 0)
+  assert.equal(available(s, current, 'mix'), false)
+  assert.equal(read(m, 'operation', 0).x[m.id], -0.25)
+  s.update(current, 'operation', blendOperation)
+  assert.equal(available(s, current, 'mix'), true)
+  assert.deepEqual(sourceRange(s, current), [0.5, 0.5])
+  assert.equal(read(m, 'operation', blendOperation).x[m.id], 0.5)
+})
+
+test('Blend estimates both ends of a moving balance, including reverse travel', () => {
+  for (const [mix, from, amount, scale] of [
+    [0, 'wheel', 100, 0],
+    [50, 'pressure', 50, 1],
+    [50, 'lfo', 50, 0],
+    [100, 'lfo', -100, 1]
+  ]) {
+    const { p } = strike()
+    const m = addMod(p, 'combine', 'Cross', {
+      operation: blendOperation,
+      left: 75,
+      right: -25,
+      mix
+    })
+    const input = route(p, from === 'lfo' ? addMod(p, 'lfo', 'Cycle') : from, m, 'mix')
+    assert.deepEqual([input.amount, input.scale], [amount, scale])
+    const s = new Session(p)
+    assert.deepEqual(sourceRange(s, s.byId.get(m.id)), [-0.25, 0.75])
+  }
+})
+
+test('A combination saved before Blend opens with the original sound', () => {
+  const { p, source } = strike()
+  const m = addMod(p, 'combine', 'Sum', { left: 24, right: -13 })
+  route(p, m, source, 'level', 72)
+  const expected = note(p)
+  delete m.mix
+  const { patch } = media.open(p)
+  assert.equal(patch.mods[0].mix, 50)
+  assert.deepEqual(note(patch), expected)
 })
 
 test('Several connections sum before limiting. A nested combination follows its inputs in any order', () => {

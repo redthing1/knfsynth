@@ -84,6 +84,14 @@ export function routeStart(p, node, key, { scope, from, amount, sourceKind } = {
     return { amount: limits.keySpan / 2, scale: 1 }
 
   const base = patchRead(p, node, key, scope)
+  // At the centre, a first source can travel all the way from A to B.
+  // From either side start at the current setting and head across.
+  if (node.kind === 'combine' && key === 'mix' && !incoming(p, node.id, key).length) {
+    const source = from ? lookup(p, from) : { kind: sourceKind }
+    const centred = base === field.initial
+    const travel = base > field.initial ? field.min - base : field.max - base
+    return { amount: amount ?? travel, scale: Number(bipolar(source) !== centred) }
+  }
   const input =
     (node.kind === 'contour' && key === 'seek') ||
     key === 'trigger' ||
