@@ -373,6 +373,18 @@
   --grid-y: 0;
   border-bottom: 1px solid var(--knf-grid);
 }
+.plot .air-bands {
+  stroke: var(--knf-green);
+  stroke-opacity: 0.85;
+  fill: var(--knf-green);
+  fill-opacity: 0.32;
+  stroke-width: 1;
+}
+.plot .air-spread {
+  stroke: none;
+  fill: var(--knf-green);
+  opacity: 0.25;
+}
 .plot.partial-air {
   --ink: var(--knf-green);
   --grid-x: 12.5%;

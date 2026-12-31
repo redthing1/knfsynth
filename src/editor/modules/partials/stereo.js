@@ -89,7 +89,7 @@ export function stereo(m) {
   const empty = span('pan-empty', 'Select harmonics')
   place(plot, m, members)
 
-  function paint(_, levels, pans) {
+  function paint(_, levels, { pans }) {
     if (!members.length) return
     const low = members[0],
       high = members.at(-1)

@@ -8,6 +8,24 @@ import { live, activePlot, plotChanges } from '../../workspace/live.js'
 const scale = 0.32 / defs.bank.airWidth.max
 const height = (power) => 0.87 - 0.74 * power
 
+// a bank can show 128 copies of the same profile on every meter tick.
+let profile
+export function airBand(centre, width, bottom, height) {
+  const steps = 18
+  profile ??= Array.from({ length: steps + 1 }, (_, i) =>
+    math.partialAir(100, (3 * i) / steps - 1.5)
+  )
+  const radius = 1.5 * width
+  return (
+    curve(
+      steps,
+      (_, t) => bottom - height * profile[Math.round(t * steps)],
+      centre - radius,
+      centre + radius
+    ) + 'Z'
+  )
+}
+
 // the line is the energy left in the tone. the handles straddle
 // the noise profile at half its peak power.
 export function airPlot(m) {

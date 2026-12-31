@@ -8,6 +8,7 @@ import { listenAcross } from '../../workspace/listen_path.js'
 import { tap } from '../../workspace/listening.js'
 import { live } from '../../workspace/live.js'
 import { openDrawing } from '../../workspace/navigation.js'
+import { airBand } from './air.js'
 import { partialCurve } from './curve.js'
 import { listening, spectrumMeter } from './spectrum.js'
 import { measure } from './playback.js'
@@ -32,23 +33,41 @@ function add(wave, level, phase, cycles) {
 // Phase is easier to judge in a waveform. Reconstruct just the selected
 // frame over one nominal period before filters and amplitude shaping.
 function preview(m) {
-  const g = canvas('Combined waveform', 'bipolar bank-cycle')
+  const g = canvas('Combined waveform · Shading shows noise level', 'bipolar bank-cycle')
+  const spread = g.trace('air-spread')
   const draw = g.trace()
   return live(g, () => {
     const f = frame(m)
     const wave = new Float64Array(1025)
     let peak = 1e-8
-    const { ratios, weights, gain, transpose } = measure(m)
+    const { ratios, weights, gain, transpose, air } = measure(m)
+    const noise = math.partialAir(air, 0)
+    const tone = Math.sqrt(1 - noise)
+    let variance = 0
     const heard = listening(m)
     const single = heard === 'partial' ? index(m) : -1
     for (let i = 0; i < ratios.length; i++) {
       if (single >= 0 && single !== i) continue
       if (heard !== 'band') add(wave, f.levels[i] * (1 - weights[i]), f.phases[i], ratios[i])
-      if (heard !== 'rest')
-        add(wave, f.levels[i] * weights[i] * gain, f.phases[i], ratios[i] * transpose)
+      if (heard !== 'rest') {
+        const level = f.levels[i] * weights[i] * gain
+        variance += 0.5 * level * level * noise
+        add(wave, level * tone, f.phases[i], ratios[i] * transpose)
+      }
     }
+
+    // independent bands add in power. keep the pitched shape still.
     for (const sample of wave) peak = Math.max(peak, Math.abs(sample))
-    draw(curve(1024, (_, t) => 0.5 - (0.46 * wave[Math.round(t * 1024)]) / peak))
+    const rms = Math.sqrt(variance)
+    const scale = 0.46 / (peak + rms)
+    const trace = (t) => 0.5 - scale * wave[Math.round(t * 1024)]
+    const line = curve(1024, (_, t) => trace(t))
+    if (rms) {
+      const upper = curve(1024, (_, t) => trace(t) - scale * rms)
+      const lower = curve(1024, (_, t) => trace(1 - t) + scale * rms, 1, 0)
+      spread(upper + 'L' + lower.slice(1) + 'Z')
+    } else spread('')
+    draw(line)
   })
 }
 
@@ -74,22 +93,33 @@ function spectrumPlot(m, detail = false) {
       : 'Edit partials'
   const spectrum = canvas(title, 'bars')
   const marker = moving && spectrum.handle('Partial', 'partial-line')
+  const spread = spectrum.trace('air-bands')
   const line = spectrum.trace()
   const chosen = spectrum.trace('group-level')
   const size = data(m).group.length
-  function render(levels, selected) {
+  function render(levels, selected, { air, airWidth, fundamental, transpose }) {
+    const noise = math.partialAir(air, 0)
+    const width = airWidth / (size * fundamental * transpose)
     let dry = '',
-      wet = ''
+      wet = '',
+      bands = ''
     for (let i = 0; i < size; i++) {
       const plain = levels[i],
         group = selected[i]
       const total = 92 * height(plain + group)
       const bottom = (total * plain) / (plain + group || 1)
-      const x = ((360 * (i + 0.5)) / size).toFixed(2)
+      const centre = (i + 0.5) / size
+      const x = (360 * centre).toFixed(2)
       if (bottom > 0.5) dry += 'M' + x + ' 98v-' + bottom.toFixed(2)
-      if (total - bottom > 0.5)
-        wet += 'M' + x + ' ' + (98 - bottom).toFixed(2) + 'V' + (98 - total).toFixed(2)
+      if (total - bottom <= 0.5) continue
+      if (noise) bands += airBand(centre, width, (98 - bottom) / 100, (total - bottom) / 100)
+      wet += 'M' + x + ' ' + (98 - bottom).toFixed(2) + 'V' + (98 - total).toFixed(2)
     }
+
+    // the level stays put while energy moves from the line to its band.
+    spread.element.style.opacity = Math.sqrt(noise)
+    chosen.element.style.opacity = Math.sqrt(1 - noise)
+    spread(bands)
     line(dry)
     chosen(wet)
   }

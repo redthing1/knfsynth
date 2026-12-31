@@ -44,7 +44,8 @@ export function spectrumMeter(m, node, atRest, draw) {
   const selectedLevels = new Float64Array(size)
   function render(info, age = 0, selected = 0) {
     const t = info?.cursor?.[m.id] ?? atRest()
-    const { weights, gain, times, pans } = measure(m, info, t)
+    const region = measure(m, info, t)
+    const { weights, gain, times } = region
     const heard = listening(m)
     const { points, rings } = data(m)
     math.spectrum(points, t, values)
@@ -60,7 +61,7 @@ export function spectrumMeter(m, node, atRest, draw) {
           ? 0
           : upper * weights[i] * gain * (ring ? math.retention(selected, ring) : 1)
     }
-    draw(levels, selectedLevels, pans)
+    draw(levels, selectedLevels, region)
   }
   return ringMeter(m, node, render)
 }
