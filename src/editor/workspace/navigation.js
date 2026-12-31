@@ -277,7 +277,8 @@ export function beginVisit(from, to, send) {
   const back = { ...editorPosition(), layout, from: from.id, to: to.id, send: send?.id }
   // keep the way back when crossing a return to another part.
   if (v.visit?.to === from.id && v.visit.from !== to.id) back.previous = v.visit
-  if (to.kind === 'follower' || to.kind === 'pad') back.dock = dockPosition()
+  if (from.kind === 'follower' || to.kind === 'follower' || to.kind === 'pad')
+    back.dock = dockPosition()
   v.visit = back
   if (send && layout !== 'Desk') editor.redraw.context()
   return back
@@ -287,7 +288,14 @@ function traceListener(from, to) {
   const { view: v, session: s } = editor
   if (visitOrigin() === to && v.visit.to === from.id) return returnFromVisit()
   const back = beginVisit(from, to)
-  if (from.kind === 'part' && part(v.focus) !== from) {
+  // A follower can sit beside the control that led here. Keep that view,
+  // including any grouped editors, while visiting the part it hears.
+  if (from.kind === 'follower' || v.together || v.drawingId) {
+    const { focus, together, drawingId } = v
+    back.editors = { focus, together, drawingId }
+    back.scroll = $('#editors').scrollTop
+    if (together || drawingId) setView(editor.layout, true)
+  } else if (from.kind === 'part' && part(v.focus) !== from) {
     back.focus = s.editorFor(from)
     if (back.dock) openPart(from)
   }
@@ -301,11 +309,17 @@ function returnFromVisit() {
   const back = v.visit
   restorePad(back)
   v.visit = back.previous
+  if (back.layout !== editor.layout) setView(back.layout, true)
   if (back.dock) {
     Object.assign(v, back.dock)
     editor.redraw.dock()
   }
-  if (back.layout !== editor.layout) setView(back.layout, true)
+  if (back.editors) {
+    Object.assign(v, back.editors)
+    editor.redraw.editors()
+    $('#editors').scrollTop = back.scroll
+    return
+  }
   if (back.send) {
     if (editor.layout !== 'Desk') editor.redraw.context()
     return open(
