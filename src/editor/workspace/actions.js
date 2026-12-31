@@ -7,7 +7,7 @@ import {
   synths,
   menuTaps,
   labels,
-  canDrive,
+  isOscillator,
   shapes,
   limits
 } from '../../knf/patch/catalog.js'
@@ -181,7 +181,7 @@ function moduleActions(m) {
   if (shapes[m.kind]?.key === 'asset') list.push(fromCut(m))
   const drawing = shapes[m.kind]?.editor
   if (drawing && m.id !== editor.view.drawingId) list.push(cmd(drawing, () => openDrawing(m)))
-  if (canDrive(m)) list.push(keepWave(m))
+  if (isOscillator(m)) list.push(keepWave(m))
   if (m.kind === 'table') list.push(fromTable(m))
   if (m.kind === 'contact' || m.kind === 'take') list.push(...contactActions(m))
   if (synths.includes(m.kind)) {
@@ -210,7 +210,7 @@ function moduleActions(m) {
         : 'Give ' + m.name + ' its own part'
       list.push(cmd(name + caution, () => branch(m, false)))
     }
-    if (canDrive(m)) {
+    if (isOscillator(m)) {
       if (ms.length < limits.chain) list.push(...companions(m))
       list.push(
         cmd('Add input…', (anchor) => wirePicker(anchor, m, true)),

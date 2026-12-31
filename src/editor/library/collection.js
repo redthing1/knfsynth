@@ -1,4 +1,4 @@
-import { audioLinks, canDrive, labels, limits } from '../../knf/patch/catalog.js'
+import { audioLinks, isOscillator, labels, limits } from '../../knf/patch/catalog.js'
 import { chain } from '../model/chain.js'
 import { library, describe } from '../model/library.js'
 
@@ -114,7 +114,7 @@ export function sourceCandidates(entries, part, target) {
   const slots = chain.freeSlots(part)
   return candidates(entries, ({ sources }) =>
     sources
-      .filter((src) => src.size <= room && src.insertCount <= slots && (!target || canDrive(src)))
+      .filter((src) => src.size <= room && src.insertCount <= slots && (!target || isOscillator(src)))
       .map(sourceRow)
   )
 }

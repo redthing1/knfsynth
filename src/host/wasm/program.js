@@ -1,6 +1,6 @@
 import { sameTable, tableSource } from './tables.js'
 import { frameCount } from '../../knf/patch/cycles.js'
-import { canDrive, motionOutputs, oscillators, shapes } from '../../knf/patch/catalog.js'
+import { isOscillator, motionOutputs, oscillators, shapes } from '../../knf/patch/catalog.js'
 
 // A drawing can sit on a module or on a pad stroke as "n42.partials".
 const tables = new Map(['bank', 'field', 'table'].map((kind) => [shapes[kind].key, kind]))
@@ -67,7 +67,7 @@ function programEncoder(prepare) {
           ([kind]) =>
             motionOutputs[kind] ||
             (kind === 'contact' && triggers.has(this.id)) ||
-            (!canDrive(this) && oscillators.includes(kind))
+            (!isOscillator(this) && oscillators.includes(kind))
         )
         return ports.length ? Object.fromEntries(ports) : undefined
       }

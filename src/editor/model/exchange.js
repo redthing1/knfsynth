@@ -1,5 +1,5 @@
 import {
-  canDrive,
+  isOscillator,
   carries,
   defs,
   effectsFor,
@@ -21,7 +21,7 @@ import { incoming, insertNodes, partOf, unique } from './patch.js'
 export function exchangePlan(p, part, m, kind) {
   const carriesKey = (key) => carries(m.kind, kind, key)
   const parked = incoming(p, m.id).filter((link) => !carriesKey(link.key))
-  const disconnect = canDrive(m) && !canDrive({ kind })
+  const disconnect = isOscillator(m) && !isOscillator({ kind })
   const wires = disconnect
     ? audioGraph(part).edges.filter(({ from, to }) => from === m || to === m)
     : []
@@ -81,7 +81,7 @@ function takeControls(target, saved, live) {
     setTap(target, saved.modTap)
     setDriver(saved)
   }
-  if (!canDrive(target) || !canDrive(saved)) return
+  if (!isOscillator(target) || !isOscillator(saved)) return
   if (live || saved.follows) target.follows = saved.follows
   if (saved.followers) (target.followers ||= []).push(...saved.followers)
   delete saved.followers

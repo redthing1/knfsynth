@@ -1,6 +1,6 @@
 import {
   audioLinks,
-  canDrive,
+  isOscillator,
   defs,
   limits,
   oscillator,
@@ -137,8 +137,8 @@ function pasteSource(p, bundle, part, target, mode) {
   if (
     target &&
     (!part.sources.includes(target) ||
-      !canDrive(original) ||
-      !canDrive(target) ||
+      !isOscillator(original) ||
+      !isOscillator(target) ||
       !audioLinks[mode])
   )
     throw Error('Choose a receiving oscillator in the same part')

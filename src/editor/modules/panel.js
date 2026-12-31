@@ -7,7 +7,7 @@ import {
   labels as patchLabels,
   filterEngines,
   waveStops,
-  canDrive
+  isOscillator
 } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import {
@@ -225,7 +225,7 @@ function pinButton(m) {
 }
 
 function lines(m, big) {
-  if (canDrive(m)) {
+  if (isOscillator(m)) {
     const ratio = pair(m, 'ratio')
     if (big) return [tuning(m), ratio, fineTuning(m), phaseSetting(m)]
     if (m.kind === 'osc') return [tuning(m), ratio, pair(m, 'pulseMix'), pair(m, 'duty')]
@@ -386,7 +386,7 @@ function moduleBody(m, big) {
     graphBlock.append(row('cycles', namedStops(m, 'shape', stops, preview), big && sub))
     if (!big && sub) columns.push(sub)
   }
-  if (big && canDrive(m)) columns.push(phaseStart(m))
+  if (big && isOscillator(m)) columns.push(phaseStart(m))
   const mid = graphBlock ? row('module-content', graphBlock) : fieldDisplay(m, big)
   if (columns.length) {
     const fields = div('parameters', ...columns)

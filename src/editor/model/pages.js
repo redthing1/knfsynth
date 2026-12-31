@@ -1,5 +1,5 @@
 import {
-  canDrive,
+  isOscillator,
   stackControls,
   stackTunes,
   waveSpread,
@@ -126,7 +126,7 @@ export function pagesFor(m) {
   if (m?.kind === 'room') return room
   if (m?.kind === 'body') return body
   if (m?.kind === 'table') return table
-  if (canDrive(m)) return stack
+  if (isOscillator(m)) return stack
 }
 
 // stay on the current page when the requested dial or handle is already there.

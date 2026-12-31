@@ -1,4 +1,4 @@
-import { audioLinks, canDrive } from '../../knf/patch/catalog.js'
+import { audioLinks, isOscillator } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { cmd, div, gap, row, short, span } from '../fabric/elements.js'
 import { onContext, openCommands } from '../fabric/menu.js'
@@ -39,7 +39,7 @@ function type(wire, from, to) {
   }
   const name = 'Connection · ' + compactName(wire)
   const button = menu(name, list, '…', 'key wire-type')
-  button.disabled = !canDrive(from) || !canDrive(to)
+  button.disabled = !isOscillator(from) || !isOscillator(to)
   return live(button, (n) => {
     const mode = linkMode(wire)
     if (n.textContent === mode.short) return
@@ -51,14 +51,14 @@ function type(wire, from, to) {
 function commands(wire, from, to) {
   const s = editor.session
   const list = []
-  if (canDrive(from) && canDrive(to)) {
+  if (isOscillator(from) && isOscillator(to)) {
     list.push(cmd('Edit together', () => pair(wire)))
     const tap = tapAction(wire)
     if (tap) list.push(tap)
     for (const fx of from.modFx || []) list.push(cmd('Edit ' + fx.name, () => open(fx.id)))
   }
-  if (canDrive(to)) list.push(cmd('Change input…', (anchor) => wirePicker(anchor, to, true, wire)))
-  if (canDrive(from))
+  if (isOscillator(to)) list.push(cmd('Change input…', (anchor) => wirePicker(anchor, to, true, wire)))
+  if (isOscillator(from))
     list.push(cmd('Change target…', (anchor) => wirePicker(anchor, from, false, wire)))
   if (to) list.push(cmd('Disconnect', () => feedChoice(s, from, null, undefined, wire).commit()))
   list.push(cmd('Remove connection', () => s.edit('Remove connection', (p) => remove(p, wire))))
@@ -115,7 +115,7 @@ function assignments(wire) {
 function connection(m, wire, multiple, add) {
   const from = get(wire.from),
     to = get(wire.to)
-  const ready = canDrive(from) && canDrive(to)
+  const ready = isOscillator(from) && isOscillator(to)
   const sound = ready && !linkMode(wire).clock
   const effects =
     sound && (hasTaps(from, wire) ? tapPicker(from, wire) : modInsert(from, { text: '+ FX' }))

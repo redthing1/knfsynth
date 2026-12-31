@@ -1,4 +1,4 @@
-import { shapes, defs, canDrive, eqBands, limits as patchLimits } from '../../knf/patch/catalog.js'
+import { shapes, defs, isOscillator, eqBands, limits as patchLimits } from '../../knf/patch/catalog.js'
 import { performanceLanes } from '../model/pattern_lane.js'
 import { axes } from '../model/resonator.js'
 import { bendFields } from '../model/envelope_shape.js'
@@ -160,7 +160,7 @@ function apply(s, v, r) {
     const [id, suffix] = key.split('.')
     if (!editors.has(id)) continue
     if (!suffix && [0, 1, 2].includes(x)) v.frames[id] = x
-    else if (suffix === 'unison' && canDrive(s.byId.get(id))) {
+    else if (suffix === 'unison' && isOscillator(s.byId.get(id))) {
       if (
         ['tune', 'spread'].includes(x?.mode) &&
         Number.isInteger(x.i) &&

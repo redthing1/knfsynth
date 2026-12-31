@@ -1607,7 +1607,7 @@ function carries(a, b, key) {
   if (key === 'mix') return effects.includes(a) && effects.includes(b)
   return false
 }
-const canDrive = (m) => oscillators.includes(m?.kind)
+const isOscillator = (m) => oscillators.includes(m?.kind)
 const colors = ['red', 'blue', 'green', 'violet', 'gold', 'pink', 'lime']
 const routeScale = choice('Scale', ['Normal', 'Unipolar', 'Inverted'])
 const depthScales = { st: 0.25, ms: 0.5 }
@@ -1694,6 +1694,6 @@ export {
   ringingFilters,
   resonanceOnset,
   carries,
-  canDrive,
+  isOscillator,
   fixed
 }

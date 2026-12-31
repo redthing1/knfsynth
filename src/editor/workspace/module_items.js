@@ -1,5 +1,5 @@
 import {
-  canDrive,
+  isOscillator,
   feedbackPaths,
   labels,
   splitInputs
@@ -137,7 +137,7 @@ export function pasteEffects(place, part, room) {
 export function pasteSources(part, target, mode) {
   const bundle = clipboard.source
   if (!bundle || !chain.fitsSources(part, bundle.sources)) return []
-  if (target && !canDrive(bundle.sources[bundle.root])) return []
+  if (target && !isOscillator(bundle.sources[bundle.root])) return []
   return pasteOptions(part, bundle, (name, data) =>
     audibleItem(
       name,

@@ -1,7 +1,7 @@
 import {
   audioLinks,
   syncControls,
-  canDrive,
+  isOscillator,
   delayTaps,
   tapKeys,
   tapParams,
@@ -109,7 +109,7 @@ export function offered(s, m) {
     const active = delayTaps.filter((t) => usesTap(s, m, t)).flatMap(tapParams)
     return fields.filter((key) => !tapKeys.includes(key) || active.includes(key))
   }
-  if (!canDrive(m)) return fields
+  if (!isOscillator(m)) return fields
   const active = stackOrder(s.val(m, 'unison'))
   return fields.filter((key) => !stackTunes.includes(key) || active.includes(key))
 }
@@ -258,7 +258,7 @@ export function tracksUsage(m, key) {
     wallControl(m, key) ||
     (m.kind === 'phaser' && key === 'spread') ||
     (m.kind === 'wire' && (key === 'depth' || Object.hasOwn(syncControls, key))) ||
-    (canDrive(m) &&
+    (isOscillator(m) &&
       (key === 'duty' ||
         key === 'charge' ||
         stackTunes.includes(key) ||
@@ -295,7 +295,7 @@ export function controlUse(s, m, key) {
   if (m.kind === 'wire' && (key === 'depth' || Object.hasOwn(syncControls, key))) {
     if (!m.to) return { idle: true, label: 'No target' }
     const target = s.byId.get(m.to)
-    if (!canDrive(target) || !canDrive(s.byId.get(m.from))) return { idle: true, label: 'Parked' }
+    if (!isOscillator(target) || !isOscillator(s.byId.get(m.from))) return { idle: true, label: 'Parked' }
     const mode = audioLinks[s.val(m, 'link')]
     if (Object.hasOwn(syncControls, key)) {
       if (!available(s, m, key)) return { idle: true, label: 'Hard sync only' }
@@ -304,12 +304,12 @@ export function controlUse(s, m, key) {
     }
     return { label: mode.short + ' → ' + target.name }
   }
-  if (!canDrive(m)) return
+  if (!isOscillator(m)) return
   if (key === 'charge' && !usesCharge(s, m))
     return { idle: true, label: 'Use Saw, Pulse or the added pulse' }
   if (key === 'duty' && !hasLevel(s, m, 'pulseMix'))
     return { idle: true, label: 'Pulse is at zero' }
-  const outputs = wiresFrom(s.owners.get(m.id), m).filter((w) => canDrive(s.byId.get(w.to)))
+  const outputs = wiresFrom(s.owners.get(m.id), m).filter((w) => isOscillator(s.byId.get(w.to)))
   if (outputs.length && key === 'level') return { label: 'Direct level' }
   if (scanControl(m, key)) {
     const group = isGroupControl(key)

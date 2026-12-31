@@ -1,4 +1,4 @@
-import { audioLinks, canDrive, limits, synths } from '../../knf/patch/catalog.js'
+import { audioLinks, isOscillator, limits, synths } from '../../knf/patch/catalog.js'
 import { select } from '../fabric/controls.js'
 import { cmd, div, row, span } from '../fabric/elements.js'
 import { entries, pickerButton, showPicker } from './module_picker.js'
@@ -48,7 +48,7 @@ function destination(part, targets, focus, mix) {
 
 function chooseSource(anchor, part) {
   const s = editor.session
-  const targets = part.sources.filter(canDrive)
+  const targets = part.sources.filter(isOscillator)
   let header
   const list = div('')
   const target = targets.length

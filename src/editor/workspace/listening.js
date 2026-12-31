@@ -1,5 +1,5 @@
 import { pressed, icon, short, cmd } from '../fabric/elements.js'
-import { canDrive, effectTaps } from '../../knf/patch/catalog.js'
+import { isOscillator, effectTaps } from '../../knf/patch/catalog.js'
 import { followPath } from './listen_path.js'
 import { pressLatch } from '../fabric/input.js'
 import {
@@ -42,7 +42,7 @@ function available(m, band) {
     const count = val(m, 'stack')
     return count > 1 && partSelection(m).i < count
   }
-  if (band === 'member') return canDrive(m) && inStack(val(m, 'unison'), stackSelection(m)?.i)
+  if (band === 'member') return isOscillator(m) && inStack(val(m, 'unison'), stackSelection(m)?.i)
   if (band === 'frame' || band === 'harmonics') return m.kind === 'table'
   if (ringBands.includes(band) || band === 'bodyA' || band === 'bodyB') return m.kind === 'body'
   if (band === 'contact') return !!contactOwner(m)

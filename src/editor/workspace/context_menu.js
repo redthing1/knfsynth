@@ -1,4 +1,4 @@
-import { canDrive, modulators } from '../../knf/patch/catalog.js'
+import { isOscillator, modulators } from '../../knf/patch/catalog.js'
 import { cmd } from '../fabric/elements.js'
 import { valueMenu } from '../fabric/input.js'
 import { holdForMenu, onContext, openCommands } from '../fabric/menu.js'
@@ -92,7 +92,7 @@ export function contextMenus(root) {
     if (plotted) {
       const actions = parameterActions(plotted)
       if (plot.plotActions) actions.push(...plot.plotActions(plotted))
-      if (canDrive(plotted.node)) actions.push(keepWave(plotted.node))
+      if (isOscillator(plotted.node)) actions.push(keepWave(plotted.node))
       return valueMenu(plot, actions, point, plotted)
     }
     const control =

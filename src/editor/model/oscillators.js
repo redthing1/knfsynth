@@ -1,4 +1,4 @@
-import { audioLinks, canDrive, labels, limits, oscillators } from '../../knf/patch/catalog.js'
+import { audioLinks, isOscillator, labels, limits, oscillators } from '../../knf/patch/catalog.js'
 
 import { scaledUnit } from '../fabric/parameter.js'
 import { create } from './create.js'
@@ -19,7 +19,7 @@ export function audioGraph(part, dormant = false) {
   for (const wire of part.wires || []) {
     const from = nodes.get(wire.from),
       to = nodes.get(wire.to)
-    if (!from || !to || (!dormant && (!canDrive(from) || !canDrive(to)))) continue
+    if (!from || !to || (!dormant && (!isOscillator(from) || !isOscillator(to)))) continue
     if (!upstream.has(to)) upstream.set(to, [])
     if (!downstream.has(from)) downstream.set(from, [])
     upstream.get(to).push(from)
@@ -39,7 +39,7 @@ export const outputsOf = (b, m) => audioGraph(b).outputs(m)
 // keep the quick depth dial on its driver. at a fork put the amounts on
 // individual receivers instead, provided each has just that one connection.
 export function quickWire(b, m) {
-  if (!canDrive(m) || !b.wires?.length) return
+  if (!isOscillator(m) || !b.wires?.length) return
   const graph = audioGraph(b)
   const outputs = graph.outputs(m)
   if (outputs.length) return outputs.length === 1 ? wireBetween(b, m, outputs[0]) : null
@@ -51,7 +51,7 @@ export function quickWire(b, m) {
 // pitch can run against the audio direction. a loop in either relation is
 // invalid, including one that would only appear on restoring an oscillator.
 export function canFeed(part, source, target) {
-  if (!canDrive(source) || !canDrive(target) || source.id === target.id) return false
+  if (!isOscillator(source) || !isOscillator(target) || source.id === target.id) return false
   const downstream = new Set([target.id])
   for (const id of downstream) {
     for (const wire of part.wires || []) {
@@ -64,7 +64,7 @@ export function canFeed(part, source, target) {
 }
 
 export function canFollow(part, source, target) {
-  if (!canDrive(source) || !canDrive(target)) return false
+  if (!isOscillator(source) || !isOscillator(target)) return false
   const seen = new Set([source.id])
   for (let node = target; node; node = part.sources.find((m) => m.id === node.follows)) {
     if (seen.has(node.id)) return false
@@ -212,7 +212,7 @@ export function inputSettings(kind, mode, input = false) {
 // follow a single stream through the focused oscillator. stop at a fork
 // instead of silently choosing one of its destinations.
 function trace(graph, focus) {
-  if (!canDrive(focus)) return []
+  if (!isOscillator(focus)) return []
   const steps = [{ node: focus, inputs: graph.inputs(focus) }]
   while (steps[0].inputs.length === 1) {
     const node = steps[0].inputs[0]
