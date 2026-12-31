@@ -4,7 +4,12 @@ const assert = require('node:assert/strict')
 const { math, library } = require('./setup.cjs')
 const { limits, meshLines } = require('../../src/knf/patch/catalog.js')
 const { filterPath, responseOf } = require('../../src/editor/model/filter_path.js')
-const { frequencyAt, stepPeak, SpectrumHistory } = require('../../src/editor/model/spectrum.js')
+const {
+  frequencyAt,
+  stepPeak,
+  strongestPeak,
+  SpectrumHistory
+} = require('../../src/editor/model/spectrum.js')
 const { plotHandles } = require('../../src/editor/modules/handles.js')
 const { meshPoints } = require('../../src/editor/modules/filter/mesh.js')
 const { responseHeight } = require('../../src/editor/modules/filter/curve.js')
@@ -18,14 +23,29 @@ const { difference, play } = require('./support/stereo.cjs')
 test('peak stepping follows the heard trace, skips side lobes and stops at the ends', () => {
   const input = [0, 0.5, 0, 0.0008, 0, 0.1, 0]
   const output = [0, 0.5, 0, 0.2, 0, 0, 0]
+  const frame = { input, output }
   const low = frequencyAt(1 / 6),
     high = frequencyAt(5 / 6)
-  assert.equal(stepPeak(input, low, 1), high)
-  assert.equal(stepPeak(output, low, 1), frequencyAt(0.5))
-  assert.equal(stepPeak(input, high, -1), low)
-  assert.equal(stepPeak(input, high, 1), high)
-  assert.equal(stepPeak([0, 0.00001, 0], 20, 1), 20)
+  assert.equal(stepPeak(frame, low, 1, true), high)
+  assert.equal(stepPeak(frame, low, 1), frequencyAt(0.5))
+  assert.equal(stepPeak(frame, high, -1, true), low)
+  assert.equal(stepPeak(frame, high, 1, true), high)
+  assert.equal(stepPeak({ output: [0, 0.00001, 0] }, 20, 1), 20)
   assert.equal(stepPeak(null, 300, -1), 300)
+})
+
+test('stepping lands at the measured frequency rather than the display centre', () => {
+  const data = {
+    input: [0, 0.2, 0, 0.6, 0],
+    inputHz: [0, 111, 0, 3210, 0],
+    output: [0, 0, 0.5, 0, 0],
+    outputHz: [0, 0, 688, 0, 0]
+  }
+  assert.equal(strongestPeak(data), 688)
+  assert.equal(strongestPeak(data, true), 3210)
+  assert.equal(stepPeak(data, 20, 1, true), 111)
+  assert.equal(stepPeak(data, 111, 1, true), 3210)
+  assert.equal(stepPeak(data, 3210, -1), 688)
 })
 
 test('spectrum history follows audio time and keeps a short strike through silence', () => {

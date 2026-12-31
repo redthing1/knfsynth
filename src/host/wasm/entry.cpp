@@ -264,8 +264,11 @@ unsigned trace_spectrum(unsigned count, double rate) KNF_EXPORT(trace_spectrum) 
   }
   static spectrum analyzer;
   const auto levels = analyzer.measure(std::span(signals).first(count), rate);
-  std::copy(levels.input.begin(), levels.input.end(), signals.begin());
-  std::copy(levels.output.begin(), levels.output.end(), signals.begin() + spectrum::points);
+  auto write = signals.begin();
+  for (const auto* trace :
+       {&levels.input, &levels.output, &levels.input_hz, &levels.output_hz}) {
+    write = std::copy(trace->begin(), trace->end(), write);
+  }
   return spectrum::points;
 }
 

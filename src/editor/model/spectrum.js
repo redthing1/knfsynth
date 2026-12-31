@@ -2,9 +2,24 @@ const audible = 0.00025
 export const frequencyAt = (x) => 20 * 1000 ** x
 export const frequencyPosition = (hz) => Math.log(hz / 20) / Math.log(1000)
 
+// a peak can be much narrower than one display column. use its measured
+// position for listening and editing, with the column centre as a fallback.
+function peakAt(data, i, input) {
+  const hz = input ? data.inputHz : data.outputHz
+  return hz?.[i] || frequencyAt(i / (data.output.length - 1))
+}
+
+export function strongestPeak(data, input = false) {
+  const levels = input ? data?.input : data?.output
+  if (!levels?.length) return frequencyAt(0.5)
+  const level = Math.max(...levels)
+  return level >= audible ? peakAt(data, levels.indexOf(level), input) : frequencyAt(0.5)
+}
+
 // walk the trace on the side being heard. ignore ripples below the noise
 // floor and the side lobes of a single loud tone.
-export function stepPeak(values, hz, direction) {
+export function stepPeak(data, hz, direction, input = false) {
+  const values = input ? data?.input : data?.output
   if (!values || values.length < 2 || !direction) return hz
   const floor = Math.max(audible, Math.max(...values) * 0.006)
   const end = values.length - 1
@@ -12,7 +27,7 @@ export function stepPeak(values, hz, direction) {
   for (let i = index + direction; i >= 0 && i <= end; i += direction) {
     const level = values[i]
     if (level < floor || level <= (values[i - 1] ?? 0) || level < (values[i + 1] ?? 0)) continue
-    return frequencyAt(i / end)
+    return peakAt(data, i, input)
   }
   return hz
 }

@@ -14,6 +14,7 @@ public:
 
   struct result {
     trace input, output;
+    trace input_hz, output_hz;
   };
 
   static unsigned frames(double rate) noexcept;
@@ -28,9 +29,13 @@ public:
   result measure(std::span<const float> signals, double rate) noexcept;
 
 private:
+  void transform(
+      std::span<const float> input, std::span<const float> output, bool second
+  ) noexcept;
   result project(unsigned n, double rate) const noexcept;
 
   std::array<fft::bin, fft::max_size> work;
+  std::array<fft::bin, max_frames + 1> energy;
 };
 
 } // namespace knf

@@ -67,6 +67,8 @@ void check_spectrum() {
     const auto pair = measure();
     const unsigned low = peak(pair.input, 125, .8);
     const unsigned high = peak(pair.output, 250, .2);
+    CHECK(std::abs(pair.input_hz[low] - 125) < .3);
+    CHECK(std::abs(pair.output_hz[high] - 250) < .3);
     CHECK(pair.output[low] < .001f);
     CHECK(std::abs(pair.input[high] - .12f) < .003f);
     CHECK(pair.input.front() < .001f);
@@ -88,12 +90,25 @@ void check_spectrum() {
       output[i] = 0;
     }
     const auto bright = measure();
-    peak(bright.input, 17251.5, 1);
+    const unsigned top = peak(bright.input, 17251.5, 1);
+    CHECK(std::abs(bright.input_hz[top] - 17251.5) < .3);
     CHECK(*std::max_element(bright.output.begin(), bright.output.end()) < 1e-6f);
+
+    // two different peaks in one column must not add as if they were one tone.
+    for (unsigned i = 0; i < n; ++i) {
+      const double t = 2 * std::numbers::pi * i / rate;
+      packed[i] = float(std::sin(17251.5 * t));
+      packed[i + 2 * n] = float(.85 * std::sin(17311.5 * t));
+    }
+    const auto separated = meter.measure({packed.data(), 4 * n}, rate);
+    CHECK(std::abs(separated.input_hz[top] - 17251.5) < .3);
+    CHECK(std::abs(separated.input[top] - .7071) < .01);
 
     input.fill(0);
     const auto silence = measure();
     CHECK(silence.input == spectrum::trace{});
     CHECK(silence.output == spectrum::trace{});
+    CHECK(silence.input_hz == spectrum::trace{});
+    CHECK(silence.output_hz == spectrum::trace{});
   }
 }

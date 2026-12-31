@@ -328,8 +328,8 @@ function monitor(nodeIds, announce) {
     }
   }
 
-  function spectrum(range, { input, output } = range) {
-    return { first: name(range.first), last: name(range.last), input, output }
+  function spectrum(range, { input, output, inputHz, outputHz } = range) {
+    return { first: name(range.first), last: name(range.last), input, output, inputHz, outputHz }
   }
 
   return { strikes, status, spectrum, name }

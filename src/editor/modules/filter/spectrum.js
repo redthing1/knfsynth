@@ -3,7 +3,7 @@ import { freq } from '../../fabric/parameter.js'
 import { fill, plotPoint } from '../../fabric/plot.js'
 import { editor, part } from '../../workspace/context.js'
 import { live, motion, refresh, focusMeters } from '../../workspace/live.js'
-import { frequencyAt, frequencyPosition, stepPeak } from '../../model/spectrum.js'
+import { frequencyAt, frequencyPosition, stepPeak, strongestPeak } from '../../model/spectrum.js'
 import { listenAcross } from '../../workspace/listen_path.js'
 import { inspectSpectrum } from './history.js'
 
@@ -73,14 +73,9 @@ export function spectrumOverlay(plot, target, repaint, select) {
       listen ??= listenAcross(plot, { id: range.last }, 'frequency', {
         before: { id: range.first, band: 'frequencyIn' },
         at: frequencyAt,
-        current: () => {
-          const values = current?.output
-          if (!values) return frequencyAt(0.5)
-          return frequencyAt(values.indexOf(Math.max(...values)) / (values.length - 1))
-        },
+        current: () => strongestPeak(current),
         select: (hz) => select(frequencyPosition(hz)),
-        step: (hz, direction, before) =>
-          stepPeak(before ? current?.input : current?.output, hz, direction)
+        step: (hz, direction, before) => stepPeak(current, hz, direction, before)
       })
     } else plot.title = title
     listen(active)

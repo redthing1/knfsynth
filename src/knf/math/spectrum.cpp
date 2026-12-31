@@ -23,20 +23,33 @@ float power(float x, float y) noexcept {
   return x * x + y * y;
 }
 
-// the intervals flanking a maximum share one parabola. elsewhere
-// interpolate linearly so a deep valley cannot overshoot below silence.
-float peak(float a, float b, float c, float d, float lo, float hi) noexcept {
-  const float slope = c - b;
-  const float rise = b > c ? b - a : c - d;
-  if (rise <= 0) {
-    return b + slope * (b > c ? lo : hi);
-  }
+// the intervals flanking a maximum share one parabola. keep its actual
+// frequency when projecting it onto the much coarser display grid.
+struct crest {
+  float power{}, bin{};
 
-  const float curvature = rise + std::abs(slope);
-  const float vertex = .5f + slope / curvature;
-  const float t = std::clamp(vertex, lo, hi);
-  return b + t * (slope + .5f * curvature * (1 - t));
-}
+  void include(unsigned k, float a, float b, float c, float d, float lo, float hi) noexcept {
+    const float slope = c - b;
+    const float rise = b > c ? b - a : c - d;
+    if (rise <= 0) {
+      const float edge = b + slope * (b > c ? lo : hi);
+      if (edge > power) {
+        power = edge;
+        bin = 0;
+      }
+      return;
+    }
+
+    const float curvature = rise + std::abs(slope);
+    const float vertex = .5f + slope / curvature;
+    const float t = std::clamp(vertex, lo, hi);
+    const float level = b + t * (slope + .5f * curvature * (1 - t));
+    if (level > power) {
+      power = level;
+      bin = t == vertex ? k + t : 0;
+    }
+  }
+};
 
 } // namespace
 
@@ -61,6 +74,14 @@ spectrum::result spectrum::measure(
     return {};
   }
 
+  transform(input, output, false);
+  return project(n, rate);
+}
+
+void spectrum::transform(
+    std::span<const float> input, std::span<const float> output, bool second
+) noexcept {
+  const unsigned n = unsigned(input.size());
   // remove DC with the same window so a partial cycle cannot leave a bass shelf.
   static const auto blackman = blackman_window();
   double sum_in = 0, sum_out = 0;
@@ -82,35 +103,37 @@ spectrum::result spectrum::measure(
   std::fill_n(work.begin() + n, n, fft::bin{});
   fft::forward({work.data(), 2 * n});
 
-  // store input and output power in place of each conjugate pair.
-  work[0] = {};
+  // combine power at matching FFT bins. two notes on opposite sides
+  // can share a display column without sharing a peak.
+  const auto store = [&](unsigned k, float in, float out) {
+    if (second) {
+      in = .5f * (in + energy[k].real);
+      out = .5f * (out + energy[k].imag);
+    }
+    energy[k] = {in, out};
+  };
+
+  energy[0] = {};
   const auto [in, out] = work[n];
-  work[n] = {in * in, out * out};
+  store(n, in * in, out * out);
   for (unsigned k = 1; k < n; ++k) {
     const auto [x, y] = work[k];
     const auto [u, v] = work[2 * n - k];
-    work[k] = {power(x + u, y - v), power(x - u, y + v)};
+    store(k, power(x + u, y - v), power(x - u, y + v));
   }
-
-  return project(n, rate);
 }
 
 spectrum::result spectrum::measure(std::span<const float> signals, double rate) noexcept {
   const unsigned n = frames(rate);
-  if (signals.size() != 2 * n && signals.size() != 4 * n) {
+  if (!(rate > 0) || (signals.size() != 2 * n && signals.size() != 4 * n)) {
     return {};
   }
 
-  auto levels = measure(signals.first(n), signals.subspan(n, n), rate);
+  transform(signals.first(n), signals.subspan(n, n), false);
   if (signals.size() == 4 * n) {
-    // combine power after the transform. opposite phases must stay visible.
-    const auto right = measure(signals.subspan(2 * n, n), signals.last(n), rate);
-    for (unsigned i = 0; i < points; ++i) {
-      levels.input[i] = std::sqrt(.5f * power(levels.input[i], right.input[i]));
-      levels.output[i] = std::sqrt(.5f * power(levels.output[i], right.output[i]));
-    }
+    transform(signals.subspan(2 * n, n), signals.last(n), true);
   }
-  return levels;
+  return project(n, rate);
 }
 
 spectrum::result spectrum::project(unsigned n, double rate) const noexcept {
@@ -126,21 +149,23 @@ spectrum::result spectrum::project(unsigned n, double rate) const noexcept {
   double left = frequency(0) * bins_per_hz;
   for (unsigned i = 0; i < points && left < limit; ++i) {
     const double right = std::min(frequency(i) * bins_per_hz * half_step, limit);
-    float in = 0, out = 0;
+    crest in, out;
     while (left < right) {
       const unsigned k = unsigned(left);
       const double stop = std::min(right, double(k + 1));
       const float lo = float(left - k), hi = float(stop - k);
-      const auto a = work[k ? k - 1 : 0];
-      const auto b = work[k];
-      const auto c = work[k + 1];
-      const auto d = work[std::min(k + 2, n)];
-      in = std::max(in, peak(a.real, b.real, c.real, d.real, lo, hi));
-      out = std::max(out, peak(a.imag, b.imag, c.imag, d.imag, lo, hi));
+      const auto a = energy[k ? k - 1 : 0];
+      const auto b = energy[k];
+      const auto c = energy[k + 1];
+      const auto d = energy[std::min(k + 2, n)];
+      in.include(k, a.real, b.real, c.real, d.real, lo, hi);
+      out.include(k, a.imag, b.imag, c.imag, d.imag, lo, hi);
       left = stop;
     }
-    levels.input[i] = scale * std::sqrt(in);
-    levels.output[i] = scale * std::sqrt(out);
+    levels.input[i] = scale * std::sqrt(in.power);
+    levels.output[i] = scale * std::sqrt(out.power);
+    levels.input_hz[i] = float(in.bin / bins_per_hz);
+    levels.output_hz[i] = float(out.bin / bins_per_hz);
   }
   return levels;
 }

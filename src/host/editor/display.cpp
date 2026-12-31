@@ -81,6 +81,8 @@ std::string connection::display(double rate) {
       };
       trace("input", levels.input);
       trace("output", levels.output);
+      trace("inputHz", levels.input_hz);
+      trace("outputHz", levels.output_hz);
     }
     if (view->status[5] || view->status[6] > .0001) {
       yyjson_mut_obj_add_val(

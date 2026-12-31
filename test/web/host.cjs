@@ -329,11 +329,13 @@ test('one watched filter sends its played input and output without changing the 
   }
   assert.equal(play(), undefined)
   send({ type: 'focus', first: edge.id, last: edge.id })
-  const { input, output, first, last } = play()
+  const { input, output, inputHz, outputHz, first, last } = play()
   assert.equal(first, edge.id)
   assert.equal(last, edge.id)
   const at = (hz) => Math.round((Math.log(hz / 20) / Math.log(1000)) * (input.length - 1))
   const octave = (values) => values[at(220)] / values[at(110)]
+  assert.ok(Math.abs(inputHz[at(110)] - 110) < 0.3)
+  assert.ok(Math.abs(outputHz[at(220)] - 220) < 0.3)
   assert.ok(input[at(110)] > 0.1)
   assert.ok(octave(input) < 0.01)
   assert.ok(octave(output) > 0.1)

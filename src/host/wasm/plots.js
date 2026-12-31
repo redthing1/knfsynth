@@ -521,7 +521,8 @@ export function plots(api) {
       const data = new Float32Array(buffer, address, samples.length)
       data.set(samples)
       const size = api.trace_spectrum(samples.length, rate)
-      return { input: data.slice(0, size), output: data.slice(size, 2 * size) }
+      const trace = (i) => data.slice(i * size, (i + 1) * size)
+      return { input: trace(0), output: trace(1), inputHz: trace(2), outputHz: trace(3) }
     },
     combCurve(m, first, count, stride = 1) {
       set('table', m)
