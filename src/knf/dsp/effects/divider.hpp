@@ -2,6 +2,7 @@
 
 #include "knf/dsp/block.hpp"
 #include "knf/dsp/effects/cycle_gate.hpp"
+#include "knf/dsp/effects/harmonic_split.hpp"
 #include "knf/dsp/effects/phaser.hpp"
 #include "knf/dsp/effects/stereo.hpp"
 #include "knf/dsp/follower.hpp"
@@ -16,6 +17,7 @@ class divider {
   std::array<double, 2> low{};
   follower envelope;
   cycle_gate cycles;
+  harmonic_split harmonics;
   std::array<phase_chain<phaser_bank::stripes>, 2> stripes;
   double cutoff{}, amount{};
   using weights = std::array<double, unsigned(port(module_kind::parallel, "type")->maximum)>;
@@ -26,11 +28,13 @@ public:
   void widen() noexcept {
     low[1] = low[0];
     stripes[1] = stripes[0];
+    harmonics.widen();
   }
 
   // All branches read the same division, even when only one is audible.
   bool render(
       const control_values&,
+      double key,
       double rate,
       unsigned frames,
       buffers input,

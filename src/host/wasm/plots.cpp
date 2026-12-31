@@ -14,6 +14,7 @@
 #include "knf/dsp/effects/effect.hpp"
 #include "knf/dsp/effects/eq.hpp"
 #include "knf/dsp/effects/filter.hpp"
+#include "knf/dsp/effects/harmonic_split.hpp"
 #include "knf/dsp/effects/imprint.hpp"
 #include "knf/dsp/effects/mesh.hpp"
 #include "knf/dsp/effects/phase_match.hpp"
@@ -278,6 +279,11 @@ double comb_feedback(double pitch, double feedback, double damp, double ms) KNF_
 const double* filter_pitches(unsigned kind, double key, double rate) KNF_EXPORT(
     filter_pitches
 ) {
+  if (kind == unsigned(module_kind::parallel)) {
+    const dsp::harmonic_grid grid(read(module_kind::parallel), key, rate);
+    result = {grid.pitch, grid.width};
+    return result.data();
+  }
   if (kind == unsigned(module_kind::mesh)) {
     const dsp::mesh_filter mesh(read(module_kind::mesh), key, rate);
     for (unsigned i = 0; i < dsp::mesh_delay::lines; ++i) {
@@ -531,26 +537,29 @@ const float* convolver_curve(double rate, unsigned count, double input_rate) KNF
   return out;
 }
 
-const float* loop_response(unsigned kind, double rate, unsigned count, double key) KNF_EXPORT(
-    loop_response
+const float* tuned_response(unsigned kind, double rate, unsigned count, double key) KNF_EXPORT(
+    tuned_response
 ) {
   if (count > wave.buffer.size() / 3 || rate < dsp::minimum_rate || rate > dsp::maximum_rate) {
     return nullptr;
   }
-  const auto draw = [&](const auto& filter) {
+  const auto draw = [&](const auto& filter, double scale) {
     auto* out = wave.buffer.data() + count;
     for (unsigned i = 0; i < count; ++i) {
-      const auto value = filter.response(wave.buffer[i] / rate);
+      const auto value = filter.response(wave.buffer[i] / scale);
       out[i * 2] = float(value.real());
       out[i * 2 + 1] = float(value.imag());
     }
     return out;
   };
+  if (kind == unsigned(module_kind::parallel)) {
+    return draw(dsp::harmonic_grid(read(module_kind::parallel), key, rate), 1.);
+  }
   if (kind == unsigned(module_kind::mesh)) {
-    return draw(dsp::mesh_filter(read(module_kind::mesh), key, rate));
+    return draw(dsp::mesh_filter(read(module_kind::mesh), key, rate), rate);
   }
   if (kind == unsigned(module_kind::comb)) {
-    return draw(dsp::comb_filter({read(module_kind::comb), key, rate}));
+    return draw(dsp::comb_filter({read(module_kind::comb), key, rate}), rate);
   }
   return nullptr;
 }

@@ -383,12 +383,20 @@ export const driveHarmonics = driveWeights.map((_, i) => 'h' + (i + 1))
 
 const sampleReaders = ['Once', 'Loop', 'Bounce', 'Grains', 'Orbit']
 const strokeDirection = choice('Strokes', ['Both', 'Right', 'Left'])
+function pickedNumbers(bits) {
+  const numbers = []
+  for (let i = 1; bits; bits >>>= 1, ++i) {
+    if (bits & 1) numbers.push(i)
+  }
+  return numbers.join(' ') || 'None'
+}
+
 const hitCount = 16
 const hitPattern = {
   first: number('First', 1, 1, hitCount, '', hitCount - 1, { step: 1, hint: 'Start counting here' }),
   every: number('Every', 1, 1, hitCount, '', hitCount - 1, { step: 1, hint: 'Count incoming hits' }),
   direction: strokeDirection,
-  hitMask: number('Picked hits', 1, 0, 2 ** hitCount - 1, '', 0, { step: 1 })
+  hitMask: number('Picked hits', 1, 0, 2 ** hitCount - 1, '', 0, { step: 1, format: pickedNumbers })
 }
 const grainLaunches = ['Cloud', 'Trigger', 'At strike', 'Hits']
 export const hitLaunch = grainLaunches.indexOf('Hits')
@@ -615,9 +623,18 @@ const mixControls = { on: toggle, mix: range('Mix', 100) }
 const transientWindow = time('Window', 26, 200, 2)
 const phaseBands = (spread, focus, count) => ({
   spread: number('Spread', spread, 0, 6, 'oct', 6, { digits: 2 }),
-  q: { ...range('Focus', focus), hint: 'Focus delay around each band' },
+  q: { ...range('Focus', focus), hint: 'Narrow the bands' },
   notches: count
 })
+const allTeeth = 2 ** 16 - 1
+export const harmonicSelections = {
+  Fundamental: 1,
+  'First four': 15,
+  'First eight': 255,
+  Odd: allTeeth / 3,
+  Even: (2 * allTeeth) / 3,
+  All: allTeeth
+}
 export const splitInputs = [
   { id: 'copy', name: 'Copy', linear: true },
   { id: 'bands', name: 'Bands', ports: ['Low', 'High'], controls: ['cut'], linear: true },
@@ -629,6 +646,13 @@ export const splitInputs = [
     name: 'Stripes',
     ports: ['Stripes', 'Gaps'],
     controls: ['cut', 'spread', 'q', 'notches'],
+    linear: true
+  },
+  {
+    id: 'harmonics',
+    name: 'Harmonics',
+    ports: ['Harmonics', 'Rest'],
+    controls: ['tune', 'key', 'q', 'teeth'],
     linear: true
   }
 ]
@@ -1126,7 +1150,14 @@ const defs = {
     cut: hz('Split', 620),
     ...phaseBands(5, 60, number('Count', 5, 1, 24, '', 0, { step: 1 })),
     window: transientWindow,
-    every: number('Every', 2, 2, 8, '', 6, { step: 1, hint: 'Count cycles between picks' })
+    every: number('Every', 2, 2, 8, '', 6, { step: 1, hint: 'Count cycles between picks' }),
+    ...resonatorPitch,
+    teeth: number('Picked harmonics', harmonicSelections['First eight'], 0, allTeeth, '', 0, {
+      step: 1,
+      format: (bits) =>
+        Object.keys(harmonicSelections).find((k) => harmonicSelections[k] === bits) ??
+        pickedNumbers(bits)
+    })
   },
   lane: {
     on: toggle,
@@ -1717,7 +1748,7 @@ fields.route.push('amount')
 function automatable(kind, key) {
   const field = defs[kind]?.[key]
   if (!field || !(field.max > field.min)) return false
-  if (field === hitPattern.hitMask) return false
+  if (field === hitPattern.hitMask || field === defs.parallel.teeth) return false
   if (['main', 'transport', 'event'].includes(kind)) return false
   if (kind === 'part') return key === 'on'
   if (kind === 'repeat') return !['channel', 'length', 'accentLength'].includes(key)
@@ -1751,7 +1782,7 @@ const optionalPorts = {
   steps: ['clock', ...hitFields, 'order', 'threshold', 'gap'],
   imprint: ['morph', ...imprintBands.map((b) => b.to)],
   follower: ['type', 'window'],
-  parallel: ['type', 'cut', 'window', 'every', 'spread', 'q', 'notches'],
+  parallel: ['type', 'cut', 'window', 'every', 'spread', 'q', 'notches', 'tune', 'key', 'teeth'],
   lane: ['input', 'invert', 'pan', 'stereo'],
   room: [
     'bloom',
@@ -1944,6 +1975,7 @@ export const menuTaps = {
 // Individual taps and bands are heard directly in the drawing.
 const effectTaps = {
   ...menuTaps,
+  parallel: ['split 1', 'split 2'],
   room: [...menuTaps.room, ...roomSurfaces.map(({ tap }) => tap)],
   snare: [...menuTaps.snare, ...Array.from({ length: limits.strands }, (_, i) => 'wire ' + (i + 1))],
   trails: [...menuTaps.trails, ...trailBands.map(({ name }) => name.toLowerCase())],

@@ -301,7 +301,7 @@ private:
             feedback loop(*this, paths, rows[&node - first]);
             run(node, audio, {}, probe, {}, &loop);
           } else {
-            depth = mix(node, paths, audio, depth);
+            depth = mix(node, paths, audio, depth, probe.outlet);
           }
         }
         if (trace && trace->range().last == spec.id) {
@@ -315,7 +315,11 @@ private:
     }
 
     unsigned mix(
-        insert& node, std::span<insert> paths, const signal& audio, unsigned depth
+        insert& node,
+        std::span<insert> paths,
+        const signal& audio,
+        unsigned depth,
+        unsigned outlet
     ) noexcept {
       const bool grouped = node.controls.spec().kind() == module_kind::groups;
       const unsigned start = grouped ? depth : 0;
@@ -327,9 +331,13 @@ private:
       const auto wet = rows[&node - first].channels();
       const auto second = rows[dry_row].channels();
       const bool divided =
-          !grouped && node.processor.split(io.slot).render(
-                          read(node.controls).values, io.rate, io.frames, audio, wet, second
-                      );
+          !grouped &&
+          node.processor.split(io.slot).render(
+              read(node.controls).values, io.pitch, io.rate, io.frames, audio, wet, second
+          );
+      if (outlet) {
+        capture(divided ? (outlet == 1 ? wet : second) : audio);
+      }
       for (auto lanes = paths; !lanes.empty();) {
         auto [lane, effects] = next_stage(lanes);
         ++index;

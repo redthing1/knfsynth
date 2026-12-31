@@ -271,6 +271,22 @@ test('Stripes and Gaps pass alternate phase crossings and rejoin at the dry leve
   verify([m], [216, 890, 1604, 2100])
 })
 
+test('Picked harmonics sit at unity and match their branch response between notes', () => {
+  const p = build('Harmonics')
+  const b = addPart(p)
+  const m = insert(p, b, 'parallel', { type: 6, teeth: 0x8005, tune: 300, q: 53 })
+  const { cutoff } = math.filterPitches(m, 72, 48000)
+  assert.equal(cutoff, 600)
+  const { curve } = math.filterStage(m, [600, 1800, 9600], 72, 48000)
+  assert.deepEqual(Array.from(curve), [1, 0, 1, 0, 1, 0])
+
+  m.lanes[1].level = 0
+  verify([m], [300, 319, 555, 900, 2170, 4800])
+  m.lanes[1].level = 85
+  insert(p, m.lanes[1], 'eq', { freq2: 700, gain2: -7 })
+  verify([m], [283, 600, 900, 2410])
+})
+
 test('The two edges in Pincer combine in series or cancel at a parallel join', () => {
   const { patch, other } = library.get('pincer').open()
   const [first, second] = patch.parts[0].fx

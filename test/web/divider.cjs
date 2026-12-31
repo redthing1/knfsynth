@@ -1,6 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const { host } = require('./support/host.cjs')
 const { play, difference } = require('./support/stereo.cjs')
 const { Session } = require('../../src/editor/model/session.js')
 const { requires } = require('../../src/editor/model/assignment.js')
@@ -35,6 +36,9 @@ test('Splits rejoin at unity while moving, changing modes and switching back to 
     [1, 314],
     [5, 101],
     [5, 527],
+    [6, 503],
+    [6, 17],
+    [5, 13],
     [2, 23],
     [4, 381],
     [3, 361],
@@ -55,6 +59,7 @@ test('Splits rejoin at unity while moving, changing modes and switching back to 
       changes: [
         { id: split.id, key: 'type', value: type, scope: '' },
         { id: split.id, key: 'cut', value: 100 + (frames % 10) * 750, scope: '' },
+        { id: split.id, key: 'teeth', value: frames, scope: '' },
         ...split.lanes.map((m) => ({ id: m.id, key: 'level', value: m.level, scope: '' }))
       ]
     })
@@ -140,6 +145,63 @@ test('Cycles keeps opposite channels together and changes the count at a crossin
   }
 })
 
+test('Hold a chord and move the split from each played pitch to a fixed fundamental', () => {
+  const p = build('Tracking')
+  const b = addPart(p, 'osc', 'Sine', '', { shape: 0, width: 0 }, { a: 0.1, s: 100 })
+  const split = insert(p, b, 'parallel', { type: 6, teeth: 1 })
+  const audio = host(p)
+  audio.post({ type: 'listen', id: split.id, band: 'split 2' })
+  audio.on(48)
+  audio.on(67, 'b')
+  const rest = () => {
+    audio.run(340)
+    return rms(audio.run(60))
+  }
+  assert.ok(rest() < 1e-5)
+  audio.change(split, 'key', 0)
+  assert.ok(rest() > 0.03)
+  audio.change(split, 'key', 100)
+  assert.ok(rest() < 1e-5)
+  audio.change(split, 'teeth', 2)
+  assert.ok(rest() > 0.03)
+})
+
+test('Opening a narrow split on a held fundamental releases no peak', () => {
+  const p = build('Focus')
+  const b = addPart(p, 'osc', 'Sine', '', { shape: 0, width: 0 }, { a: 0.1, s: 100 })
+  const split = insert(p, b, 'parallel', { type: 6, teeth: 1, q: 100 })
+  split.lanes[1].level = 0
+  const audio = host(p)
+  const peak = () => audio.run(75).reduce((p, x) => Math.max(p, Math.abs(x)), 0)
+  audio.on(69)
+  audio.run(420)
+  const before = peak()
+  assert.ok(before > 0.05)
+  audio.change(split, 'q', 0)
+  assert.ok(Math.abs(peak() / before - 1) < 0.01)
+})
+
+test('Hear both sides of a split before any branch takes them', () => {
+  for (const type of [5, 6]) {
+    const p = source(45)
+    const split = insert(p, null, 'parallel', { type })
+    for (const lane of split.lanes) {
+      lane.input = 0
+      lane.level = 0
+    }
+    const hear = (band) => play(p, split, band)(4096)
+    const a = hear('split 1')
+    const b = hear('split 2')
+    const whole = hear('input')
+    for (const key of ['samples', 'right']) {
+      assert.ok(rms(a[key]) > 1e-4)
+      assert.ok(rms(b[key]) > 1e-4)
+      const sum = a[key].map((x, i) => x + b[key][i])
+      assert.ok(difference(sum, whole[key]) < 1e-7)
+    }
+  }
+})
+
 test('Setting a split on one stroke respects custom levels and undo', () => {
   const p = build('Kit', 'Drum')
   const pad = addPad(p, 'Metal', 46)
@@ -177,6 +239,10 @@ test('Changing the split mode parks the other controls without losing their sett
   assert.equal(need('q'), 'Stripes')
   chain.divide(p, stage, 5)
   for (const key of ['cut', 'spread', 'q', 'notches']) assert.equal(need(key), undefined)
+  chain.divide(p, stage, 6)
+  assert.equal(need('q'), undefined)
+  assert.equal(need('tune'), undefined)
+  assert.equal(need('cut'), 'Bands')
   chain.divide(p, stage, 2)
   assert.equal(need('every'), 'Cycles')
   assert.equal(need('window'), undefined)

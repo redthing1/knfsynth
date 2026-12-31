@@ -390,7 +390,8 @@ export function plots(api) {
       let at
       if (kind === 'phaser') at = api.phaser_curve(rate, n, split)
       else if (kind === 'convolve') at = api.convolver_curve(rate, n, m.recording.rate)
-      else if (kind === 'comb' || kind === 'mesh') at = api.loop_response(type, rate, n, key)
+      else if (kind === 'comb' || kind === 'mesh' || kind === 'parallel')
+        at = api.tuned_response(type, rate, n, key)
       else at = api.eq_curve(rate, n, band)
       if (!at) throw Error('Invalid filter preview')
       curve.set(new Float32Array(buffer, at, 2 * n), 2 * i)
@@ -408,10 +409,11 @@ export function plots(api) {
   }
 
   function filterStage(m, frequencies, key, rate, played) {
-    if (m.kind === 'convolve' || m.kind === 'comb' || m.kind === 'mesh')
+    const split = m.kind === 'parallel' && splitInputs[m.type]?.id
+    if (m.kind === 'convolve' || m.kind === 'comb' || m.kind === 'mesh' || split === 'harmonics')
       return { ...responseGrid(m.kind, m, frequencies, rate, { key }), depth: 0 }
     if (m.kind === 'eq') return { curve: eqCurve(m, frequencies, rate), depth: 0 }
-    if (m.kind === 'phaser' || (m.kind === 'parallel' && splitInputs[m.type]?.id === 'stripes'))
+    if (m.kind === 'phaser' || split === 'stripes')
       return { curve: phaserCurve(m, frequencies, rate).curve, depth: 0 }
     const type = set(m.kind, m)
     const curve = new Float64Array(frequencies.length * 2)
@@ -772,6 +774,7 @@ export function plots(api) {
     filterPitches(m, key = 60, rate = 48000) {
       const start = api.filter_pitches(set(m.kind, m), key, rate) / 8
       if (!start) throw Error('Invalid filter')
+      if (m.kind === 'parallel') return { cutoff: values[start], width: values[start + 1] }
       if (m.kind === 'mesh')
         return { cutoff: values[start], lines: Array.from(values.subarray(start, start + 4)) }
       const tuning = { cutoff: values[start], second: values[start + 1], ring: values[start + 2] }

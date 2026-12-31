@@ -86,6 +86,7 @@ void branch_route::place(
 
 bool divider::render(
     const control_values& m,
+    double key,
     double rate,
     unsigned frames,
     buffers input,
@@ -121,12 +122,12 @@ bool divider::render(
   }
   const double speed = signal::response_step(rate, 3);
   const double step = 2 * signal::switch_step(rate);
-  const auto& [bands, hit, mid, picked, stripe] = blend;
+  const auto& [bands, hit, mid, picked, stripe, tuned] = blend;
   if (type == split_mode::attack || hit) {
     envelope.transient(m.window(), 64, rate);
   }
-  // Borrow the first output as scratch for the phase bank. The residual
-  // is formed after the mode fade so interrupted edits still cancel.
+  // borrow both outputs until the mode fade is applied. taking the
+  // residual last keeps the two returns complementary through edits.
   const bool striped = type == split_mode::stripes || stripe;
   if (striped) {
     const phaser_bank bank(m, rate);
@@ -136,6 +137,11 @@ bool divider::render(
       stripes[ch].run(bank, work);
     }
   }
+  const bool playing = type == split_mode::harmonics || tuned;
+  if (playing) {
+    harmonics.run(harmonic_grid(m, key, rate), input, second, frames);
+  }
+
   for (unsigned i = 0; i < frames; ++i) {
     amount = std::clamp(divided, amount - step, amount + step);
     if (blend != target) {
@@ -154,6 +160,9 @@ bool divider::render(
       double a = fraction * x + mid * centre;
       if (stripe) {
         a += stripe * (*first[ch])[i];
+      }
+      if (tuned) {
+        a += tuned * (*second[ch])[i];
       }
       if (bands) {
         // A trapezoidal one-pole and its residual sum to the original
@@ -175,6 +184,9 @@ bool divider::render(
   }
   if (!picked && cycles.active()) {
     cycles = {};
+  }
+  if (playing && !tuned) {
+    harmonics.reset();
   }
   if (striped && !stripe) {
     stripes = {};

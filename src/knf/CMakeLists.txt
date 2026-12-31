@@ -20,6 +20,7 @@ add_library(knf STATIC
   dsp/effects/convolver.cpp
   dsp/effects/delay.cpp
   dsp/effects/divider.cpp
+  dsp/effects/harmonic_split.cpp
   dsp/effects/drive.cpp
   dsp/effects/eq.cpp
   dsp/effects/imprint.cpp
