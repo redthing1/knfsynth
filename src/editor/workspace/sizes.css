@@ -179,12 +179,6 @@
   .knf .module-title .parent {
     max-width: 69px;
   }
-  .knf .kf-row.trigger-bank {
-    gap: 4px;
-  }
-  .knf .trigger-bank .hit-pair {
-    min-width: 65px;
-  }
   .knf .motions .motion-panel {
     flex: 1 0 244px;
   }
@@ -275,9 +269,6 @@
   #context .scopes {
     flex: none;
   }
-  .knf .trigger-bank .hit-pair {
-    min-width: 64px;
-  }
 }
 @media (width <= 900px), (pointer: coarse) and (height <= 500px) and (width <= 1024px) {
   #show-map {
@@ -311,9 +302,6 @@
   }
   .knf .player-block {
     flex-basis: 216px;
-  }
-  .knf .trigger-bank .hit-pair {
-    min-width: 68px;
   }
 }
 @media (max-width: 750px) {

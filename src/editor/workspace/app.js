@@ -19,7 +19,7 @@ import {
   firing,
   stop,
   setLoop,
-  shiftOct,
+  shiftKeys,
   keys,
   pads,
   keyboardHit,
@@ -354,14 +354,14 @@ function listen() {
       return
     }
     if (k === 'z' || k === 'x') {
-      shiftOct(k === 'z' ? -1 : 1)
+      shiftKeys(k === 'z' ? -1 : 1)
       return
     }
     if (views[+k - 1]) {
       setView(views[+k - 1])
       return
     }
-    if (keys.includes(k) || pads.includes(k)) {
+    if ((editor.session.kit ? pads : keys).includes(k)) {
       e.preventDefault()
       keyboardHit(k, true, e.shiftKey)
     }

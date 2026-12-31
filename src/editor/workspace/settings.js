@@ -56,7 +56,8 @@ function settings(event) {
 
 function shortcuts() {
   const kit = editor.session.kit
-  const playing = kit ? pads : keys
+  const count = editor.session.p.pads.length
+  const playing = kit ? pads.slice(0, count) : keys
   const touch = matchMedia('(pointer: coarse)').matches
   const rows = [
     ...(touch
@@ -70,7 +71,9 @@ function shortcuts() {
     [kit ? 'Across a pad' : 'Down a key', 'Soft → hard'],
     ['Drag', kit ? '↑ Pressure · ↔ Bend' : '↑ Pressure · then ↔ Bend'],
     ['Shift', kit ? 'Alternate stroke' : 'Soft note'],
-    ...(kit ? [] : [['Z · X', 'Octave down · up']]),
+    ...(kit && count <= pads.length
+      ? []
+      : [['Z · X', kit ? 'Previous · next pads' : 'Octave down · up']]),
     ['Space · Esc', 'Loop · stop all'],
     ['1 – 4', recall.layouts.join(' · ')],
     [' /   ·   [ ]', 'Find sound · previous / next'],

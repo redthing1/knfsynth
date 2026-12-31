@@ -857,6 +857,7 @@
 }
 .knf .kf-btn.pad-title {
   min-width: 0;
+  padding-inline: 3px;
   height: auto;
   justify-content: space-between;
   gap: 4px;
@@ -878,7 +879,7 @@
   display: grid;
 }
 .knf .kf-row.trigger-bank {
-  gap: 7px;
+  gap: 4px;
 }
 .knf .kf-btn.key.play-loop[aria-pressed='false'] {
   color: var(--knf-ink);
@@ -1020,7 +1021,7 @@
   scrollbar-width: none;
 }
 .hit-pair {
-  min-width: 72px;
+  min-width: 60px;
 }
 .pad-title span:last-child {
   white-space: nowrap;

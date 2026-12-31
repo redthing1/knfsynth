@@ -31,6 +31,7 @@ function view(s, preset, pitch) {
     follow: {},
     note: pitch ?? first,
     first,
+    padFirst: 0,
     rangeKey: !s.kit && s.group.some(ranges.pitched),
     rangeVel: preset.velocity ?? 96,
     scroll: Object.fromEntries(views.map((name) => [name, 0]))

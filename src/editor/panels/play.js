@@ -27,10 +27,10 @@ import { motion } from '../workspace/live.js'
 import { say } from '../workspace/messages.js'
 import { read } from '../workspace/readout.js'
 import { selectPad, setDock } from '../workspace/navigation.js'
-import { rememberScroll } from '../workspace/scroll.js'
+import { into, rememberScroll } from '../workspace/scroll.js'
 
 const keys = 'awsedftgyhujkolp;'
-const pads = 'asdfghjk'
+const pads = 'asdfghjkwertyuio'
 const fingers = new Map()
 
 // One audition key, independent of held keys and released by the step clock.
@@ -117,8 +117,13 @@ function keyboardHit(k, on, soft = false) {
     return
   }
   if (editor.session.kit) {
-    const d = editor.session.p.pads[pads.indexOf(k)]
-    if (d) down('kbd' + k, d.key, padVelocity(d, soft), { pad: d, alt: soft })
+    const key = pads.indexOf(k)
+    if (key < 0) return
+    const index = editor.view.padFirst + key
+    const pad = editor.session.p.pads[index]
+    if (!pad) return
+    down('kbd' + k, pad.key, padVelocity(pad, soft), { pad, alt: soft })
+    revealPad(index)
   } else if (keys.includes(k)) {
     down('kbd' + k, editor.view.first + keys.indexOf(k), keyVelocity(soft))
   }
@@ -245,6 +250,11 @@ export function strokeTabs(pad, selected, choose, shared = false) {
   return tabs
 }
 
+function revealPad(index) {
+  const strip = $('#play .trigger-bank')
+  if (strip) into(strip.children[index], strip)
+}
+
 function triggerStrip() {
   const s = editor.session
   return row(
@@ -267,7 +277,7 @@ function triggerStrip() {
       })
       const title = short(
         'Edit ' + d.name + ' pad',
-        [span('', pads[i]?.toUpperCase() || ''), span('', d.name)],
+        [span('', pads[i - editor.view.padFirst]?.toUpperCase() || ''), span('', d.name)],
         () => selectPad(d.id),
         'pad-title'
       )
@@ -276,10 +286,34 @@ function triggerStrip() {
   )
 }
 
-function shiftOct(delta) {
-  const v = editor.view
-  v.first = clamp(v.first + delta * 12, 12, 72)
-  renderPlay()
+function shiftKeys(delta) {
+  const { view: v, session: s } = editor
+  if (s.kit) {
+    const first = v.padFirst + delta * pads.length
+    if (first < 0 || first >= s.p.pads.length) return
+    v.padFirst = first
+    renderPlay()
+    const bank = $('#play .trigger-bank')
+    bank.children[first].scrollIntoView({ block: 'nearest', inline: 'start' })
+  } else {
+    v.first = clamp(v.first + delta * 12, 12, 72)
+    renderPlay()
+  }
+}
+
+function keyRange() {
+  const { view: v, session: s } = editor
+  const size = s.p.pads.length
+  if (s.kit && size <= pads.length) return
+  const previous = icon(s.kit ? 'Previous pads · Z' : 'Octave down · Z', 'minus', () =>
+    shiftKeys(-1)
+  )
+  const next = icon(s.kit ? 'Next pads · X' : 'Octave up · X', 'plus', () => shiftKeys(1))
+  const end = Math.min(size, v.padFirst + pads.length)
+  const name = s.kit ? v.padFirst + 1 + '–' + end : midi(v.first)
+  previous.disabled = s.kit ? v.padFirst === 0 : v.first <= 12
+  next.disabled = s.kit ? end === size : v.first >= 72
+  return row('oct-buttons', previous, span('', name), next)
 }
 
 function setLoop(want) {
@@ -384,18 +418,11 @@ function renderPlay() {
     tempoControl()
   )
   const transport = panel('transport', toggle, extra)
-  const oct = div(
-    'octave',
-    !s.kit &&
-      row(
-        'oct-buttons',
-        icon('Octave down · Z', 'minus', () => shiftOct(-1)),
-        span('', midi(v.first)),
-        icon('Octave up · X', 'plus', () => shiftOct(1))
-      ),
-    controlStrip(wheel),
-    controlStrip(pressure)
-  )
+  const selected = s.kit && $('#play .pad-title[aria-pressed=true]')?.dataset.pad
+  const reveal = s.kit && (selected !== s.pad || v.padFirst >= s.p.pads.length)
+  const index = reveal ? s.p.pads.findIndex((pad) => pad.id === s.pad) : -1
+  if (index >= 0) v.padFirst = index - (index % pads.length)
+  const oct = div('octave', keyRange(), controlStrip(wheel), controlStrip(pressure))
   const pianoPanel = id(panel('play-input', oct, s.kit ? triggerStrip() : piano()), 'play-input')
   const meter = mark(
     div('out-meter', id(span('meter-in'), 'meter')),
@@ -421,7 +448,10 @@ function renderPlay() {
     knob(s.p.main, 'level', 'Volume')
   )
   $('#play').replaceChildren(transport, pianoPanel, output)
-  if (s.kit) rememberScroll($('.trigger-bank', pianoPanel), v.scroll, 'pads')
+  if (s.kit) {
+    rememberScroll($('.trigger-bank', pianoPanel), v.scroll, 'pads')
+    if (index >= 0) revealPad(index)
+  }
   for (const token of pressedKeys.values())
     for (const key of $$('[data-trigger="' + token + '"]')) key.classList.add('lit')
   refreshLoop()
@@ -439,7 +469,7 @@ export {
   renderPlay,
   keyboardHit,
   clearKeys,
-  shiftOct,
+  shiftKeys,
   firing,
   stop,
   setLoop,
