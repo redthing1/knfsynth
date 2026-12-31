@@ -33,6 +33,7 @@ function setSolo(id) {
 // The headphones override the monitor, never the solo underneath it.
 let endTap
 
+const cursors = ['peak', 'frequency', 'frequencyIn', 'harmonic']
 const ringBands = ['mode', 'modeB']
 
 function available(m, band) {
@@ -48,6 +49,7 @@ function available(m, band) {
   if (ringBands.includes(band) || band === 'bodyA' || band === 'bodyB') return m.kind === 'body'
   if (band === 'contact') return !!contactOwner(m)
   if (band === 'partial') return m.kind === 'bank'
+  if (band === 'harmonic') return m.kind === 'wave'
   if (band === 'peak') return 'peakWidth' in m
   if (band === 'band' || band === 'rest') return hasBand(m)
   if (Object.values(effectTaps).some((taps) => taps.includes(band)))
@@ -115,8 +117,8 @@ function compare({ press, cancel, shift }) {
   let restore
   const hear = (id, band, detail) => {
     if (editor.session !== s) return
-    // a spectrum cursor is a temporary filter, with no patch selection to restore.
-    if (detail && (band === 'peak' || band === 'frequency' || band === 'frequencyIn')) {
+    // a moving cursor has no patch selection to restore.
+    if (detail && cursors.includes(band)) {
       detail.select(detail.value)
       if (s.monitor === id && s.band === band) return editor.audio.listen(id, band, detail.value)
       return monitor(id, band, detail.value)
@@ -176,6 +178,7 @@ function tapName(m, band) {
   if (band === 'contact')
     return m.kind === 'take' ? 'Selected grains · ' + m.name : 'Selected contacts'
   if (band === 'partial') return 'Selected partial'
+  if (band === 'harmonic') return m.name + ' · Harmonic'
   if (band === 'peak') return m.name + ' · Spectrum'
   if (band === 'frequencyIn') return m.name + ' · In'
   if (band === 'frequency') return m.name + ' · Out'

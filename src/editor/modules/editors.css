@@ -1338,6 +1338,25 @@
   height: 10px;
   flex: none;
 }
+.knf .kf-group.tone-pages {
+  grid-template-columns: 1fr 1fr 1.85fr 1.85fr;
+}
+.knf .tone-pages .segment {
+  min-width: 0;
+  padding-inline: 0;
+}
+.plot.harmonics.pace .split-line {
+  stroke: var(--knf-subtle);
+  stroke-dasharray: 2 2;
+  stroke-width: 1;
+}
+.plot.harmonics .tone-cursor {
+  fill: var(--knf-focus);
+  opacity: 0;
+}
+.plot.harmonics[data-heard] .tone-cursor {
+  opacity: 0.32;
+}
 .knf .split-edit {
   width: 100%;
   gap: 5px;

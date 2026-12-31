@@ -282,8 +282,4 @@ export function harmonicSelection(m) {
   return { v, total, samples, aligned: grid.blend === 'aligned' }
 }
 
-function frame(m) {
-  return editor.view.frames[m.id] || 0
-}
-
-export { color, tint, get, part, val, param, strokeLabel, signal, frame }
+export { color, tint, get, part, val, param, strokeLabel, signal }

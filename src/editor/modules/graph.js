@@ -1,13 +1,10 @@
 import { math } from '../../host/wasm/module.js'
-import { limits } from '../../knf/patch/catalog.js'
-
-import { fmt } from '../fabric/parameter.js'
-import { svg, canvas, curve } from '../fabric/plot.js'
-import { clamp, incoming } from '../model/patch.js'
-import { frame as viewFrame, val, signal, editor } from '../workspace/context.js'
+import { canvas, curve } from '../fabric/plot.js'
+import { clamp } from '../model/patch.js'
+import { editor } from '../workspace/context.js'
 import { drag, plotField } from '../workspace/controls.js'
 import { live, activePlot as active } from '../workspace/live.js'
-import { read as viewRead } from '../workspace/readout.js'
+import { harmonics } from './harmonics.js'
 import { bankOverview } from './partials/overview.js'
 import { delayPlot } from './delay.js'
 import { trails } from './trails.js'
@@ -29,72 +26,6 @@ import { room } from './room.js'
 import { recording } from './take.js'
 import { waveform } from './waveform.js'
 import { formant } from './formant.js'
-
-function harmonics(m) {
-  const count = limits.harmonics
-  const g = canvas('Draw tone levels from low to high', 'bars')
-  const bars = Array.from({ length: count }, (_, i) => {
-    const x = (360 * (i + 0.1)) / count,
-      width = (360 * 0.8) / count
-    const seg = svg('rect', { x, width, class: 'column' }),
-      dot = svg('path', { class: 'bar-end', d: 'M' + x + ' 0h' + width })
-    g.svg.append(seg, dot)
-    return { seg, dot }
-  })
-  const marker = g.trace('split-line')
-  function draw(controls) {
-    const frame = viewFrame(m)
-    const split = val(m, 'split') - 1
-    const material = val(m, 'frames')
-    const settings = { frames: material }
-    for (const k of ['morph', 'tilt', 'odd', 'top', 'low']) settings[k] = signal(m, k, controls)
-    const levels = math.levels(settings)
-    for (let i = 0; i < count; i++) {
-      const { seg, dot } = bars[i]
-      const level = levels[i] * (i >= split ? settings.top : settings.low) * 0.01
-      if (!controls) {
-        const v = material[frame === 1 ? 1 : 0][i]
-        const h = 2 + Math.sqrt(v) * 91
-        seg.setAttribute('height', h)
-        seg.setAttribute('y', 97 - h)
-        seg.classList.toggle('upper', i >= split)
-        seg.classList.toggle('silenced', (i >= split ? settings.top : settings.low) === 0)
-      }
-      dot.setAttribute('transform', 'translate(0 ' + (96 - 93 * Math.sqrt(clamp(level))) + ')')
-    }
-    marker('M' + (split * 360) / count + ' 2v96')
-  }
-  live(g, () => draw())
-  if (
-    incoming(editor.session.p, m.id).some((r) =>
-      ['morph', 'tilt', 'odd', 'top', 'low'].includes(r.key)
-    )
-  )
-    active(g, m, (i) => draw(i?.controls))
-  drag(
-    g,
-    'Draw spectrum',
-    () => ({ i: -1, y: 0 }),
-    (q, state) => {
-      const i = clamp(Math.floor(q.x * count), 0, count - 1)
-      if (viewFrame(m) === 2) {
-        editor.session.update(m, 'split', i + 1)
-        return
-      }
-      const y = clamp((0.95 - q.y) / 0.91) ** 2
-      editor.session.reshape(m, (data) => {
-        const a = data[viewFrame(m)]
-        for (let j = state.i < 0 ? i : state.i; j !== i; j += Math.sign(i - state.i))
-          a[j] = clamp(state.y + ((y - state.y) * (j - state.i)) / (i - state.i))
-        a[i] = y
-      })
-      state.i = i
-      state.y = y
-      viewRead('Harmonic ' + (i + 1), fmt(y * 100) + '%')
-    }
-  )
-  return g
-}
 
 function lfo(m) {
   const g = canvas('Drag to move phase and skew', 'bipolar')

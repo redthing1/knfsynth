@@ -17,7 +17,6 @@ import {
   head,
   panel,
   gap,
-  $$,
   icon,
   short,
   textButton as button
@@ -35,11 +34,11 @@ import { clamp } from '../model/patch.js'
 import { scoped } from '../workspace/commands.js'
 import { moduleActions } from '../workspace/actions.js'
 import { moduleMenu, exchangeItems } from '../workspace/module_items.js'
-import { frame, part, val, editor, partialSelection } from '../workspace/context.js'
-import { knob, number, choice, power, segments, pair, toggle } from '../workspace/controls.js'
+import { part, val, editor, partialSelection } from '../workspace/context.js'
+import { knob, number, choice, power, pair, toggle } from '../workspace/controls.js'
 import { tap } from '../workspace/listening.js'
 import { captureButton } from '../workspace/capture.js'
-import { live, refresh, motion } from '../workspace/live.js'
+import { live, motion } from '../workspace/live.js'
 import {
   selectPad,
   highlight,
@@ -72,22 +71,11 @@ import { beatMenu } from './beats.js'
 import { groupInput, returnInput, bandRoute } from '../workspace/groups.js'
 import { tuning, fineTuning, companion, phaseSetting } from './tuning.js'
 import { modulePages } from './pages.js'
+import { frameSwitch } from './harmonics.js'
 import { phaseStart } from './unison.js'
 import { bindShapeComparison } from './waveform.js'
 import { tracking } from './formant.js'
 import { grainTrigger, sampleDials, sampleFields, takeChooser } from './take.js'
-
-function frameSwitch(m) {
-  const labels = ['A', 'B', 'Split']
-  const s = segments('Edit spectrum', labels, labels[frame(m)], (label, i) => {
-    editor.view.frames[m.id] = i
-    refresh()
-  })
-  for (const [i, b] of $$('[role=radio]', s).entries())
-    b.title =
-      i === 2 ? 'Drag in the graph to set the first harmonic sent' : 'Draw spectrum ' + labels[i]
-  return s
-}
 
 function drawingLink(n, m) {
   const shape = patchShapes[m.kind],

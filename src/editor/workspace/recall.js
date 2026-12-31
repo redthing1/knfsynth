@@ -2,7 +2,7 @@ import { shapes, defs, isOscillator, eqBands, limits as patchLimits } from '../.
 import { performanceLanes } from '../model/pattern_lane.js'
 import { axes } from '../model/resonator.js'
 import { bendFields } from '../model/envelope_shape.js'
-import { pagesFor, pathControls, scopeMode } from '../model/pages.js'
+import { harmonicPages, pagesFor, pathControls, scopeMode } from '../model/pages.js'
 import { bank } from '../model/bank.js'
 import { chainNodes, constituents, dockedTargets, isSource } from '../model/patch.js'
 
@@ -159,8 +159,10 @@ function apply(s, v, r) {
   for (const [key, x] of Object.entries(r.frames || {})) {
     const [id, suffix] = key.split('.')
     if (!editors.has(id)) continue
-    if (!suffix && [0, 1, 2].includes(x)) v.frames[id] = x
-    else if (suffix === 'unison' && isOscillator(s.byId.get(id))) {
+    if (!suffix) {
+      const page = Number.isInteger(x) ? ['A', 'B', 'Split'][x] : x
+      if (harmonicPages.includes(page)) v.frames[id] = page
+    } else if (suffix === 'unison' && isOscillator(s.byId.get(id))) {
       if (
         ['tune', 'spread'].includes(x?.mode) &&
         Number.isInteger(x.i) &&

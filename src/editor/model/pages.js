@@ -12,6 +12,7 @@ import {
 } from '../../knf/patch/catalog.js'
 import { isGroupControl } from './scans.js'
 
+export const harmonicPages = ['A', 'B', 'Pace', 'Split']
 export const pathControls = ['level', 'pan', 'stereo']
 
 const unison = {
