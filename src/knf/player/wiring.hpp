@@ -66,6 +66,8 @@ source_plan wire_sources(std::span<generator>, std::span<audio_wire>);
 struct source_parameters {
   std::optional<module_view> model;
   double reference;
+  std::span<const double> glide;
+  std::array<double, dsp::quantum> tuned;
 };
 
 void tune_sources(std::span<const source_link>, std::span<source_parameters>) noexcept;

@@ -55,6 +55,7 @@ bool renderer::generate(
     const auto& control = sources[i].controls;
     settings[i].model.emplace(control.read(adjustments[i], note.scope, note.controls, &local));
     settings[i].reference = slice.hz;
+    settings[i].glide = slice.glide;
     if (sources[i].ports.audio) {
       links[i].clear(slice.frames);
     }
@@ -69,6 +70,7 @@ bool renderer::generate(
     auto& node = sources[i];
     const auto& model = *settings[i].model;
     slice.hz = settings[i].reference;
+    slice.glide = settings[i].glide;
     const bool tapped = listen.probe == node.controls.spec().id && model.values.on();
     const bool strike = listen.strike.hand == node.controls.spec().id &&
                         model.kind() == module_kind::contact && model.values.on();

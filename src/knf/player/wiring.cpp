@@ -176,7 +176,14 @@ void tune_sources(
 ) noexcept {
   for (const auto& link : links) {
     const auto& parent = sources[link.from];
-    sources[link.to].reference = dsp::tuned_hz(parent.model->values, parent.reference);
+    auto& child = sources[link.to];
+    const dsp::oscillator_tuning tuning(parent.model->values, parent.reference);
+    child.reference = tuning.hz();
+    // A fixed Hz offset belongs to the parent, outside the pitch ratio.
+    for (unsigned i = 0; i < parent.glide.size(); ++i) {
+      child.tuned[i] = tuning.hz(parent.glide[i]) / child.reference;
+    }
+    child.glide = std::span(child.tuned).first(parent.glide.size());
   }
 }
 

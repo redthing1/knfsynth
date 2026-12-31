@@ -530,6 +530,8 @@ bool instrument::play_voice(voice& v, const render_time& time, unsigned pass) no
     v.active.reset();
   }
   const double key = sounding_pitch(v, written);
+  std::array<double, dsp::quantum> ratios;
+  const auto glide = v.glide(time, ratios);
 
   const auto origin = v.playing.origin();
   bool alive = false;
@@ -552,7 +554,7 @@ bool instrument::play_voice(voice& v, const render_time& time, unsigned pass) no
       }
       listen.measure = heard && !measured[i];
 
-      const note_input input{member, key, velocity, v.controls.history};
+      const note_input input{member, key, velocity, v.controls.history, glide};
       const auto state = render_path.render(layer, input, time, listen, part_buffer);
       if (state == activity::sounding) {
         if (listen.measure) {

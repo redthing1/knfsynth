@@ -31,7 +31,16 @@ struct source_output;
 struct table_group_scan;
 struct table_workspace;
 
-double tuned_hz(const control_values&, double reference) noexcept;
+struct oscillator_tuning {
+  double base, offset;
+
+  oscillator_tuning(const control_values&, double reference) noexcept;
+  double hz(double ratio = 1.) const noexcept;
+};
+
+inline double tuned_hz(const control_values& m, double reference) noexcept {
+  return oscillator_tuning(m, reference).hz();
+}
 
 struct oscillator_rates {
   static constexpr double min_hz = .001;
@@ -45,6 +54,10 @@ struct oscillator_rates {
   oscillator_rates(const control_values& m, const render_slice& slice) noexcept
       : oscillator_rates(m, tuned_hz(m, slice.hz), slice.rate) {}
 };
+
+inline double oscillator_tuning::hz(double ratio) const noexcept {
+  return std::max(oscillator_rates::min_hz, base * ratio + offset);
+}
 
 // the peak bounds the cache for every member. the instantaneous shift
 // still decides each read, independent of the length of the host block.

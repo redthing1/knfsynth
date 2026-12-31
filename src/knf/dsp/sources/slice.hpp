@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <span>
 
 namespace knf::dsp {
 
@@ -16,6 +17,7 @@ struct render_slice {
   double bpm{};
   std::int64_t frame{};
   double gate_ms{std::numeric_limits<double>::infinity()};
+  std::span<const double> glide{};
 
   ramp ramp_to(double& current, double target) const noexcept {
     return ramp::to(current, target, frames, remaining);

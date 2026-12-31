@@ -141,6 +141,7 @@ struct voice {
   void hold(std::span<const module_spec>, std::span<const held_value>) noexcept;
   unsigned variation_step(const control_values&) const noexcept;
   double pitch(double time, double rate) const noexcept;
+  std::span<const double> glide(const render_time&, std::span<double> ratios) const noexcept;
   played_pitch position(double time, double rate) const noexcept;
   void retarget(key_state, std::optional<played_pitch>, frame, const control_values&) noexcept;
 };

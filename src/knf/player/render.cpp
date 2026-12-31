@@ -272,7 +272,7 @@ activity renderer::render(
     const monitor& listen,
     part_audio& audio
 ) noexcept {
-  const auto& [member, key, velocity, movements] = input;
+  const auto& [member, key, velocity, movements, glide] = input;
   const auto& [note, slot] = member;
   const auto* pad = note.drum;
   auto& timing = layer.timing[slot];
@@ -414,7 +414,8 @@ activity renderer::render(
         duration,
         time.bpm,
         time.now + skip,
-        gate - amp.wait()
+        gate - amp.wait(),
+        glide.empty() ? glide : glide.subspan(skip, stop - skip)
     };
     const bool raw = generate(layer, input, local, listen, source_time, skip, pitch, audio);
     const bool processed = process(position::before_amp, source_time.frames);

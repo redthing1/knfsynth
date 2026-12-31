@@ -61,6 +61,7 @@ struct note_input {
   part_voice member;
   double pitch, velocity;
   motion_history& movements;
+  std::span<const double> glide;
 };
 
 struct group_level {

@@ -234,6 +234,44 @@ test('the opposed phase and sign follow each pad stroke or only the chosen one',
   }
 })
 
+test('a fast glide visits every fret and keeps fixed offsets on tuned oscillators', () => {
+  const p = build('Slide')
+  Object.assign(p.main, { mode: 2, glide: 25 })
+  // A sine on each side, a quarter turn apart, gives the actual phase of the note.
+  for (const pan of [-100, 100]) {
+    const b = addPart(p, 'osc', 'Root', '', { level: 0, offsetHz: 3 }, { pan, a: 1, d: 1, s: 100 })
+    const tone = addSource(p, b, 'osc', {
+      shape: 0,
+      width: 0,
+      level: 40,
+      phase: pan > 0 ? 25 : 0,
+      pitch: 12,
+      offsetHz: -1
+    })
+    tone.follows = b.sources[0].id
+  }
+  for (const snap of [0, 65, 100]) {
+    p.main.glideSnap = snap
+    const play = (block) => {
+      const a = host(p)
+      a.on(45)
+      a.render(971, block)
+      a.on(69, 'b')
+      return a.render(1300, block)
+    }
+    const [sine, cosine] = play(47)
+    assert.deepEqual(play(128), [sine, cosine])
+    const phase = (i) => Math.atan2(sine[i], cosine[i])
+    const turn = 2 * Math.PI
+    for (let i = 0; i < 1200; ++i) {
+      const speed = (phase(i + 1) - phase(i) + turn) % turn
+      const key = math.glideKey((i + 0.5) / 1200, 24, snap)
+      const expected = 2 * (110 * 2 ** (key / 12) + 3) - 1
+      assert.ok(Math.abs((48000 * speed) / turn - expected) < 0.01)
+    }
+  }
+})
+
 test('a detuned companion keeps a steady beat across octaves and follows pitch changes', () => {
   const p = build('Twins')
   const b = addPart(p, 'osc', 'Twin', '', { shape: 0, width: 0, level: 40 }, { a: 0.1, s: 100 })

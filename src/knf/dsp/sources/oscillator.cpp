@@ -57,11 +57,9 @@ void classic_run(
 
 } // namespace
 
-double tuned_hz(const control_values& m, double reference) noexcept {
-  const double base = reference * m.ratio() * std::exp2((m.pitch() + m.cents() * .01) / 12);
-  // the next oscillator can use this result as its own pitch reference.
-  return std::max(oscillator_rates::min_hz, base + m.offset_hz());
-}
+oscillator_tuning::oscillator_tuning(const control_values& m, double reference) noexcept
+    : base(reference * m.ratio() * std::exp2((m.pitch() + m.cents() * .01) / 12)),
+      offset(m.offset_hz()) {}
 
 void oscillator_state::render(
     const oscillator_source& source,
@@ -79,7 +77,8 @@ void oscillator_state::render(
   auto* projector = source.projector;
   auto* changes = source.events;
 
-  const oscillator_rates rates(m, slice);
+  const oscillator_tuning tuning(m, slice.hz);
+  const oscillator_rates rates(m, tuning.hz(), slice.rate);
   const auto& [step, spread, side_rate] = rates;
   const double sub_rate = classic ? step / m.sub_turns() : 0.;
   // set the three clocks once. live phase and scatter rotate the read
@@ -105,10 +104,6 @@ void oscillator_state::render(
     side = fraction(side + idle_frames * (last_side_rate ? last_side_rate : side_rate));
     sub = fraction(sub + idle_frames * (last_sub_rate ? last_sub_rate : sub_rate));
   }
-  last_step = step;
-  last_side_rate = side_rate;
-  last_sub_rate = sub_rate;
-
   shift.phase.start += source.rotation.start;
   shift.phase.step += source.rotation.step;
 
@@ -127,6 +122,22 @@ void oscillator_state::render(
       doubled ? &middle : nullptr,
       sub_rate
   };
+  const auto clock_at = [&](unsigned i) {
+    auto at = clock;
+    if (!slice.glide.empty()) {
+      const oscillator_rates speed(m, tuning.hz(slice.glide[i]), slice.rate);
+      at.step = speed.step;
+      at.side_rate = speed.side_rate;
+      at.sub_rate = classic ? speed.step / m.sub_turns() : 0.;
+    }
+    return at;
+  };
+  // A free clock carries the last pitch it played through the rest.
+  const auto last = clock_at(slice.frames - 1);
+  last_step = last.step;
+  last_side_rate = last.side_rate;
+  last_sub_rate = last.sub_rate;
+
   if (auto* launch = source.launch) {
     const auto tick = [](double turn) { return std::uint16_t(unsigned(turn * 65536 + .5)); };
     const double start = fraction(phase + clock.phase_offset(0));
@@ -184,7 +195,7 @@ void oscillator_state::render(
 #if defined(NDEBUG) && __has_cpp_attribute(clang::always_inline)
             [[clang::always_inline]]
 #endif
-            sample = clock.tick<modulated>(i, first, second, report);
+            sample = clock_at(i).tick<modulated>(i, first, second, report);
             projected[i] = path.project<n>(i, sample.main, sample.side);
           }
 
@@ -204,7 +215,7 @@ void oscillator_state::render(
         [[clang::always_inline]]
 #endif
         for (unsigned i = 0; i < slice.frames; ++i) {
-          const auto sample = clock.tick<modulated>(i, first, second, report);
+          const auto sample = clock_at(i).tick<modulated>(i, first, second, report);
           if (clock_only) {
             continue;
           }
@@ -256,28 +267,34 @@ void oscillator_state::render(
   const auto play = [&](const auto& voice) {
     // the formant packet follows pitch directly. other shapes track
     // each clock's phase motion, including through a reset.
-    const auto bandwidth = [&](unsigned i) {
+    const auto bandwidth = [&](unsigned i, double speed) {
       if (!active || kind != module_kind::formant) {
-        return voice.step;
+        return voice.step + (speed - step);
       }
-      return std::min(.5, std::abs(step + input->frequency[i]));
+      return std::min(.5, std::abs(speed + input->frequency[i]));
     };
     for (unsigned i = 0; i < slice.frames; ++i) {
       const double bass = sub;
-      const auto sample = clock.tick(i, phase, side, report, &sub);
+      const auto at = clock_at(i);
+      const auto sample = at.tick(i, phase, side, report, &sub);
       if (!clock_only) {
-        const double value = voice.sample(sample.main, sample.side, bass, bandwidth(i), i);
+        const auto rate = bandwidth(i, at.step);
+        const double value = voice.sample(sample.main, sample.side, bass, rate, i);
         out.audio[i] = float(value * sample.ring);
         if (doubled) {
           const auto mid = middle.phase[i];
           middle.audio[i] =
-              float(voice.sample(mid.main, mid.side, middle.bass[i], bandwidth(i), i, .5));
+              float(voice.sample(mid.main, mid.side, middle.bass[i], rate, i, .5));
         }
       }
     }
     finish([&](unsigned i, const sync_jump& change) {
       return change.cycle(
-          voice, bandwidth(i), i, 1 - input->sync[i].remaining, doubled ? .5 : 1.
+          voice,
+          bandwidth(i, clock_at(i).step),
+          i,
+          1 - input->sync[i].remaining,
+          doubled ? .5 : 1.
       );
     });
   };
@@ -312,7 +329,7 @@ void oscillator_state::render(
         sub_rate,
         classic->sub
     };
-    if (active || clock_only) {
+    if (active || clock_only || !slice.glide.empty()) {
       return play(voice);
     }
     const auto audio = std::span(out.audio).first(slice.frames);
@@ -322,7 +339,7 @@ void oscillator_state::render(
     return classic_run<false>(voice, *this, clock, audio, shift);
   }
 
-  const auto tick = [&](unsigned i) { return clock.tick(i, phase, side, report); };
+  const auto tick = [&](unsigned i) { return clock_at(i).tick(i, phase, side, report); };
   if (clock_only) {
     for (unsigned i = 0; i < slice.frames; ++i) {
       tick(i);

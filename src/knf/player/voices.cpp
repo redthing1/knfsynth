@@ -103,6 +103,22 @@ double voice::pitch(double time, double rate) const noexcept {
   return key + tuning;
 }
 
+std::span<const double> voice::glide(
+    const render_time& time, std::span<double> ratios
+) const noexcept {
+  if (!glide_ms || drum || (time.first - glide_at) * 1000 >= glide_ms * time.rate) {
+    return {};
+  }
+  // Controls read the midpoint of the whole interval. The clocks also
+  // follow the path between those readings, including each snapped pitch.
+  const double centre = pitch(time.midpoint(), time.rate);
+  for (unsigned i = 0; i < time.frames; ++i) {
+    const double key = pitch(time.now + i + .5, time.rate);
+    ratios[i] = std::exp2((key - centre) / 12.);
+  }
+  return ratios.first(time.frames);
+}
+
 played_pitch voice::position(double time, double rate) const noexcept {
   const double key = playing.trigger.key;
   if (!glide_ms) {
