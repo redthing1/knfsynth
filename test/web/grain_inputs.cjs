@@ -16,6 +16,7 @@ const {
   chooseHits,
   hitPartner,
   hitGrid,
+  shiftHits,
   simplifyHits
 } = require('../../src/editor/model/hit_pattern.js')
 const {
@@ -283,6 +284,14 @@ test('Alternating an existing subdivision only divides its own turns', () => {
   const three = hitPairs(s, one).alternate(take.asset.id).commit()
   assert.equal(three.every, 12)
   assert.equal(hitPairs(s, one).alternate, undefined)
+})
+
+test('Shift a whole rhythm within the cycle, including its last hit', () => {
+  assert.equal(shiftHits(0b1001100, 7, 1), 0b0011001)
+  assert.equal(shiftHits(0b0011001, 7, -1), 0b1001100)
+  assert.equal(shiftHits(0x8001, 16, 1), 3)
+  assert.equal(shiftHits(0x8001, 3, -1), 4)
+  assert.equal(shiftHits(0xffff, 1, 1), 1)
 })
 
 test('Picked hits count in playing order and retain a simple division where possible', () => {

@@ -1,6 +1,6 @@
 import { limits } from '../../knf/patch/catalog.js'
 import { number } from '../fabric/controls.js'
-import { div, gap, pressed, row, short, span, textButton } from '../fabric/elements.js'
+import { div, gap, icon, pressed, row, short, span, textButton } from '../fabric/elements.js'
 import { captureDrag } from '../fabric/input.js'
 import { positionPopup } from '../fabric/menu.js'
 import { Parameter, ms } from '../fabric/parameter.js'
@@ -11,9 +11,10 @@ import {
   hitCount,
   hitGrid,
   hitRule,
-  hitPartner
+  hitPartner,
+  shiftHits
 } from '../model/hit_pattern.js'
-import { audibleItem } from '../workspace/audition.js'
+import { audibleItem, playingPad } from '../workspace/audition.js'
 import { editor, get, part, val } from '../workspace/context.js'
 import { pair } from '../workspace/controls.js'
 import { activePlot, live, triggerAge } from '../workspace/live.js'
@@ -123,10 +124,17 @@ function pick(anchor, m) {
 
   if (!rake) followHits(cells, hand, rows, start.first)
 
+  function listen() {
+    if (!dialog) return
+    const { trial } = item
+    if (!trial.loop.playing && playingPad(s.p, part(hand.id).pad)) trial.play()
+    else trial.refresh({ sustain: true })
+  }
+
   function paint(bits) {
     mask = bits
     for (const [i, cell] of Array.from(cells.children).entries()) pressed(cell, bits & (1 << i))
-    item.trial.refresh({ sustain: true })
+    listen()
   }
 
   function build() {
@@ -158,6 +166,9 @@ function pick(anchor, m) {
     'Cycle',
     number(length, { arrows: true }),
     gap(),
+    icon('One hit earlier', 'left', () => paint(shiftHits(mask, length.value, -1))),
+    icon('One hit later', 'right', () => paint(shiftHits(mask, length.value, 1))),
+    gap(),
     textButton('All', () => paint(allHits(length.value))),
     textButton('Odd', () => paint(allHits(length.value) & (start.first % 2 ? 0x5555 : 0xaaaa))),
     textButton('Invert', () => paint(mask ^ allHits(length.value)))
@@ -169,7 +180,7 @@ function pick(anchor, m) {
     const toggle = textButton(label + ' → ' + other.player.name, () => {
       answer = answer ? null : other
       pressed(toggle, answer)
-      item.trial.refresh({ sustain: true })
+      listen()
     })
     header.append(pressed(toggle, false))
   }

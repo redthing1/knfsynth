@@ -37,6 +37,13 @@ export function hitGrid(rule, count) {
 
 export const allHits = (count) => (1 << count) - 1
 
+// Wrap within the visible cycle, even if a longer drawing was just shortened.
+export function shiftHits(mask, count, offset) {
+  const n = ((offset % count) + count) % count
+  const bits = mask & allHits(count)
+  return ((bits << n) | (bits >> (count - n))) & allHits(count)
+}
+
 // Where one division says exactly the same thing, keep First and Every.
 export function simplifyHits(rule) {
   const { first, every, hitMask } = rule

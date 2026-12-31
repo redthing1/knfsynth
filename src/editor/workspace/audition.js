@@ -49,6 +49,10 @@ export function hearPitch(m) {
   setTimeout(() => audio.off(note.id), pad ? 172 : 420)
 }
 
+export function playingPad(patch, pad = '') {
+  return editor.playing && patch.seq.events.some((e) => e.pad === pad)
+}
+
 // an audition can borrow a loop or held keys. the optional extra
 // note always belongs to its own input, even across engine changes.
 export function auditionVoice(audio) {
@@ -64,7 +68,7 @@ export function auditionVoice(audio) {
     const { patch, pad, scope, duration } = candidate
     release()
     update(candidate)
-    if (editor.playing && patch.seq.events.some((e) => e.pad === (pad?.id || ''))) return
+    if (playingPad(patch, pad?.id)) return
     const alt = pad && scope ? scope === 'B' : shiftKey
     const strike = previewNote(candidate, alt)
     if (duration) {
