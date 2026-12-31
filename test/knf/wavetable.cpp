@@ -502,7 +502,9 @@ void stacked_scan(double interval, bool shares_crossfade) {
         // the highest members cross the first bandwidth boundary.
         const double step = .001 + .00025 * note;
         const render_slice slice{48000, step * 48000, 0, count};
-        table_position a{.1 + .07 * block, .26, 0, {.17}};
+        // start on a single row before bringing the second row into the batch.
+        const double y = block ? .26 : 0;
+        table_position a{.1 + .07 * block, y, 0, {.17}};
         a.warp = {-.1 + .03 * note, 1 + .25 * note, .13 * block};
         auto b = a;
         auto moved = a;

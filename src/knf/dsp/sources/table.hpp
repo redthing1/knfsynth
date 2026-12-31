@@ -4,6 +4,7 @@
 #include "knf/dsp/signal.hpp"
 #include "knf/dsp/sources/oscillator.hpp"
 #include "knf/dsp/sources/table_bands.hpp"
+#include "knf/dsp/sources/table_blend.hpp"
 #include "knf/dsp/sources/table_workspace.hpp"
 #include "knf/patch/material.hpp"
 #include "knf/patch/table/reconstruction.hpp"
@@ -57,55 +58,59 @@ class table_scan {
     }
   }
 
-  double follow(wavetable::interval& span, unsigned index, double x) noexcept {
+  void follow(wavetable::interval& span, unsigned index, double x) noexcept {
     if (x < span.start || x > span.end) {
       span = waves.at(x, index);
     }
-    return span.mix(x);
-  }
-
-  // use the same interval, polynomial and crossfades for both phases.
-  // their windows stay independent up to the final width mix.
-  template <bool selected, std::size_t n>
-#if defined(NDEBUG) && __has_cpp_attribute(gnu::always_inline)
-  [[gnu::always_inline]]
-#endif
-  static cycle_windows<n> read(
-      const wavetable::interval& span, std::array<unsigned, n> offset, double mix
-  ) noexcept {
-    const auto a = cycle_windows<n>::load(span.first, offset);
-    if (!mix) {
-      return a;
-    }
-
-    const auto b = cycle_windows<n>::load(span.second, offset);
-    const auto base = a.mix(b, float(mix));
-    if (!span.correction) {
-      return base;
-    }
-
-    const auto& curve = *span.correction;
-    const float x = float(1 - 2 * mix);
-    const auto* start = curve.data.data();
-    auto value = cycle_windows<n>::load(start, offset);
-    if (!curve.tail.empty()) {
-      const auto* compressed = curve.tail.data();
-      auto upper = cycle_windows<n>::unpack(compressed, offset);
-      const float factor = x * wavetable::residual::ratio;
-      for (unsigned j = curve.stride; j < curve.tail.size(); j += curve.stride) {
-        upper = cycle_windows<n>::unpack(compressed + j, offset).add(upper, factor);
-      }
-      value = value.add(upper, x * (selected ? curve.group_scale : curve.scale));
-    }
-    for (unsigned j = curve.stride; j < curve.data.size(); j += curve.stride) {
-      value = cycle_windows<n>::load(start + j, offset).add(value, x);
-    }
-    return base.add(value, 1 - x * x);
   }
 
   struct point {
     double a, b, y, odd;
   };
+
+  bool same_interval(unsigned i, bool use_upper = true) const noexcept {
+    const double x = position(i), y = height(i);
+    if (y < rows.start || y > rows.end || x < lower.start || x > lower.end) {
+      return false;
+    }
+    return rows.first == rows.second ||
+           (use_upper ? x >= upper.start && x <= upper.end : y == rows.start);
+  }
+
+  point interpolate(double x, double y, double balance) const noexcept {
+    const double mix =
+        rows.first == rows.second ? 0 : (y - rows.start) / (rows.end - rows.start);
+    return {lower.mix(x), mix ? upper.mix(x) : 0, mix, balance};
+  }
+
+  template <bool shifted = false>
+#if defined(NDEBUG) && defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
+  // keep the scan coordinates local to each read.
+  [[gnu::always_inline]]
+#endif
+  point at(unsigned i) noexcept {
+    // shifted taps read their own phase instead of a half-turn balance.
+    const double balance = shifted ? 0 : odd(i);
+    const bool step = waves.interpolation() == table_mode::step;
+    if (!step && same_interval(i)) {
+      return interpolate(position(i), height(i), balance);
+    }
+
+    double x = signal::unit(position(i));
+    if (step) {
+      x = signal::smoothstep(x);
+    }
+    const double y = signal::unit(height(i));
+    if (y < rows.start || y > rows.end) {
+      locate(x, y);
+    } else {
+      follow(lower, rows.first, x);
+      if (rows.first != rows.second && y > rows.start) {
+        follow(upper, rows.second, x);
+      }
+    }
+    return interpolate(x, y, balance);
+  }
 
   template <bool selected, std::size_t n>
 #if defined(NDEBUG) && __has_cpp_attribute(gnu::always_inline)
@@ -121,11 +126,8 @@ class table_scan {
       const std::array parts{window<selected>(first, p), window<selected>(second, p)};
       return std::bit_cast<cycle_windows<n>>(parts);
     } else {
-      auto samples = read<selected>(lower, offset, p.a);
-      if (p.y) {
-        samples = samples.mix(read<selected>(upper, offset, p.b), float(p.y));
-      }
-      return samples;
+      const table_blend<1> row{{p.a}, {p.b}, {p.y}};
+      return row.windows<selected>(lower, upper, offset)[0];
     }
   }
 
@@ -144,13 +146,6 @@ class table_scan {
       }
     }
   };
-
-  template <std::size_t n>
-  static cycle_windows<n> mix_odd(
-      const cycle_windows<n>& here, const cycle_windows<n>& opposite, float odd
-  ) noexcept {
-    return here.add(here, -std::abs(odd)).add(opposite, -odd);
-  }
 
   template <bool selected> unsigned window_start(const wavetable::band& level) const noexcept {
     const unsigned base = selected ? group_origin : origin;
@@ -177,7 +172,7 @@ class table_scan {
         i = i < start + half ? i + half : i - half;
       }
       const auto other = window<selected>(offset, p);
-      samples = mix_odd(samples, other, balance);
+      samples = samples.add(samples, -std::abs(balance)).add(other, -balance);
     }
 
     return samples;
@@ -528,6 +523,11 @@ public:
           for (unsigned i = 0; i < frames; ++i) {
             whole[i] = scan.sample<true>(band, phase[i], {}, full.at(i));
           }
+        } else if (!scan.pitch.nominal.blend) {
+          // no second pitch band, so the drawing only needs one live read.
+          for (unsigned i = 0; i < frames; ++i) {
+            whole[i] = scan.sample<false>(band, phase[i], scan.at<shifted>(i));
+          }
         } else {
           for (unsigned i = 0; i < frames; ++i) {
             whole[i] = scan.primary<shifted>(i, phase[i]);
@@ -627,30 +627,55 @@ private:
     std::copy_n(start, guard, start + length);
   }
 
+  template <bool selected, unsigned count>
+  void write_rows(
+      float* data,
+      const wavetable::band& level,
+      unsigned width,
+      unsigned frame,
+      const point& first
+  ) noexcept {
+    table_blend<count> batch;
+    for (unsigned i = 0; i < count; ++i) {
+      const auto p = i ? interpolate(position(frame + i), height(frame + i), 0) : first;
+      batch.lower[i] = p.a;
+      batch.upper[i] = p.b;
+      batch.across[i] = p.y;
+    }
+
+    for (unsigned j = 0; j < level.length; j += cycle_kernel::size) {
+      const auto windows =
+          batch.template windows<selected>(lower, upper, std::array{level.offset + j});
+      for (unsigned i = 0; i < count; ++i) {
+        windows[i].store(data + width * i + j);
+      }
+    }
+  }
+
   template <bool selected>
   void write_periods(
       float* data, const wavetable::band& level, unsigned width, unsigned frames
   ) noexcept {
-    const unsigned half = level.length / 2;
-    for (unsigned frame = 0; frame < frames; ++frame) {
+    constexpr unsigned batch = 4;
+    for (unsigned frame = 0; frame < frames;) {
       const auto p = at(frame);
       auto* start = data + width * frame + wavetable::guard;
-      const float amount = float(p.odd);
-      if (!amount || half % cycle_kernel::size) {
+
+      // inside one interval the endpoints bound the whole ramp. at a seam
+      // walk one point and let the cursor select the new pair of rows.
+      const auto end = frame + batch - 1;
+      const bool together = end < frames && same_interval(end, p.y != 0);
+      if (together) {
+        write_rows<selected, batch>(start, level, width, frame, p);
+      } else {
         materialize<selected>({start, level.length}, level.offset, p);
-        finish_cycle(start, level.length, amount);
-        continue;
       }
 
-      // read opposite windows together and apply the balance before either
-      // leaves the registers. the shortest band has a partial window per half.
-      for (unsigned i = 0; i < half; i += cycle_kernel::size) {
-        const auto first = level.offset + i;
-        const auto [a, b] = window<selected>(std::array{first, first + half}, p).split();
-        mix_odd(a, b, amount).store(start + i);
-        mix_odd(b, a, amount).store(start + half + i);
+      const unsigned count = together ? batch : 1;
+      for (unsigned i = 0; i < count; ++i) {
+        finish_cycle(start + width * i, level.length, float(odd(frame + i)));
       }
-      finish_cycle(start, level.length, 0);
+      frame += count;
     }
   }
 
@@ -756,27 +781,6 @@ private:
       }
     }
     direct = {samples.data()};
-  }
-
-  template <bool shifted = false>
-#if defined(NDEBUG) && defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
-  // keep the scan coordinates local to each read.
-  [[gnu::always_inline]]
-#endif
-  point at(unsigned i) noexcept {
-    double x = signal::unit(position(i));
-    if (waves.interpolation() == table_mode::step) {
-      x = signal::smoothstep(x);
-    }
-    const double y = signal::unit(height(i));
-    if (y < rows.start || y > rows.end) {
-      locate(x, y);
-    }
-    const double a = follow(lower, rows.first, x);
-    const double t = rows.first == rows.second ? 0 : (y - rows.start) / (rows.end - rows.start);
-    const double b = t ? follow(upper, rows.second, x) : 0;
-    // a shifted tap reads its own phase instead of the half-turn balance.
-    return {a, b, t, shifted ? 0 : odd(i)};
   }
 
   unsigned bandwidth() const noexcept {
