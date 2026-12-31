@@ -176,11 +176,11 @@ export function modulePages(m, toneDials) {
     strip = dials
     depth = dials.querySelector('[data-knob$=".depth"]')
     mounted.push({ body: content, dials: controls })
-    card.showField = (key, source = m.id) => {
+    card.showField = (key, source = m.id, opening) => {
       const wire = source !== m.id && editor.session.byId.get(source)?.kind === 'wire'
       const index = wire
         ? pages.findIndex((p) => p.id === 'wires')
-        : pageForField(layout, current, key)
+        : pageForField(layout, current, key, opening)
       if (index < 0) return
       tab.parameter?.set(tabFor(pages[index]), true)
       show(index)

@@ -158,10 +158,11 @@ export function pagesFor(m) {
   if (isAudioDriver(m)) return driver
 }
 
-// stay on the current page when the requested dial or handle is already there.
-export function pageForField(layout, current, key) {
+// Open a new pair on the page that owns the control. Once the player is
+// working on a page, stay there if it already has the requested dial.
+export function pageForField(layout, current, key, opening = false) {
   const page = layout.pages[current]
-  if (layout.shared.includes(key) || page.also?.includes(key)) return current
+  if (layout.shared.includes(key) || (!opening && page.also?.includes(key))) return current
   return Math.max(
     0,
     layout.pages.findIndex((page) => page.owns?.(key))

@@ -690,6 +690,8 @@ test('following a destination keeps visible controls and opens hidden ones', () 
   ]) {
     a.equal(pageForField(body, current, key), expected)
   }
+  a.equal(pageForField(body, 0, 'position', true), 1)
+  a.equal(pageForField(body, 3, 'mix', true), 3)
   const amp = pagesFor({ kind: 'amp' })
   a.equal(pageForField(amp, 0, 'stackDetune'), 1)
   a.equal(pageForField(amp, 1, 'pan'), 1)

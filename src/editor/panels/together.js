@@ -193,7 +193,7 @@ function board() {
       if (path) {
         const [source, key] = path.split('.')
         if (source === id || !panel.querySelector('[data-control="' + path + '"]'))
-          panel.showField(key, source)
+          panel.showField(key, source, true)
       }
     }
     n.append(panel)
