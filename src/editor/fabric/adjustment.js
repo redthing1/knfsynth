@@ -65,7 +65,7 @@ function stepped(p, stops, travel) {
   }
 }
 
-function continuous(p, travel, fine) {
+function continuous(p, travel, fine, pickup) {
   const original = p.value
   // Give each mark a few pixels of its own. Pausing at a mark then
   // continuing the sweep should never skip the values on either side.
@@ -78,7 +78,7 @@ function continuous(p, travel, fine) {
     if (value === original) start += pause / 2
     return { value, at: run * p.fraction(value) }
   })
-  let position = start
+  let position = pickup ?? start
   return (pixels) => {
     position = clamp(position + pixels * speed(fine), travel)
     if (Math.abs(position - start) < 1e-12) return p.set(original)
@@ -94,7 +94,7 @@ function continuous(p, travel, fine) {
 
 // Integrate motion in the active scale. Changing precision starts from
 // the audible value, without picking up any unused travel from a stop.
-export function adjustment(p, travel) {
+export function adjustment(p, travel, pickup) {
   if (p.order) {
     const step = stepped(p, p.order)
     return (pixels, fine) => step(pixels * speed(fine))
@@ -109,7 +109,10 @@ export function adjustment(p, travel) {
       const distance = fine ? Math.max(normal, 3 * steps * speed(fine)) : normal
       const guide = !fine && p.stops
       stops = guide ? p.positions(guide) : undefined
-      move = stops ? stepped(p, stops, travel) : continuous(p, distance, fine)
+      move = stops
+        ? stepped(p, stops, travel)
+        : continuous(p, distance, fine, fine ? undefined : pickup)
+      pickup = undefined
       previous = fine
     }
     if (pixels) move(pixels)

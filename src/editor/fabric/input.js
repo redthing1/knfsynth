@@ -261,8 +261,7 @@ function valueDrag(el, { rail, relative, horizontal = false, button = false, see
     if (drag.touch) drag.fine = fineTouch(horizontal ? dy : dx, drag.fine)
     let offset = horizontal ? dx : -dy
     if (!rail && !drag.touch) offset += dx * 0.4
-    if ((drag.touch && !seek) || button)
-      offset = Math.sign(offset) * Math.max(0, Math.abs(offset) - dragThreshold)
+    if (drag.relative) offset = Math.sign(offset) * Math.max(0, Math.abs(offset) - dragThreshold)
     const delta = offset - drag.offset
     drag.offset = offset
     if (!drag.guide && (delta || drag.fine)) drag.guide = valueGuide(el, drag.touch, horizontal)
@@ -298,6 +297,12 @@ function valueDrag(el, { rail, relative, horizontal = false, button = false, see
     const touch = e.pointerType === 'touch'
     const box = rail?.getBoundingClientRect()
     const travel = horizontal ? box?.width : box?.height
+    const direct = box && !relative && !e.shiftKey
+    const pos = direct && (horizontal ? e.clientX - box.left : box.bottom - e.clientY)
+    const jump = direct && pos - p.fraction() * travel
+    // After a deliberate drag, keep a grabbed thumb under the finger all
+    // the way to the ends. A swipe elsewhere on a touch rail stays relative.
+    const grab = direct && !seek && Math.abs(jump) <= dragThreshold
     drag = {
       id: e.pointerId,
       x: e.clientX,
@@ -305,7 +310,8 @@ function valueDrag(el, { rail, relative, horizontal = false, button = false, see
       touch,
       wait: button || touch,
       offset: 0,
-      move: adjustment(p, travel)
+      relative: button || (touch && !seek && !grab),
+      move: adjustment(p, travel, grab ? pos : undefined)
     }
     el.setAttribute('data-active', '')
     captureDrag(el, e)
@@ -313,11 +319,7 @@ function valueDrag(el, { rail, relative, horizontal = false, button = false, see
     window.addEventListener('keyup', keyDuringDrag)
     window.addEventListener('blur', el.cancel)
     if (touch) drag.hold = holdMenu(el, el.cancel)
-    if (box && !relative && (!touch || seek) && !e.shiftKey) {
-      const pos = horizontal ? e.clientX - box.left : box.bottom - e.clientY
-      const jump = pos - p.fraction() * travel
-      if (seek || Math.abs(jump) > dragThreshold) drag.move(jump)
-    }
+    if (direct && !grab && (!touch || seek)) drag.move(jump)
   })
   el.addEventListener('pointermove', move)
   el.addEventListener('pointerup', (e) => {

@@ -151,6 +151,21 @@ test('precision changes pick up the sounding value and share one undo boundary',
   assert.equal(edits.length, 1)
 })
 
+test('a grabbed fader reaches both rail ends across a detent and lets go in Fine', () => {
+  const p = new Parameter({ ...defs.combine.mix, initial: 86 })
+  const move = adjustment(p, 200, 171)
+  move(-71)
+  assert.equal(p.value, 50)
+  move(-100)
+  assert.equal(p.value, 0)
+  move(200)
+  assert.equal(p.value, 100)
+  move(-20, true)
+  assert.equal(p.value, 99)
+  move(-4, false)
+  assert.ok(p.value < 98 && p.value > 96)
+})
+
 test('soft marks catch a sweep and leave precise edits alone', () => {
   const p = new Parameter({ ...defs.osc.pan, initial: -50 })
   const move = adjustment(p, 200)
