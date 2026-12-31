@@ -10,6 +10,7 @@ add_library(knf STATIC
   patch/table/spectrum.cpp
   patch/wavetable.cpp
   dsp/contour.cpp
+  dsp/peak.cpp
   dsp/signal.cpp
   dsp/effects/chorus.cpp
   dsp/effects/comb.cpp
