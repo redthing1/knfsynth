@@ -151,7 +151,10 @@ drawing_data drawing(reader& r, module_kind kind, value data, assets& media) {
         r.check(named(name), reason);
       }
       for (const auto& field : catalog::contact_attributes) {
-        point.*field.member = r.number(get(item, field.key), reason);
+        const auto value = get(item, field.key);
+        if (value || !field.optional) {
+          point.*field.member = r.number(value, reason);
+        }
       }
     });
     return make_drawing(std::move(pattern));

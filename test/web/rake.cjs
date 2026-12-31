@@ -3,8 +3,13 @@ const assert = require('node:assert/strict')
 const test = require('node:test')
 const { engine, library } = require('./setup.cjs')
 const { play } = require('./support/stereo.cjs')
+const { host } = require('./support/host.cjs')
 const { hitLaunch, grainRead } = require('../../src/knf/patch/catalog.js')
 const { contact } = require('../../src/editor/model/contact.js')
+const { capture, dragGroup, shape } = require('../../src/editor/model/contact_group.js')
+const { positions, spaceRidges } = require('../../src/editor/model/contact_surface.js')
+const { copyContacts, pasteContacts } = require('../../src/editor/model/contact_edit.js')
+const { Session } = require('../../src/editor/model/session.js')
 const { build } = require('../../src/editor/model/create.js')
 const { media } = require('../../src/editor/model/material.js')
 const { addPart, addSource, route } = require('../../src/editor/model/compose.js')
@@ -31,6 +36,55 @@ function surface(direction) {
   route(p, 'wheel', hand, 'seek', 100)
   return { p, part, hand }
 }
+
+test('The hand crosses a placed ridge on the next stroke, even on a held key', () => {
+  const { p, hand } = surface(0)
+  hand.contacts = [{ ...point(0), place: 75 }]
+  const patch = media.open(media.pack(p)).patch
+  assert.deepEqual(positions(patch.parts[0].sources[0].contacts), [75])
+  const run = host(patch)
+  run.on(60)
+  run.run(40)
+  run.post(wheel(0.5))
+  assert.equal(peak(run.run(64)), 0)
+  run.change(hand, 'contacts', [{ ...point(0), place: 25 }])
+  assert.equal(peak(run.run(64)), 0)
+  run.post(wheel(0))
+  assert.ok(peak(run.run(64)) > 0.01)
+  hand.contacts[0].place = 1000
+  assert.throws(() => media.inspect(media.pack(p)))
+})
+
+test('Moving, spacing or copying ridges keeps the timed stroke intact', () => {
+  const { p, hand } = surface(0)
+  const rows = hand.contacts
+  const original = structuredClone(rows)
+  assert.deepEqual(positions(rows).slice(0, 2), [6, 94])
+  const group = capture(rows, [0, 2], true)
+  shape(rows, group, dragGroup(group, 0, 'ridge', 82, 0))
+  const x = positions(rows)
+  assert.equal(x[2], 99.5)
+  assert.equal(x[1], 94)
+  assert.equal(x[2] - x[0], group.spread)
+  shape(rows, group, { place: 30, spread: 29 })
+  assert.deepEqual(positions(rows), [30, 94, 59])
+  spaceRidges(rows, [0, 1, 2])
+  assert.deepEqual(positions(rows), [6, 94, 50])
+  assert.deepEqual(
+    rows.map(({ place, ...p }) => p),
+    original
+  )
+  const s = new Session(p)
+  const copy = copyContacts(rows, [0, 2], true)
+  const paste = pasteContacts(s, s.byId.get(hand.id), copy, 82)
+  const trial = paste.hear().patch
+  assert.deepEqual(s.p, p)
+  paste.commit()
+  assert.deepEqual(s.p, trial)
+  assert.deepEqual(positions(s.byId.get(hand.id).contacts), [6, 94, 50, 55.5, 99.5])
+  s.undo()
+  assert.deepEqual(s.p, p)
+})
 
 test('a key arms Rake, movement strikes and stopping lets the last contact finish', () => {
   for (const direction of [0, 1, 2]) {

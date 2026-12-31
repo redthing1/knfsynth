@@ -1030,8 +1030,8 @@ const float* contact_wave(
   return audio.data();
 }
 
-double ridge_position(double at, double last) KNF_EXPORT(ridge_position) {
-  return dsp::ridge_position(at, last);
+double ridge_position(double at, double last, double place) KNF_EXPORT(ridge_position) {
+  return dsp::ridge_position(at, last, place);
 }
 
 bool plays_hit(unsigned number, unsigned first, unsigned every) KNF_EXPORT(plays_hit) {

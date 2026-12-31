@@ -217,12 +217,13 @@ struct contact_attribute {
   std::string_view key;
   double contact_point::*member;
   double minimum, maximum;
-  bool discrete;
+  bool discrete, optional;
 };
 inline constexpr contact_attribute contact_attributes[] = {
 ${Object.entries(contactPoint)
   .map(
-    ([name, d]) => `  {"${name}", &contact_point::${snake(name)}, ${d.min}, ${d.max}, ${!!d.step}}`
+    ([name, d]) =>
+      `  {"${name}", &contact_point::${snake(name)}, ${d.min}, ${d.max}, ${!!d.step}, ${!!d.optional}}`
   )
   .join(',\n')}
 };

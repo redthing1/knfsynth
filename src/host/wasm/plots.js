@@ -47,7 +47,7 @@ export function plots(api) {
 
   function writeContact(point, i) {
     let offset = api.contact_input() / 8 + i * contactKeys.length
-    for (const key of contactKeys) values[offset++] = point[key]
+    for (const key of contactKeys) values[offset++] = point[key] ?? contactPoint[key].initial
   }
 
   function writeContacts(points) {
@@ -763,8 +763,8 @@ export function plots(api) {
       bind()
       return new Float32Array(buffer, ptr, samples).slice()
     },
-    ridgePosition(at, last) {
-      return api.ridge_position(at, last) * 0.01
+    ridgePosition({ at, place = 0 }, last) {
+      return api.ridge_position(at, last, place)
     },
     playsHit(number, { first, every }) {
       return !!api.plays_hit(number, Math.round(first), Math.round(every))

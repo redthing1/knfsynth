@@ -1,18 +1,26 @@
 import { contactPoint } from '../../knf/patch/catalog.js'
 import { clamp } from './patch.js'
 import { contact } from './contact.js'
+import { placeGroup, positions } from './contact_surface.js'
 
 // capture once per gesture. both directions use the original ratios, even
 // after a move through silence or up against the end of a control's range.
-export function capture(points, indices) {
+export function capture(points, indices, rake = false) {
   const rows = indices.map((i) => ({ ...points[i], i }))
   const first = (key) => Math.min(...rows.map((p) => p[key]))
   const last = (key) => Math.max(...rows.map((p) => p[key]))
   const at = first('at')
   const low = first('hz')
   const high = last('hz')
+  const surface = rake && positions(points)
+  const places = surface && indices.map((i) => surface[i])
   return {
     rows,
+    ...(places && {
+      places,
+      place: Math.min(...places),
+      spread: Math.max(...places) - Math.min(...places)
+    }),
     at,
     latest: last('at'),
     span: contact.total(rows) - at,
@@ -29,6 +37,13 @@ export function capture(points, indices) {
 const fit = (key, value) => clamp(value, contactPoint[key].min, contactPoint[key].max)
 
 export function shape(points, base, change) {
+  if ('place' in change || 'spread' in change)
+    placeGroup(
+      base.rows.map((p) => points[p.i]),
+      change.place,
+      change.spread,
+      base.places
+    )
   const shift = clamp((change.at ?? base.at) - base.at, -base.at, contactPoint.at.max - base.latest)
   const pitch = clamp(
     (change.hz ?? base.hz) / base.hz,
@@ -68,5 +83,6 @@ export function dragGroup(base, i, mode, dt, dy) {
   if (mode === 'rise') return { rise: base.rise * Math.max(0, 1 + dt / p.rise) }
   const strength = Math.abs(p.level) || base.level
   const scale = strength ? Math.sqrt(base.level / strength) : 1
-  return contact.move(base, 'place', dt, dy * scale)
+  const edit = contact.move(base, 'place', dt, dy * scale)
+  return mode === 'ridge' ? { place: base.place + dt, level: edit.level } : edit
 }

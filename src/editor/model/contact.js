@@ -1,8 +1,13 @@
 import { math } from '../../host/wasm/module.js'
 import { contactPoint, limits } from '../../knf/patch/catalog.js'
 import { clamp, unique } from './patch.js'
+import { anchor, freePlace, placeGroup } from './contact_surface.js'
 
-const defaults = Object.fromEntries(Object.entries(contactPoint).map(([k, d]) => [k, d.initial]))
+const defaults = Object.fromEntries(
+  Object.entries(contactPoint)
+    .filter(([, d]) => !d.optional)
+    .map(([k, d]) => [k, d.initial])
+)
 const end = (point) => point.at + point.rise + point.decay
 const name = (point, i) => point.name || (point.width ? 'Band ' : 'Tap ') + (i + 1)
 
@@ -68,6 +73,20 @@ function add(points, after, kind, position, indices = [after]) {
   points.splice(after + 1, 0, make(points, at, kind === 'band'))
 }
 
+function addRidge(points, after, kind, position, indices = [after]) {
+  anchor(points)
+  const count = kind === 'copy' ? indices.length : 1
+  let target = position
+  if (target == null && count === 1) target = freePlace(points)
+  if (target == null) {
+    const first = Math.min(...indices.map((i) => points[i].place))
+    const last = Math.max(...indices.map((i) => points[i].place))
+    target = first + (last < 94 ? 5 : -5)
+  }
+  add(points, after, kind, undefined, indices)
+  placeGroup(points.slice(after + 1, after + 1 + count), target)
+}
+
 // the whole strike shifts together, even against the time limit.
 function insert(points, after, originals, offset = 0, gain = 1) {
   const free = limits.contacts - points.length
@@ -119,6 +138,7 @@ export const contact = {
   played,
   make,
   add,
+  addRidge,
   insert,
   end,
   total,

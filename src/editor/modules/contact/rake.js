@@ -1,4 +1,4 @@
-import { math } from '../../../host/wasm/module.js'
+import { positions } from '../../model/contact_surface.js'
 import { canvas, plotPoint } from '../../fabric/plot.js'
 import { clamp } from '../../model/patch.js'
 import { param, signal, val } from '../../workspace/context.js'
@@ -6,6 +6,9 @@ import { drag, plotField } from '../../workspace/controls.js'
 import { live, activePlot } from '../../workspace/live.js'
 import { showParam } from '../../workspace/readout.js'
 import { grainLights, listenContacts, nearestHit, points } from './state.js'
+
+export const handPosition = (m, info) =>
+  info?.cursor?.[m.id] ?? signal(m, 'seek', info?.controls) * 0.01
 
 // Strike times become fixed positions. Moving the hand is independent of
 // the duration and pitch of a hit already in flight.
@@ -24,11 +27,11 @@ export function rakeStrip(m, take) {
 
   function layout() {
     const rows = points(m)
-    const last = Math.max(...rows.map((p) => p.at))
+    const places = positions(rows)
     let bars = '',
       tops = ''
-    marks = rows.map((p) => {
-      const x = math.ridgePosition(p.at, last)
+    marks = rows.map((p, i) => {
+      const x = places[i] * 0.01
       const y = 0.8 - 0.7 * Math.sqrt(Math.abs(p.level) * 0.01)
       const mark = plotPoint(x, 0.95, true) + plotPoint(x, y, false)
       bars += mark
@@ -42,7 +45,7 @@ export function rakeStrip(m, take) {
 
   function move(info) {
     const start = val(m, 'seek') * 0.01
-    const x = info?.cursor?.[m.id] ?? signal(m, 'seek', info?.controls) * 0.01
+    const x = handPosition(m, info)
     base(Math.abs(x - start) < 0.008 ? '' : plotPoint(start, 0.9, true) + 'V12')
     hand(plotPoint(x, 1, true) + 'V0m-4 0h8l-4 10Z')
     light?.(info, marks)

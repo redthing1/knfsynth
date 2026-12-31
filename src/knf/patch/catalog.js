@@ -560,7 +560,8 @@ const contactPoint = {
   width: number('Band', 0, 0, 14000, 'Hz', 0, { digits: 1, centerScale: 40 }),
   bend: number('Bend', 0, -48, 48, 'st', 0, { digits: 2 }),
   sweep: { ...time('Glide', 4, 400, 0.08), digits: 2 },
-  seed: number('Grain', 1, 1, 65535, '', 0, { step: 1 })
+  seed: number('Grain', 1, 1, 65535, '', 0, { step: 1 }),
+  place: number('Place', 0, 0, 99.5, '%', 0, { digits: 1, optional: true })
 }
 
 const restrike = {

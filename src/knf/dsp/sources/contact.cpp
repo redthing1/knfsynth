@@ -180,18 +180,12 @@ void contact_source::strike(
   }
   raking = m.clock() == 1;
   if (raking) {
-    // Map attack times to the surface once, before stretch or spacing.
     hand = m.seek();
-    double last = 0;
-    for (const auto& p : pattern.points) {
-      last = std::max(last, p.at);
-    }
     for (unsigned i = 0; i < size; ++i) {
       auto& ridge = ridges[i];
       ridge.outgoing.active = false;
       ridge.remaining = 0;
-      ridge.centre = ridge_position(taps[i].point.at, last);
-      ridge.side = hand > ridge.centre ? 1 : hand < ridge.centre ? -1 : 0;
+      ridge.centre = -1;
     }
     return;
   }
@@ -295,6 +289,7 @@ void contact_source::render_tap(
 
 void contact_source::cross(
     const control_values& m,
+    const contact_pattern& pattern,
     const contact_controls& controls,
     const render_slice& slice,
     source_output& out,
@@ -305,6 +300,10 @@ void contact_source::cross(
   const bool enabled = !m.direction() || m.direction() == (travel > 0 ? 1 : 2);
   const double speed = std::abs(path.step) * slice.rate * .01;
   const double strength = std::min(1., .3 + .35 * std::sqrt(speed));
+  double last = 0;
+  for (const auto& p : pattern.points) {
+    last = std::max(last, p.at);
+  }
 
   // One MIDI increment is less than the distance between the two edges.
   // A resting hand can wobble about the centre without a stream of retriggers.
@@ -312,6 +311,13 @@ void contact_source::cross(
   for (unsigned i = 0; i < size; ++i) {
     auto& mark = ridges[i];
     auto& hit = taps[i];
+    const auto& point = pattern.points[i];
+    const double centre = ridge_position(point.at, last, point.place);
+    if (centre != mark.centre) {
+      // Moving a ridge past a resting hand does not strike it.
+      mark.centre = centre;
+      mark.side = path.start > centre ? 1 : path.start < centre ? -1 : 0;
+    }
     const bool listen = mask & (1u << i);
     if (mark.remaining) {
       const unsigned count = std::min(mark.remaining, slice.frames);
@@ -342,7 +348,7 @@ void contact_source::cross(
           }
           mark.outgoing = hit;
         }
-        hit = {hit.point};
+        hit = {point};
         hit.point.at = position() + first * interval;
         hit.strength = strength;
         hit.pending = true;
@@ -373,7 +379,8 @@ double contact_source::render(
   const contact_controls controls(m, slice.hz, slice.duration);
   const double time = controls.time;
   const double step = 1000. / (slice.rate * time);
-  if (std::abs(expected - slice.age_ms) > .1 || raking != (m.clock() == 1)) {
+  if (std::abs(expected - slice.age_ms) > .1 || raking != (m.clock() == 1) ||
+      (raking && pattern.points.size() != size)) {
     strike(pattern, m, slice.age_ms / time, step);
   } else if (!raking && controls.spacing != spacing) {
     place(position(), controls.spacing);
@@ -389,7 +396,7 @@ double contact_source::render(
   }
 
   if (raking) {
-    cross(m, controls, slice, out, mask);
+    cross(m, pattern, controls, slice, out, mask);
     frames += slice.frames;
     return hand * .01;
   }

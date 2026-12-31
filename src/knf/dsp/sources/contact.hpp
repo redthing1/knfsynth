@@ -7,8 +7,12 @@ namespace knf::dsp {
 
 struct source_output;
 
-// Leave room to cross the outer ridges in either direction.
-constexpr double ridge_position(double at, double last) noexcept {
+// A drawing starts with the spacing of its attacks. Leave enough travel
+// to cross both edges, including a ridge placed by hand.
+constexpr double ridge_position(double at, double last, double place) noexcept {
+  if (place > 0) {
+    return place < .5 ? .5 : place;
+  }
   return last ? 6 + 88 * (at / last) : 50;
 }
 
@@ -79,6 +83,7 @@ class contact_source {
 
   void cross(
       const control_values&,
+      const contact_pattern&,
       const contact_controls&,
       const render_slice&,
       source_output&,

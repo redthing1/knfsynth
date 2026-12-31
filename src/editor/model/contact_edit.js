@@ -1,5 +1,6 @@
 import { preview } from './choices.js'
 import { contact } from './contact.js'
+import { anchor, placeGroup, positions } from './contact_surface.js'
 import { copy, lookup, write } from './patch.js'
 
 export function contactEdit(s, m, title, drawing, selection) {
@@ -26,15 +27,24 @@ export function contactEdit(s, m, title, drawing, selection) {
   }
 }
 
-export function copyContacts(points, indices) {
-  return indices.map((i) => ({ ...points[i] }))
+export function copyContacts(points, indices, rake = false) {
+  const x = rake && positions(points)
+  return indices.map((i) => (x ? { ...points[i], place: x[i] } : { ...points[i] }))
 }
 
 export function pasteContacts(s, m, rows, at) {
   // append to leave every receiving lane at its original index.
   const drawing = [...s.val(m, 'contacts')]
-  const start = Math.min(...rows.map((p) => p.at))
   const selection = rows.map((_, i) => drawing.length + i)
+  const plan = contactEdit(s, m, 'Paste contacts', drawing, selection)
+  if (s.val(m, 'clock')) {
+    // Freeze positions on a private copy. Auditioning cannot change the original.
+    for (const i of drawing.keys()) drawing[i] = { ...drawing[i] }
+    anchor(drawing)
+    contact.insert(drawing, drawing.length - 1, rows)
+    return { ...plan, ...placeGroup(drawing.slice(selection[0]), at) }
+  }
+  const start = Math.min(...rows.map((p) => p.at))
   const shift = contact.insert(drawing, drawing.length - 1, rows, (at ?? start) - start)
-  return { ...contactEdit(s, m, 'Paste contacts', drawing, selection), start: start + shift, shift }
+  return { ...plan, start: start + shift, shift }
 }
