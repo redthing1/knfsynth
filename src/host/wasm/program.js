@@ -1,6 +1,13 @@
 import { sameTable, tableSource } from './tables.js'
 import { frameCount } from '../../knf/patch/cycles.js'
-import { isOscillator, motionOutputs, oscillators, shapes } from '../../knf/patch/catalog.js'
+import {
+  audioDrivers,
+  isOscillator,
+  isAudioDriver,
+  motionOutputs,
+  oscillators,
+  shapes
+} from '../../knf/patch/catalog.js'
 
 // A drawing can sit on a module or on a pad stroke as "n42.partials".
 const tables = new Map(['bank', 'field', 'table'].map((kind) => [shapes[kind].key, kind]))
@@ -10,9 +17,12 @@ function programEncoder(prepare) {
   let previous = new Map()
 
   return (patch, restart) => {
-    const triggers = new Set()
-    for (const part of patch.parts)
+    const triggers = new Set(),
+      signals = new Set()
+    for (const part of patch.parts) {
       for (const source of part.sources) if (source.triggerFrom) triggers.add(source.triggerFrom)
+      for (const wire of part.wires || []) if (wire.outlet === 'audio') signals.add(wire.from)
+    }
 
     const current = new Map()
     const drawings = []
@@ -67,7 +77,8 @@ function programEncoder(prepare) {
           ([kind]) =>
             motionOutputs[kind] ||
             (kind === 'contact' && triggers.has(this.id)) ||
-            (!isOscillator(this) && oscillators.includes(kind))
+            (!isOscillator(this) && oscillators.includes(kind)) ||
+            (signals.has(this.id) && !isAudioDriver(this) && audioDrivers.includes(kind))
         )
         return ports.length ? Object.fromEntries(ports) : undefined
       }

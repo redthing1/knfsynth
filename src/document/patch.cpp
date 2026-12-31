@@ -152,10 +152,12 @@ void side::layers(value data, patch& sound) {
       auto& source = layer.sources.emplace_back(member(src, &layer));
       source.output = reference(get(src, "output"), true);
       source.follows = reference(get(src, "follows"), true);
-      source.parked_oscillator = parked(src, is_oscillator);
       source.trigger_from = reference(get(src, "triggerFrom"), true);
-      source.parked_contact =
-          parked(src, [](module_kind k) { return k == module_kind::contact; });
+      if (const auto variants = get(src, "variants")) {
+        fields(variants, "Invalid saved source", [&](text, value model) {
+          source.variants.push_back(kind_of(model));
+        });
+      }
       source.band_output = outlet(get(src, "bandOutput"));
       if (const auto fx = get(src, "modFx")) {
         constexpr auto reason = "Invalid modulation inserts";
@@ -172,12 +174,15 @@ void side::layers(value data, patch& sound) {
       }
     });
     if (auto wires = get(row, "wires")) {
-      list(wires, limits::routes, "Invalid oscillator connections", [&](value item) {
+      list(wires, limits::routes, "Invalid audio connections", [&](value item) {
+        const auto signal = get(item, "outlet");
+        check(!signal || string(signal) == "audio", "Invalid connection outlet");
         layer.wires.push_back(
             {member(item, &layer),
              reference(get(item, "from")),
              reference(get(item, "to"), true),
-             outlet(get(item, "modTap"))}
+             outlet(get(item, "modTap")),
+             signal != nullptr}
         );
       });
     }

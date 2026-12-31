@@ -2,6 +2,7 @@
 
 #include "knf/patch/module.hpp"
 
+#include <algorithm>
 #include <optional>
 #include <utility>
 
@@ -11,6 +12,11 @@ struct audio_wire {
   module_spec settings{module_kind::wire};
   node_id from{}, to{};
   std::optional<node_id> mod_tap{}; // absent follows the end, zero takes the raw signal
+  bool audio_only{};                // the outlet stays with its family across source exchanges
+
+  bool accepts(module_kind kind) const noexcept {
+    return audio_only ? is_audio_driver(kind) : is_oscillator(kind);
+  }
 };
 
 // a mixer holds paths. each path holds its own insert chain.
@@ -31,10 +37,17 @@ struct generator {
   node_id output{};  // the audible signal can take a different path before the amp
   node_id follows{}; // zero tunes from the played note
   std::optional<node_id> band_output{}; // absent follows output, zero goes straight to the amp
-  bool parked_oscillator{};
   node_id trigger_from{};
-  bool parked_contact{};
+  std::vector<module_kind> variants{};
   insert_chain mod_fx{}; // shared by audio-rate consumers, before level and pan
+
+  bool can_be(auto predicate) const {
+    return predicate(module.kind()) || std::ranges::any_of(variants, predicate);
+  }
+
+  bool can_be(module_kind kind) const {
+    return can_be([kind](module_kind k) { return k == kind; });
+  }
 
   // resolve the saved identity once, when wiring the part. the result is
   // the number of processors to run before handing off this signal.

@@ -43,6 +43,7 @@ import {
   nodeIds,
   fixed,
   oscillators,
+  audioDrivers,
   sourceBands,
   sourceTaps,
   hasPeakBand,
@@ -155,6 +156,12 @@ ${audioLinks
   .filter((mode) => mode.range)
   .map((mode) => 'inline constexpr double ' + mode.id + '_range = ' + mode.range + ';')
   .join('\n')}
+constexpr bool accepts_samples(double input) noexcept {
+  return ${audioLinks
+    .filter((x) => x.samples)
+    .map((x) => 'input == double(mode::' + x.id + ')')
+    .join(' || ')};
+}
 } // namespace oscillator_input
 
 enum class param : std::uint16_t { ${fields.map(snake).join(', ')}, count };
@@ -312,6 +319,7 @@ constexpr bool is_bipolar(module_kind k) noexcept { return ${kindTest(bipolarSou
 constexpr bool is_modulator(module_kind k) noexcept { return ${kindTest(modulators)}; }
 constexpr bool is_source(module_kind k) noexcept { return ${kindTest(synths)}; }
 constexpr bool is_oscillator(module_kind k) noexcept { return ${kindTest(oscillators)}; }
+constexpr bool is_audio_driver(module_kind k) noexcept { return ${kindTest(audioDrivers)}; }
 constexpr bool has_band(module_kind k) noexcept { return ${kindTest(Object.keys(sourceBands))}; }
 constexpr bool has_peak_band(module_kind k) noexcept { return ${kindTest(synths.filter(hasPeakBand))}; }
 constexpr bool is_ringing_filter(module_kind k) noexcept { return ${kindTest(ringingFilters)}; }

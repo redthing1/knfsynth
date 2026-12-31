@@ -825,6 +825,38 @@ void amp_branches() {
   CHECK(!program::prepare(data));
 }
 
+void audio_inputs() {
+  using oscillator_input::mode;
+  auto sound = fixture::simple_patch();
+  auto& part = sound.parts.front();
+  auto& source = part.sources.emplace_back(module_spec{module_kind::noise, 4});
+  source.module.base[param::level] = 0;
+  const auto plain = audition(sound, 3);
+
+  // A parked oscillator's old PM wire must not wake up on the noise model.
+  source.variants = {module_kind::osc};
+  auto& wire = part.wires.emplace_back(module_spec(module_kind::wire, 5), 4, 3);
+  CHECK(audition(sound, 3) == plain);
+  wire.audio_only = true;
+  const auto input = fixture::parameter(module_kind::wire, "link");
+  for (auto link : {mode::phase, mode::frequency, mode::ring}) {
+    wire.settings.base[param::link] = unsigned(link);
+    const auto driven = audition(sound, 3);
+    CHECK(driven != plain);
+    source.module.base[param::level] = 100;
+    CHECK(audition(sound, 3) == driven);
+    source.module.base[param::level] = 0;
+  }
+
+  auto ready = program::prepare(sound);
+  CHECK(ready);
+  for (auto link : {mode::sync, mode::indexed}) {
+    wire.settings.base[param::link] = unsigned(link);
+    CHECK(!program::prepare(sound));
+    CHECK(ready->set({5, input, stroke::shared, double(link)}) == edit_result::rejected);
+  }
+}
+
 void modulation_taps() {
   auto sound = fixture::simple_patch();
   auto& part = sound.parts.front();
@@ -1309,6 +1341,7 @@ void check_instrument() {
   silent_motion();
   amp_position();
   amp_branches();
+  audio_inputs();
   modulation_taps();
   modulation_width();
   amp_tap();

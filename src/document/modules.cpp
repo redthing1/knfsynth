@@ -286,8 +286,7 @@ void side::variants(
     if (const auto from = reference(get(data, "triggerFrom"), true)) {
       const auto* source = source_in_part(from);
       check(
-          from != identity && source &&
-              (source->module.kind() == module_kind::contact || source->parked_contact),
+          from != identity && source && source->can_be(module_kind::contact),
           "Invalid saved trigger input"
       );
     }

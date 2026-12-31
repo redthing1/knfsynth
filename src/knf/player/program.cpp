@@ -338,6 +338,14 @@ edit_result program::set(const edit& change) noexcept {
       change.value.value_or(0) != 0) {
     return edit_result::rejected;
   }
+  if (field == param::link && change.value && item.owner &&
+      !oscillator_input::accepts_samples(*change.value)) {
+    for (const auto& wire : item.owner->data.wires) {
+      if (wire.settings.id == change.id && wire.audio_only) {
+        return edit_result::rejected;
+      }
+    }
+  }
   // member count sizes the prepared banks. change it via graph exchange.
   if (field == param::stack) {
     return edit_result::rejected;

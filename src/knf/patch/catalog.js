@@ -49,10 +49,10 @@ export const syncControls = {
 
 // the array order is part of the patch format. amounts are stored as percentages.
 const audioLinks = [
-  { id: 'phase', name: 'Phase mod', short: 'PM', range: 0.89, unit: 'cycles' },
-  { id: 'frequency', name: 'Linear FM', short: 'FM', range: 1650, unit: 'Hz' },
+  { id: 'phase', name: 'Phase mod', short: 'PM', samples: true, range: 0.89, unit: 'cycles' },
+  { id: 'frequency', name: 'Linear FM', short: 'FM', samples: true, range: 1650, unit: 'Hz' },
   { id: 'sync', name: 'Hard sync', short: 'Sync', clock: true },
-  { id: 'ring', name: 'Ring mod', short: 'Ring' },
+  { id: 'ring', name: 'Ring mod', short: 'Ring', samples: true },
   { id: 'indexed', name: 'Indexed FM', short: 'FM×', range: 8, unit: '×' }
 ]
 
@@ -1352,6 +1352,8 @@ const fixed = [
   ['stackIndex', 'Stack position', 'lime']
 ].map(([id, name, color]) => ({ id, name, color, kind: 'input' }))
 const oscillators = ['osc', 'table', 'wave', 'pulse', 'formant']
+// These sources supply a signal without a pitch reference or cycle clock.
+const audioDrivers = ['contact', 'noise', 'bow']
 const peakBand = ['Rest', 'Peak']
 export const sourceBands = {
   wave: ['Low', 'High'],
@@ -1608,6 +1610,9 @@ function carries(a, b, key) {
   return false
 }
 const isOscillator = (m) => oscillators.includes(m?.kind)
+const isAudioDriver = (m) => audioDrivers.includes(m?.kind)
+const canDrive = (m, mode) =>
+  isOscillator(m) || (isAudioDriver(m) && (mode == null || !!audioLinks[mode]?.samples))
 const colors = ['red', 'blue', 'green', 'violet', 'gold', 'pink', 'lime']
 const routeScale = choice('Scale', ['Normal', 'Unipolar', 'Inverted'])
 const depthScales = { st: 0.25, ms: 0.5 }
@@ -1644,6 +1649,7 @@ export {
   repeatOrder,
   limits,
   oscillators,
+  audioDrivers,
   waveStops,
   phaseModes,
   variationModes,
@@ -1695,5 +1701,7 @@ export {
   resonanceOnset,
   carries,
   isOscillator,
+  isAudioDriver,
+  canDrive,
   fixed
 }

@@ -70,10 +70,6 @@ source_plan wire_sources(std::span<generator> sources, std::span<audio_wire> wir
     const auto it = std::ranges::find(sources, id, [](const auto& s) { return s.module.id; });
     return unsigned(it - sources.begin());
   };
-  const auto available = [&](unsigned i) {
-    return i < sources.size() &&
-           (is_oscillator(sources[i].module.kind()) || sources[i].parked_oscillator);
-  };
 
   // include dormant edges in the cycle check. restoring a parked
   // oscillator or unmuting a wire must never create a feedback loop.
@@ -81,12 +77,20 @@ source_plan wire_sources(std::span<generator> sources, std::span<audio_wire> wir
   std::array<mask, limits::chain> inputs{};
   for (const auto& wire : wires) {
     const auto from = index(wire.from);
-    if (wire.settings.kind() != module_kind::wire || !available(from)) {
+    if (wire.settings.kind() != module_kind::wire || from == sources.size() ||
+        !sources[from].can_be([&](module_kind k) { return wire.accepts(k); })) {
       return {};
+    }
+    if (wire.audio_only) {
+      for (const auto scope : {stroke::shared, stroke::main, stroke::alternate}) {
+        if (!oscillator_input::accepts_samples(wire.settings.values(scope).link())) {
+          return {};
+        }
+      }
     }
     if (wire.to) {
       const auto to = index(wire.to);
-      if (!available(to) || inputs[to][from]) {
+      if (to == sources.size() || !sources[to].can_be(is_oscillator) || inputs[to][from]) {
         return {};
       }
       inputs[to][from] = true;
@@ -136,7 +140,7 @@ source_plan wire_sources(std::span<generator> sources, std::span<audio_wire> wir
     }
     if (sources[from].module.kind() == module_kind::contact) {
       plan.triggers.push_back({position[from], to});
-    } else if (!sources[from].parked_contact) {
+    } else if (!sources[from].can_be(module_kind::contact)) {
       return {};
     }
   }
@@ -151,7 +155,7 @@ source_plan wire_sources(std::span<generator> sources, std::span<audio_wire> wir
     out.settings = &wire.settings;
     if (wire.to) {
       const auto to = position[index(wire.to)];
-      if (is_oscillator(from.node->module.kind()) &&
+      if (wire.accepts(from.node->module.kind()) &&
           is_oscillator(order[to].node->module.kind())) {
         connect_stop(from.stops, *stop).wires.push_back(unsigned(from.outputs.size() - 1));
         out.to = to;
