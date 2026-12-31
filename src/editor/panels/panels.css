@@ -176,6 +176,10 @@
   font-variant-numeric: tabular-nums;
   font-size: 11px;
 }
+.combine-blend {
+  grid-column: 1 / -1;
+  gap: 9px;
+}
 .combine-equals {
   justify-self: center;
   color: var(--knf-label);

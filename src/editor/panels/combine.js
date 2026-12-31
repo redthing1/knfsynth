@@ -1,8 +1,8 @@
 import { div, span } from '../fabric/elements.js'
-import { inputRange, sourceRange } from '../model/assignment.js'
+import { available, inputRange, sourceRange } from '../model/assignment.js'
 import { inputButton } from '../workspace/assignments.js'
 import { editor, tint, signal, param } from '../workspace/context.js'
-import { number, knob, choice } from '../workspace/controls.js'
+import { number, knob, choice, level } from '../workspace/controls.js'
 import { live, activePlot } from '../workspace/live.js'
 
 function meter() {
@@ -48,13 +48,17 @@ export function combination(m) {
   const b = operand(m, 'right', 'B')
   const out = meter()
   const op = choice(m, 'operation', { arrows: false })
+  const balance = level(m, 'mix', 'combine-blend')
+  balance.firstChild.after(span('kf-caption', 'B'))
+  balance.prepend(span('kf-caption', 'A'))
   const box = div(
     'combine-body',
     ...a.elements,
     ...b.elements,
     op,
     span('combine-equals', '='),
-    out.box
+    out.box,
+    balance
   )
   const show = (info) => {
     // while stopped, keep definite values (constants, macros) and
@@ -67,5 +71,8 @@ export function combination(m) {
     out.show(value == null ? null : value * 100)
   }
   activePlot(box, m, show)
-  return live(box, () => show(editor.audio?.info))
+  return live(box, () => {
+    balance.hidden = !available(editor.session, m, 'mix')
+    show(editor.audio?.info)
+  })
 }
