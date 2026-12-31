@@ -442,6 +442,7 @@ export const readsHits = (m) => {
   const clock = hitClocks[m?.kind]
   return !!clock && m[clock.key] === clock.value
 }
+export const holdsStrength = (m) => m.kind === 'hold' && readsHits(m) && m.input === 1
 const scanMode = Object.keys(contourModes).indexOf('scan')
 const triggerMode = Object.keys(contourModes).indexOf('trigger')
 const scansContour = (m) => m.kind === 'contour' && m.mode === scanMode
@@ -1273,7 +1274,8 @@ const defs = {
     clock: choice('Capture', holdClocks),
     division: { ...division('Period', lfoRates), initial: 1 },
     ...triggerInput,
-    ...hitPattern
+    ...hitPattern,
+    input: choice('Value', ['Input', 'Strength'])
   },
   compressor: {
     on: toggle,
@@ -1607,7 +1609,7 @@ const optionalPorts = {
   contour: ['sync', 'lift', 'seek', 'threshold', 'gap', ...hitFields],
   receive: ['clock', 'size', 'wait', 'root', 'track'],
   contact: ['spacing', 'texture', 'clock', 'seek', 'direction'],
-  hold: ['gap', ...hitFields],
+  hold: ['gap', ...hitFields, 'input'],
   imprint: ['morph', ...imprintBands.map((b) => b.to)],
   follower: ['type', 'window'],
   parallel: ['type', 'cut', 'window', 'every', 'spread', 'q', 'notches'],

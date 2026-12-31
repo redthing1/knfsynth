@@ -116,6 +116,7 @@ struct trigger {
   };
 
   std::int64_t fired{-1};
+  float strength{};
   bool armed{true};
 
   static double input(const control_values& m) noexcept {

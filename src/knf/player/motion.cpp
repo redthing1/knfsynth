@@ -30,7 +30,7 @@ double capture(voice& note, unsigned slot, const module_spec& mod) noexcept {
 } // namespace
 
 double motion_memory::step(
-    module_view source, const render_time& time, const control_values* base, bool hit
+    module_view source, const render_time& time, const control_values* base, float hit
 ) noexcept {
   if (at == time.first) {
     return value;
@@ -49,10 +49,11 @@ double motion_memory::step(
   // A stroke belongs to this key. All parts see it together on the next
   // control tick, even if the host split the preceding tick into buffers.
   if (reads_hits(m)) {
-    if (hit || pending) {
+    edge.strength = std::max(hit, pending);
+    if (edge.strength > 0) {
       edge.fired = time.first;
     }
-    pending = false;
+    pending = 0;
     pattern = dsp::hit_pattern(m);
   } else if (reads_trigger(m)) {
     edge.crosses(m, time.first, time.rate);
@@ -73,9 +74,10 @@ double motion_memory::step(
     );
     return value;
   }
-  const double input = m.level() * .01;
+  const bool strength = reads_hits(m) && m.input();
+  const double input = strength ? signal::unit(edge.strength) : m.level() * .01;
   if (fresh && base) {
-    value = base->level() * .01;
+    value = strength ? 0 : base->level() * .01;
   }
   if (m.kind() == module_kind::slew) {
     const double ms = input > value ? m.a() : m.r();
@@ -128,7 +130,7 @@ bool motion::transform(
     if (reads_trigger(m)) {
       const bool fired = state.edge.fired == time.first;
       const double peak =
-          reads_hits(m) ? double(fired) : dsp::trigger::input(input.values) * .01;
+          reads_hits(m) ? state.edge.strength : dsp::trigger::input(input.values) * .01;
       triggers[i].observe(peak, fired);
     }
     if (!local[i]) {

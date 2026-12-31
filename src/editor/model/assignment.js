@@ -11,6 +11,8 @@ import {
   scansContour,
   triggersContour,
   readsHits,
+  holdsStrength,
+  isImpactSource,
   hitClocks,
   defs,
   splitInputs,
@@ -78,8 +80,11 @@ export function requires(s, m, key) {
     if (key === 'time' && scansContour(m)) return 'Travel'
     if (key === 'r' && (drivenContour(m) || m.lift)) return 'Release'
   }
-  if (m.kind === 'hold' && ['trigger', 'gap', 'threshold'].includes(key) && m.clock !== 1)
-    return 'Trigger'
+  if (m.kind === 'hold') {
+    if (key === 'input' && !readsHits(m)) return 'Hits'
+    if (key === 'level' && holdsStrength(m)) return 'Input'
+    if (['trigger', 'gap', 'threshold'].includes(key) && m.clock !== 1) return 'Trigger'
+  }
   if (m.kind === 'take') {
     const clock = s.val(m, 'clock')
     if (key === 'seek' && clock !== grainRead && clock !== orbitRead) return 'Grains or Orbit'
@@ -158,6 +163,7 @@ export function inputRange(s, m, key, cache = new Map(), moving = false) {
 export function sourceRange(s, m, cache = new Map()) {
   if (!m) return [1, 1]
   if (m.on === 0 || (m.kind === 'follower' && !m.listen)) return [0, 0]
+  if (holdsStrength(m)) return isImpactSource(s.byId.get(m.triggerFrom)) ? [0, 1] : [0, 0]
   if (cache.has(m)) return cache.get(m)
   if (m.kind === 'macro') return [m.value * 0.01, m.value * 0.01]
   if (stepSources.includes(m.kind)) {

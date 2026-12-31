@@ -152,7 +152,7 @@ double target::sample(
       control_values current;
       const auto input = read(current, stroke::shared, frame, &part);
       const auto& time = *part.state.time;
-      history.step(input, time, &module->base, frame.history[i].edge.fired == time.first);
+      history.step(input, time, &module->base, frame.history[i].edge.strength);
     }
     return history.value;
   }

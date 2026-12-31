@@ -468,6 +468,7 @@ export function hitChoice(s, source, target = 'take', home = s.recentPart) {
       if (!clock)
         return addSource(p, lookup(p, part.id), 'take', { clock: grainRead, gate: hitLaunch })
       const m = addMod(p, kind)
+      if (kind === 'hold') m.input = 1
       if (kind === 'contour') {
         m.time = 180
         m.line.loop = 0

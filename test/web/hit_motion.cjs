@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const { build } = require('../../src/editor/model/create.js')
 const { addPart, addMod, remove, replace, route } = require('../../src/editor/model/compose.js')
 const { hitChoice } = require('../../src/editor/model/choices.js')
-const { available } = require('../../src/editor/model/assignment.js')
+const { available, sourceRange } = require('../../src/editor/model/assignment.js')
 const { exchangePlan } = require('../../src/editor/model/exchange.js')
 const { copyMovement, pasteMovement, separate } = require('../../src/editor/model/movements.js')
 const { copyParts, paste } = require('../../src/editor/model/transfer.js')
@@ -13,6 +13,7 @@ const { contact } = require('../../src/editor/model/contact.js')
 const { hitClocks } = require('../../src/knf/patch/catalog.js')
 const { validate } = require('../../src/editor/model/material.js')
 const { play } = require('./support/stereo.cjs')
+const { math } = require('./setup.cjs')
 
 function instrument(times) {
   const p = build('Ridges')
@@ -63,6 +64,57 @@ test('A silent drawing starts a curve and catches a value on independent turns',
   assert.deepEqual(play(p)(512).info().cursor[snap.id], silent.cursor[snap.id])
   hand.on = 0
   assert.equal(play(p)(512).info().cursor[snap.id], undefined)
+})
+
+test('Strength catches the strongest accepted strike, even from a silent or inverted row', () => {
+  const { p, hand, held } = instrument([0, 0.25, 4])
+  held.input = 1
+  hand.contacts.forEach((row, i) => (row.level = [21, -82, 36][i]))
+  const run = play(p)
+  const { info, post } = run(64)
+  assert.equal(info().x[held.id], 0)
+  post({ type: 'wheel', value: 1 })
+  const first = run(64).info()
+  assert.ok(Math.abs(first.x[held.id] - 0.82) < 1e-5)
+  assert.equal(first.levels[held.id].input, first.x[held.id])
+  const split = play(p)
+  split(8)
+  assert.equal(split(120).info().x[held.id], first.x[held.id])
+  assert.ok(Math.abs(run(192).info().x[held.id] - 0.36) < 1e-5)
+  hand.level = 100
+  held.every = 2
+  assert.ok(Math.abs(play(p)(128).info().x[held.id] - 0.21) < 1e-5)
+})
+
+test('Strength follows the same scattered accents that launch grains', () => {
+  const { p, hand, held } = instrument([0])
+  replace(p, hand, 'dust')
+  Object.assign(hand, { rate: 20, scatter: 86, seed: 33, level: 0 })
+  Object.assign(held, { input: 1, first: 2, every: 2 })
+  const { impacts } = math.dustImpacts(hand, 0, 4)
+  const [wait, strength] = [impacts[1], impacts[2]]
+  const run = play(p)
+  const frames = Math.floor((48000 * wait) / hand.rate)
+  assert.equal(run(frames).info().x[held.id], 0)
+  assert.ok(Math.abs(run(128).info().x[held.id] - strength) < 1e-5)
+})
+
+test('New hit-driven Sample & Hold starts on Strength and keeps a separate Input', () => {
+  const s = new Session(instrument([0]).p)
+  const [hand] = s.p.parts[1].sources
+  const held = hitChoice(s, hand, 'hold').commit()
+  assert.ok(available(s, held, 'input'))
+  assert.ok(!available(s, held, 'level'))
+  assert.deepEqual(sourceRange(s, held), [0, 1])
+  assert.ok(Math.abs(play(s.p)(128).info().x[held.id] - 0.01) < 1e-5)
+  held.level = 27
+  held.input = 0
+  assert.ok(available(s, held, 'level'))
+  assert.ok(Math.abs(play(s.p)(128).info().x[held.id] - 0.27) < 1e-5)
+  held.input = 1
+  held.clock = 0
+  assert.ok(!available(s, held, 'input') && available(s, held, 'level'))
+  assert.ok(Math.abs(play(s.p)(128).info().x[held.id] - 0.27) < 1e-5)
 })
 
 test('A late impact on an earlier key cannot start the new key’s drawing', () => {

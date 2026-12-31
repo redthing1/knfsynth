@@ -51,10 +51,19 @@ struct motion_memory {
   double value{}, marker{-1};
   std::uint8_t clock{};
   dsp::hit_pattern pattern;
-  bool pending{};
+  float pending{};
+
+  void hear(std::span<const dsp::trigger_event> events) noexcept {
+    // Simultaneous strokes give one accent, independent of stack and block order.
+    for (const auto& hit : events) {
+      if (pattern(hit)) {
+        pending = std::max(pending, hit.strength);
+      }
+    }
+  }
 
   double step(
-      module_view, const render_time&, const control_values* base = nullptr, bool hit = false
+      module_view, const render_time&, const control_values* base = nullptr, float hit = 0
   ) noexcept;
 };
 

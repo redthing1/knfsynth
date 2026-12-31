@@ -100,8 +100,7 @@ bool renderer::generate(
     if (!node.hit_clocks.empty()) {
       const auto events = buffer.events->read();
       for (const auto index : node.hit_clocks) {
-        auto& movement = key.movements[index];
-        movement.pending |= std::ranges::any_of(events, movement.pattern);
+        key.movements[index].hear(events);
       }
     }
     const bool pan = model.values.on() && model.values.pan() != 0;
