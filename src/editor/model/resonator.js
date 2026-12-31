@@ -1,6 +1,7 @@
 import { limits, defs } from '../../knf/patch/catalog.js'
 import { scaledUnit } from '../fabric/parameter.js'
 import { notes } from './notes.js'
+import { clamp, copy } from './patch.js'
 
 export const axes = ['Level', 'Tune', 'Ring']
 
@@ -9,8 +10,47 @@ export function modeShape(levels = [1, 0.82, 0.63, 0.56, 0.47, 0.39, 0.3, 0.23])
 }
 
 export function modeUnits(axis, drawing, index, ring) {
-  if (axis === 'Ring') return scaledUnit('ms', ring.decay / (100 * drawing.lengths[index]))
   if (axis === 'Tune') return notes.detuning(ring.frequency, drawing.cents[index])
+  if (axis !== 'Ring') return
+  const ms = scaledUnit('ms', ring.decay / (100 * drawing.lengths[index]))
+  // Touch adds a loss rate. Use the engine's measured rate for both
+  // directions so typing the displayed duration leaves the ring alone.
+  const loss = 1 / ring.duration - 1 / ring.decay
+  if (!loss) return ms
+  return {
+    unit: 'ms',
+    from: (t) => (t * loss < 1 ? ms.from(t / (1 - t * loss)) : NaN),
+    to: (v) => ms.to(v) / (1 + ms.to(v) * loss)
+  }
+}
+
+export function copyRing(drawing, rows, i) {
+  const { frequency, duration } = rows[i]
+  // Carry the drawing's gain. Let the new mallet decide how hard to hit it.
+  return { frequency, duration, level: drawing.levels[i] }
+}
+
+export function pasteRing(drawing, rows, selected, ring) {
+  let best
+  for (const [i, row] of rows.entries()) {
+    const cents = modeUnits('Tune', drawing, i, row).from(ring.frequency)
+    const length = modeUnits('Ring', drawing, i, row).from(ring.duration) / 100
+    const distance = Math.abs(cents - drawing.cents[i])
+    if (
+      Math.abs(cents) > limits.modeCents + 1e-8 ||
+      !(length >= 1 / limits.modeShorten - 1e-8 && length <= limits.modeLengthen + 1e-8)
+    )
+      continue
+    if (i === selected || !best || distance < best.distance) best = { i, cents, length, distance }
+    if (i === selected) break
+  }
+  if (!best) return
+  const { i, cents, length } = best
+  const modes = copy(drawing)
+  modes.cents[i] = clamp(cents, -limits.modeCents, limits.modeCents)
+  modes.lengths[i] = clamp(length, 1 / limits.modeShorten, limits.modeLengthen)
+  modes.levels[i] = ring.level
+  return { modes, i }
 }
 
 const pitch = (hz, base) => 12 * Math.log2(hz / base)

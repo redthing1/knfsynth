@@ -64,6 +64,7 @@ export const clipboard = {
   response: null,
   cycle: null,
   contacts: null,
+  ring: null,
   source: null,
   processor: null
 }

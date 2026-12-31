@@ -11,6 +11,8 @@ const { notes } = require('../../src/editor/model/notes.js')
 const { Parameter } = require('../../src/editor/fabric/parameter.js')
 const {
   modeUnits,
+  copyRing,
+  pasteRing,
   alignments,
   resonanceScale,
   contactNodes
@@ -173,6 +175,46 @@ test('absolute entry keeps the pitch and decay heard when the editor opened', ()
   assert.equal(ring.parse('52.5 %'), 52.5)
   assert.equal(pitch.secondary(0, atEntry), '880 Hz')
   assert.equal(ring.secondary(100), '350 ms')
+})
+
+test('Millisecond entry under a finger and pasting a ring use the same audible tail', () => {
+  const m = create('body', 'n1', 'Drum', { tune: 170, mode: 2, spot: 0, press: 42 })
+  const rows = math.resonances(m)
+  const original = rows[0]
+  assert.ok(original.duration < original.decay)
+  const units = modeUnits('Ring', m.modes, 0, original)
+  assert.ok(Math.abs(units.to(100) - original.duration) < 1e-8)
+  assert.ok(Math.abs(units.from(original.duration) - 100) < 1e-8)
+  assert.ok(Number.isNaN(units.from(100000)))
+  const ring = copyRing(m.modes, rows, 0)
+  const target = create('body', 'n2', 'Glass', { tune: 228, mode: 1, decay: 370, press: 13 })
+  const before = math.resonances(target)
+  const plan = pasteRing(target.modes, before, 0, ring)
+  assert.equal(plan.i, 0)
+  const after = math.resonances({ ...target, modes: plan.modes })
+  assert.ok(Math.abs(after[0].frequency - ring.frequency) < 1e-8)
+  assert.ok(Math.abs(after[0].duration - ring.duration) < 1e-8)
+  assert.deepEqual(after.slice(1), before.slice(1))
+  assert.deepEqual(math.resonances(target), before)
+})
+
+test('A ring uses the chosen bar when possible and finds a reachable alternative without clipping', () => {
+  const m = create('body', 'n1', 'Wire', { tune: 200, mode: 0, stretch: 0, damp: 0 })
+  const rows = math.resonances(m)
+  const ring = { frequency: 340, duration: 470, level: 0.35 }
+  const place = (i) => pasteRing(m.modes, rows, i, ring)
+  assert.equal(place(0).i, 0)
+  const plan = place(7)
+  assert.equal(plan.i, 1)
+  assert.equal(plan.modes.levels[1], ring.level)
+  const tone = math.resonances({ ...m, modes: plan.modes })[1]
+  assert.ok(Math.abs(tone.frequency - 340) < 1e-8)
+  assert.ok(Math.abs(tone.duration - 470) < 1e-8)
+  ring.duration = 1
+  assert.equal(place(1), undefined)
+  ring.duration = 470
+  ring.frequency = 50
+  assert.equal(place(0), undefined)
 })
 
 function hammer(p, node, index, band = typeof index === 'string' ? index : 'mode') {
