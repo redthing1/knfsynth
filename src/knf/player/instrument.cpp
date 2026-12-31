@@ -503,6 +503,7 @@ void instrument::begin_interval() noexcept {
 
   // a host may request just part of this interval. only a timed event or
   // the end of our control period can move the modulation sampling point.
+  notes.decay_energy(now - control_start, rate);
   control_start = now;
   const auto available = notes.available(clock.available(dsp::quantum), now);
   control_end = now + trigger_rules(available);
@@ -560,7 +561,7 @@ bool instrument::play_voice(voice& v, const render_time& time, unsigned pass) no
         if (listen.measure) {
           measured[i] = member.slot;
         }
-        mix.sum(layer, part_buffer, member, notes.index(v), time);
+        v.energy += mix.sum(layer, part_buffer, member, notes.index(v), time);
         v.active.set(i);
       }
       alive |= state == activity::sounding || state == activity::waiting;

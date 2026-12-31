@@ -36,6 +36,33 @@ function drivenNote() {
   return { p, part, drive }
 }
 
+test('a new key gives a loud release time to ring when a quiet one can give way', () => {
+  const p = build('Tails')
+  p.main.voices = 2
+  for (const [key, pan] of [[48, -100], [60, 100]]) {
+    const part = addPart(p, 'osc', 'Key', '', { shape: 0, width: 0 }, { pan, s: 100, r: 500 })
+    part.keyLow = part.keyHigh = key
+  }
+  const play = (block, keepSoft, velocity) => {
+    const a = host(p)
+    a.on(48, 'bass', 118)
+    a.on(60, 'top', velocity)
+    a.render(4608, block)
+    a.off('bass')
+    if (!keepSoft) a.off('top')
+    a.render(297, block)
+    // An out-of-range attack makes the two releases easy to hear.
+    a.on(71, 'next')
+    return a.render(512, block)
+  }
+  const tail = (x) => x.subarray(128).some((v) => Math.abs(v) > 0.001)
+  const released = play(128, false, 22)
+  assert.deepEqual(play(37, false, 22), released)
+  assert.deepEqual(released.map(tail), [true, false])
+  assert.deepEqual(play(128, true, 22).map(tail), [false, true])
+  assert.deepEqual(play(128, false, 111).map(tail), [false, true])
+})
+
 test('Amp modulation moves without repeating the sidebands at the control rate', () => {
   for (const [key, depth] of [
     ['level', 11],

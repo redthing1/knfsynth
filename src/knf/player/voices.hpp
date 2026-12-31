@@ -120,6 +120,7 @@ struct voice {
   stroke scope{};
   frame start{};
   voice_fade fade;
+  double energy{};
   frame glide_at{};
   played_pitch glide_from;
   double glide_ms{}, glide_snap{}, phase{};
@@ -207,6 +208,8 @@ public:
   unsigned take_stolen() noexcept {
     return std::exchange(stolen, 0u);
   }
+
+  void decay_energy(frame elapsed, double rate) noexcept;
 
   const voice& operator[](unsigned i) const noexcept {
     return pool[order[i]];

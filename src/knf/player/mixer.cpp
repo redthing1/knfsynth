@@ -245,7 +245,7 @@ std::span<const group_level> mixer::prepare_outputs(
   return outputs;
 }
 
-void mixer::sum(
+double mixer::sum(
     path& layer,
     const part_audio& audio,
     part_voice member,
@@ -282,6 +282,12 @@ void mixer::sum(
   const auto* send_only =
       selected && !include_part ? part_send(selected, layer.sends, outputs) : nullptr;
 
+  // Measure the part and its source sends before the shared processors.
+  // Solo and headphone taps must not change the next voice choice.
+  double energy = 0;
+  const auto observe = [&](dsp::sample_pair sample) {
+    energy += sample.left * sample.left + sample.right * sample.right;
+  };
   audio.with_layout([&]<bool stereo>() {
     const auto position = [&](unsigned i, double a, double b) -> dsp::sample_pair {
       if constexpr (stereo) {
@@ -297,6 +303,7 @@ void mixer::sum(
       const double a = audio.left.dry[i] * gain;
       const double b = other.dry[i] * gain;
       const auto dry = position(i, a, b);
+      observe(dry);
       add(full, i, dry);
       return dry;
     };
@@ -314,6 +321,7 @@ void mixer::sum(
       for (unsigned i = 0; i < time.frames; ++i) {
         const double gain = level_at(i) * send.gain(i * audio.slew);
         const auto value = position(i, copy.left[i] * gain, stereo ? copy.right[i] * gain : 0);
+        observe(value);
         full.inputs[send.slot].add(i, value);
         if (include_copy) {
           isolated.inputs[send.slot].add(i, value);
@@ -366,6 +374,7 @@ void mixer::sum(
   for (auto* input : layer.listeners) {
     input->remember(index, end, *input);
   }
+  return energy;
 }
 
 void mixer::process_bus(

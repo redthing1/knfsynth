@@ -205,11 +205,32 @@ void voices::retire(unsigned position) noexcept {
   order[--count] = slot;
 }
 
+// Remember a few cycles across zero crossings. Keep the same decay
+// when the host splits an interval or a note shortens it.
+void voices::decay_energy(frame elapsed, double rate) noexcept {
+  if (!count || !elapsed) {
+    return;
+  }
+  const double decay = std::exp2(-elapsed / (.006 * rate));
+  for (unsigned i = 0; i < count; ++i) {
+    auto& energy = (*this)[i].energy;
+    energy = energy < 1e-20 ? 0. : energy * decay;
+  }
+}
+
 voice* voices::acquire(unsigned capacity, frame now, bool generated) noexcept {
   while (count >= capacity) {
-    unsigned first = 0;
-    while (first < count && (*this)[first].held(now)) {
-      ++first;
+    // Keep a ringing release when a later one is at least 6 dB quieter.
+    // Comparable tails and keys that have not sounded yet keep their order.
+    unsigned first = count;
+    for (unsigned i = 0; i < count; ++i) {
+      const auto& v = (*this)[i];
+      if (v.held(now)) {
+        continue;
+      }
+      if (first == count || (v.start < now && v.energy < .25 * (*this)[first].energy)) {
+        first = i;
+      }
     }
     if (first == count && generated) {
       // a repeating attack may take an older repeat, never its sustained parent.

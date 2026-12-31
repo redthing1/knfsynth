@@ -76,7 +76,7 @@ public:
 
   void begin(unsigned frames, unsigned inputs, unsigned stolen) noexcept;
 
-  void sum(path&, const part_audio&, part_voice, unsigned index, const render_time&) noexcept;
+  double sum(path&, const part_audio&, part_voice, unsigned index, const render_time&) noexcept;
 
   void finish(
       std::span<insert>,
