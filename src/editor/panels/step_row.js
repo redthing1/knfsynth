@@ -27,7 +27,6 @@ function column(m, field, i) {
   const label = span('offset-index')
   const value = span('offset-fill')
   const cell = div('offset-cell listen-across', value, field, label)
-  onContext(cell, (_, point) => valueMenu(field, [], point))
   cell.paint = (scale) => {
     cell.hidden = i >= m.slots
     if (cell.hidden) return
@@ -82,6 +81,10 @@ export function stepRow(m, link, options = {}) {
   const lane = div('offset-lane', ...cells)
   if (!link && m.kind === 'steps') lane.style.setProperty('--zero', '100%')
   lane.addEventListener('pointerdown', enterStep, true)
+  onContext(lane, (target, point) => {
+    const i = cells.indexOf(target.closest('.offset-cell'))
+    if (i !== -1) return valueMenu(fields[i], [], point)
+  })
   if (link) lane.title = 'Draw steps · Shift for fine control · click a value to type'
   const idle = link && span('offset-idle')
   let compared,
