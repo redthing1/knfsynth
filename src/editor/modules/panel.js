@@ -37,6 +37,8 @@ import { moduleMenu, exchangeItems } from '../workspace/module_items.js'
 import { part, val, editor, partialSelection } from '../workspace/context.js'
 import { knob, number, choice, power, pair, toggle } from '../workspace/controls.js'
 import { tap } from '../workspace/listening.js'
+import { hasWetTrim } from '../model/levels.js'
+import { matchButton } from '../workspace/level_match.js'
 import { captureButton } from '../workspace/capture.js'
 import { live, motion } from '../workspace/live.js'
 import {
@@ -186,6 +188,7 @@ function cap(m, big, pages, homePath, compareType) {
   if (m.kind === 'parallel') n.append(divider(m))
   if (['drive', 'compressor', 'chorus', 'transpose'].includes(m.kind))
     n.append(choice(m, 'type', { arrows: false, inspect: inspectSettings(m, 'type', compareType) }))
+  if (hasWetTrim(m)) n.append(matchButton(m))
   if (isFilter(m)) n.append(spectrumButton(m))
   if (!chain.isMixer(m)) n.append(tap(m))
   if (!editor.view.together && (editor.layout === 'Rack' || editor.layout === 'Ranges')) {

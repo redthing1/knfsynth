@@ -79,6 +79,31 @@
 .knf .module:is(.bank, .field) .module-title .kf-select:not(.beat-menu) {
   --knf-select-width: 58px;
 }
+.level-control {
+  display: flex;
+}
+.level-match .level-pair {
+  display: grid;
+  gap: 3px;
+  width: 14px;
+}
+.level-pair::before,
+.level-pair::after {
+  content: '';
+  height: 2px;
+  background: currentColor;
+  transform-origin: left;
+  transition: transform 55ms linear;
+}
+.level-pair::before {
+  transform: scaleX(var(--in, 1));
+}
+.level-pair::after {
+  transform: scaleX(var(--wet, 1));
+}
+.level-match:enabled:not([data-heard]) .level-pair::after {
+  background: var(--knf-ink);
+}
 .knf .module-title .pin .kf-icon {
   height: 13px;
   width: 13px;

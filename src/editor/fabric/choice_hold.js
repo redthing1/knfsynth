@@ -20,7 +20,7 @@ function compare(first, press) {
   }
 
   function visit(button) {
-    if (button === current || button?.modelChoice?.group !== group) return
+    if (button === current || button?.disabled || button?.modelChoice?.group !== group) return
     if (!button.isConnected) return stop()
     current?.removeAttribute('data-heard')
     current = button
@@ -62,8 +62,9 @@ function compare(first, press) {
         e.preventDefault()
         e.stopPropagation()
         const buttons = $$('[data-model-choice]').filter(
-          (b) => b.modelChoice.group === group && b.offsetWidth
+          (b) => b.modelChoice.group === group && !b.disabled && b.offsetWidth
         )
+        if (!buttons.length) return stop()
         const next = buttons[(buttons.indexOf(current) + buttons.length + step) % buttons.length]
         next?.focus()
         visit(next)
@@ -89,7 +90,7 @@ export function compareHovered(e) {
   const focus = target(e.target)
   const button =
     target($$('#instrument :hover').at(-1)) || (focus?.closest('dialog,[data-keyboard]') && focus)
-  if (!button) return
+  if (!button || button.disabled) return
   e.preventDefault()
   e.stopPropagation()
   if (!e.repeat) compare(button, e)
@@ -131,12 +132,12 @@ export function holdChoice(button, kind, group, tool) {
     { passive: false }
   )
   button.addEventListener('pointerdown', (e) => {
-    if (!e.isPrimary) return
+    if (!e.isPrimary || button.disabled) return
     skip = false
     pressLatch(e, () => {
       // A drag can assign a source. Only a stationary press starts a comparison.
       const timer = setTimeout(() => {
-        if (button.isConnected) stop = compare(button, e)
+        if (button.isConnected && !button.disabled) stop = compare(button, e)
       }, holdTime)
       function move(event) {
         if (event.pointerId !== e.pointerId) return

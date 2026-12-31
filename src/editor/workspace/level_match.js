@@ -1,28 +1,79 @@
+import { short, span } from '../fabric/elements.js'
+import { valueMenu } from '../fabric/input.js'
+import { onContext } from '../fabric/menu.js'
 import { listenSetting } from '../model/choices.js'
 import { WetLevels, hasWetTrim } from '../model/levels.js'
 import { audition } from './audition.js'
 import { editor } from './context.js'
+import { live, motion } from './live.js'
 import { say } from './messages.js'
+import { inspectCandidates } from './model_comparison.js'
+import { read } from './readout.js'
 
 export const levels = new WetLevels()
 
-export function matchLevel(m) {
-  if (!hasWetTrim(m)) return
+const name = 'Match wet level'
+
+function reference(m) {
   const s = editor.session
-  const target = levels.trim(s, m)
-  if (target == null || !s.val(m, 'on') || !s.val(m, 'mix')) return
+  if (s.val(m, 'on') && s.val(m, 'mix')) return levels.trim(s, m)
+}
+
+function proposal(m, target) {
+  const s = editor.session
   const trim = s.param(m, 'trim')
   const value = trim.clamp(target)
   const limit = value !== target ? ' · limit' : ''
-  const trial = audition(
-    () => listenSetting(s, m, 'trim', value),
-    (error) => say(error.message),
-    'Hear matched level'
-  )
   return {
-    name: 'Match wet level',
     hint: 'Trim ' + trim.format(value) + limit,
-    tool: trial.button,
-    action: () => trim.set(value)
+    hear: () => listenSetting(s, m, 'trim', value),
+    apply: () => trim.set(value)
   }
+}
+
+export function matchLevel(m) {
+  if (!hasWetTrim(m)) return
+  const target = reference(m)
+  if (target == null) return
+  const match = proposal(m, target)
+  const trial = audition(match.hear, (error) => say(error.message), 'Hear matched level')
+  return { name, hint: match.hint, tool: trial.button, action: match.apply }
+}
+
+// the top bar is the input. the lower one compares the same passage
+// through the circuit and its current trim, before the dry mix.
+export function matchButton(m) {
+  const difference = span('level-pair')
+  const amount = span('')
+  const button = short(name, difference, () => match?.apply(), 'icon level-match')
+  const control = span('level-control', button)
+  let previous, match, last
+
+  function update() {
+    const target = reference(m)
+    if (target !== previous || last === undefined) {
+      previous = target
+      match = target == null ? null : proposal(m, target)
+      button.disabled = !match
+      amount.textContent = match?.hint ?? 'Play a note'
+      control.title = match ? 'Input above · Wet below' : 'Play to match the wet level'
+      button.title = name + ' · ' + control.title + ' · Hold or M to compare'
+      button.setAttribute('aria-description', amount.textContent)
+    }
+    const delta = match ? editor.session.val(m, 'trim') - target : 0
+    if (last === delta) return
+    last = delta
+    const ratio = 0.2 + 0.8 / (1 + Math.abs(delta) / 6)
+    difference.style.setProperty('--in', delta > 0 ? ratio : 1)
+    difference.style.setProperty('--wet', delta < 0 ? ratio : 1)
+  }
+  const describe = () => read(m.name + ' · ' + name, amount)
+  control.addEventListener('pointerenter', describe)
+  button.addEventListener('focus', describe)
+  onContext(control, (_, point) => {
+    const item = matchLevel(m)
+    return valueMenu(control, item ? [item] : [], point, editor.session.param(m, 'trim'))
+  })
+  inspectCandidates(['match'], () => match.hear())(button, 0)
+  return motion(live(control, update), update)
 }
