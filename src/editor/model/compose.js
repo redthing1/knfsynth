@@ -75,9 +75,13 @@ function addSource(p, b, kind = 'osc', options = {}, to, wire) {
   return m
 }
 
-export function routeStart(p, node, key, scope) {
+export function routeStart(p, node, key, { scope, from, amount } = {}) {
   const field = targetTypes.has(node?.kind) && spec(p, node, key)
   if (!field?.span) throw Error('This value has no modulation input')
+  // one octave per octave with the base frequency at the middle key.
+  if (amount == null && from === 'key' && field.logPitch)
+    return { amount: limits.keySpan / 2, scale: 1 }
+
   const base = patchRead(p, node, key, scope)
   const input =
     (node.kind === 'contour' && key === 'seek') ||
@@ -88,7 +92,10 @@ export function routeStart(p, node, key, scope) {
   const trigger = key === 'trigger' || (key === 'seek' && triggersContour(node))
   const direct =
     (node.kind === 'combine' || input) && !base && (trigger || !incoming(p, node.id, key).length)
-  return { amount: direct ? field.span : initialDepth(field, base), centre: direct && input }
+  return {
+    amount: amount ?? (direct ? field.span : initialDepth(field, base)),
+    scale: direct && input && from && bipolar(lookup(p, from)) ? 1 : 0
+  }
 }
 
 function checkSources(p, node, ...sources) {
@@ -104,7 +111,7 @@ function route(p, src, target, key, amount, via = '', { scope, ...details } = {}
   const from = src.id || src,
     to = target.id || target
   const node = lookup(p, to)
-  const start = routeStart(p, node, key, scope)
+  const start = routeStart(p, node, key, { scope, from, amount })
   const sources = signals(p)
   const canSend = (id) => sources.some((m) => m.id === id)
   if (!canSend(from) || (via && !canSend(via.id || via))) throw Error('Unknown modulation source')
@@ -115,9 +122,8 @@ function route(p, src, target, key, amount, via = '', { scope, ...details } = {}
     from,
     to,
     key,
-    amount: amount ?? start.amount,
+    ...start,
     via: via.id || via,
-    scale: start.centre && bipolar(lookup(p, from)) ? 1 : 0,
     ...details
   })
   p.links.push(l)

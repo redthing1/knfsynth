@@ -166,7 +166,7 @@ test('Air follows a moving group across frame changes and irregular host blocks'
   const wet = play(p)(8192)
   const lfo = addMod(p, 'lfo', 'Breath', { rate: 9 })
   route(p, lfo, m, 'air', -72)
-  route(p, lfo, m, 'airWidth', 214)
+  route(p, lfo, m, 'airWidth', 12)
   assert.ok(difference(play(p, m, 'rest')(8192).samples, rest.samples) < 1e-7)
   assert.ok(error(wet.samples, play(p)(8192).samples) > 0.01)
 })

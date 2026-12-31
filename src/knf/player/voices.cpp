@@ -131,7 +131,7 @@ void voice::retarget(
   glide_ms = from ? output.glide() : 0;
   glide_snap = output.glide_snap();
   controls.input(ids::velocity) = key.trigger.velocity / 127.;
-  controls.input(ids::key) = signal::unit((key.trigger.key - 24.) / 72.);
+  controls.input(ids::key) = signal::key_position(key.trigger.key);
 }
 
 voices::voices() noexcept {

@@ -170,7 +170,10 @@ class Parameter {
       return value ? other.from(Number(value)) : NaN
     }
     let factor = 1
-    if (this.unit === 'Hz' && /khz$/i.test(raw)) {
+    if (this.unit === 'st' && /ct$/i.test(raw)) {
+      raw = raw.slice(0, -2).trim()
+      factor = 0.01
+    } else if (this.unit === 'Hz' && /khz$/i.test(raw)) {
       raw = raw.slice(0, -3).trim()
       factor = 1000
     } else if (this.unit === 'ms' && /[\d.]\s*s$/i.test(raw)) {

@@ -62,6 +62,10 @@ inline double unit(double x) noexcept {
   return std::clamp(x, 0., 1.);
 }
 
+inline double key_position(double pitch) noexcept {
+  return unit((pitch - limits::key_start) / limits::key_span);
+}
+
 inline double smoothstep(double x) noexcept {
   return x * x * (3 - 2 * x);
 }

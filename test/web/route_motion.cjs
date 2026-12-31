@@ -14,6 +14,38 @@ const {
 const { contourTarget, idleScan, routeMotion } = require('../../src/editor/model/route_motion.js')
 const { Session } = require('../../src/editor/model/session.js')
 
+test('Key starts a frequency assignment at one octave per octave and follows bends', () => {
+  const p = build('Breath')
+  const b = addPart(p, 'bank', 'Body', '', { air: 67, airWidth: 48 })
+  const source = b.sources[0]
+  const filter = insert(p, b, 'filter', { cut: 320, key: 0 })
+  const s = new Session(p)
+  const { link } = s.connect('key', source.id, 'airWidth')
+  s.connect('key', filter.id, 'cut')
+  const amount = s.param(link, 'amount')
+  assert.equal(amount.secondary(), '100 %')
+  assert.equal(amount.parse('50%'), 18)
+  assert.equal(amount.parse('50 ct'), 0.5)
+
+  for (const key of [36, 48, 60, 72, 84]) {
+    const player = engine(48000)
+    player.message({ type: 'program', patch: s.p, restart: true })
+    player.message({ type: 'on', key, v: 100, id: 'test' })
+    const left = new Float32Array(128),
+      right = new Float32Array(128)
+    for (const bend of [0, 7]) {
+      player.message({ type: 'bend', value: bend })
+      for (let i = 0; i < 24; ++i) player.render(left, right)
+      const controls = player.info().controls
+      const ratio = 2 ** ((key + bend - 60) / 12)
+      const width = controls[source.id][fields.bank.indexOf('airWidth')]
+      const cutoff = controls[filter.id][fields.filter.indexOf('cut')]
+      assert.ok(Math.abs(width / 48 - ratio) < 1e-6)
+      assert.ok(Math.abs(cutoff / 320 - ratio) < 1e-6)
+    }
+  }
+})
+
 test('a shared gesture can land at a new pitch without retuning the filter', () => {
   const p = build('Slide')
   const part = addPart(p)

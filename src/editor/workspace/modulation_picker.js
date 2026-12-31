@@ -18,7 +18,7 @@ export function previewControl(p) {
 }
 
 export function previewDepth(s, to, key, bend) {
-  const { amount } = routeStart(s.p, s.byId.get(to), key, s.local)
+  const { amount } = routeStart(s.p, s.byId.get(to), key, { scope: s.local })
   const spec = s.parameterSettings({ kind: 'route', to, key }, 'amount')
   const initial = bend && spec.unit === 'st' ? Math.min(spec.max, bend) : amount
   return new Parameter({ ...spec, initial })

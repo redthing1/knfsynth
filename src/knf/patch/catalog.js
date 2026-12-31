@@ -722,11 +722,10 @@ const defs = {
     firstPan: percent('First pan'),
     lastPan: percent('Last pan'),
     air: { ...range('Air'), hint: 'Turn the group from pure tones into bands of noise' },
-    airWidth: number('Width', 64, 1, 480, 'Hz', 240, {
-      digits: 1,
-      log: true,
-      hint: 'Width of each band at half power'
-    })
+    airWidth: {
+      ...hz('Width', 64, 1, 480),
+      hint: 'Width at half power · Drag Key here to follow pitch'
+    }
   },
   pulse: {
     ...oscillator,
@@ -1508,6 +1507,8 @@ for (const kind of ladderKinds) optionalPorts[kind].push('bassFocus')
 
 const limits = {
   serial: 999_999_999,
+  keyStart: 24,
+  keySpan: 72,
   inputTap: 0x10000, // outside module outputs and the 16 contact bits
   strands: 8,
   repeatSteps,

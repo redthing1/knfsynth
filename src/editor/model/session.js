@@ -1,6 +1,7 @@
 import {
   defs,
   fields,
+  limits,
   shapes,
   oscillator,
   delayTaps,
@@ -535,8 +536,16 @@ class Session {
     return true
   }
   alternateUnits(m, key, { unit, step }) {
-    if (unit === 'st' && !step) return () => scaledUnit('ct', 100)
     const depth = m.kind === 'route' && key === 'amount'
+    if (depth && m.from === 'key' && spec(this.p, this.byId.get(m.to), m.key).logPitch) {
+      return () => {
+        if (m.via || this.val(m, 'curve')) return scaledUnit('ct', 100)
+        const scale = this.val(m, 'scale')
+        const span = scale === 1 ? 2 : scale === 2 ? -1 : 1
+        return scaledUnit('%', (100 * span) / limits.keySpan)
+      }
+    }
+    if (unit === 'st' && !step) return () => scaledUnit('ct', 100)
     if (depth) {
       key = m.key
       m = this.byId.get(m.to)
