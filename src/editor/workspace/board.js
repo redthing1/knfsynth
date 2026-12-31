@@ -29,21 +29,27 @@ function placeChain(slots, signal, pinned) {
   return slots.map((id) => (moving.has(id) ? order[i++] : id))
 }
 
-// keep the two halves of a sound together when there is still space.
-function deskOrder(nodes) {
-  const byInput = new Map()
+// read a split through the selected branch first. follow nested choices
+// in the same direction without changing the mixer's row order.
+function deskOrder(nodes, path = []) {
+  const following = new Map()
+  for (const { stage, lane } of path) {
+    if (stage.kind === 'parallel') following.set(stage.id, [...lane.fx])
+  }
   for (const fx of nodes) {
     if (!fx.driver) continue
-    if (!byInput.has(fx.driver)) byInput.set(fx.driver, [])
-    byInput.get(fx.driver).push(fx)
+    if (!following.has(fx.driver)) following.set(fx.driver, [])
+    following.get(fx.driver).push(fx)
   }
-  if (!byInput.size) return nodes
+  if (!following.size) return nodes
   const order = new Set()
-  for (const m of nodes) {
+  function add(m) {
+    if (order.has(m)) return
     order.add(m)
-    if (m.modFx) for (const fx of m.modFx) order.add(fx)
-    if (byInput.has(m.id)) for (const fx of byInput.get(m.id)) order.add(fx)
+    m.modFx?.forEach(add)
+    following.get(m.id)?.forEach(add)
   }
+  nodes.forEach(add)
   return [...order]
 }
 

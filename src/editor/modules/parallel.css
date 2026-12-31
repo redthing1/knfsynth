@@ -200,6 +200,7 @@
   }
 }
 .knf .path-chain {
+  container: path / inline-size;
   flex: 1;
   min-width: 58px;
   flex-wrap: wrap;
@@ -214,6 +215,12 @@
 .knf .path-chain .flow-step {
   gap: 0;
   min-width: 0;
+}
+.knf .path-chain:has(.flow-step ~ .flow-step ~ .flow-step) {
+  column-gap: 0;
+}
+.knf .path-chain:has(.flow-step ~ .flow-step ~ .flow-step) .node-button {
+  padding-inline: 3px;
 }
 .knf .path-fold {
   flex: 0 0 17px;
@@ -281,6 +288,8 @@
 }
 .processor-type {
   display: none;
+  color: var(--knf-quiet);
+  font-weight: 520;
 }
 .processor-type::before {
   content: '· ';
@@ -289,13 +298,18 @@
   display: none !important;
 }
 @container (width >= 445px) {
-  .processor-type {
-    display: inline;
-    color: var(--knf-quiet);
-    font-weight: 520;
-  }
   .knf .return-strip .return-level {
     flex-basis: clamp(104px, 24cqw, 160px);
+  }
+}
+@container path (min-width: 155px) {
+  .path-chain:not(:has(.flow-step ~ .flow-step)) .processor-type {
+    display: inline;
+  }
+}
+@container path (min-width: 226px) {
+  .processor-type {
+    display: inline;
   }
 }
 .return-strip.into-split::after,

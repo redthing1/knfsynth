@@ -15,6 +15,29 @@ test('A source brings the filters it drives beside it. Each editor gets one slot
   assert.deepEqual(deskOrder(signal), [core, top, tine, a, b, mix, amp])
 })
 
+test('Desk follows a branch through nested splits and leaves the mix order alone', () => {
+  const node = (id) => ({ id })
+  const a = node('a'),
+    b = node('b'),
+    c = node('c')
+  const start = node('amp'),
+    end = node('reverb')
+  const split = (id, ...paths) => ({
+    id,
+    kind: 'parallel',
+    lanes: paths.map((fx) => ({ fx }))
+  })
+  const inner = split('inner', [b], [c])
+  const outer = split('outer', [a], [inner, end])
+  const path = [outer, inner].map((stage) => ({ stage, lane: stage.lanes[1] }))
+  const nodes = [start, outer, a, inner, b, c, end]
+  const order = deskOrder(nodes, path)
+  assert.deepEqual(order, [start, outer, inner, c, end, a, b])
+  assert.deepEqual(outer.lanes[0].fx, [a])
+  assert.deepEqual(inner.lanes[0].fx, [b])
+  assert.deepEqual(deskOrder(nodes), nodes)
+})
+
 test('Desk starts in signal order and reserves space for a selection off the end', () => {
   const view = { focus: 'amp', slots: [], kept: [] }
   view.slots = deskSlots(view, chain, 4)

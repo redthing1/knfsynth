@@ -223,10 +223,8 @@ function panelRoot(id) {
 
 function tallMixer(graph) {
   if (
-    graph.lanes.some(
-      (lane) =>
-        lane.fx.length > 2 ||
-        lane.fx.some((fx) => chain.isMixer(fx) && !editor.view.collapsed.has(fx.id))
+    graph.lanes.some((lane) =>
+      lane.fx.some((fx) => chain.isMixer(fx) && !editor.view.collapsed.has(fx.id))
     )
   )
     return true
@@ -258,11 +256,13 @@ function desk() {
     }
 
     const { cols, rows } = deskSpace(board.parentNode)
-    const focus = panelRoot(session.panelId(view.focus))
+    const panel = session.panelId(view.focus)
+    const focus = panelRoot(panel)
     const owner = part(focus)
-    const near = workingChain(view.focus)
+    const { near, path } = workingChain(view.focus, panel)
     const panels = (nodes) => nodes.map((m) => panelRoot(m.id))
-    const signal = panels([...(owner ? deskOrder(devices(owner)) : []), ...devices()])
+    const nodes = owner ? [...devices(owner), ...devices()] : devices()
+    const signal = panels(deskOrder(nodes, path))
     const candidates = [...panels(near), ...signal, ...panels(session.group.flatMap(devices))]
     const selected = get(focus)
     const mixer = chain.isMixer(selected) ? selected : near.find(chain.isMixer)

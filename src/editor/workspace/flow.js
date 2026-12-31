@@ -365,27 +365,50 @@ function focusPath(b, id) {
   return browseChain(strip)
 }
 
-function workingChain(id) {
-  const m = get(editor.session.panelId(id))
-  if (!chain.isInsert(m) && m.kind !== 'amp') {
-    const b = part(id)
-    if (!b?.sources.includes(m)) return []
-    const lane = groups.destination(b, m)
-    const band = groups.bandTarget(b, m)
-    const route = lane || band ? [groups.mixer(b), ...(lane?.fx || []), ...(band?.fx || [])] : []
-    const driven = chainNodes(b.fx).filter((fx) => fx.driver === m.id)
-    const graph = audioGraph(b)
-    const upstream = graph.inputs(m).flatMap((source) => {
-      const wire = wireBetween(b, source, m)
-      return [source, ...modPath(source, wire)]
-    })
-    return [...upstream, m, ...(m.modFx || []), ...graph.outputs(m), ...driven, ...route]
+function sourceChain(id, m) {
+  const b = part(id)
+  if (!b?.sources.includes(m)) return []
+  const lane = groups.destination(b, m)
+  const band = groups.bandTarget(b, m)
+  const route = lane || band ? [groups.mixer(b), ...(lane?.fx || []), ...(band?.fx || [])] : []
+  const driven = chainNodes(b.fx).filter((fx) => fx.driver === m.id)
+  const graph = audioGraph(b)
+  const upstream = graph.inputs(m).flatMap((source) => {
+    const wire = wireBetween(b, source, m)
+    return [source, ...modPath(source, wire)]
+  })
+  return [...upstream, m, ...(m.modFx || []), ...graph.outputs(m), ...driven, ...route]
+}
+
+function branchNeighbours(order, index) {
+  const near = [order[index]]
+  for (let d = 1; near.length < order.length; d++) {
+    if (index >= d) near.push(order[index - d])
+    if (index + d < order.length) near.push(order[index + d])
   }
-  const { order, index, through, source } = chain.locate(editor.session.p, m)
-  if (source) return [source, m, ...modTargets(source, m).map(receiving), ...order]
+  return near
+}
+
+function workingChain(id, panel) {
+  const s = editor.session
+  const m = get(panel)
+  if (!chain.isInsert(m) && m.kind !== 'amp') return { near: sourceChain(id, m), path: [] }
+
+  const active = s.laneFor(id)
+  const place = chain.locate(s.p, active || m)
+  const { order, index, through, source } = place
+  if (source)
+    return { near: [source, m, ...modTargets(source, m).map(receiving), ...order], path: [] }
+
+  // a selected row leads with its input. inside the row, stay close to
+  // the chosen processor even when it is the last one on a long branch.
   const lane = through.at(-1)
-  const active = editor.session.laneFor(id)
-  const near = active ? [m, ...active.fx] : [order[index - 1], m, order[index + 1]].filter(Boolean)
+  let near
+  if (active) near = [m, ...active.fx]
+  else if (lane?.stage.kind === 'parallel' && !chain.isMixer(m))
+    near = branchNeighbours(order, index)
+  else near = [order[index - 1], m, order[index + 1]].filter(Boolean)
+
   if (lane) {
     near.unshift(lane.stage)
     if (lane.stage.kind === 'groups' && part(id))
@@ -393,7 +416,6 @@ function workingChain(id) {
   }
   const connection = active || (lane?.stage.kind === 'groups' && lane.lane)
   if (connection && !part(connection.id)) {
-    const s = editor.session
     const wires = groups.connections(s.p, connection)
     const from = get(id).kind === 'feed' ? get(id) : wires.length === 1 ? wires[0] : null
     // give the return and its first effect priority over the sending stage.
@@ -413,7 +435,7 @@ function workingChain(id) {
       .map((l) => l.fx[0])
       .filter(Boolean)
   )
-  return [...near, ...heads]
+  return { near: [...near, ...heads], path: active ? [...through, place] : through }
 }
 
 export { devices, shortcut, outputLevel, series, flow, sharedFlow, focusPath, workingChain }
