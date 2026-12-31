@@ -2,6 +2,7 @@ import { delayTaps, isImpactSource } from '../../knf/patch/catalog.js'
 import { div, gap, icon, row, span } from '../fabric/elements.js'
 import { fmt } from '../fabric/parameter.js'
 import { svg } from '../fabric/plot.js'
+import { pitchRows } from '../model/pitch_rows.js'
 import { noteSets } from '../model/scales.js'
 import { soundingTaps, tapTunes } from '../model/tap_pitch.js'
 import { drawingChoice } from '../model/choices.js'
@@ -104,6 +105,7 @@ export function chooseTaps(anchor, delay) {
       }
     }
     if (!tuning) return items
+    items.push(...pitchRows(s, delay))
     const pad = s.padFor(delay) || s.byId.get(s.pad)
     const sets = noteSets(s.p.seq.events, pad?.id)
     return tapTunes(taps, items, sets).map(({ name, values, steps }) => {

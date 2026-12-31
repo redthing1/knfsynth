@@ -1,4 +1,4 @@
-import { limits, defs } from '../../knf/patch/catalog.js'
+import { limits, defs, fields } from '../../knf/patch/catalog.js'
 import { scaledUnit } from '../fabric/parameter.js'
 import { notes } from './notes.js'
 import { clamp, copy } from './patch.js'
@@ -7,6 +7,12 @@ import { degrees } from './scales.js'
 
 export const strikeName = (model) => defs.body.strikeMap.options[model.strikeMap]
 export const axes = ['Level', 'Tune', 'Ring']
+
+export function bodySettings(modes, read) {
+  const model = { modes }
+  for (const k of fields.body) model[k] = read(k)
+  return model
+}
 
 export function modeShape(levels = [1, 0.82, 0.63, 0.56, 0.47, 0.39, 0.3, 0.23]) {
   return { levels, cents: Array(limits.modes).fill(0), lengths: Array(limits.modes).fill(1) }

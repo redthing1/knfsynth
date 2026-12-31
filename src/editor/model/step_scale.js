@@ -96,6 +96,7 @@ export function stepScale(s, link) {
     beforeVia,
     snap,
     runs,
+    semitones: notes ? (raw) => clamp(request(raw), low, high) : null,
     intervals: notes || ratio
   }
 }

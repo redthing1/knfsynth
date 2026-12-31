@@ -2,6 +2,7 @@ import { math } from '../../host/wasm/module.js'
 import { defs, delayTaps } from '../../knf/patch/catalog.js'
 import { cycleSteps, meterOf, signature } from './meter.js'
 import { writtenPitch } from './scales.js'
+import { tapInterval } from './tap_pitch.js'
 
 function balance(points) {
   const norm = Math.hypot(...points.map((p) => p.level))
@@ -91,14 +92,6 @@ function strikes(events) {
   return [...steps.values()].sort((a, b) => a.step - b.step)
 }
 
-// Bring a leap outside the shifter's range back by whole octaves.
-function interval(note, root) {
-  const limit = defs.echo[delayTaps[0].tune].max
-  const st = note - root
-  const octaves = Math.max(0, Math.ceil((Math.abs(st) - limit) / 12))
-  return st - 12 * Math.sign(st) * octaves
-}
-
 export function tapRhythms({ seq, pads }) {
   const step = math.stepTime(seq.bpm)
   const lanes = pads.length
@@ -130,7 +123,7 @@ export function tapRhythms({ seq, pads }) {
       // just before it, including swing carried across an odd-length bar.
       const time = math.clockTime(seq, e) / step - first
       const at = Math.abs(time) < 1e-8 ? 100 : 100 * ((time < 0 ? length + time : time) / length)
-      const tune = root == null ? 0 : interval(writtenPitch(e), root)
+      const tune = root == null ? 0 : tapInterval(writtenPitch(e) - root)
       return { at, level: e.v, tune }
     })
     // Leave every strike available, even on a continuous roll.

@@ -1,12 +1,11 @@
 import { math } from '../../../host/wasm/module.js'
-import { fields } from '../../../knf/patch/catalog.js'
 import { cmd } from '../../fabric/elements.js'
 import { openCommands } from '../../fabric/menu.js'
 import { midi } from '../../fabric/parameter.js'
 import { strikeBar } from '../../model/bar_strike.js'
 import { drawingChoice } from '../../model/choices.js'
 import { copy } from '../../model/patch.js'
-import { barTuning } from '../../model/resonator.js'
+import { barTuning, bodySettings } from '../../model/resonator.js'
 import { noteSets } from '../../model/scales.js'
 import { input } from '../../panels/play.js'
 import { audibleItem, audition } from '../../workspace/audition.js'
@@ -28,8 +27,7 @@ export function barPlayer(m, index) {
 }
 
 export function measure(m, info, pair = false, strikeMap) {
-  const model = { modes: val(m, 'modes') }
-  for (const k of fields.body) model[k] = signal(m, k, info?.controls)
+  const model = bodySettings(val(m, 'modes'), (k) => signal(m, k, info?.controls))
   if (strikeMap != null) model.strikeMap = strikeMap
   const key = soundingPitch(part(m.id), info)
   const rows = math.resonances(model, key)

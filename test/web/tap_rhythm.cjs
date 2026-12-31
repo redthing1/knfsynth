@@ -13,11 +13,33 @@ const {
   roomRhythm,
   strikeRhythms
 } = require('../../src/editor/model/tap_rhythm.js')
+const { pitchRows } = require('../../src/editor/model/pitch_rows.js')
 const { soundingTaps, tapTunes } = require('../../src/editor/model/tap_pitch.js')
 const { echoClock } = require('../../src/editor/model/timing.js')
 
 const note = (step, v, offset = 0) => ({ step, v, offset })
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, a + ' vs ' + b)
+
+test('Delay reads the destination pitches of Steps and the intervals of independent bars', () => {
+  const p = library.get('beryl').open().patch
+  const bars = insert(p, p.parts[0], 'body', { name: 'Chimes', strikeMap: 2, mode: 0 })
+  const delay = insert(p, null, 'echo', { tapLevel1: 50, tapTune1: 5 })
+  const s = new Session(p)
+  const m = s.byId.get(delay.id)
+  const row = (name) => pitchRows(s, m).find((r) => r.name === name)?.pitches
+  assert.deepEqual(row('Notes'), [0, 7, 12, 14, 19])
+  assert.equal(row(delay.name), undefined)
+  const keys = row('Chimes')
+  assert.equal(keys[0], 0)
+  assert.equal(keys[1], 12)
+  assert.equal(keys[2], 19.02)
+  const notes = tapTunes(soundingTaps(s, m), pitchRows(s, m))
+  assert.deepEqual(notes.find((r) => r.name === 'Chimes').steps, [0, 12])
+  s.update(s.byId.get(bars.id), 'strikeMap', 0)
+  assert.equal(row('Chimes'), undefined)
+  const tone = new Session(library.get('slink').open().patch)
+  assert.deepEqual(pitchRows(tone), [])
+})
 
 test('tuning follows audible arrivals without moving taps, automation or a silent End', () => {
   const p = library.get('metro').open().patch

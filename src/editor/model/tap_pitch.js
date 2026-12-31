@@ -2,6 +2,13 @@ import { defs, delayTaps } from '../../knf/patch/catalog.js'
 import { hasLevel } from './assignment.js'
 import { noteSets, stepRun } from './scales.js'
 
+// Bring a leap outside the shifter's range back by whole octaves.
+export function tapInterval(st) {
+  const limit = defs.echo[delayTaps[0].tune].max
+  const octaves = Math.max(0, Math.ceil((Math.abs(st) - limit) / 12))
+  return st - 12 * Math.sign(st) * octaves
+}
+
 // A free tap can cross its neighbours. Assign pitches in time order,
 // including level modulation, without touching silent taps or their wiring.
 export function soundingTaps(s, m) {
@@ -16,7 +23,7 @@ export function tapTunes(taps, sources, scales = noteSets()) {
   const rows = []
   const seen = new Set()
   function add(name, pitches) {
-    const steps = taps.map((_, i) => pitches[i % pitches.length])
+    const steps = taps.map((_, i) => tapInterval(pitches[i % pitches.length]))
     const tag = steps.join()
     if (seen.has(tag)) return
     seen.add(tag)
