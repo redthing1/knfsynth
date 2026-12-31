@@ -28,7 +28,7 @@ export function entries(list, name, options, layout) {
 
 // hovering previews the route. a latched audition keeps its place while
 // the player moves the pointer or switches to another input or branch.
-export function effectList(name, describe) {
+export function auditionList(name, describe, key) {
   const list = div('')
   let items = []
   let pointed
@@ -43,17 +43,18 @@ export function effectList(name, describe) {
     pointed = item
     update()
   }
-  function replace(options) {
+  function match(item) {
+    const id = item?.[key]
+    return id != null && items.find((o) => o[key] === id)
+  }
+  function replace(options, columns = 1) {
     const playing = active()
     items = options
-    const next = playing && items.find((o) => o.effect === playing.effect)
+    const next = match(playing)
     for (const item of items) if (item.trial) item.trial.loop = loop
-
-    const columns = Math.min(3, Math.ceil(items.length / 11))
-    const previous = pointed?.effect && items.find((o) => o.effect === pointed.effect)
-    const selected = next || items.find((o) => o.current) || previous || items[0]
-    entries(list, name, items, { columns, visit, focus: items.indexOf(selected) })
+    const selected = next || items.find((o) => o.current) || match(pointed) || items[0]
     visit(selected)
+    entries(list, name, items, { columns, visit, focus: items.indexOf(selected) })
     if (next?.trial) next.trial.play()
     else endAudition()
   }
@@ -61,13 +62,22 @@ export function effectList(name, describe) {
     update()
     loop.current?.refresh()
   }
-  return { list, replace, refresh }
+  return { list, replace, refresh, loop }
+}
+
+export function effectList(name, describe) {
+  const choices = auditionList(name, describe, 'effect')
+  return {
+    ...choices,
+    replace: (items) => choices.replace(items, Math.min(3, Math.ceil(items.length / 11)))
+  }
 }
 
 export function showPicker(anchor, name, header, list) {
   const picker = div('module-picker', header, list)
   picker.fitMenu = (dialog) => list.fitMenu?.(dialog)
-  const initial = list.querySelector('[tabindex="0"]')
+  const initial =
+    list.querySelector('.menu-item[tabindex="0"]') || list.querySelector('[tabindex="0"]')
   const dialog = popup(anchor, name, picker)
   initial.focus()
   return dialog
