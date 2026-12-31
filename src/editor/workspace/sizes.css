@@ -58,8 +58,8 @@
   }
 }
 @container editors (height < 282px) {
-  .board {
-    grid-auto-rows: minmax(min-content, 100%);
+  .board:not(:has(.combined-response)) > .module {
+    min-height: max(var(--one-editor), 100cqh);
   }
 }
 @container editors (width < 960px) and (width >= 480px) {

@@ -481,6 +481,16 @@
     padding-inline: 4px;
   }
 }
+@container (width < 385px) {
+  .knf .module-title:has(.module-pages .segment:nth-child(5)) {
+    gap: 2px;
+    padding-inline: 3px;
+  }
+  .knf .module-title .module-pages:has(.segment:nth-child(5)) .segment {
+    min-width: 28px;
+    padding-inline: 2px;
+  }
+}
 @container (width < 295px) {
   .module-title .kf-btn.icon {
     width: 15px;
