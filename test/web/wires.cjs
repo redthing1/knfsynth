@@ -72,7 +72,8 @@ test('a silent contact moves just the attack in the player and the scope', () =>
   const [tone] = part.sources
   const pick = addSource(p, part, 'contact', { level: 0 })
   const wire = addWire(p, part, pick, tone, { depth: 38 })
-  const trace = () => math.waveform(tone, 48000, [pick, wire], 60, 100, 4).samples.slice()
+  const trace = () =>
+    math.waveform({ tone, rate: 48000, inputs: [pick, wire], key: 60, periods: 4 }).samples.slice()
   const hear = () => renderNote(p, { keys: [60], frames: 5760 })
   wire.on = 0
   const dry = hear()
@@ -99,7 +100,7 @@ test('editing the driver drawing in place updates both the scope and the played 
     const source = addSource(p, part, kind, { level: 0 })
     const wire = addWire(p, part, source, tone, { link: 1, depth: 36 })
     const sound = () => [
-      math.waveform(tone, 48000, [source, wire], 60).samples.slice(),
+      math.waveform({ tone, rate: 48000, inputs: [source, wire], key: 60 }).samples.slice(),
       renderNote(p, { keys: [60], frames: 2048 })
     ]
     wire.on = 0
@@ -132,7 +133,7 @@ test('a silent hit launches a Sample into PM on the same frame in the scope and 
   assert.deepEqual(inputs, [take, pick, wire])
   const sources = [{ ...take, recording: media.frames.get(take.asset.id) }, pick, wire]
   const sound = () => [
-    math.waveform(tone, 48000, sources, 60, 100, 10).samples.slice(),
+    math.waveform({ tone, rate: 48000, inputs: sources, key: 60, periods: 10 }).samples.slice(),
     renderNote(p, { keys: [60], frames: 4096 })
   ]
   wire.on = 0
@@ -273,7 +274,8 @@ test('a sync clock opens two turns at its tuned rate and leaves the receiver alo
   assert.equal(wire.window, 50)
 
   const input = [clock, wire]
-  const view = () => math.waveform(tone, 48000, input, 69, 100, 2, clock.id)
+  const view = () =>
+    math.waveform({ tone, rate: 48000, inputs: input, key: 69, periods: 2, clock: clock.id })
   const first = view()
   assert.equal(first.clockHz, 220)
   assert.ok(Math.abs(first.span - (2 * 48000) / 220) < 1e-6)
@@ -286,7 +288,13 @@ test('a sync clock opens two turns at its tuned rate and leaves the receiver alo
   assert.equal(soft.window[0], 0)
   assert.notDeepEqual(soft.samples, original)
   assert.ok(Math.abs(soft.window[Math.round(soft.span / 4)] - 1) < 0.001)
-  const spectrum = math.sourceSpectrum(tone, 48000, input, 69, 100, clock.id)
+  const spectrum = math.sourceSpectrum({
+    tone,
+    rate: 48000,
+    inputs: input,
+    key: 69,
+    clock: clock.id
+  })
   assert.equal(spectrum.hz, 220)
   assert.equal(spectrum.pitch, first.hz)
 
@@ -312,7 +320,15 @@ test('A soft sync target starts close enough to lock and can slip without retuni
   const link = audioLinks.findIndex((mode) => mode.id === 'pull')
   const tone = extensionChoice(s, part, clock, 'osc', false, link).commit()
   const [wire] = part.wires
-  const view = () => math.waveform(tone, 48000, [clock, wire], 69, 100, 2, clock.id)
+  const view = () =>
+    math.waveform({
+      tone,
+      rate: 48000,
+      inputs: [clock, wire],
+      key: 69,
+      periods: 2,
+      clock: clock.id
+    })
   const start = view()
   const interval = start.hz / start.clockHz
   assert.ok(interval > 2 && interval < 2 + audioLinks[link].range)
@@ -336,7 +352,15 @@ test('one sync link can count three turns without retuning the driver or its oth
   const wire = addWire(p, part, clock, tone, { link: 2, depth: 100, window: 100, every: 3 })
   const second = addSource(p, part, 'osc', { shape: 2, ratio: 2.4, level: 0 })
   const direct = addWire(p, part, clock, second, { link: 2, depth: 100 })
-  const view = (target, input) => math.waveform(target, 48000, [clock, input], 69, 100, 2, clock.id)
+  const view = (target, input) =>
+    math.waveform({
+      tone: target,
+      rate: 48000,
+      inputs: [clock, input],
+      key: 69,
+      periods: 2,
+      clock: clock.id
+    })
 
   assert.equal(view(second, direct).clockHz, 660)
   const wave = view(tone, wire)
@@ -348,7 +372,10 @@ test('one sync link can count three turns without retuning the driver or its oth
   }
   assert.ok(edges.length >= 5)
   assert.ok(wave.window[Math.round(wave.span / 4)] > 0.999)
-  assert.equal(math.sourceSpectrum(tone, 48000, [clock, wire], 69, 100, clock.id).hz, 220)
+  assert.equal(
+    math.sourceSpectrum({ tone, rate: 48000, inputs: [clock, wire], key: 69, clock: clock.id }).hz,
+    220
+  )
 
   const hear = () => renderNote(p, { keys: [69], frames: 4096 })
   const divided = hear()

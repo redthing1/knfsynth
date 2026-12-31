@@ -34,8 +34,8 @@ function bars({ peaks, hz, pitch }, clock) {
   return { hz, pitch, scale: pitch / hz, clock, points, main, path: points.map(stem).join('') }
 }
 
-function spectrum({ tone, rate, inputs, key, duration, clock }) {
-  return bars(math.sourceSpectrum(tone, rate, inputs, key, duration, clock), clock)
+function spectrum(frame) {
+  return bars(math.sourceSpectrum(frame), frame.clock)
 }
 
 export function sourceSpectrum(plot, source, trace, before, button, caption) {

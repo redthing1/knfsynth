@@ -33,7 +33,7 @@ function table() {
   return { p, b, m: b.sources[0] }
 }
 
-const wave = (m, seek) => math.waveform({ ...m, seek }, 48000).samples.slice()
+const wave = (m, seek) => math.waveform({ tone: { ...m, seek }, rate: 48000 }).samples.slice()
 
 test('quiet cycles zoom in steps and drawing keeps the original amplitude scale', () => {
   const samples = [0, 0.18, 0, -0.12]
@@ -253,12 +253,11 @@ test('the top of a bent cycle stays in band and an asymmetric wave stays centred
     for (const bin of [3, 9, 17, 37, 43, 65, 91, 157]) {
       const key = 69 + 12 * Math.log2((48000 * bin) / (n * 440))
       const x = math
-        .waveform(
-          { ...m, warp, warpBends, warpFocus, pull, pullSpan, pullPoint: 95, seek: 37 },
-          48000,
-          [],
+        .waveform({
+          tone: { ...m, warp, warpBends, warpFocus, pull, pullSpan, pullPoint: 95, seek: 37 },
+          rate: 48000,
           key
-        )
+        })
         .samples.slice(0, n)
       const energy = x.reduce((s, v) => s + v * v, 0) / n
       assert.ok(energy > 0.02)
@@ -333,7 +332,7 @@ test('Pull moves one landmark through the seam and leaves the rest of the cycle 
 test('Pull keeps upper harmonics audible on the original clock', () => {
   const { m } = table()
   const key = 69 + 12 * Math.log2((48000 * 7) / ((math.waveSamples - 1) * 440))
-  const hear = (pull) => math.waveform({ ...m, pull }, 48000, [], key).samples.slice()
+  const hear = (pull) => math.waveform({ tone: { ...m, pull }, rate: 48000, key }).samples.slice()
   const sine = cycle('Sine')
   m.cycles = spaced([sine])
   assert.ok(difference(hear(100), hear(0)) > 0.1)
@@ -481,8 +480,8 @@ test('a wavetable can drive or receive every oscillator connection in the live t
   const key = 60
   for (const link of [0, 1, 2, 3]) {
     wire.link = link
-    const expected = math.waveform(m, rate, [input, wire], key).samples.slice()
-    assert.notDeepEqual(expected, math.waveform(m, rate, [], key).samples)
+    const expected = math.waveform({ tone: m, rate, inputs: [input, wire], key }).samples.slice()
+    assert.notDeepEqual(expected, math.waveform({ tone: m, rate, key }).samples)
     const player = engine(rate)
     player.message({ type: 'program', patch: p })
     player.message({ type: 'listen', id: m.id })
@@ -892,7 +891,7 @@ test('the waveform reads both positions for each unison member across uneven row
     Object.assign(m, settings)
     if (m.groupClock === 3) m.cycles.group = [3, 5]
     validate(p)
-    const expected = math.waveform(m, rate, [], 60).samples.slice()
+    const expected = math.waveform({ tone: m, rate, key: 60 }).samples.slice()
     const player = engine(rate)
     player.message({ type: 'program', patch: p })
     player.message({ type: 'listen', id: m.id })

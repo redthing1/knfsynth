@@ -3,9 +3,8 @@ import { math } from '../../host/wasm/module.js'
 import { span } from '../fabric/elements.js'
 import { canvas } from '../fabric/plot.js'
 import { clamp } from '../model/patch.js'
-import { tempo } from '../workspace/context.js'
 import { dragAxis, pair, plotAxes } from '../workspace/controls.js'
-import { live, activePlot, plotChanges } from '../workspace/live.js'
+import { timed, activePlot, plotChanges } from '../workspace/live.js'
 
 export function dustStrip(m, time) {
   const g = canvas('Rate ↔ · Scatter ↕', 'dust')
@@ -20,8 +19,8 @@ export function dustStrip(m, time) {
   const trace = plotChanges(
     m,
     ['rate', 'scatter', 'seed', 'size', 'sync'],
-    (model, _, position) => {
-      const rate = model.sync ? (model.rate * tempo()) / referenceBpm : model.rate
+    (model, _, position, bpm) => {
+      const rate = bpm ? (model.rate * bpm) / referenceBpm : model.rate
       const periods = clamp(rate * 0.75, 4, 36)
       if (time) {
         const ms = (1000 * periods) / rate
@@ -65,7 +64,7 @@ export function dustStrip(m, time) {
       cursor(position >= 0 ? 'M' + x + ' 3V97' : '')
     }
   )
-  live(g, () => trace(null, -1))
+  timed(g, () => trace(null, -1))
   activePlot(g, m, (info) => trace(info, info?.cursor?.[m.id] ?? -1))
   dragAxis(g, m, 'Dust', 'rate', 'scatter')
   return g

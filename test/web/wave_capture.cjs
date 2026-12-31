@@ -58,7 +58,7 @@ test('the held wave includes processed inputs and survives subsequent plots and 
   assert.equal(shaped.choice.hz, math.hz(60))
   assert.deepEqual(
     shaped.samples.slice(0, math.waveSamples),
-    math.waveform(tone, settings.rate, inputs, settings.key).samples
+    math.waveform({ tone, rate: settings.rate, inputs, key: settings.key }).samples
   )
   assert.deepEqual(extractWave(clean, clean.choice, 0.5), cleanFrame)
 })
@@ -66,7 +66,7 @@ test('the held wave includes processed inputs and survives subsequent plots and 
 test('the scope and kept tone stop at the same modulation tap as the wire', () => {
   const { patch, tone, inputs } = pair(3)
   const [hammer, wire] = inputs
-  const view = () => math.waveform(tone, 48000, inputs, 57).samples.slice()
+  const view = () => math.waveform({ tone, rate: 48000, inputs, key: 57 }).samples.slice()
   const raw = view()
   const drive = create('drive', uid(patch), '', { drive: 24 })
   hammer.modFx = [drive]

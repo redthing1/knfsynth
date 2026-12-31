@@ -212,7 +212,7 @@ test('the scope and the player agree on chained tuning even with silent referenc
   low.follows = mid.id
   low.ratio = 0.75
   top.level = 0
-  const plot = math.waveform(low, 48000, [mid, top], 48)
+  const plot = math.waveform({ tone: low, rate: 48000, inputs: [mid, top], key: 48 })
   const reference = 440 * 2 ** ((48 + 7 - 69) / 12) * 1.25 + 0.75
   const expected = (reference * 2 - 0.25) * 0.5 * 0.75
   assert.ok(Math.abs(plot.hz - expected) < 1e-6)

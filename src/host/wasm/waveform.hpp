@@ -34,6 +34,7 @@ public:
       double rate,
       double hz,
       double duration,
+      double bpm,
       unsigned length,
       wave_view view,
       node_id clock

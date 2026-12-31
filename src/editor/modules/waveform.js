@@ -16,7 +16,7 @@ import {
 } from '../workspace/context.js'
 import { read } from '../workspace/readout.js'
 import { drag, dragAxis, plotField } from '../workspace/controls.js'
-import { live, activePlot as active } from '../workspace/live.js'
+import { live, timed, activePlot as active } from '../workspace/live.js'
 import { sourceTrace, fit, waveLine } from './source_trace.js'
 import { sourceScope } from './source_scope.js'
 import { linkMode } from '../workspace/driver.js'
@@ -137,11 +137,11 @@ export function drawSource(g, m, { editing, wire, cycles = 2, sync, divide }) {
     scope.caption(fmt(hz) + ' Hz', ' · ' + notes.format(hz))
   }
 
-  function project({ tone, rate, inputs, key, duration, scale, divided }) {
-    const turns = divide ? tone.subTurns : cycles
-    const wave = divided
-      ? math.dividedWave(tone, rate, inputs, key, duration)
-      : math.waveform(tone, rate, inputs, key, duration, turns, clock?.from)
+  function project(frame) {
+    const { tone, inputs, divided } = frame
+    let { scale } = frame
+    const periods = divide ? tone.subTurns : cycles
+    const wave = math.waveform({ ...frame, periods, clock: divided ? null : clock?.from })
     const { samples, span, hz } = wave
     scale ??=
       coupled || table || divided || tone.charge || tone.pulseMix || tone.sub || tone.peakGain
@@ -201,7 +201,8 @@ export function drawSource(g, m, { editing, wire, cycles = 2, sync, divide }) {
   }
 
   let playing = false
-  live(g, () => update(playing ? editor.audio.info : null, false))
+  const observe = coupled || table ? timed : live
+  observe(g, () => update(playing ? editor.audio.info : null, false))
   if (coupled || animated || scope)
     active(g, m, (info) => {
       playing = !!info

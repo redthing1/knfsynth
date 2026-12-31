@@ -39,7 +39,8 @@ test('A sweep uses the same continuous shape as a saved wave and warp gesture', 
 
 test('Subtracting a half-duty pulse from a saw cancels the odd harmonics', () => {
   const { src } = layer({ shape: 2 })
-  const trace = (values) => math.waveform({ ...src, ...values }, 48000, [], 69).samples.slice()
+  const trace = (values) =>
+    math.waveform({ tone: { ...src, ...values }, rate: 48000, key: 69 }).samples.slice()
   const higher = trace({ ratio: 2 })
   const cancelled = trace({ pulseMix: -100 })
   assert.ok(cancelled.every((v, i) => Math.abs(v - 0.5 * higher[i]) < 1e-6))

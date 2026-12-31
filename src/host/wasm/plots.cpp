@@ -1328,6 +1328,7 @@ const float* trace(
     unsigned count,
     double hz,
     double duration,
+    double bpm,
     unsigned rows,
     node_id id,
     unsigned length,
@@ -1344,6 +1345,7 @@ const float* trace(
       rate,
       hz,
       duration * .01,
+      bpm,
       length,
       wave_view(view),
       clock

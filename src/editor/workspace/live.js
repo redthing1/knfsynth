@@ -26,7 +26,7 @@ function live(n, paint) {
 // on one selection, such as the active EQ band or a played pitch.
 export function plotChanges(m, keys, draw) {
   const model = { kind: m.kind }
-  let rate, last
+  let rate, last, bpm
   return (info, selection) => {
     const hz = editor.audio?.sampleRate || 48000
     let changed = hz !== rate || last !== selection
@@ -35,10 +35,12 @@ export function plotChanges(m, keys, draw) {
       if (model[key] !== value) changed = true
       model[key] = value
     }
-    if (!changed) return
+    const clock = model.sync ? tempo() : 0
+    if (!changed && clock === bpm) return
+    bpm = clock
     last = selection
     rate = hz
-    draw(model, rate, selection)
+    draw(model, rate, selection, bpm)
   }
 }
 

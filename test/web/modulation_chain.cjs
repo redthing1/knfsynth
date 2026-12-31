@@ -17,7 +17,9 @@ test('A processed table drives the heard and drawn carrier while sync follows th
   const drive = create('drive', uid(patch), '', { drive: 24, trim: -12 })
   const filter = create('filter', uid(patch), '', { cut: 1600, q: 39, track: 25 })
   const play = () => {
-    const trace = math.waveform(carrier, 48000, [driver, wire], 60).samples.slice()
+    const trace = math
+      .waveform({ tone: carrier, rate: 48000, inputs: [driver, wire], key: 60 })
+      .samples.slice()
     const sound = renderNote(patch, { keys: [60], frames: trace.length })
     return { trace, sound }
   }

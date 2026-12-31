@@ -1,6 +1,6 @@
 import { media } from '../model/material.js'
 import { hitSource, oscillatorInputs } from '../model/oscillators.js'
-import { editor, signal, soundingPitch, waveSettings } from './context.js'
+import { editor, signal, soundingPitch, tempo, waveSettings } from './context.js'
 
 export function oscillatorView(owner, m) {
   const { coupled, driven, dry, inputs } = oscillatorInputs(owner, m)
@@ -23,6 +23,7 @@ export function oscillatorView(owner, m) {
       inputs: read(raw ? dry : inputs, info),
       rate: editor.audio?.sampleRate || 48000,
       key: soundingPitch(owner, info),
+      bpm: tempo(),
       duration: signal(owner.amp, 'duration', info?.controls)
     }
   }

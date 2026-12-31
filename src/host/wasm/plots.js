@@ -3,6 +3,7 @@ import { gridOf, blendIndex } from '../../knf/patch/cycles.js'
 import { framesAt } from '../../knf/patch/frames.js'
 import {
   limits,
+  referenceBpm,
   imprintBands,
   trailBands,
   splitInputs,
@@ -209,16 +210,17 @@ export function plots(api) {
     return Array.from(new Float32Array(buffer, ptr, a.samples.length))
   }
 
-  function sourcePlot(
-    m,
-    rate,
-    inputs = [],
-    key = null,
-    duration = defs.amp.duration.initial,
-    periods = 0,
-    clock = null,
-    view = waveView.trace
-  ) {
+  function sourcePlot(frame, view) {
+    const {
+      tone: m,
+      rate,
+      inputs = [],
+      key = view === waveView.trace ? null : 60,
+      duration = defs.amp.duration.initial,
+      bpm = referenceBpm,
+      periods = 0,
+      clock = null
+    } = frame
     // the trace includes upstream sources, pitch references and the
     // connections between them. only sources occupy a rendering slot.
     const sources = inputs.filter((node) => node.kind !== 'wire')
@@ -270,6 +272,7 @@ export function plots(api) {
       sources.length,
       hz,
       duration,
+      bpm,
       waveData(m),
       nodeNumber(m.id),
       length,
@@ -534,16 +537,9 @@ export function plots(api) {
         travel: data[2 * waveSamples + 1]
       }
     },
-    waveform: sourcePlot,
-    dividedWave(m, rate, inputs, key, duration) {
-      return sourcePlot(m, rate, inputs, key, duration, m.subTurns, null, waveView.divided)
-    },
-    sourceSpectrum(m, rate, inputs = [], key = 60, duration, clock) {
-      return sourcePlot(m, rate, inputs, key, duration, 0, clock, waveView.spectrum)
-    },
-    captureWave({ tone, rate, inputs, key = 60, duration }) {
-      return sourcePlot(tone, rate, inputs, key, duration, 0, null, waveView.capture)
-    },
+    waveform: (frame) => sourcePlot(frame, frame.divided ? waveView.divided : waveView.trace),
+    sourceSpectrum: (frame) => sourcePlot(frame, waveView.spectrum),
+    captureWave: (frame) => sourcePlot(frame, waveView.capture),
     blendCycle,
     cycleSpectrum(samples) {
       writeCycle(0, { at: 0, samples })

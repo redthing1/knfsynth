@@ -102,7 +102,6 @@ test('An assignment to the last table member retunes just that speaker', () => {
   assert.deepEqual(play(p, src)(4096).right, moved.right)
 })
 
-
 test('A silent member keeps its played phase and follows every held key before weighting', () => {
   for (const kind of oscillators) {
     const { p, src } = setup(kind)
@@ -157,7 +156,7 @@ test('An oscillator can play and display a different wave on each side of its st
 
     const single = { ...src, unison: 1, shape: voice.wave, skew: voice.warp, phase: 0 }
     const key = 69 + 12 * Math.log2(48000 / voice.samples.length / 440)
-    const cycle = math.waveform(single, 48000, [], key, 100, 1)
+    const cycle = math.waveform({ tone: single, rate: 48000, key, periods: 1 })
     assert.deepEqual(voice.samples, cycle.samples.subarray(0, voice.samples.length))
   }
 

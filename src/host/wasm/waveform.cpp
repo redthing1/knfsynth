@@ -78,6 +78,7 @@ const float* waveform::render(
     double rate,
     double hz,
     double duration,
+    double bpm,
     unsigned length,
     wave_view view,
     node_id clock
@@ -199,7 +200,9 @@ const float* waveform::render(
   for (unsigned start = 0; start < samples.size(); start += dsp::quantum) {
     const auto frames = std::min(dsp::quantum, unsigned(samples.size()) - start);
     const double age = start * 1000. / rate;
-    dsp::render_slice slice{rate, hz, age, frames, 0, dsp::quantum - frames, duration};
+    dsp::render_slice slice{
+        rate, hz, age, frames, 0, dsp::quantum - frames, duration, bpm, start
+    };
     for (unsigned i = 0; i < order.size(); ++i) {
       if (order[i].ports.audio) {
         channels[i].modulation.clear(frames);

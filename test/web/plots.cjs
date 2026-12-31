@@ -121,7 +121,7 @@ test('plot queries stay independent of a sounding instrument', () => {
       kind === 'osc' ? waveStops.length : kind === 'noise' ? defs.noise.color.options.length : 1
     for (let i = 0; i < count; i++) {
       if (choices) m[choices] = i
-      const wave = math.waveform(m, 48000).samples
+      const wave = math.waveform({ tone: m, rate: 48000 }).samples
       assert.ok(wave.every(Number.isFinite))
       assert.ok(wave.some((x) => Math.abs(x) > 0.01))
       plots.add(wave.join(','))
@@ -135,7 +135,7 @@ test('source peaks measure the tuned note and keep a fixed gain scale through ca
   const osc = create('osc', 'n1', 'Wave', { shape: 0, width: 0 })
   for (const rate of [44100, 48000, 96000]) {
     for (const key of [12, 33, 60, 81, 108]) {
-      const { hz, peaks } = math.sourceSpectrum(osc, rate, [], key)
+      const { hz, peaks } = math.sourceSpectrum({ tone: osc, rate, key })
       assert.equal(peaks.length, 2)
       assert.equal(hz, math.hz(key))
       assert.ok(Math.abs(peaks[0] / hz - 1) < 0.002)
@@ -144,8 +144,12 @@ test('source peaks measure the tuned note and keep a fixed gain scale through ca
   }
 
   const saw = { ...osc, shape: 2, skew: 50 }
-  const reference = math.sourceSpectrum(saw, 48000, [], 69).peaks.slice()
-  const { peaks } = math.sourceSpectrum({ ...saw, pulseMix: -100, duty: 50 }, 48000, [], 69)
+  const reference = math.sourceSpectrum({ tone: saw, rate: 48000, key: 69 }).peaks.slice()
+  const { peaks } = math.sourceSpectrum({
+    tone: { ...saw, pulseMix: -100, duty: 50 },
+    rate: 48000,
+    key: 69
+  })
   assert.ok(Math.abs(reference[0] - 440) < 1)
   assert.ok(Math.abs(peaks[0] - 880) < 1)
   assert.ok(Math.abs(peaks[1] - reference[3]) < 0.05)
@@ -156,9 +160,9 @@ test('Peak follows each oscillator tuning and the plotted gain matches the playe
   for (const kind of ['osc', 'pulse', 'table']) {
     const tone = create(kind, 'n1', 'Lead', { ratio: 2, peakRatio: 1 })
     for (const gain of [-12, 9]) {
-      const dry = math.sourceSpectrum(tone, 48000, [], 69).peaks[1]
+      const dry = math.sourceSpectrum({ tone, rate: 48000, key: 69 }).peaks[1]
       const wet = { ...tone, peakGain: gain }
-      const { hz, peaks } = math.sourceSpectrum(wet, 48000, [], 69)
+      const { hz, peaks } = math.sourceSpectrum({ tone: wet, rate: 48000, key: 69 })
       assert.equal(hz, 880)
       assert.ok(Math.abs(peaks[1] - dry - gain) < 0.18)
       const curve = math.peakCurve(wet, hz / 48000, [1, 2, 3])
@@ -176,8 +180,9 @@ test('Peak follows each oscillator tuning and the plotted gain matches the playe
     peakGain: -36,
     peakWidth: 0.125
   })
-  const fundamental = math.sourceSpectrum({ ...cut, peakGain: 0 }, 48000, [], 69).peaks[1]
-  const { peaks } = math.sourceSpectrum(cut, 48000, [], 69)
+  const fundamental = math.sourceSpectrum({ tone: { ...cut, peakGain: 0 }, rate: 48000, key: 69 })
+    .peaks[1]
+  const { peaks } = math.sourceSpectrum({ tone: cut, rate: 48000, key: 69 })
   assert.ok(Math.abs(peaks[1] - fundamental + 36) < 0.25)
 })
 
@@ -190,19 +195,29 @@ test('a linked spectrum shows the sum and difference even when the carrier fader
     link: defs.wire.link.options.indexOf('Ring mod'),
     depth: 20
   })
-  const { peaks } = math.sourceSpectrum(carrier, 48000, [mod, wire], 69)
+  const { peaks } = math.sourceSpectrum({
+    tone: carrier,
+    rate: 48000,
+    inputs: [mod, wire],
+    key: 69
+  })
   assert.equal(peaks.length, 6)
   assert.ok(Math.abs(peaks[2] - 880) < 1)
   assert.ok(Math.abs(peaks[4] - 1760) < 1)
   for (const db of [peaks[3], peaks[5]]) assert.ok(Math.abs(db + 20) < 0.05)
 
   const boosted = { ...mod, level: 0, peakRatio: 1, peakGain: 6 }
-  const wet = math.sourceSpectrum(carrier, 48000, [boosted, wire], 69).peaks
+  const wet = math.sourceSpectrum({
+    tone: carrier,
+    rate: 48000,
+    inputs: [boosted, wire],
+    key: 69
+  }).peaks
   for (const db of [wet[3], wet[5]]) assert.ok(Math.abs(db + 14) < 0.05)
 
   for (const kind of ['table', 'pulse']) {
     const model = create(kind, 'n1', 'Wave', { ratio: 2 })
-    const result = math.sourceSpectrum(model, 48000, [], 69)
+    const result = math.sourceSpectrum({ tone: model, rate: 48000, key: 69 })
     assert.equal(result.hz, 880)
     assert.ok(Math.abs(result.peaks[0] - 880) < 1)
   }
@@ -214,9 +229,9 @@ test('connected waves share two key periods even when only part of a bass cycle 
   const rate = 48000
   for (const key of [33, 45, 69, 81]) {
     const pitch = math.hz(key)
-    const view = math.waveform(bar, rate, [], key, 100, 2)
+    const view = math.waveform({ tone: bar, rate, key, periods: 2 })
     assert.equal(view.span, (2 * rate) / pitch)
-    const { samples, span } = math.waveform(tine, rate, [], key, 100, 2)
+    const { samples, span } = math.waveform({ tone: tine, rate, key, periods: 2 })
     assert.equal(view.span, span)
     assert.equal(samples.length, Math.ceil(span) + 1)
     // the ratio stays visible even as the window gets shorter.
@@ -232,7 +247,9 @@ test('indexed FM follows the tuned driver while linear FM holds its deviation in
   const wire = create('wire', 'n3', '', { from: mod.id, to: wave.id })
   mod.follows = wave.id
   const play = (key, link, depth) =>
-    math.waveform(wave, 48000, [mod, { ...wire, link, depth }], key).samples.slice()
+    math
+      .waveform({ tone: wave, rate: 48000, inputs: [mod, { ...wire, link, depth }], key })
+      .samples.slice()
 
   // at A2 the driver is 3 × 110 Hz. keep the same index one octave up.
   const indexed = defs.wire.link.options.indexOf('Indexed FM')
@@ -258,8 +275,10 @@ test('a coupled preview follows the same drivers, pulse drift and pitch as the p
   const rate = 44100
   const inputs = [driver, drawing, spikes, ...layer.wires]
   const preview = () =>
-    math.waveform(carrier, rate, inputs, key, layer.amp.duration).samples.slice()
-  const naked = math.waveform(carrier, rate, [], key).samples.slice()
+    math
+      .waveform({ tone: carrier, rate, inputs, key, duration: layer.amp.duration })
+      .samples.slice()
+  const naked = math.waveform({ tone: carrier, rate, key }).samples.slice()
   const peak = (buffer) => Math.max(...buffer.map(Math.abs))
 
   for (let mode = 0; mode < defs.wire.link.options.length; mode++) {
@@ -291,7 +310,7 @@ test('a coupled preview follows the same drivers, pulse drift and pitch as the p
 
 test('the inspector handles a full chain and recovers from an invalid connection', () => {
   const carrier = create('pulse', 'n1')
-  const preview = () => math.waveform(carrier, 48000).samples.slice()
+  const preview = () => math.waveform({ tone: carrier, rate: 48000 }).samples.slice()
   const before = preview()
   const chain = []
   let dest = carrier
@@ -302,13 +321,16 @@ test('the inspector handles a full chain and recovers from an invalid connection
     dest = source
   }
   const spectrum = math.levels(dest).slice()
-  const full = math.waveform(carrier, 48000, chain).samples.slice()
+  const full = math.waveform({ tone: carrier, rate: 48000, inputs: chain }).samples.slice()
   assert.ok(full.every(Number.isFinite))
-  assert.deepEqual(math.waveform(carrier, 48000, chain.toReversed()).samples, full)
+  assert.deepEqual(
+    math.waveform({ tone: carrier, rate: 48000, inputs: chain.toReversed() }).samples,
+    full
+  )
   assert.deepEqual(math.levels(dest), spectrum)
 
   chain[0].to = dest.id
-  assert.throws(() => math.waveform(carrier, 48000, chain).samples)
+  assert.throws(() => math.waveform({ tone: carrier, rate: 48000, inputs: chain }).samples)
   assert.deepEqual(preview(), before)
 })
 

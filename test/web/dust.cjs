@@ -59,7 +59,8 @@ test('a stream of impacts drives an oscillator before its direct level', () => {
     a.on(60)
     return a.run(250)
   }
-  const trace = () => math.waveform(tone, 48000, [dust, wire], 60, 100, 4).samples.slice()
+  const trace = () =>
+    math.waveform({ tone, rate: 48000, inputs: [dust, wire], key: 60, periods: 4 }).samples.slice()
   const playing = hear()
   const shape = trace()
   wire.on = 0
@@ -67,4 +68,30 @@ test('a stream of impacts drives an oscillator before its direct level', () => {
   assert.notDeepEqual(trace(), shape)
   wire.on = 1
   assert.deepEqual(hear(), playing)
+})
+
+test('a synced input lands on the same sample in playback, the scope and a capture', () => {
+  const p = build('Beats')
+  const part = addPart(p, 'osc', '', '', { shape: 0 })
+  const [tone] = part.sources
+  const dust = addSource(p, part, 'dust', { rate: 50, sync: 1, scatter: 0, level: 0 })
+  const wire = addWire(p, part, dust, tone, { depth: 55 })
+  const rate = 44100
+  function play(bpm) {
+    const player = host(p, rate)
+    player.post({ type: 'transport', bpm, playing: false })
+    player.on(60)
+    const frame = { tone, rate, bpm, key: 60, inputs: [dust, wire], periods: 12 }
+    return [player.run(50), math.waveform(frame).samples.slice(), math.captureWave(frame).samples]
+  }
+  const slower = play(60)
+  for (const bpm of [90, 150, 180]) {
+    const second = Math.floor((rate * 120) / (dust.rate * bpm))
+    play(bpm).forEach((signal, i) => {
+      assert.equal(
+        signal.findIndex((y, j) => y !== slower[i][j]),
+        second
+      )
+    })
+  }
 })
