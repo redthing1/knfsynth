@@ -7,6 +7,7 @@
 
 #include <array>
 #include <cmath>
+#include <initializer_list>
 
 namespace {
 using namespace knf;
@@ -129,10 +130,10 @@ void warped_table() {
   check_cycle({m, drawing}, turns, full, &upper);
 }
 
-void reversing_table() {
-  // this partial traverses both sides of nyquist each cycle. these
-  // speeds exercise each whole-interval rule and the overlap with arcs.
-  const auto bright = [](double phase) { return .63 * std::cos(76 * signal::tau * phase); };
+void reversing_table(unsigned partial, std::initializer_list<unsigned> speeds) {
+  const auto bright = [partial](double phase) {
+    return .63 * std::cos(partial * signal::tau * phase);
+  };
   const auto wave = [&](double phase) {
     return bright(phase) + .28 * std::sin(7 * signal::tau * phase);
   };
@@ -141,11 +142,12 @@ void reversing_table() {
     cycle.samples[i] = float(wave(double(i) / cycle.samples.size()));
   }
   const std::array rows{wavetable::row{0, {&cycle, 1}}};
-  const auto drawing = make_drawing(wavetable(rows, table_mode::linear, nullptr, {72, 88}));
+  const table_group top{partial - 4, partial + 12};
+  const auto drawing = make_drawing(wavetable(rows, table_mode::linear, nullptr, top));
   const auto m = defaults(module_kind::table);
   const auto full = reference(wave);
   const auto upper = reference(bright);
-  for (unsigned turns : {2u, 3u, 4u, 6u}) {
+  for (unsigned turns : speeds) {
     check_cycle({m, drawing}, turns, full, &upper);
   }
 }
@@ -242,7 +244,12 @@ void split_harmonics() {
 
 void check_projected_cycle() {
   warped_table();
-  reversing_table();
+
+  // sweep through nyquist at each order, then sit inside each transition.
+  reversing_table(76, {2, 3, 4, 6});
+  reversing_table(68, {3});
+  reversing_table(71, {4});
+
   swept_pulse();
   wrapped_triangle();
   feedback_operator();

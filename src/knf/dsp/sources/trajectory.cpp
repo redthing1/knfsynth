@@ -159,10 +159,19 @@ projected_cycle::frame::weights projected_cycle::frame::sampling(
   const double drift = .5 * radius * radius * acceleration * upper;
   const double sweep = peak * peak + drift * drift;
 
-  if (sweep < 1.375 * 1.375) {
-    // a small overlap at 5/8 turn absorbs jitter in slow phase estimates.
-    const double blend = signal::unit(.5 + 100 * (sweep - .625 * .625));
-    return {.narrow = 1. - blend, .wide = blend};
+  // keep a small overlap at each change of order. a slow reversal
+  // can otherwise make the frequency estimate chatter across the boundary.
+  const auto transition = [sweep](double turns) {
+    return signal::unit(.5 + 32 * (sweep - turns * turns));
+  };
+  const double middle = transition(.875);
+  if (middle < 1) {
+    return {.narrow = 1 - middle, .wide = middle};
+  }
+
+  const double outer = transition(1.375);
+  if (outer < 1) {
+    return {.wide = 1 - outer, .broad = outer};
   }
 
   // the side clock adds a nonnegative slip to the same phase path.
@@ -397,8 +406,8 @@ double low_pass(double position) noexcept {
 
 } // namespace
 
-// each symmetric rule integrates dc and cos(tau * f * (t - .5)) exactly
-// at the listed frequencies. the one-turn zero suppresses the first fold.
+// n points integrate dc and cos(pi * k * (t - .5)) for k = 1..n-1.
+// the zero at one turn suppresses the first fold even on the shortest rule.
 // weight the points with the same windowed sinc as the arc moments.
 template <unsigned n>
 projected_cycle::quadrature<n>::quadrature(half times, half weights) noexcept {
@@ -431,14 +440,12 @@ projected_cycle::quadrature<n>::quadrature(half times, half weights) noexcept {
   }
 }
 
-// 1/2, 3/4 and 1 turn per sample.
-const projected_cycle::quadrature<4> projected_cycle::narrow{
-    {.0736263324308915, .33531566328410556}, {.18167804348479472, .31832195651520523}
+const projected_cycle::quadrature<3> projected_cycle::narrow{
+    {.12269015441336001}, {.2911556816199956}
 };
 
-// half-turn intervals through two and three turns respectively.
-const projected_cycle::quadrature<5> projected_cycle::wide{
-    {.05402030496140153, .24586976466698895}, {.1330348345509046, .23541173315091354}
+const projected_cycle::quadrature<4> projected_cycle::wide{
+    {.07812912206788708, .3406188424118115}, {.18969040311541155, .31030959688458853}
 };
 
 const projected_cycle::quadrature<7> projected_cycle::broad{

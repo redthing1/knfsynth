@@ -104,8 +104,8 @@ class projected_cycle {
     }
   };
 
-  static const quadrature<4> narrow;
-  static const quadrature<5> wide;
+  static const quadrature<3> narrow;
+  static const quadrature<4> wide;
   static const quadrature<7> broad;
 
   struct frame {
