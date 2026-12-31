@@ -98,6 +98,7 @@ class Session {
       future: [],
       editors: new Map(),
       lastPart: new Map(),
+      starts: new Map(),
       passes: new Map(),
       takes: new Map()
     }
@@ -167,6 +168,9 @@ class Session {
   }
   index() {
     this.byId = new Map(all(this.p).map((m) => [m.id, m]))
+    for (const [id, played] of this.state.starts) {
+      if (this.byId.get(id)?.kind !== played.kind) this.state.starts.delete(id)
+    }
     for (const records of [this.state.passes, this.state.takes]) {
       for (const id of records.keys()) {
         if (this.byId.get(id)?.kind !== 'repeat') records.delete(id)
