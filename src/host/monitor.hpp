@@ -14,6 +14,7 @@ class monitor : public player::note_listener, private player::meter_sink {
   static constexpr unsigned header = 16;
   static constexpr auto records =
       5 * limits::parts + player::input_count + 2 + 4 * limits::modulators + 2 * limits::routes;
+  static constexpr auto phase_words = limits::voices * limits::modulators;
   static constexpr auto stack_words = (4 + 2 * limits::part_stack) * limits::parts;
   static constexpr auto sources = limits::parts * limits::chain;
   static constexpr unsigned ticks_per_word = 6;
@@ -31,7 +32,7 @@ class monitor : public player::note_listener, private player::meter_sink {
   static_assert(per_insert >= 2 * 3 + 5); // both drive meters and a cutoff range
   std::array<
       double,
-      header + 3 * records + stack_words + (per_source + per_insert) * sources +
+      header + 3 * records + phase_words + stack_words + (per_source + per_insert) * sources +
           per_bus * limits::bus>
       data{};
   strike_packet hits{};
@@ -56,6 +57,7 @@ class monitor : public player::note_listener, private player::meter_sink {
   void launch(node_id, std::span<const std::uint8_t>) noexcept override;
   void tuning(node_id, double phase, double hz) noexcept override;
   void cursor(node_id, double) noexcept override;
+  void phases(node_id, std::span<const double>) noexcept override;
   void frozen(node_id, std::array<unsigned, 2>) noexcept override;
   void grains(
       node_id, std::span<const dsp::sample_source::grain>, unsigned struck

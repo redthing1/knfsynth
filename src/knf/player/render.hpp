@@ -41,12 +41,16 @@ public:
       const render_time&
   ) noexcept;
 
+  bool per_note(unsigned slot) const noexcept {
+    return slot < count && sampled[slot].per_note;
+  }
+
   bool drives_last(const target& destination) const noexcept {
     return destination.follows_last([this](unsigned slot) {
       if (slot < input_count) {
         return ids::inputs[slot] == ids::key || ids::inputs[slot] == ids::damp;
       }
-      return slot < input_count + count && sampled[slot - input_count].per_note;
+      return per_note(slot - input_count);
     });
   }
 };

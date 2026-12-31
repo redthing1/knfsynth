@@ -45,6 +45,7 @@ struct meter_sink : modulation_sink {
   virtual void launch(node_id, std::span<const std::uint8_t>) noexcept = 0;
   virtual void tuning(node_id, double phase, double hz) noexcept = 0;
   virtual void cursor(node_id, double) noexcept = 0;
+  virtual void phases(node_id, std::span<const double>) noexcept = 0;
   virtual void frozen(node_id, std::array<unsigned, 2> frames) noexcept = 0;
   virtual void grains(
       node_id, std::span<const dsp::sample_source::grain>, unsigned struck

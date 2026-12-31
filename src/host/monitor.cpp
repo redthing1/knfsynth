@@ -1,7 +1,6 @@
 #include "host/monitor.hpp"
 #include "knf/dsp/effects/resonance.hpp"
 #include "knf/dsp/effects/resonator.hpp"
-#include "knf/dsp/signal.hpp"
 
 #include <algorithm>
 
@@ -160,6 +159,14 @@ void monitor::cursor(node_id id, double value) noexcept {
   record(report::cursor, id, value);
 }
 
+void monitor::phases(node_id id, std::span<const double> positions) noexcept {
+  if (begin(report::phases, id, 1 + positions.size())) {
+    data[end++] = positions.size();
+    std::copy(positions.begin(), positions.end(), data.begin() + end);
+    end += positions.size();
+  }
+}
+
 void monitor::variation(node_id id, unsigned step, unsigned held) noexcept {
   record(report::variation, id, step, held);
 }
@@ -309,13 +316,6 @@ const double* monitor::read(player::instrument& player, node_id pad, double rate
     for (unsigned i = 0; i < mods.size(); ++i) {
       const auto& mod = mods[i];
       record(report::value, mod.id, values[player::input_count + i]);
-      if (mod.kind() == module_kind::lfo && mod.base.on()) {
-        // random shapes need the full turn number to draw the actual path.
-        const auto type = lfo_shape(mod.base.type());
-        const bool sequence = type == lfo_shape::random || type == lfo_shape::drift;
-        const auto turn = v->cycles[i];
-        cursor(mod.id, sequence ? turn : signal::fraction(turn));
-      }
       if (v->controls.held[i]) {
         record(report::hold, mod.id, v->locks[i]);
       }

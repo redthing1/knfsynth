@@ -34,6 +34,7 @@ const ports = [
   'contribution',
   'stack',
   'captured',
+  'phases',
   'control'
 ]
 export const report = Object.fromEntries(ports.map((name, i) => [name, i]))
@@ -131,6 +132,7 @@ function monitor(nodeIds, announce) {
       notePressure
     const parts = [],
       cursor = {},
+      otherPhases = {},
       grains = {},
       grainHits = {},
       scan = {},
@@ -198,6 +200,10 @@ function monitor(nodeIds, announce) {
         part.member = numbers[i++]
         part.stack = []
         for (let j = 0; j < value; ++j) part.stack.push({ pitch: numbers[i++], pan: numbers[i++] })
+      } else if (type === report.phases) {
+        cursor[key] = numbers[i]
+        otherPhases[key] = numbers.slice(i + 1, i + value)
+        i += value
       } else if (type === report.cursor) cursor[key] = value
       else if (type === report.tuning) tuning[key] = { phase: value, hz: numbers[i++] }
       else if (type === report.frozen) frozen[key] = [value, numbers[i++]]
@@ -284,6 +290,7 @@ function monitor(nodeIds, announce) {
       heldSteps,
       accents,
       cursor,
+      otherPhases,
       grains,
       grainHits,
       scan,

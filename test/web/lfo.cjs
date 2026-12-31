@@ -143,3 +143,32 @@ test('changing speed keeps the current turn across notes, host blocks and a reor
     close(change(128), change(67))
   }
 })
+
+test('only independently moving keys add points and lifting a key removes just its point', () => {
+  for (const clock of ['voice', 'restart', 'strike', 'free', 'beat', 'song']) {
+    const { m, audio, position } = tone(clock)
+    const others = () => Array.from(audio.info().otherPhases[m.id] ?? [])
+    audio.on(48, 'low')
+    audio.run(180)
+    const low = position()
+    assert.deepEqual(others(), [])
+    audio.on(51, 'middle')
+    audio.run(120)
+    const middle = position()
+    audio.on(60, 'high')
+    audio.run(130)
+    if (['free', 'beat', 'song'].includes(clock)) {
+      assert.deepEqual(others(), [])
+      continue
+    }
+
+    const advance = clock === 'strike' ? 0 : m.rate
+    assert.equal(others().length, 2)
+    close(others()[0], low + 0.25 * advance, 0.003)
+    close(others()[1], middle + 0.13 * advance, 0.003)
+    audio.off('low')
+    audio.run(10)
+    assert.equal(others().length, 1)
+    close(others()[0], middle + 0.14 * advance, 0.003)
+  }
+})

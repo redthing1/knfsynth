@@ -1227,6 +1227,19 @@
   height: 3px;
   background: var(--knf-pointer);
 }
+.plot .lfo-grid {
+  stroke: var(--knf-grid);
+  stroke-width: 1px;
+}
+.plot .lfo-keys {
+  stroke: var(--ink);
+  stroke-width: 4px;
+  opacity: 0.85;
+}
+.plot .lfo-focus {
+  stroke: var(--knf-pointer);
+  stroke-width: 5px;
+}
 .knf .motion-panel .plot .main-line {
   stroke-width: 1.7;
 }

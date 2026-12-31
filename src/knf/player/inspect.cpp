@@ -11,6 +11,37 @@
 namespace knf::player {
 namespace {
 
+void measure_lfo(
+    meter_sink& sink,
+    const module_spec& mod,
+    unsigned slot,
+    const voice& current,
+    std::span<const voice*> held
+) noexcept {
+  // random paths need the full turn number. the first position always
+  // belongs to the note whose controls the editor is following.
+  const auto type = lfo_shape(mod.base.type());
+  const bool sequence = type == lfo_shape::random || type == lfo_shape::drift;
+  const auto turn = [&](const voice& v) {
+    const auto phase = v.cycles[slot];
+    return sequence ? phase : signal::fraction(phase);
+  };
+
+  std::array<double, limits::voices> positions;
+  unsigned used = 0;
+  positions[used++] = turn(current);
+  for (const auto* v : held) {
+    if (v != &current) {
+      positions[used++] = turn(*v);
+    }
+  }
+  if (used == 1) {
+    sink.cursor(mod.id, positions[0]);
+  } else {
+    sink.phases(mod.id, std::span(positions).first(used));
+  }
+}
+
 void measure(meter_sink& sink, insert& node, unsigned slot, bool shared = false) noexcept {
   const auto& spec = node.controls.spec();
   if (has_feedback_path(spec.kind())) {
@@ -279,12 +310,29 @@ snapshot instrument::read_meters(meter_sink& sink, node_id pad) noexcept {
             controls.read(scratch, stroke::shared, status.current->controls, nullptr, &sink);
         report(sink, controls, root.values);
       }
+      std::array<const voice*, limits::voices> held;
+      unsigned count = 0;
+      for (unsigned i = 0; i < notes.size(); ++i) {
+        const auto& v = notes[i];
+        if ((!pad || v.playing.trigger.pad == pad) && v.held(now)) {
+          held[count++] = &v;
+        }
+      }
+      const auto fingers = std::span(held).first(count);
+
       for (unsigned slot = 0; slot < loaded->movements.nodes.size(); ++slot) {
         const auto& movement = loaded->movements.nodes[slot];
         const auto settings =
             movement.read(scratch, stroke::shared, status.current->controls, nullptr, &sink);
         report(sink, movement, settings.values);
         const auto& m = settings.values;
+        if (m.kind() == module_kind::lfo && m.on()) {
+          const bool multi = status.count > 1 && controllers.per_note(slot);
+          measure_lfo(
+              sink, movement.spec(), slot, *status.current, fingers.first(multi ? count : 0)
+          );
+          continue;
+        }
         if (!m.on() || (m.kind() != module_kind::variation && m.kind() != module_kind::steps)) {
           continue;
         }
@@ -303,16 +351,13 @@ snapshot instrument::read_meters(meter_sink& sink, node_id pad) noexcept {
           control_values other;
           return step_at(movement.read(other, stroke::shared, v.controls).values);
         };
-        unsigned held = 0;
-        for (unsigned i = 0; i < notes.size(); ++i) {
-          const auto& v = notes[i];
-          if ((!pad || v.playing.trigger.pad == pad) && v.held(now)) {
-            if (const auto at = position(v); at < m.slots()) {
-              held |= 1u << at;
-            }
+        unsigned steps = 0;
+        for (const auto* v : fingers) {
+          if (const auto at = position(*v); at < m.slots()) {
+            steps |= 1u << at;
           }
         }
-        sink.variation(movement.spec().id, position(*status.current), held);
+        sink.variation(movement.spec().id, position(*status.current), steps);
       }
     }
     report_shared(loaded->output);
