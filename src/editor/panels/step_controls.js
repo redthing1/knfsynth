@@ -1,11 +1,13 @@
-import { stepCells, variationModes } from '../../knf/patch/catalog.js'
+import { readsHits, stepCells, variationModes } from '../../knf/patch/catalog.js'
 import { menu, number as readout } from '../fabric/controls.js'
 import { cmd, row, short, span } from '../fabric/elements.js'
 import { fmt } from '../fabric/parameter.js'
 import { incoming, paths, spec, title } from '../model/patch.js'
+import { launchControl } from '../modules/hit_input.js'
 import { inputButton } from '../workspace/assignments.js'
 import { editor, get, getSource, param } from '../workspace/context.js'
 import { choice, number } from '../workspace/controls.js'
+import { live } from '../workspace/live.js'
 
 // choosing units edits the same row through one of its destinations.
 export function stepDestination(m, path) {
@@ -93,12 +95,19 @@ function order(m) {
 }
 
 export function stepControls(m, { separate, input }, scale) {
-  const by = m.kind === 'steps' ? stepInput(m, input) : order(m)
+  const steps = m.kind === 'steps'
+  const by = steps
+    ? live(stepInput(m, input), (field) => {
+        field.hidden = readsHits(m)
+      })
+    : order(m)
   const reading = span('offset-value')
   const shape = menu('Shape offsets', () => shapes(m, scale()), 'Shape')
   const tools = row(
     'offset-tools',
+    steps && input && launchControl(m),
     by,
+    steps && span('pair-name step-count', 'Steps'),
     number(m, 'slots', { arrows: true }),
     reading,
     separate && short(separate.name, 'Separate', separate.action),

@@ -23,10 +23,11 @@ export function hitSources(s, to) {
   return s.p.parts.filter((b) => b.pad === pad).flatMap((b) => b.sources.filter(isImpactSource))
 }
 
-// Starting at either end makes the same one-shot curve or strength reader.
+// A new response should be audible even with a single tap.
 function hitMovement(p, kind, name) {
   const m = addMod(p, kind, name)
   if (kind === 'hold') m.input = 1
+  if (kind === 'steps') Object.assign(m, { slots: 3, offset1: 100, offset2: 0, offset3: 75 })
   if (kind === 'contour') {
     m.time = 180
     m.line.loop = 0

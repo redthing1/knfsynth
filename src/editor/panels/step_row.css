@@ -2,6 +2,18 @@
   min-width: 0;
   max-width: min(38%, 128px);
 }
+.motion-header:has(.step-units) .kf-select {
+  --knf-select-width: 57px;
+}
+.knf :is(.motions, .route-focus) .motion-panel:has(.step-input) {
+  flex-basis: min(100%, 322px);
+}
+.motion-panel.module:has(> .step-editor) > :is(.rotaries, .motion-header) {
+  flex: none;
+}
+.knf .motion-header:has(.step-units) {
+  gap: 2px;
+}
 .step-units span {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -170,6 +182,17 @@
   gap: 4px;
   flex: none;
   --knf-number-width: 29px;
+  --knf-select-width: 57px;
+}
+.knf .step-editor > .hit-clock,
+.knf .offset-tools > .setting {
+  flex: none;
+}
+.step-input:not([hidden]) + .step-count {
+  display: none;
+}
+.step-editor:has(.hit-clock:not([hidden])) {
+  gap: 4px;
 }
 .knf .offset-tools .kf-btn {
   padding-inline: 6px;

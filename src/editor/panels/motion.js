@@ -41,7 +41,7 @@ function modHead(m, units) {
     gap(),
     envelopes.includes(m.kind) ? envelope.start(m) : null,
     m.kind === 'follower' ? choice(m, 'type', { arrows: false }) : null,
-    m.kind === 'hold' ? launchControl(m) : null,
+    m.kind === 'hold' || m.kind === 'steps' ? launchControl(m) : null,
     units,
     n,
     m.kind !== 'macro' && power(m),

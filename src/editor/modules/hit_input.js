@@ -128,6 +128,7 @@ export function launchControl(m) {
   const { key, value } = hitClocks[m.kind] ?? { key: 'gate', value: hitLaunch }
   return choice(m, key, {
     arrows: false,
+    icon: m.kind === 'steps' ? 'down' : null,
     pick: (next, button) => {
       if (next === value && !isImpactSource(get(m.triggerFrom))) return chooseHits(button, m)
       param(m, key).set(next)

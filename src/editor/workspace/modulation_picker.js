@@ -74,7 +74,7 @@ export function chooseMovement(anchor, { to, key }, select) {
     if (source)
       header.append(row('preview-hits', 'Hits', picker(source, { arrows: false, icon: 'down' })))
     for (const kind of Object.keys(hitClocks)) {
-      const name = kind === 'hold' ? 'Hit strength' : 'Hit contour'
+      const name = 'Hit ' + (kind === 'hold' ? 'strength' : labels[kind].toLowerCase())
       const make = () => hitResponse(s, hands[source?.value ?? 0], kind, to, key, depth.value)
       const item = audibleItem(name, make, (link) => {
         select(link)

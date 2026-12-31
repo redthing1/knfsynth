@@ -253,7 +253,7 @@ test('Starting at the dial hears a silent hand across parts, on this pad and str
   const to = shell.sources[0].id
   const make = (kind, hand) => hitResponse(s, hand, kind, to, 'pitch', 7)
   assert.throws(() => make('contour', s.byId.get(foot.sources[0].id)))
-  for (const kind of ['contour', 'hold']) {
+  for (const kind of Object.keys(hitClocks)) {
     const hands = hitSources(s, to)
     assert.deepEqual(
       hands.map((m) => m.id),
@@ -272,7 +272,8 @@ test('Starting at the dial hears a silent hand across parts, on this pad and str
     assert.equal(source.triggerFrom, hands[0].id)
     assert.equal(source[hitClocks[kind].key], hitClocks[kind].value)
     if (kind === 'hold') assert.equal(source.input, 1)
-    else assert.equal(source.line.held.at(-1).level, 0)
+    else if (kind === 'contour') assert.equal(source.line.held.at(-1).level, 0)
+    else assert.ok(source.offset1 && source.offset1 !== source.offset2)
     assert.equal(s.val(link, 'on'), 1)
     s.select(rim.id, 'A')
     assert.equal(s.val(link, 'on'), 0)

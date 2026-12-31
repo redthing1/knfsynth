@@ -7,6 +7,7 @@ import { onContext } from '../fabric/menu.js'
 import { fmt, midi } from '../fabric/parameter.js'
 import { listenPosition } from '../model/choices.js'
 import { stepParameter, stepScale } from '../model/step_scale.js'
+import { hitInput } from '../modules/hit_input.js'
 import { editor, param } from '../workspace/context.js'
 import { activePlot, live, trackScan } from '../workspace/live.js'
 import { inspectCandidates } from '../workspace/model_comparison.js'
@@ -169,5 +170,5 @@ export function stepRow(m, link, options = {}) {
       for (const [i, v] of changes) fields[i].parameter.set(scale && !fine ? scale.snap(v) : v)
     }
   )
-  return div('step-editor', lane, idle, tools)
+  return div('step-editor', lane, idle, m.kind === 'steps' && hitInput(m), tools)
 }

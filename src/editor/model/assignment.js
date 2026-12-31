@@ -101,6 +101,7 @@ export function requires(s, m, key) {
     if (['trigger', 'gap', 'threshold'].includes(key) && gate !== 1) return 'Trigger'
     if (key === 'fade' && clock === orbitRead) return 'Playback'
   }
+  if (m.kind === 'steps' && key === 'level' && readsHits(m)) return 'Input'
   if (hitFields.includes(key) && (m.kind === 'take' || hitClocks[m.kind])) {
     if (m.kind === 'take' ? s.val(m, 'gate') !== hitLaunch : !readsHits(m)) return 'Hits'
     const source = s.byId.get(m.triggerFrom)
@@ -171,6 +172,10 @@ export function sourceRange(s, m, cache = new Map()) {
   if (m.kind === 'macro') return [m.value * 0.01, m.value * 0.01]
   if (stepSources.includes(m.kind)) {
     const offsets = stepCells.slice(0, m.slots).map((key) => m[key] * 0.01)
+    if (readsHits(m)) {
+      if (!isImpactSource(s.byId.get(m.triggerFrom))) return [0, 0]
+      offsets.push(0)
+    }
     return [Math.min(...offsets), Math.max(...offsets)]
   }
   if (scansContour(m)) {

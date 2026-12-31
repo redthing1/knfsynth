@@ -5,6 +5,7 @@ const { fields, hitClocks } = require('../../src/knf/patch/catalog.js')
 const { build } = require('../../src/editor/model/create.js')
 const { addPart, addMod, route, processResponse } = require('../../src/editor/model/compose.js')
 const { contact } = require('../../src/editor/model/contact.js')
+const { listenPosition } = require('../../src/editor/model/choices.js')
 const { stepScale } = require('../../src/editor/model/step_scale.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { play } = require('./support/stereo.cjs')
@@ -45,6 +46,17 @@ test('Steps waits for its first picked hit and keeps counting across the hand rh
     assert.equal(info.heldSteps[row.id] ?? 0, step < 0 ? 0 : 1 << step)
     if (step >= 0) assert.equal(info.steps[row.id], step)
   }
+})
+
+test('Hearing one step plays it immediately without moving the hand or its row', () => {
+  const { p, row, pitch } = tapped([0, 20, 40])
+  row.first = 3
+  const s = new Session(p)
+  const original = structuredClone(s.p)
+  const sample = listenPosition(s, s.byId.get(row.id), 'offset2')
+  assert.equal(pitch(play(sample.patch)(160).info()), 12)
+  assert.equal(pitch(play(s.p)(160).info()), 0)
+  assert.deepEqual(s.p, original)
 })
 
 test('A chord keeps a step per note and simultaneous contacts advance once', () => {

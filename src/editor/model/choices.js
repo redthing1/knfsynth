@@ -624,7 +624,9 @@ export function listenFixed(s, target, values) {
 export function listenPosition(s, source, key) {
   const cells = stepCells.slice(0, source.slots)
   if (source.kind !== 'variation') {
-    return listenFixed(s, source, Object.fromEntries(cells.map((k) => [k, source[key]])))
+    const values = Object.fromEntries(cells.map((k) => [k, source[key]]))
+    if (readsHits(source)) values.clock = 0
+    return listenFixed(s, source, values)
   }
   return preview(s, null, (p) => {
     for (const row of variationRows(p, source)) {
