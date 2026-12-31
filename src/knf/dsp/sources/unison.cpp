@@ -4,6 +4,7 @@
 #include "knf/dsp/sources/pulse.hpp"
 #include "knf/dsp/sources/source.hpp"
 #include "knf/dsp/sources/table_bands.hpp"
+#include "knf/dsp/sources/table_workspace.hpp"
 
 #include <algorithm>
 #include <cassert>
@@ -441,6 +442,11 @@ void oscillator_bank::play(
     stack.reset();
   }
   const unsigned end = stack ? std::max(active, stack->end()) : 1;
+
+  if (table.workspace) {
+    // include fading members and the silent centre of even stacks.
+    table.workspace->set_members(stack ? end : single.slot + 1);
+  }
 
   projected_cycle projected(slice.frames + slice.remaining);
   const auto predict = [&](const auto& range) {

@@ -363,8 +363,8 @@ void shared_scan(const drawing_data& drawing) {
       }
     }
     if (block == 1) {
-      CHECK(workspace->primary.front().ready);
-      CHECK(workspace->group.front().ready);
+      CHECK(workspace->primary.front().ready());
+      CHECK(workspace->group.front().ready());
     }
   }
 }
@@ -460,9 +460,7 @@ void projected_chord(const drawing_data& drawing, control_values m) {
   table_workspace workspace;
   workspace.keys_left = 12;
 
-  // alternate the widest row with overlapping pairs of pitch bands.
-  // the last note must not read a row left over at the old stride.
-  for (double step : {.0175, .013, .009, .001, .007, .009, .001}) {
+  const auto play = [&](double step) {
     const render_slice slice{48000, step * 48000, 0, 23};
     table_bands pitch({m, drawing}, step);
     if (pitch.nominal.blend) {
@@ -476,13 +474,28 @@ void projected_chord(const drawing_data& drawing, control_values m) {
     shared.nominal();
     CHECK(shared.can_stream({}));
     shared.project_rows(workspace, slice.frames);
-    CHECK(workspace.full.front().ready);
+    CHECK(workspace.full.front().ready());
 
     for (unsigned frame : {0u, 11u, 22u, 25u, 8u}) {
       shared.hold(storage, frame, sync_jump::probe_reads, true);
       const auto expected = direct.render(frame, .997, .47, .7);
       const auto result = shared.plan(nullptr).sample(frame, .997, .47, .7);
       CHECK(result.full == expected.full);
+    }
+  };
+
+  // a short stack can keep the whole strip as the direct row and the
+  // overlapping pairs alternate. repartitioning must retire the old rows.
+  for (unsigned count : {5u, unsigned(table_workspace::slots), 5u}) {
+    workspace.set_members(count);
+    CHECK(!workspace.full.front().ready());
+    play(.0175);
+    const auto first = workspace.full.front().first;
+    for (double step : {.013, .009, .001, .007, .009, .001}) {
+      play(step);
+    }
+    if (count == 5) {
+      CHECK(workspace.full.front().first == first);
     }
   }
 }
@@ -581,7 +594,7 @@ void stacked_scan(double interval, bool shares_crossfade) {
         table_scan reference(m, slice, pitch, shift, a);
         table_scan shared(m, slice, pitch, shift, b, &storage, workspace.get());
         if (cold) {
-          CHECK(workspace->full[shift.slot].ready);
+          CHECK(workspace->full[shift.slot].ready());
         }
         if (read != table_output::all) {
           auto other = shift;
@@ -624,10 +637,10 @@ void stacked_scan(double interval, bool shares_crossfade) {
       // the small group can still share when a full row would cost more.
       CHECK(paired == (read == table_output::remainder));
       if (block) {
-        CHECK(workspace->full[shift.slot].ready == (keys == 12));
+        CHECK(workspace->full[shift.slot].ready() == (keys == 12));
       }
-      CHECK(workspace->primary[shift.slot].ready == (read != table_output::all));
-      CHECK(workspace->group[shift.slot].ready == (read != table_output::all));
+      CHECK(workspace->primary[shift.slot].ready() == (read != table_output::all));
+      CHECK(workspace->group[shift.slot].ready() == (read != table_output::all));
     }
   }
   CHECK(paired_fade == shares_crossfade);

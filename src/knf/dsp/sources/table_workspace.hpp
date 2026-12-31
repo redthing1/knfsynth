@@ -42,8 +42,12 @@ struct table_workspace {
 
   struct lane {
     motion last{};
-    bool shared{}, ready{};
+    bool shared{};
     unsigned first{}, end{};
+
+    bool ready() const noexcept {
+      return end != 0;
+    }
 
     // adjacent notes can ask for overlapping pairs of pitch bands. keep a
     // contiguous strip and extend it only when a new band is actually read.
@@ -55,7 +59,7 @@ struct table_workspace {
       if (stop - start > stride) {
         return {};
       }
-      if (!ready || start < first || start > end || stop > first + stride) {
+      if (start < first || start > end || stop > first + stride) {
         first = end = start;
       }
 
@@ -66,7 +70,6 @@ struct table_workspace {
           end = level.offset + level.length + wavetable::guard;
         }
       }
-      ready = true;
       return {data + (start - first), stride, last.frames};
     }
   };
@@ -92,11 +95,27 @@ struct table_workspace {
   std::vector<float> samples;
   std::array<lane, slots> full, primary, group;
   const wavetable* owner{};
-  bool split{}, projected{};
+  bool split{};
+  unsigned members{slots}, full_width{};
   unsigned keys_left{1};
 
   void clear() noexcept {
     owner = nullptr;
+  }
+
+  static void discard(std::array<lane, slots>& rows) noexcept {
+    for (auto& row : rows) {
+      row.first = row.end = 0;
+    }
+  }
+
+  void set_members(unsigned count) noexcept {
+    if (members != count) {
+      members = count;
+      discard(full);
+      discard(primary);
+      discard(group);
+    }
   }
 
   template <bool selected>
@@ -120,28 +139,36 @@ struct table_workspace {
       split = separate;
     }
 
-    const auto& detail = waves.storage().selected;
-    const auto& level = selected ? detail : waves.bands().back();
-    const bool hold = !demand.levels.empty();
-    const unsigned width = hold ? 2 * base_width : level.length + 2 * wavetable::guard;
-
-    // both narrow paths must stay valid for the whole read. place them
-    // first and use the remaining space for complete periods.
-    const auto reserved = split ? slots * (detail.length + 2 * wavetable::guard) : 0;
+    // reserve both selected periods first. a short stack can spend the
+    // rest on a longer strip of adjacent pitch bands for each member.
+    const auto& layout = waves.storage();
+    const auto& level = selected ? layout.selected : waves.bands().back();
+    const unsigned reserved =
+        split ? members * (layout.selected.length + 2 * wavetable::guard) : 0;
     const bool moved = output == table_output::group;
-    const auto first = selected ? (moved ? reserved : 0) : 2 * reserved;
-    const auto start = first + slot * width;
-    if (slot >= slots || path.frames > quantum || (start + width) * quantum > samples.size()) {
+    const unsigned first = selected ? (moved ? reserved : 0) : 2 * reserved;
+    const unsigned budget = samples.size() / quantum;
+    if (slot >= members || members > slots || path.frames > quantum || first >= budget) {
       return {};
     }
 
-    // lookahead trades slots for a pair of pitch bands. the selected
-    // periods live in their own region, so they survive the change of stride.
-    if (!selected && hold != projected) {
-      for (auto& row : full) {
-        row.ready = false;
+    unsigned width = level.length + 2 * wavetable::guard;
+    const bool projected = !demand.levels.empty();
+    if constexpr (!selected) {
+      const unsigned available = (budget - first) / members;
+      const unsigned minimum = projected ? 2 * base_width : width;
+      width = std::min(layout.primary, std::max(minimum, available));
+
+      // direct and projected reads share the strip whenever the stride
+      // survives the switch. otherwise keep only the two selected periods.
+      if (width != full_width) {
+        discard(full);
+        full_width = width;
       }
-      projected = hold;
+    }
+    const unsigned start = first + slot * width;
+    if (start + width > budget) {
+      return {};
     }
 
     auto& lanes = selected ? (moved ? group : primary) : full;
@@ -160,14 +187,14 @@ struct table_workspace {
       entry.shared = true;
     }
 
-    if (hold) {
-      return entry.hold(demand.levels, data, width, prepare);
+    if (!projected) {
+      const bool ready = entry.end == level.offset + level.length + wavetable::guard;
+      if (!ready && keys_left * demand.taps_per_key < level.length + level.length / 3) {
+        return {};
+      }
+      demand.levels = {&level, 1};
     }
-    if (!entry.ready && keys_left * demand.taps_per_key >= level.length + level.length / 3) {
-      prepare(data, level, width);
-      entry.ready = true;
-    }
-    return entry.ready ? period{data, width, path.frames} : period{};
+    return entry.hold(demand.levels, data, width, prepare);
   }
 };
 
