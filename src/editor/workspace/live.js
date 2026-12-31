@@ -116,8 +116,8 @@ export function trackScan(node, m, show) {
   const steps = m.kind === 'steps'
   if (!steps && m.kind !== 'contour') return
   const input = steps ? 'level' : 'seek'
-  const update = (info = editor.audio?.info) => {
-    if ((!steps && !drivenContour(m)) || !m.on || info?.preview) return show()
+  const update = (info) => {
+    if ((!steps && !drivenContour(m)) || !m.on) return show()
     const triggered = !steps && !scansContour(m)
     if (!triggered && !info?.count) {
       const values = { pressure: pressure.value / 127, wheel: wheel.value / 127 }
@@ -129,9 +129,14 @@ export function trackScan(node, m, show) {
     const read = (id) => (id === 'pressure' ? info.notePressure : info.x[id])
     show({ x, read }, info)
   }
-  node.scan = update
+  // Live ticks already passed the audition's compatibility check.
+  // A manual redraw can see an unrelated preview in the host cache.
+  node.scan = () => {
+    const info = editor.audio?.info
+    if (!info?.preview) update(info)
+  }
   motion(node, update)
-  return update
+  return node.scan
 }
 
 export function timed(n, paint) {

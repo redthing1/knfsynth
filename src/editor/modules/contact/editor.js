@@ -103,6 +103,9 @@ function playback(m) {
     },
     (error) => say(error.message)
   )
+  // A strike keeps the same controls and routes. Let the meters show
+  // which gesture and step caught the selected hit.
+  trial.live = true
   return {
     receiver,
     picker,

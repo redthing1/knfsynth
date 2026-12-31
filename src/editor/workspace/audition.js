@@ -179,7 +179,7 @@ function audition(prepare, report, label) {
           return
         }
         active?.leave()
-        release = ownAudition(stop, trial.draw, { tapped: () => timeout != null })
+        release = ownAudition(stop, trial.draw, { tapped: () => timeout != null, live: trial.live })
         sounding = true
         window.addEventListener('blur', stop)
         dialog = button.closest('dialog')
