@@ -8,7 +8,7 @@ import {
   modStop,
   sharedEffects
 } from '../../knf/patch/catalog.js'
-import { create } from './create.js'
+import { create, defaults } from './create.js'
 import { clean } from './cleanup.js'
 import { modCount, modOutputs, modPrefix, modTaps, modTargets, storedInputs } from './mod_path.js'
 import { inputTree, sourceReferences } from './oscillators.js'
@@ -419,6 +419,30 @@ function contains(node, target) {
   )
 }
 
+// a direct return to series must not discard an edited mixer. the mixer's
+// own menu still offers an explicit removal for more involved routings.
+function equalBranches(p, stage) {
+  if (stage.kind !== 'parallel' || stage.lanes.some((l) => l.fx.length !== 1)) return false
+  const defaultsMatch = (m, initial) =>
+    Object.entries(initial).every(([key, value]) => m[key] === value)
+  if (!defaultsMatch(stage, defaults('parallel'))) return false
+  const lane = { ...defaults('lane'), level: equalLevel(stage.lanes.length) }
+  const ids = new Set([stage.id])
+  for (const [i, path] of stage.lanes.entries()) {
+    lane.input = i < 2 ? i + 1 : 0
+    if (!defaultsMatch(path, lane)) return false
+    ids.add(path.id)
+  }
+
+  const usesMixer = (path) => path && ids.has(path.split('.')[0])
+  return (
+    !p.links.some((link) => ids.has(link.to)) &&
+    !p.automation?.some(usesMixer) &&
+    !p.views?.some((view) => view.fields.some(usesMixer)) &&
+    !Object.values(p.local).some((fields) => Object.keys(fields).some(usesMixer))
+  )
+}
+
 function flatten(p, stage, keep = stage.lanes) {
   if (stage.kind !== 'parallel') throw Error('Only parallel paths can be put in series')
   const { fx, index } = locate(p, stage)
@@ -458,6 +482,7 @@ export const chain = {
   branchName,
   branchLevel,
   equalLevel,
+  equalBranches,
   divide,
   split,
   isolate,

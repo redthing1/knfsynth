@@ -741,6 +741,7 @@ test('put a run of processors on equal returns and retain their modulation and n
   const link = route(patch, 'velocity', bank[2], 'cut', 13)
   const before = copy(patch)
   const stage = chain.split(patch, bank[0], bank.length)
+  assert.ok(chain.equalBranches(patch, stage))
   assert.deepEqual(part.fx, [start, stage, end])
   assert.deepEqual(
     stage.lanes.map((l) => l.fx),
@@ -757,6 +758,20 @@ test('put a run of processors on equal returns and retain their modulation and n
   validate(patch)
   chain.flatten(patch, stage)
   assert.deepEqual(play(patch)().samples, play(before)().samples)
+})
+
+test('edited branch levels and their connections need an explicit mixer removal', () => {
+  const { patch, part } = strike()
+  const first = insert(patch, part, 'edge')
+  insert(patch, part, 'comb')
+  const stage = chain.split(patch, first, 2)
+  const [lane] = stage.lanes
+  assert.ok(chain.equalBranches(patch, stage))
+  lane.level = 20
+  assert.ok(!chain.equalBranches(patch, stage))
+  lane.level = 50
+  route(patch, 'velocity', lane, 'level', 20)
+  assert.ok(!chain.equalBranches(patch, stage))
 })
 
 test('another return stays next to the current branch rather than splitting its last processor', () => {

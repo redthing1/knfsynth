@@ -111,7 +111,7 @@ function moveInsert(node, target, at, pin) {
   })
 }
 
-function flatten(stage, keep = stage.lanes) {
+export function flatten(stage, keep = stage.lanes) {
   edit('Remove ' + stage.name + ' mixer', (p) => {
     const location = chain.locate(p, stage)
     const [first] = chain.flatten(p, stage, keep)

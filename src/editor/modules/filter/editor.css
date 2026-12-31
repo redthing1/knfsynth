@@ -223,6 +223,19 @@
     box-shadow: 0 var(--knf-gap) var(--knf-canvas);
   }
 }
+.knf .combined-response .response-end {
+  width: 19px;
+  padding: 0;
+}
+.response-end[data-band='input'] .kf-icon {
+  transform: scaleX(-1);
+}
+.combined-response .branch-boundary {
+  width: 1px;
+  height: 12px;
+  background: var(--knf-subtle);
+  margin-inline: 2px;
+}
 .combined-response .response-name {
   margin-left: 7px;
 }
