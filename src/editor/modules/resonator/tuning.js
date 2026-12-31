@@ -3,12 +3,29 @@ import { fields } from '../../../knf/patch/catalog.js'
 import { cmd } from '../../fabric/elements.js'
 import { openCommands } from '../../fabric/menu.js'
 import { midi } from '../../fabric/parameter.js'
+import { strikeBar } from '../../model/bar_strike.js'
 import { drawingChoice } from '../../model/choices.js'
 import { copy } from '../../model/patch.js'
 import { barTuning } from '../../model/resonator.js'
 import { noteSets } from '../../model/scales.js'
-import { audibleItem } from '../../workspace/audition.js'
-import { editor, part, signal, soundingPitch, val } from '../../workspace/context.js'
+import { input } from '../../panels/play.js'
+import { audibleItem, audition } from '../../workspace/audition.js'
+import { editor, part, referenceKey, signal, soundingPitch, val } from '../../workspace/context.js'
+import { say } from '../../workspace/messages.js'
+
+export function barPlayer(m, index) {
+  const trial = audition(
+    () => {
+      const target = strikeBar(editor.session, m, index?.())
+      if (!target.pad) target.key = referenceKey
+      return target
+    },
+    (e) => say(e.message)
+  )
+  return () => {
+    if (!input.held && !editor.playing && !editor.audio.info?.playing) trial.play()
+  }
+}
 
 export function measure(m, info, pair = false, strikeMap) {
   const model = { modes: val(m, 'modes') }

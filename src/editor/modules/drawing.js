@@ -58,7 +58,7 @@ export const barHeight = (y) => clamp((0.98 - y) / 0.96)
 
 // a tap selects. a stroke interpolates across missed columns, or locks
 // to one column for fine changes. a mask starts painting on contact.
-export function drawBars(m, plot, { label, count, select, inspect, brush }) {
+export function drawBars(m, plot, { label, count, select, inspect, brush, tap }) {
   const index = (x) => clamp(Math.floor(count * x), 0, count - 1)
   plot.addEventListener('pointermove', (e) => {
     if (!e.buttons) inspect(index(e.offsetX / plot.clientWidth))
@@ -74,6 +74,7 @@ export function drawBars(m, plot, { label, count, select, inspect, brush }) {
     (q, a) => {
       const tool = a.tool
       if (!tool.mask && !a.write && Math.hypot(q.dx * q.w, q.dy * q.h) < 2) {
+        a.tapped = q.ev.type === 'pointerup'
         inspect(a.i)
         return
       }
@@ -102,6 +103,9 @@ export function drawBars(m, plot, { label, count, select, inspect, brush }) {
       a.i = i
       a.h = h
       inspect(i)
+    },
+    (cancel, a) => {
+      if (!cancel && a.tapped) tap?.(a.i)
     }
   )
 }

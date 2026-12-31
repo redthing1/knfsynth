@@ -16,6 +16,7 @@ import {
   strikeName
 } from '../../model/resonator.js'
 import { fromResonator } from '../../workspace/capture.js'
+import { hearPitch } from '../../workspace/audition.js'
 import { editor, val } from '../../workspace/context.js'
 import { choice, segments } from '../../workspace/controls.js'
 import { tap } from '../../workspace/listening.js'
@@ -26,7 +27,7 @@ import { pitchRuler } from '../pitch.js'
 import { ringItems, ringLabel } from '../ring.js'
 import { barNames } from './bars.js'
 import { modePicker } from './selection.js'
-import { measure, tuneRow, tunings } from './tuning.js'
+import { barPlayer, measure, tuneRow, tunings } from './tuning.js'
 
 const count = limits.modes
 const bottom = Math.log2(limits.modeShorten)
@@ -175,6 +176,7 @@ export function resonator(m) {
   })
   const baseline = plot.trace('base-line')
   const names = barNames(plot)
+  const play = barPlayer(m, () => v.i)
   let measured, tuning
 
   function paint(info) {
@@ -219,6 +221,7 @@ export function resonator(m) {
     label: 'Shape resonances',
     count,
     select: choose,
+    tap: () => tuning && play(),
     inspect(i) {
       const r = ring(i)
       if (tuning) read('Bar ' + (i + 1), notes.format(r.frequency), ms(r.duration))
@@ -229,6 +232,7 @@ export function resonator(m) {
   context(m, plot, v, choose)
   const ruler = pitchRuler(m, {
     label: 'Tune mode',
+    play: () => (tuning ? play() : hearPitch(m)),
     range: values.Tune.max,
     key: 'cents',
     index: () => v.i,

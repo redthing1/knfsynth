@@ -1,7 +1,8 @@
 import { math } from '../../../host/wasm/module.js'
-import { limits, strikeMaps } from '../../../knf/patch/catalog.js'
+import { strikeMaps } from '../../../knf/patch/catalog.js'
 import { cmd } from '../../fabric/elements.js'
 import { plotPoint } from '../../fabric/plot.js'
+import { barCentre } from '../../model/bar_strike.js'
 import { notes } from '../../model/notes.js'
 import { clamp } from '../../model/patch.js'
 import { across, along, contactNodes, snapPosition, surfaceWidth } from '../../model/resonator.js'
@@ -9,7 +10,7 @@ import { param } from '../../workspace/context.js'
 import { drag, plotField } from '../../workspace/controls.js'
 import { read } from '../../workspace/readout.js'
 import { barNames } from './bars.js'
-import { tuneRow } from './tuning.js'
+import { barPlayer, tuneRow } from './tuning.js'
 
 const rail = 0.09
 const x = (position) => (360 * across(position)).toFixed(2)
@@ -54,6 +55,7 @@ function surface(plot) {
 }
 
 export function strikePosition(m, plot, picker) {
+  const play = barPlayer(m)
   const point = param(m, 'position')
   const width = param(m, 'mallet')
   const footprint = plot.trace('touch-area')
@@ -150,11 +152,15 @@ export function strikePosition(m, plot, picker) {
         if (bank) {
           const i = picker.at(position)
           picker.choose(i)
-          point.set(100 * (fine ? position : (i + 0.5) / limits.modes))
+          point.set(fine ? 100 * position : barCentre(i))
+          start.tap = !fine && q.ev.type === 'pointerup' && Math.hypot(q.dx * q.w, q.dy * q.h) < 5
           if (!fine) return describe(i)
         } else point.set(100 * (snap ? snapPosition(position, stops, q.w) : position))
       }
       read('Strike ' + point.format(), 'Mallet ' + width.format())
+    },
+    (cancel, start) => {
+      if (!cancel && start.tap) play()
     }
   )
   return paint

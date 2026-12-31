@@ -5,7 +5,8 @@ const assert = require('node:assert/strict')
 const { limits, strikeMaps } = require('../../src/knf/patch/catalog.js')
 const { math, engine } = require('./setup.cjs')
 const { build, create } = require('../../src/editor/model/create.js')
-const { addPart, insert } = require('../../src/editor/model/compose.js')
+const { strikeBar } = require('../../src/editor/model/bar_strike.js')
+const { addPart, insert, route } = require('../../src/editor/model/compose.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { available, controlUse } = require('../../src/editor/model/assignment.js')
 const { groupName, mask, toggleRange } = require('../../src/editor/model/tone_group.js')
@@ -343,6 +344,36 @@ function hammer(p, node, index, band = typeof index === 'string' ? index : 'mode
   run()
   return { probe, resumed: run() }
 }
+
+test('tapping a bar sounds the chosen pitch on a stationary rake without moving the hand', () => {
+  const p = build('Tines')
+  const part = addPart(p, 'contact', 'Pick', '', { clock: 1 })
+  const [hand] = part.sources
+  hand.contacts[0].place = 15
+  hand.contacts.push({ ...hand.contacts[0], place: 89, at: 40, seed: 3 })
+  const body = insert(p, part, 'body', {
+    strikeMap: Object.values(strikeMaps).indexOf(strikeMaps.bars),
+    position: 15,
+    mallet: 60,
+    mix: 100
+  })
+  route(p, 'wheel', body, 'position', 83)
+  route(p, 'pressure', body, 'mallet', 28)
+  const s = new Session(p)
+  const start = copy(s.p)
+  const strike = strikeBar(s, s.byId.get(body.id))
+  assert.equal(lookup(strike.patch, body.id).mallet, body.mallet)
+  assert.equal(lookup(strike.patch, hand.id).contacts[1].level, 0)
+  const { patch } = strikeBar(s, s.byId.get(body.id), 6)
+  const tap = lookup(patch, hand.id)
+  assert.equal(tap.contacts[0].level, 0)
+  assert.ok(tap.contacts[1].level)
+  assert.equal(tap.contacts[1].at, 0)
+  assert.ok(patch.links.every((link) => !link.on))
+  assert.ok(hammer(patch, body, 6).probe[0].some((x) => Math.abs(x) > 0.0001))
+  assert.ok(hammer(patch, body, 5).probe[0].every((x) => x === 0))
+  assert.deepEqual(s.p, start)
+})
 
 for (const shared of [false, true]) {
   test(

@@ -13,7 +13,7 @@ import { live } from '../workspace/live.js'
 
 // Centre on the unbent tone. Drag above the keys for continuous tuning,
 // or play the nearest note below. A moving pitch never shifts the drag.
-export function pitchRuler(m, { label, range, key, index, measure }) {
+export function pitchRuler(m, { label, range, key, index, measure, play = hearPitch }) {
   const plot = canvas('Drag to tune · Tap a note · M to listen', 'pitch-ruler')
   const split = 0.62
   const nearby = plot.trace('pitch-neighbours')
@@ -99,7 +99,7 @@ export function pitchRuler(m, { label, range, key, index, measure }) {
       if (Math.abs(next - offsets()[a.i]) > 1e-7) put(a.i, next)
     },
     (cancel, a) => {
-      if (!cancel && a.key && a.moved) hearPitch(m)
+      if (!cancel && a.key && a.moved) play(m)
     }
   )
   const reset = () => put(index(), 0)
