@@ -1,4 +1,5 @@
 import { limits, defs, repeatOrder } from '../../knf/patch/catalog.js'
+import { math } from '../../host/wasm/module.js'
 import { menu, number as controlNumber } from '../fabric/controls.js'
 import {
   div,
@@ -57,10 +58,12 @@ function repeatPreview(m) {
   const bars = Array.from({ length: limits.repeatSteps }, () => span(''))
   chart.append(...bars)
   live(chart, () => {
+    const edges = math.repeatEdges(m)
     bars.forEach((bar, i) => {
       bar.hidden = i >= m.length
       if (bar.hidden) return
       const gate = repeat.gate(m, i)
+      bar.style.flexGrow = edges[i + 1] - edges[i]
       bar.dataset.mode = gate
       bar.style.setProperty('--level', m.grid[i % repeat.accents(m)].accent / 127)
       bar.style.setProperty('--gate', gate === 'hold' ? '100%' : m.grid[i].gate + '%')

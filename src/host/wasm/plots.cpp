@@ -40,6 +40,7 @@
 #include "knf/dsp/spectrum.hpp"
 #include "knf/patch/table/spectrum.hpp"
 #include "knf/player/modulation.hpp"
+#include "knf/player/repeat.hpp"
 #include "knf/player/timeline.hpp"
 #include <algorithm>
 
@@ -476,6 +477,21 @@ const float* warped_cycle(
 
 float* plot_grid() KNF_EXPORT(plot_grid) {
   return wave.buffer.data();
+}
+
+void repeat_grid_times(unsigned count) KNF_EXPORT(repeat_grid_times) {
+  if (count > limits::repeat_steps) {
+    return;
+  }
+  const auto m = read(module_kind::repeat);
+  auto& edges = wave.buffer;
+  double beats = 0;
+  for (unsigned i = 0; i < count; ++i) {
+    const double step = player::repeat_interval(m, i, int(edges[i]), int(edges[i + 1]));
+    edges[i] = float(beats);
+    beats += step;
+  }
+  edges[count] = float(beats);
 }
 
 unsigned comb_grid(double key, double rate, bool tap) KNF_EXPORT(comb_grid) {

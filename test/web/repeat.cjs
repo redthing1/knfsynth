@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { engine, library } = require('./setup.cjs')
+const { engine, library, math } = require('./setup.cjs')
 const { changes } = require('../../src/editor/model/changes.js')
 const { addEvent, addPad, addPart, addMod, remove, route } = require('../../src/editor/model/compose.js')
 const { build } = require('../../src/editor/model/create.js')
@@ -213,6 +213,9 @@ test('shifting one step keeps the cycle, accent order and gate proportions', () 
   const { message, run, notes, ends } = performance(media.open(media.pack(p)).patch)
   message({ type: 'on', key: 43, v: 88, id: 'a' })
   run(33000)
+  const edges = math.repeatEdges(rule, 2 * rule.length)
+  const frames = Array.from(edges, (t) => Math.round(t * 24000))
+  assert.deepEqual(notes.map((n) => n.frame), [frames[0], frames[1], frames[4], frames[5]])
   assert.deepEqual(
     notes.map(({ frame, key, accent }) => [frame, key, accent]),
     [

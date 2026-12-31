@@ -27,10 +27,6 @@ double displacement(const control_values& m, frame step, int offset) noexcept {
   return offset * .01 * width(m, offset < 0 ? step - 1 : step);
 }
 
-double interval(const control_values& m, frame step, int here, int next) noexcept {
-  return width(m, step) + displacement(m, step + 1, next) - displacement(m, step, here);
-}
-
 unsigned pick_keys(
     std::span<key_state> keys, const repeat_step& hit, const control_values& m, frame cursor
 ) noexcept {
@@ -64,6 +60,10 @@ unsigned pick_keys(
 }
 } // namespace
 
+double repeat_interval(const control_values& m, frame step, int here, int next) noexcept {
+  return width(m, step) + displacement(m, step + 1, next) - displacement(m, step, here);
+}
+
 void repeat_cycle::start(const module_spec& rule, beat_span time, repeat_start mode) noexcept {
   const auto& m = rule.base;
   const auto& grid = drawing_as<repeat_grid>(rule.drawing);
@@ -86,7 +86,7 @@ void repeat_cycle::start(const module_spec& rule, beat_span time, repeat_start m
     remaining =
         (index + swing(m, index) - phase) * span + displacement(m, index, pending_offset);
     const auto next = grid[(i + 1) % length].offset;
-    const auto gap = interval(m, index, pending_offset, next);
+    const auto gap = repeat_interval(m, index, pending_offset, next);
     const bool nearest = remaining > -.5 * gap + time.tolerance();
     const bool ahead = remaining >= -late;
     if (mode == repeat_start::join ? nearest : ahead) {
@@ -160,7 +160,7 @@ beat_action repeat_cycle::tick(const module_spec& rule, beat_span time, bool gat
   change.first_step = i == 0;
 
   const auto& next = grid[(i + 1) % length];
-  duration = interval(m, index, step.offset, next.offset);
+  duration = repeat_interval(m, index, step.offset, next.offset);
   if (join || (moved && remaining < 0)) {
     // a late hit gets a proportional gate up to the next grid edge.
     duration += remaining;

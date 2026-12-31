@@ -649,6 +649,14 @@ export function plots(api) {
     filterStage,
     eqCurve,
     phaserCurve,
+    repeatEdges(m, count = m.length) {
+      bind()
+      set('repeat', m)
+      const edges = new Float32Array(buffer, api.plot_grid(), count + 1)
+      for (let i = 0; i <= count; i++) edges[i] = m.grid[i % m.length].offset ?? 0
+      api.repeat_grid_times(count)
+      return edges.slice()
+    },
     combGrid(m, key, rate, tap = false) {
       bind()
       set('comb', m)

@@ -4,6 +4,9 @@
 
 namespace knf::player {
 
+// duration in beats between consecutive, individually shifted step edges.
+double repeat_interval(const control_values&, frame step, int here, int next) noexcept;
+
 struct repeat_position {
   int step{-1}, accent{-1};
   double value{};
