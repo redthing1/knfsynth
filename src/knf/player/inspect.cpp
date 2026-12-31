@@ -68,7 +68,10 @@ void measure(meter_sink& sink, insert& node, unsigned slot, bool shared = false)
     sink.outlets(spec.id, read(&dsp::effect::take_trails).peaks);
   } else if (spec.kind() == module_kind::imprint) {
     sink.imprint(spec.id, node.processor.tone(slot));
-  } else if (is_filter(spec.kind())) {
+  } else if (
+      is_filter(spec.kind()) || spec.kind() == module_kind::comb ||
+      spec.kind() == module_kind::mesh
+  ) {
     const auto [peaks, levels] = read(&dsp::effect::take_filter);
     sink.balance(spec.id, levels.dry, levels.wet);
     sink.filter(spec.id, peaks);

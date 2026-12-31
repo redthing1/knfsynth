@@ -58,7 +58,8 @@ double comb_decay::feedback_for(double ms) const noexcept {
   return std::copysign(std::min(100., 100 * target / retention), gain);
 }
 
-comb_tuning::comb_tuning(const control_values& m, double key, double rate) noexcept {
+comb_tuning::comb_tuning(const control_values& m, double key, double rate) noexcept
+    : drive(m.feedback() ? m.loop_drive() : 0) {
   period = comb_line::period(m, key, rate);
   const double pitch = rate / period;
   const comb_decay decay(pitch, m);
@@ -151,7 +152,7 @@ void comb_filter::retune() noexcept {
   const double cycle = current.ring_period();
   const auto [h, k] = signal::sine.quadrature(.5 / cycle);
   scatter = comb_dispersion((current.stretch - current.slew - current.lag) / cycle, 1, h, k);
-  locate(path.loop, current.loop + current.slew - comb_dispersion::sections);
+  locate(path.loop, delay());
 }
 
 void comb_filter::bend(const comb_tuning& target, double amount) noexcept {
@@ -199,6 +200,7 @@ void comb_filter::follow(const comb_tuning& target, double amount) noexcept {
     locate(early, current.spacing);
   }
 
+  current.drive.follow(target.drive, amount);
   signal::smooth(current.tap, target.tap, amount);
   signal::smooth(current.mix, target.mix, amount);
 }
@@ -226,19 +228,21 @@ comb_sample comb_filter::process(
 ) const noexcept {
   const auto tape = line.channel(channel);
   auto& state = side[0];
-  double delayed = path.loop.read(tape);
+  const double delayed = path.loop.read(tape);
+  double returning = state.saturate(current.drive, tape, delay(), delayed);
   if (scatter.active()) {
     if (current.prime) [[unlikely]] {
       // each stage at zero stretch contains one earlier tap sample.
       auto prior = path.loop;
       for (auto& wave : state.waves) {
         ++prior.first;
-        wave = prior.read(tape);
+        const auto position = delay() + (prior.first - path.loop.first);
+        wave = state.saturate(current.drive, tape, position, prior.read(tape));
       }
     }
-    delayed = scatter.run(delayed * motion_gain, state.waves);
+    returning = scatter.run(returning * motion_gain, state.waves);
   }
-  const double wave = input + path.feedback(current, state, delayed);
+  const double wave = input + path.feedback(current, state, returning);
   const double copy =
       !scatter.active() && current.loop == current.spacing ? delayed : early.read(tape);
   tape.write(wave);

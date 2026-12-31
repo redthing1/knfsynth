@@ -55,6 +55,57 @@ void taps() {
   CHECK(std::abs(split[128] - .125) < 1e-6);
 }
 
+// measure the complete loop after it settles, including any folds
+// or subharmonics that are absent from a single pass through the drive.
+double distortion(double hz, double drive) {
+  auto m = defaults(module_kind::comb);
+  m[param::tune] = 300;
+  m[param::tap] = m[param::damp] = 0;
+  m[param::feedback] = 88;
+  m[param::loop_drive] = drive;
+
+  comb_state comb;
+  sample_block audio{};
+  std::array block{&audio};
+  constexpr unsigned window = 4800;
+  const double step = signal::tau * hz / 48000;
+  std::complex<double> tone{};
+  double energy = 0;
+  for (unsigned at = 0; at < window * 4; at += quantum) {
+    for (unsigned j = 0; j < quantum; ++j) {
+      audio[j] = float(.16 * std::sin(step * (at + j)));
+    }
+    comb.run(m, 60, 48000, {block, {}, quantum, true});
+    if (at >= window * 3) {
+      for (unsigned j = 0; j < quantum; ++j) {
+        const double sample = audio[j];
+        energy += sample * sample;
+        tone += sample * std::polar(1., step * (at + j));
+      }
+    }
+  }
+  CHECK(comb.take_drive() > 0 && comb.take_drive() == 0);
+  const double fundamental = 2 * std::norm(tone) / window;
+  return std::sqrt(std::abs(energy / fundamental - 1));
+}
+
+void drive() {
+  auto m = defaults(module_kind::comb);
+  m[param::tune] = 300;
+  m[param::ratio] = 2;
+  m[param::feedback] = 80;
+  m[param::damp] = 0;
+  const auto clean = excite(m, 60, 48000, 480);
+  m[param::loop_drive] = 30;
+  const auto driven = excite(m, 60, 48000, 480);
+  CHECK(std::equal(clean.begin(), clean.begin() + 160, driven.begin()));
+  CHECK(driven[160] > 0 && driven[160] < clean[160] * .98);
+
+  CHECK(distortion(300, 14) > .08);
+  CHECK(distortion(8400, 14) < .002);
+  CHECK(distortion(17400, 30) < .001);
+}
+
 void compare(const auto& filter, const std::vector<float>& impulse, double rate, double pitch) {
   for (double hz : {71., pitch / 2, pitch, pitch * 2, 3249., .41 * rate}) {
     std::complex<double> value{};
@@ -191,6 +242,7 @@ void change_pitch() {
   for (unsigned b = 0; b < 600; ++b) {
     m[param::tune] = (b / 41) % 2 ? 6000 : 24;
     m[param::ratio] = 1 + (b % 8);
+    m[param::loop_drive] = (b / 13) % 2 ? 30 : 0;
     const unsigned channels = b < 10 ? 1 : 2;
     left.fill(.48f);
     right = left;
@@ -228,6 +280,10 @@ void mesh_pitches() {
     CHECK(wet[arrivals[i]] == .25f);
   }
   CHECK(wet[0] == 0 && wet[60] < 0);
+  m[param::loop_drive] = 30;
+  const auto driven = excite<mesh_state>(m, 60, 48000, 128, 1);
+  CHECK(driven[30] == wet[30] && driven[60] > wet[60]);
+  m[param::loop_drive] = 0;
 
   // with four identical delays the fully coupled reflection returns
   // to its starting direction every third trip. only Ring costs energy.
@@ -320,6 +376,7 @@ void mesh_motion() {
     m[param::ratio_b] = n % 3 ? 8 : 1;
     m[param::pickup_c] = n % 13 ? 0 : 200;
     m[param::coupling] = n % 5 ? 100 : 0;
+    m[param::loop_drive] = (n / 19) % 2 ? 0 : 30;
     const unsigned count = n < 64 ? 1 : 2;
     const float x = n % 7 ? .51f : -.64f;
     left.fill(x);
@@ -350,6 +407,7 @@ void mesh_motion() {
 
 void check_comb() {
   taps();
+  drive();
   mesh_pitches();
   mesh_pickups();
   mesh_decay();

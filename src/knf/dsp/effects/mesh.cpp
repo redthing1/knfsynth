@@ -40,7 +40,7 @@ mesh_lines<complex> solve(mesh_lines<mesh_lines<complex>> matrix) noexcept {
 
 mesh_tuning::mesh_tuning(const control_values& m, double key, double rate) noexcept
     : pickup{m.pickup_a() * .01, m.pickup_b() * .01, m.pickup_c() * .01, m.pickup_d() * .01},
-      coupling(m.coupling() * .01), mix(m.mix() * .01) {
+      drive(m.loop_drive()), coupling(m.coupling() * .01), mix(m.mix() * .01) {
   const double root = .5 * rate / mesh_delay::period(m, key, rate);
   const mesh_lines<double> ratios{1, m.ratio_b(), m.ratio_c(), m.ratio_d()};
   for (unsigned i = 0; i < lines.size(); ++i) {
@@ -82,6 +82,7 @@ void mesh_filter::follow(const mesh_tuning& target, double amount) noexcept {
     signal::smooth(current.coupling, target.coupling, amount);
     rotate();
   }
+  current.drive.follow(target.drive, amount);
   signal::smooth(current.mix, target.mix, amount);
 }
 
@@ -92,12 +93,14 @@ comb_sample mesh_filter::process(
   double wet = 0, isolated = 0;
   for (unsigned i = 0; i < paths.size(); ++i) {
     const auto tape = delay.channel(channel, i);
-    const auto [wave, back] = paths[i].read(current.lines[i], side[i], tape);
+    const auto& line = current.lines[i];
+    const double wave = paths[i].loop.read(tape);
+    const double driven = side[i].saturate(current.drive, tape, line.loop, wave);
     wet += wave * current.pickup[i];
     if (outlet == i + 2) {
       isolated = wave;
     }
-    returns[i] = back;
+    returns[i] = paths[i].feedback(line, side[i], driven);
   }
 
   // move the pickups without changing excitation or coupling. a muted

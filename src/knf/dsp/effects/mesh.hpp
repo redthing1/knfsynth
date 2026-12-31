@@ -11,6 +11,7 @@ template <class T> using mesh_lines = std::array<T, mesh_delay::lines>;
 struct mesh_tuning {
   mesh_lines<loop_tuning> lines;
   mesh_lines<double> pickup;
+  loop_drive drive;
   double coupling, mix;
 
   mesh_tuning(const control_values&, double key, double rate) noexcept;

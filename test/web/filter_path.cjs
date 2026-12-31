@@ -397,6 +397,26 @@ test('a muted Mesh line can still be heard on either side of the voice sum', () 
   }
 })
 
+test('loop drive reads the strongest return on a note or a bus', () => {
+  for (const kind of ['comb', 'mesh']) {
+    for (const shared of [false, true]) {
+      const p = build('Loop')
+      const part = addPart(p)
+      const m = insert(p, shared ? null : part, kind, { tune: 300, mix: 100 })
+      const clean = play(p)(4800)
+      assert.equal(clean.info().loss[m.id], undefined)
+      m.loopDrive = 18
+      const driven = play(p)(4800)
+      assert.ok(driven.info().loss[m.id] > 1)
+      assert.ok(difference(clean.samples, driven.samples) > 0.01)
+      if (kind === 'comb') {
+        m.feedback = 0
+        assert.equal(play(p)(4800).info().loss[m.id], undefined)
+      }
+    }
+  }
+})
+
 for (const kind of ['phaser', 'comb', 'mesh']) {
   test(kind + ' headphones keep the wet signal at zero Mix on a part or a shared return', () => {
     for (const shared of [false, true]) {

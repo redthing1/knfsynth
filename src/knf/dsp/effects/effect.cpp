@@ -383,8 +383,20 @@ return_peaks effect::take_return(unsigned slot) noexcept {
 }
 
 filter_meter effect::take_filter(unsigned slot) noexcept {
-  auto& filter = states.get<filter_slot>(slot);
-  return {std::exchange(filter.current.peaks, {}), std::exchange(filter.levels, {})};
+  filter_meter meter{};
+  states.visit(
+      slot,
+      [&](filter_slot& filter) {
+        meter.peaks = std::exchange(filter.current.peaks, {});
+        meter.levels = std::exchange(filter.levels, {});
+      },
+      [&](auto& model) {
+        if constexpr (requires { model.take_drive(); }) {
+          meter.peaks.input = model.take_drive();
+        }
+      }
+  );
+  return meter;
 }
 
 modal_energy effect::ringing(unsigned slot) const noexcept {

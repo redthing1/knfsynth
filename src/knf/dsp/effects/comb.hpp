@@ -2,10 +2,12 @@
 
 #include "knf/dsp/effects/dispersion.hpp"
 #include "knf/dsp/effects/effect.hpp"
+#include "knf/dsp/effects/loop_drive.hpp"
 #include "knf/dsp/effects/loop_limiter.hpp"
 #include "knf/dsp/effects/tuned_delay.hpp"
 
 #include <optional>
+#include <utility>
 
 namespace knf::dsp {
 
@@ -41,8 +43,17 @@ struct comb_path {
   loop_limiter limit{8};
 
   struct memory {
-    double low{};
+    double low{}, peak{};
     std::array<double, 4> power{};
+
+    double saturate(loop_drive drive, delay_history tape, double delay, double wave) noexcept {
+      const double loss = drive.loss(tape, delay, power.back());
+      if (!loss) {
+        return wave;
+      }
+      peak = std::max(peak, loss);
+      return wave / std::sqrt(1 + loss);
+    }
 
     void settle() noexcept;
   };
@@ -56,13 +67,6 @@ struct comb_path {
     return t.feedback * limit.apply(state.low, state.power);
   }
 
-  std::pair<double, double> read(
-      const loop_tuning& t, memory& state, delay_history tape
-  ) const noexcept {
-    const double delayed = loop.read(tape);
-    return {delayed, feedback(t, state, delayed)};
-  }
-
   using complex = std::complex<double>;
   std::pair<complex, complex> response(
       const loop_tuning&, double angle, complex z
@@ -70,6 +74,7 @@ struct comb_path {
 };
 
 struct comb_tuning : loop_tuning {
+  loop_drive drive;
   double spacing{}, tap{}, mix{};
   double stretch{}, slew{}, lag{};
   bool prime{};
@@ -98,6 +103,11 @@ class comb_filter {
   double motion_gain{1};
   delay_tap<comb_line::width> early;
   comb_tuning current;
+
+  double delay() const noexcept {
+    return scatter.active() ? current.loop + current.slew - comb_dispersion::sections
+                            : current.loop;
+  }
 
   void retune() noexcept;
   void bend(const comb_tuning& target, double amount) noexcept;
@@ -172,6 +182,16 @@ protected:
 
 public:
   double tail_ms{};
+
+  double take_drive() noexcept {
+    double loss = 0;
+    for (auto& side : sides) {
+      for (auto& line : side) {
+        loss = std::max(loss, std::exchange(line.peak, 0.));
+      }
+    }
+    return loss;
+  }
 
   void reset() noexcept {
     delay.reset();

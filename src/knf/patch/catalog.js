@@ -320,6 +320,11 @@ const pitchRatio = (name, initial, hint) =>
     detents: ratioStops.filter((r) => r >= 1 && r <= 8),
     hint
   })
+const loopDrive = number('Drive', 0, 0, 30, 'dB', 30, {
+  digits: 2,
+  centerScale: 0.25,
+  hint: 'Saturate the return · Gold shows the peak reduction'
+})
 export const meshLines = ['A', 'B', 'C', 'D'].map((name) => ({
   name,
   pitch: name === 'A' ? 'tune' : 'ratio' + name,
@@ -1398,6 +1403,7 @@ const defs = {
     even: { ...option('Even decay'), noteOnly: true, hint: 'Keep the same ring time across keys' },
     damp: { ...range('Damp', 34), hint: 'Fade high frequencies with every repeat' },
     stretch: { ...range('Stretch', 0), hint: 'Spread the overtones while keeping the first resonance in tune' },
+    loopDrive,
     tap: { ...percent('Tap', 75), detents: [0], hint: 'Add or subtract a delayed copy' },
     ratio: pitchRatio('Spacing', 3, 'Notch spacing relative to pitch'),
     mix: range('Mix', 100)
@@ -1421,6 +1427,7 @@ const defs = {
     coupling: { ...range('Couple', 65), hint: 'Share energy between the four lines' },
     decay: { ...time('Ring', 600, 8000, 40), hint: 'Time for low tones to fade 60 dB' },
     damp: wireControls.damp,
+    loopDrive,
     mix: range('Mix', 78)
   },
   wrap: {
@@ -1613,8 +1620,8 @@ const bandEdges = [
 // these ports were added within version 1. earlier documents use their catalog defaults.
 const envelopeBends = ['attackBend', 'ease', 'releaseBend']
 const optionalPorts = {
-  comb: ['even', 'stretch'],
-  mesh: meshLines.map(({ pickup }) => pickup),
+  comb: ['even', 'stretch', 'loopDrive'],
+  mesh: [...meshLines.map(({ pickup }) => pickup), 'loopDrive'],
   event: ['pitch', 'tie'],
   dust: ['sync'],
   chorus: ['sync'],
