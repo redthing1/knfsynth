@@ -2,6 +2,7 @@
 
 #include "knf/dsp/block.hpp"
 #include "knf/dsp/sources/slice.hpp"
+#include "knf/dsp/trigger.hpp"
 #include "knf/patch/module.hpp"
 
 namespace knf::dsp {
@@ -19,7 +20,9 @@ class dust_source {
   double a{}, b{}, c{}, d{};
 
 public:
-  double render(const control_values&, const render_slice&, sample_block&) noexcept;
+  double render(
+      const control_values&, const render_slice&, sample_block&, trigger_events* = nullptr
+  ) noexcept;
 };
 
 } // namespace knf::dsp

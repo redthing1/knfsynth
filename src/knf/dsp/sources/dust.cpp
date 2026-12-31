@@ -23,7 +23,10 @@ dust_impact dust_impact::at(const control_values& m, unsigned index) noexcept {
 }
 
 double dust_source::render(
-    const control_values& m, const render_slice& slice, sample_block& out
+    const control_values& m,
+    const render_slice& slice,
+    sample_block& out,
+    trigger_events* events
 ) noexcept {
   const double step = m.rate() / slice.rate;
   const double width = std::max(3., m.size() * .001 * slice.rate);
@@ -40,9 +43,14 @@ double dust_source::render(
     b = decay * (b + dx * a);
     a *= decay;
 
-    if (remaining < step) {
+    // A hit on a sample boundary belongs to the next frame, including
+    // when repeated subtraction leaves it a fraction of an ulp early.
+    if (remaining < step * (1 - 1.e-8)) {
       const auto hit = dust_impact::at(m, next++);
-      const double x = dx * (1 - remaining / step);
+      if (events) {
+        events->add(i, 0, hit.strength);
+      }
+      const double x = dx * (1 - std::max(0., remaining) / step);
       const double add = hit.strength * std::exp(-x);
       a += add;
       b += add * x;

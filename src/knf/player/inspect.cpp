@@ -189,7 +189,7 @@ void show_layer(
           if (player->count) {
             sink.grains(m.id, std::span(player->grains).first(player->count));
           }
-          if (player->gate == 1 || player->gate == catalog::contact_launch) {
+          if (player->gate == 1 || player->gate == catalog::hit_launch) {
             const auto meter = std::exchange(player->peaks, {});
             sink.levels(m.id, meter.peak, meter.fired ? 1 : 0);
           }

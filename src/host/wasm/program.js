@@ -2,6 +2,7 @@ import { sameTable, tableSource } from './tables.js'
 import { frameCount } from '../../knf/patch/cycles.js'
 import {
   audioDrivers,
+  impactSources,
   isOscillator,
   isAudioDriver,
   motionOutputs,
@@ -71,12 +72,11 @@ function programEncoder(prepare) {
     function live(key, value) {
       if (key === 'views' || key === 'automation') return
       if (key === 'variants') {
-        // a dormant output still owns its connections. keep the contact
-        // model only when a live sample refers to it.
+        // Keep parked outputs while a live receiver refers to them.
         const ports = Object.entries(value).filter(
           ([kind]) =>
             motionOutputs[kind] ||
-            (kind === 'contact' && triggers.has(this.id)) ||
+            (triggers.has(this.id) && impactSources.includes(kind)) ||
             (!isOscillator(this) && oscillators.includes(kind)) ||
             (signals.has(this.id) && !isAudioDriver(this) && audioDrivers.includes(kind))
         )

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "knf/dsp/block.hpp"
 #include "knf/patch/catalog.hpp"
 #include <algorithm>
 #include <array>
@@ -16,7 +17,8 @@ struct trigger_event {
 // one voice, one render slice. keep simultaneous events distinct and stable
 // even when the player draws the rows out of time order.
 class trigger_events {
-  std::array<trigger_event, limits::contacts> events;
+  // A drawing can launch every row at once. A stream can strike once per frame.
+  std::array<trigger_event, std::max(quantum, unsigned(limits::contacts))> events;
   unsigned count{};
 
 public:

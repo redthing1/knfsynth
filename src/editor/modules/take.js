@@ -1,5 +1,5 @@
 import { math } from '../../host/wasm/module.js'
-import { contactLaunch, grainRead, orbitRead } from '../../knf/patch/catalog.js'
+import { hitLaunch, grainRead, orbitRead } from '../../knf/patch/catalog.js'
 import { row, icon } from '../fabric/elements.js'
 import { ms } from '../fabric/parameter.js'
 import { canvas } from '../fabric/plot.js'
@@ -40,7 +40,7 @@ export function sampleFields(m, big) {
 export function grainTrigger(m) {
   if (!granular(m)) return
   const gate = val(m, 'gate')
-  if (gate === contactLaunch) return contactInput(m)
+  if (gate === hitLaunch) return contactInput(m)
   if (gate !== 1) return
   const input = number(m, 'trigger')
   const { button } = inputButton(m, 'trigger', input, 'Trigger')

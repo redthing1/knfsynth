@@ -2,7 +2,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { renderNote } = require('./setup.cjs')
-const { contactLaunch, grainRead } = require('../../src/knf/patch/catalog.js')
+const { hitLaunch, grainRead } = require('../../src/knf/patch/catalog.js')
 const { available } = require('../../src/editor/model/assignment.js')
 const { publish } = require('../../src/editor/model/automation.js')
 const { branch } = require('../../src/editor/model/branch.js')
@@ -51,12 +51,12 @@ test('A stroke chooses its own launch mode while sharing the Contact link', () =
   assert.equal(take.triggerFrom, input.id)
   assert.deepEqual(contact.receivers(s.group[0], input), [take])
   assert.equal(s.val(take, 'clock'), grainRead)
-  assert.equal(s.val(take, 'gate'), contactLaunch)
+  assert.equal(s.val(take, 'gate'), hitLaunch)
   assert.ok(available(s, take, 'speed') && available(s, take, 'skew'))
   assert.ok(!available(s, take, 'trigger') && !available(s, take, 'density'))
   assert.equal(read(s.p, take, 'clock', pad.id + 'A'), 0)
   assert.ok(s.reflect(take.id, 'gate', 1))
-  assert.equal(s.val(take, 'gate'), contactLaunch)
+  assert.equal(s.val(take, 'gate'), hitLaunch)
   const connected = copy(s.p)
   s.update(take, 'gate', 2)
   assert.deepEqual(changes(connected, s.p), [
@@ -68,7 +68,7 @@ test('A stroke chooses its own launch mode while sharing the Contact link', () =
   contactInputChoice(s, take, null).commit()
   assert.equal(changes(connected, s.p), null)
   assert.equal(take.triggerFrom, undefined)
-  assert.equal(s.val(take, 'gate'), contactLaunch)
+  assert.equal(s.val(take, 'gate'), hitLaunch)
   s.undo()
   assert.equal(s.byId.get(take.id).triggerFrom, input.id)
   s.undo(true)
@@ -80,7 +80,7 @@ test('A bounced selection keeps the receiving sample in the headphones', () => {
   const part = addPart(p, 'take', 'Grains')
   const input = addSource(p, part, 'contact', { level: 0 })
   const take = part.sources[0]
-  Object.assign(take, { triggerFrom: input.id, clock: grainRead, gate: contactLaunch })
+  Object.assign(take, { triggerFrom: input.id, clock: grainRead, gate: hitLaunch })
   const s = new Session(p)
   s.monitor = take.id
   s.band = 'contact'
@@ -98,7 +98,7 @@ test('Borrowing brings the Contact timing and its motion without doubling the di
   const part = addPart(p, 'contact', 'Body', pad.id)
   const input = part.sources[0]
   const take = addSource(p, part, 'take', { triggerFrom: input.id, clock: grainRead })
-  write(p, take, 'gate', contactLaunch, pad.id + 'B')
+  write(p, take, 'gate', hitLaunch, pad.id + 'B')
   write(p, input, 'contacts', [contact.make([], 27)], pad.id + 'B')
   route(p, 'velocity', input, 'stretch', 0.2)
   route(p, 'velocity', input, 'level', 10)
@@ -110,7 +110,7 @@ test('Borrowing brings the Contact timing and its motion without doubling the di
   const { node, sources } = pasteSource(dest, forStroke(bundle, 'B'), b)
   const driver = sources.find((m) => m.id === node.triggerFrom)
   assert.notEqual(driver, b.sources[0])
-  assert.equal(node.gate, contactLaunch)
+  assert.equal(node.gate, hitLaunch)
   assert.equal(driver.contacts[0].at, 27)
   assert.equal(driver.level, 0)
   assert.equal(incoming(dest, driver.id, 'level')[0].on, 0)
@@ -122,7 +122,7 @@ test('Shared grain timing moves with both readers and a copied filter path takes
   const p = build('Pair')
   const part = addPart(p)
   const input = addSource(p, part, 'contact')
-  const settings = { clock: grainRead, gate: contactLaunch, triggerFrom: input.id }
+  const settings = { clock: grainRead, gate: hitLaunch, triggerFrom: input.id }
   const a = addSource(p, part, 'take', settings)
   const b = addSource(p, part, 'take', settings)
   const moved = branch.separate(p, part, a)

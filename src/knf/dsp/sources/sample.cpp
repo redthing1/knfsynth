@@ -123,8 +123,8 @@ double sample_source::grain_player::render(
   const cut region(m, sample, slice);
   const bool cloud = m.gate() == 0;
   const bool strike = m.gate() == 2;
-  const bool contacts = m.gate() == catalog::contact_launch;
-  const auto capacity = contacts ? grains.size() : trigger_limit;
+  const bool hits = m.gate() == catalog::hit_launch;
+  const auto capacity = hits ? grains.size() : trigger_limit;
   const double frames = m.size() * .001 * slice.rate;
   const double scan = strike ? 0 : m.speed() * sample.rate / slice.rate;
   const double spray = std::min(.5 * region.span, m.spray() * .001 * sample.rate);
@@ -177,7 +177,7 @@ double sample_source::grain_player::render(
     }
   }
 
-  if (!contacts) {
+  if (!hits) {
     events = {};
     selection = 0;
   }

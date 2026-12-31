@@ -45,6 +45,7 @@ import {
   fixed,
   oscillators,
   audioDrivers,
+  impactSources,
   sourceBands,
   sourceTaps,
   hasPeakBand,
@@ -66,7 +67,7 @@ import {
   resonanceOnset,
   vowelType,
   grainRead,
-  contactLaunch,
+  hitLaunch,
   orbitRead,
   kinds,
   fields as ports,
@@ -225,7 +226,7 @@ ${Object.entries(contactPoint)
   .join(',\n')}
 };
 inline constexpr unsigned grain_read = ${grainRead};
-inline constexpr unsigned contact_launch = ${contactLaunch};
+inline constexpr unsigned hit_launch = ${hitLaunch};
 inline constexpr unsigned orbit_read = ${orbitRead};
 inline constexpr int vowel_type = ${vowelType};
 inline constexpr double resonance_onset = ${resonanceOnset};
@@ -320,6 +321,7 @@ constexpr bool is_bipolar(module_kind k) noexcept { return ${kindTest(bipolarSou
 constexpr bool is_modulator(module_kind k) noexcept { return ${kindTest(modulators)}; }
 constexpr bool is_source(module_kind k) noexcept { return ${kindTest(synths)}; }
 constexpr bool is_oscillator(module_kind k) noexcept { return ${kindTest(oscillators)}; }
+constexpr bool is_impact_source(module_kind k) noexcept { return ${kindTest(impactSources)}; }
 constexpr bool is_audio_driver(module_kind k) noexcept { return ${kindTest(audioDrivers)}; }
 constexpr bool has_band(module_kind k) noexcept { return ${kindTest(Object.keys(sourceBands))}; }
 constexpr bool has_peak_band(module_kind k) noexcept { return ${kindTest(synths.filter(hasPeakBand))}; }

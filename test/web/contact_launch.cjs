@@ -2,13 +2,13 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { play } = require('./support/stereo.cjs')
-const { renderNote } = require('./setup.cjs')
+const { math, renderNote } = require('./setup.cjs')
 const { build } = require('../../src/editor/model/create.js')
 const { addPad, addPart, addSource, replace } = require('../../src/editor/model/compose.js')
 const { media, validate } = require('../../src/editor/model/material.js')
 const { contact } = require('../../src/editor/model/contact.js')
 const { addWire } = require('../../src/editor/model/oscillators.js')
-const { contactLaunch, grainRead, limits } = require('../../src/knf/patch/catalog.js')
+const { hitLaunch, grainRead, limits } = require('../../src/knf/patch/catalog.js')
 
 const flat = media.fromSamples(new Float32Array(4801).fill(0.25), 48000, 'Flat')
 const point = (at, level) => ({ ...contact.make(), at, level })
@@ -24,7 +24,7 @@ function pair(contacts, device) {
     {
       asset: { id: flat },
       clock: grainRead,
-      gate: contactLaunch,
+      gate: hitLaunch,
       seek: 50,
       size: 5,
       skew: 10,
@@ -59,7 +59,7 @@ test('A dense drawing can launch every grain, even at the same frame', () => {
   const other = addSource(p, b, 'take', {
     asset: take.asset,
     clock: grainRead,
-    gate: contactLaunch,
+    gate: hitLaunch,
     triggerFrom: hand.id
   })
   const run = play(p)
@@ -75,7 +75,7 @@ test('One trigger connection follows the drawing and launch choice on each strok
   const pad = b.pad
   take.gate = 2
   p.local[pad + 'B'] = {
-    [take.id + '.gate']: contactLaunch,
+    [take.id + '.gate']: hitLaunch,
     [hand.id + '.contacts']: [point(4, 20)],
     [hand.id + '.stretch']: 2
   }
@@ -88,7 +88,46 @@ test('One trigger connection follows the drawing and launch choice on each strok
   assert.ok(playStroke(true).every((v) => v === 0))
 })
 
-test('Only another Contact in the same part can supply grain triggers', () => {
+test('Dust launches a grain on each impact, with its accent and no direct sound', () => {
+  const { p, b, take } = pair([point(1, 20)])
+  const dust = addSource(p, b, 'dust', { rate: 20, scatter: 93, level: 0, seed: 71 })
+  take.triggerFrom = dust.id
+  const impacts = math.dustImpacts(dust, 0, 8).slice()
+  const run = play(p, take)
+  const frames = 16000
+  const samples = run(frames).samples
+  let at = 0
+  for (let i = 0; i < impacts.length && at + 240 < frames; i += 2) {
+    const frame = Math.floor(at)
+    assert.equal(samples[frame], 0)
+    assert.ok(samples[frame + 1] > 0)
+    assert.equal(samples[frame + 241], 0)
+    assert.ok(Math.abs(samples[frame + 24] / samples[24] - impacts[i]) < 1e-5)
+    at += impacts[i + 1] * 48000 / dust.rate
+  }
+
+  Object.assign(dust, { size: 8, level: 91, pan: 60 })
+  assert.deepEqual(play(p, take)(frames).samples, samples)
+  dust.on = 0
+  assert.ok(play(p, take)(frames).samples.every((v) => v === 0))
+})
+
+test('A periodic stream stays on the same samples across buffer boundaries', () => {
+  const { p, b, take } = pair([point(0, 50)])
+  const dust = addSource(p, b, 'dust', { rate: 100, scatter: 0, level: 0 })
+  take.triggerFrom = dust.id
+  const run = play(p, take)
+  const frames = 480 * 7
+  const samples = play(p, take)(frames).samples
+  // Skip the part's opening attack when comparing successive hits.
+  for (let i = 2; i < 7; ++i)
+    assert.deepEqual(samples.slice(i * 480, (i + 1) * 480), samples.slice(480, 960))
+  for (let i = 0; i < frames; i += 73) {
+    assert.deepEqual(run(Math.min(73, frames - i)).samples, samples.slice(i, i + 73))
+  }
+})
+
+test('Only impact sources in the same part can supply grain triggers', () => {
   const { p, b, take, hand } = pair([point(1, 50)])
   const foreign = addPart(p, 'contact').sources[0]
   const wrong = addSource(p, b, 'noise')
@@ -109,7 +148,7 @@ test('A muted driver cannot inherit events from another part or stroke', () => {
   const second = addPart(p, 'take', 'Rim', pad, {
     asset: take.asset,
     clock: grainRead,
-    gate: contactLaunch
+    gate: hitLaunch
   })
   const other = second.sources[0]
   const muted = addSource(p, second, 'contact', { level: 0, on: 0, contacts: [point(3, 15)] })

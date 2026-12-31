@@ -3,7 +3,7 @@ import { field, incoming, motionSource } from '../model/patch.js'
 import { harmonicRange } from '../model/harmonics.js'
 import { frameAt } from '../model/wavetable.js'
 import {
-  contactLaunch,
+  hitLaunch,
   fields,
   grainRead,
   hasPeakBand,
@@ -179,7 +179,7 @@ export function modeSelection(m) {
 }
 
 export function playsContacts(m) {
-  return m?.kind === 'take' && val(m, 'clock') === grainRead && val(m, 'gate') === contactLaunch
+  return m?.kind === 'take' && val(m, 'clock') === grainRead && val(m, 'gate') === hitLaunch
 }
 
 export function contactOwner(m) {

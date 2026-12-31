@@ -1,4 +1,4 @@
-import { contactLaunch, limits } from '../../../knf/patch/catalog.js'
+import { hitLaunch, limits } from '../../../knf/patch/catalog.js'
 import { cmd, row, short, span } from '../../fabric/elements.js'
 import { openCommands } from '../../fabric/menu.js'
 import { symbol } from '../../fabric/symbols.js'
@@ -57,7 +57,7 @@ export function launchControl(take) {
     arrows: false,
     pick: (value, button) => {
       // keep the current sound playing until there is a trigger to listen to.
-      if (value === contactLaunch && !take.triggerFrom)
+      if (value === hitLaunch && !take.triggerFrom)
         return openCommands(button, 'Contacts', inputs(take))
       param(take, 'gate').set(value)
     }

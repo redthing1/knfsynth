@@ -1078,12 +1078,22 @@ void check_dust() {
   for (unsigned j = 0; j < 60; ++j) {
     m[param::rate] = 300 + j;
     m[param::size] = .1 + j * .09;
-    const auto cursor = whole.render(m, {44100, 220, 0, quantum}, expected);
+    trigger_events events;
+    const auto cursor = whole.render(m, {44100, 220, 0, quantum}, expected, &events);
+    auto pending = events.read();
     double position = 0;
     for (unsigned i = 0; i < quantum; ++i) {
-      position = split.render(m, {44100, 220, 0, 1}, single);
+      trigger_events hit;
+      position = split.render(m, {44100, 220, 0, 1}, single, &hit);
+      if (!hit.read().empty()) {
+        CHECK(!pending.empty());
+        CHECK(pending.front().frame == i);
+        CHECK(pending.front().strength == hit.read().front().strength);
+        pending = pending.subspan(1);
+      }
       CHECK(single[0] == expected[i]);
     }
+    CHECK(pending.empty());
     CHECK(position == cursor);
   }
 

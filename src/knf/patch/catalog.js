@@ -332,8 +332,8 @@ const driveWeights = [76, 0, -18, 0, 6, 0, 0, 0]
 export const driveHarmonics = driveWeights.map((_, i) => 'h' + (i + 1))
 
 const sampleReaders = ['Once', 'Loop', 'Bounce', 'Grains', 'Orbit']
-const grainLaunches = ['Cloud', 'Trigger', 'At strike', 'Contacts']
-export const contactLaunch = grainLaunches.indexOf('Contacts')
+const grainLaunches = ['Cloud', 'Trigger', 'At strike', 'Hits']
+export const hitLaunch = grainLaunches.indexOf('Hits')
 export const grainRead = sampleReaders.indexOf('Grains')
 export const orbitRead = sampleReaders.indexOf('Orbit')
 export const grainFields = [
@@ -1375,7 +1375,9 @@ const fixed = [
 ].map(([id, name, color]) => ({ id, name, color, kind: 'input' }))
 const oscillators = ['osc', 'table', 'wave', 'pulse', 'formant']
 // These sources supply a signal without a pitch reference or cycle clock.
-const audioDrivers = ['contact', 'noise', 'dust', 'bow']
+export const impactSources = ['contact', 'dust']
+export const isImpactSource = (m) => impactSources.includes(m?.kind)
+const audioDrivers = [...impactSources, 'noise', 'bow']
 const peakBand = ['Rest', 'Peak']
 export const sourceBands = {
   wave: ['Low', 'High'],

@@ -1,6 +1,6 @@
 import {
   audioLinks,
-  contactLaunch,
+  hitLaunch,
   defs,
   grainRead,
   labels,
@@ -344,8 +344,8 @@ export function contactInputChoice(s, take, source) {
     reader.triggerFrom = input.id
     const scope = s.scopeFor(take)
     if (read(p, reader, 'clock', scope) !== grainRead) write(p, reader, 'clock', grainRead, scope)
-    if (read(p, reader, 'gate', scope) !== contactLaunch)
-      write(p, reader, 'gate', contactLaunch, scope)
+    if (read(p, reader, 'gate', scope) !== hitLaunch)
+      write(p, reader, 'gate', hitLaunch, scope)
     return input
   })
 }

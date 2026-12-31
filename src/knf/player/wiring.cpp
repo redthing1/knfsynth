@@ -115,11 +115,11 @@ source_plan wire_sources(std::span<generator> sources, std::span<audio_wire> wir
     order.push_back({&sources[i], {}});
   }
 
-  // a live contact cannot also be an oscillator. order its events before the
+  // an impact source cannot also be an oscillator. order its events before the
   // receiver without imposing a cycle on a parked oscillator's audio wires.
   if (std::ranges::any_of(sources, &generator::trigger_from)) {
     std::stable_partition(order.begin(), order.end(), [](const auto& entry) {
-      return entry.node->module.kind() == module_kind::contact;
+      return is_impact_source(entry.node->module.kind());
     });
   }
 
@@ -138,9 +138,9 @@ source_plan wire_sources(std::span<generator> sources, std::span<audio_wire> wir
         node.trigger_from == node.module.id) {
       return {};
     }
-    if (sources[from].module.kind() == module_kind::contact) {
+    if (is_impact_source(sources[from].module.kind())) {
       plan.triggers.push_back({position[from], to});
-    } else if (!sources[from].can_be(module_kind::contact)) {
+    } else if (!sources[from].can_be(is_impact_source)) {
       return {};
     }
   }
