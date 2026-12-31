@@ -111,7 +111,7 @@ bool target::transforms_input() const noexcept {
   const auto kind = module->kind();
   if (kind == module_kind::contour) {
     const auto mode = contour_mode(unsigned(module->base.mode()));
-    return mode == contour_mode::scan || mode == contour_mode::trigger;
+    return mode == contour_mode::scan || triggered_contour(module->base);
   }
   return processes_motion(kind) || kind == module_kind::combine;
 }
@@ -151,7 +151,8 @@ double target::sample(
     if (part.state.time && part.age >= 0 && history.at != part.state.time->first) {
       control_values current;
       const auto input = read(current, stroke::shared, frame, &part);
-      history.step(input, *part.state.time, &module->base);
+      const auto& time = *part.state.time;
+      history.step(input, time, &module->base, frame.history[i].edge.fired == time.first);
     }
     return history.value;
   }

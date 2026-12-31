@@ -117,7 +117,7 @@ source_plan wire_sources(std::span<generator> sources, std::span<audio_wire> wir
 
   // an impact source cannot also be an oscillator. order its events before the
   // receiver without imposing a cycle on a parked oscillator's audio wires.
-  if (std::ranges::any_of(sources, &generator::trigger_from)) {
+  if (std::ranges::any_of(sources, [](const auto& s) { return s.module.trigger_from; })) {
     std::stable_partition(order.begin(), order.end(), [](const auto& entry) {
       return is_impact_source(entry.node->module.kind());
     });
@@ -129,13 +129,13 @@ source_plan wire_sources(std::span<generator> sources, std::span<audio_wire> wir
   }
 
   for (unsigned to = 0; to < order.size(); ++to) {
-    const auto& node = *order[to].node;
+    const auto& node = order[to].node->module;
     if (!node.trigger_from) {
       continue;
     }
     const auto from = index(node.trigger_from);
-    if (node.module.kind() != module_kind::take || from == sources.size() ||
-        node.trigger_from == node.module.id) {
+    if (node.kind() != module_kind::take || from == sources.size() ||
+        node.trigger_from == node.id) {
       return {};
     }
     if (is_impact_source(sources[from].module.kind())) {

@@ -1,6 +1,6 @@
 import { Playhead } from '../model/playhead.js'
 import { idleScan } from '../model/route_motion.js'
-import { drivenContour, triggersContour } from '../../knf/patch/catalog.js'
+import { drivenContour, scansContour } from '../../knf/patch/catalog.js'
 import { $$ } from '../fabric/elements.js'
 import { editor, part, pressure, signal, tempo, wheel } from './context.js'
 
@@ -118,7 +118,7 @@ export function trackScan(node, m, show) {
   const input = steps ? 'level' : 'seek'
   const update = (info = editor.audio?.info) => {
     if ((!steps && !drivenContour(m)) || !m.on || info?.preview) return show()
-    const triggered = triggersContour(m)
+    const triggered = !steps && !scansContour(m)
     if (!triggered && !info?.count) {
       const values = { pressure: pressure.value / 127, wheel: wheel.value / 127 }
       return show(idleScan(editor.session, m, values, input))

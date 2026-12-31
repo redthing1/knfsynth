@@ -33,7 +33,8 @@ bool waveform::input(unsigned index, node_id follows, node_id trigger, module_sp
 
   // id 1 is the carrier, zero is a pitch reference with no sound in the trace.
   source.id = index + 2;
-  sources.emplace_back(std::move(source), 0, follows).trigger_from = trigger;
+  source.trigger_from = trigger;
+  sources.emplace_back(std::move(source), 0, follows);
   return true;
 }
 

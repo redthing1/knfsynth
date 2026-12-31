@@ -19,6 +19,9 @@ bool accepts(const port_info& port, double value) noexcept {
 }
 
 bool module_spec::valid() const noexcept {
+  if (trigger_from && kind() != module_kind::take && !has_hit_clock(kind())) {
+    return false;
+  }
   if (!id || ports(kind()).empty() || !valid_drawing(kind(), drawing)) {
     return false;
   }

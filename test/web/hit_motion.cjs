@@ -1,0 +1,128 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { build } = require('../../src/editor/model/create.js')
+const { addPart, addMod, replace, route } = require('../../src/editor/model/compose.js')
+const { contact } = require('../../src/editor/model/contact.js')
+const { hitClocks } = require('../../src/knf/patch/catalog.js')
+const { validate } = require('../../src/editor/model/material.js')
+const { play } = require('./support/stereo.cjs')
+
+function instrument(times) {
+  const p = build('Ridges')
+  const [tone] = addPart(p, 'osc', 'Tone').sources
+  const contacts = times.map((at) => ({ ...contact.make(), at, level: 1 }))
+  const [hand] = addPart(p, 'contact', 'Hand', '', { contacts, level: 0 }).sources
+  const snap = addMod(p, 'contour', 'Snap', {
+    triggerFrom: hand.id,
+    mode: hitClocks.contour.value,
+    time: 100
+  })
+  snap.line.held = [
+    { at: 0, level: 1 },
+    { at: 1, level: 0 }
+  ]
+  snap.line.loop = 0
+  const held = addMod(p, 'hold', 'Catch', {
+    triggerFrom: hand.id,
+    clock: hitClocks.hold.value
+  })
+  route(p, 'wheel', held, 'level')
+  route(p, snap, tone, 'pitch', 12)
+  route(p, held, tone, 'level', -33)
+  return { p, tone, hand, snap, held }
+}
+
+test('A silent drawing starts a curve and catches a value on independent turns', () => {
+  const { p, hand, snap, held } = instrument([8.5, 0.4, 5.6, 3])
+  snap.every = held.every = 2
+  held.first = 2
+  const run = play(p)
+  const { post, info } = run(64)
+  assert.equal(info().x[snap.id], 0)
+  post({ type: 'wheel', value: 0.55 })
+  const first = run(64).info()
+  assert.equal(first.cursor[snap.id], 0)
+  assert.equal(first.x[held.id], 0)
+  const second = run(128).info()
+  assert.ok(second.cursor[snap.id] > 0)
+  assert.ok(Math.abs(second.x[held.id] - 0.55) < 1e-5)
+  post({ type: 'wheel', value: 1 })
+  const third = run(128).info()
+  assert.equal(third.cursor[snap.id], 0)
+  assert.equal(third.x[held.id], second.x[held.id])
+  assert.equal(run(128).info().x[held.id], 1)
+  const silent = play(p)(512).info()
+  hand.level = 100
+  assert.deepEqual(play(p)(512).info().cursor[snap.id], silent.cursor[snap.id])
+  hand.on = 0
+  assert.equal(play(p)(512).info().cursor[snap.id], undefined)
+})
+
+test('A late impact on an earlier key cannot start the new key’s drawing', () => {
+  const { p, snap } = instrument([6])
+  const run = play(p)
+  run(192).post({ type: 'on', key: 57, id: 'second', v: 85 })
+  const older = run(192).info()
+  assert.equal(older.levels[snap.id].output, 1)
+  assert.equal(older.x[snap.id], 0)
+  assert.equal(older.cursor[snap.id], undefined)
+  assert.equal(run(192).info().cursor[snap.id], 0)
+})
+
+test('Impact clocks keep their time across adjoining hits and split buffers', () => {
+  const { p, snap } = instrument([0, 1.8, 3, 4.4, 30])
+  const run = play(p)
+  run(64)
+  for (let i = 0; i < 4; i++) assert.equal(run(64).info().cursor[snap.id], 0)
+  const whole = play(p)(4096).samples
+  const split = play(p)
+  for (let i = 0; i < whole.length; i += 53) {
+    const block = whole.subarray(i, i + 53)
+    assert.deepEqual(split(block.length).samples, block)
+  }
+})
+
+test('A single Rake clocks independent movements on each pass', () => {
+  const { p, hand, snap, held } = instrument([0])
+  hand.contacts[0].place = 35
+  hand.clock = 1
+  snap.direction = 1
+  held.direction = 2
+  route(p, 'wheel', hand, 'seek', 100)
+  const run = play(p)
+  const { post } = run(128)
+  const move = (value) => {
+    post({ type: 'wheel', value })
+    const { levels } = run(512).info()
+    return [levels[snap.id].output, levels[held.id].output]
+  }
+  assert.deepEqual(move(1), [1, 0])
+  assert.deepEqual(move(1), [0, 0])
+  assert.deepEqual(move(0), [0, 1])
+  assert.deepEqual(move(1), [1, 0])
+})
+
+test('Exchanging a driver parks its clocks and a silent Dust stream can take over', () => {
+  const { p, hand, snap } = instrument([0])
+  replace(p, hand, 'osc')
+  assert.equal(play(p)(512).info().x[snap.id], 0)
+  replace(p, hand, 'dust')
+  Object.assign(hand, { rate: 100, scatter: 0, level: 0 })
+  const run = play(p)
+  assert.equal(run(128).info().cursor[snap.id], 0)
+  assert.ok(run(384).info().cursor[snap.id] > 0)
+  assert.equal(run(64).info().cursor[snap.id], 0)
+})
+
+test('A hit clock requires a real impact source and can wait disconnected', () => {
+  const { p, snap, tone, hand } = instrument([1])
+  for (const id of [tone.id, p.parts[1].id, snap.id, 'missing']) {
+    snap.triggerFrom = id
+    assert.throws(() => validate(p))
+  }
+  delete snap.triggerFrom
+  assert.equal(play(p)(384).info().x[snap.id], 0)
+  tone.triggerFrom = hand.id
+  assert.throws(() => validate(p))
+})

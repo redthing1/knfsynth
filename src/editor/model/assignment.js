@@ -10,6 +10,8 @@ import {
   drivenContour,
   scansContour,
   triggersContour,
+  readsHits,
+  hitClocks,
   defs,
   splitInputs,
   driveHarmonics,
@@ -71,7 +73,7 @@ export function requires(s, m, key) {
     if (!has(splitInputs[s.val(m, 'type')])) return splitInputs.find(has)?.name
   }
   if (m.kind === 'contour') {
-    if (key === 'seek' && !drivenContour(m)) return 'Scan or Trigger'
+    if (key === 'seek' && !scansContour(m) && !triggersContour(m)) return 'Scan or Trigger'
     if ((key === 'gap' || key === 'threshold') && !triggersContour(m)) return 'Trigger'
     if (key === 'time' && scansContour(m)) return 'Travel'
     if (key === 'r' && (drivenContour(m) || m.lift)) return 'Release'
@@ -87,12 +89,17 @@ export function requires(s, m, key) {
     if (key === 'density' && gate) return 'Cloud'
     if (key === 'skew' && !gate) return 'At strike, Trigger or Hits'
     if (key === 'speed' && gate === 2) return 'Cloud, Trigger or Hits'
-    if (hitFields.includes(key) && gate !== hitLaunch) return 'Hits'
-    const source = s.byId.get(m.triggerFrom)
-    if (key === 'pitchSource' && source?.kind !== 'contact') return 'Contact'
-    if (key === 'direction' && (source?.kind !== 'contact' || !s.val(source, 'clock'))) return 'Rake'
+    if (key === 'pitchSource') {
+      if (gate !== hitLaunch) return 'Hits'
+      if (s.byId.get(m.triggerFrom)?.kind !== 'contact') return 'Contact'
+    }
     if (['trigger', 'gap', 'threshold'].includes(key) && gate !== 1) return 'Trigger'
     if (key === 'fade' && clock === orbitRead) return 'Playback'
+  }
+  if (hitFields.includes(key) && (m.kind === 'take' || hitClocks[m.kind])) {
+    if (m.kind === 'take' ? s.val(m, 'gate') !== hitLaunch : !readsHits(m)) return 'Hits'
+    const source = s.byId.get(m.triggerFrom)
+    if (key === 'direction' && (source?.kind !== 'contact' || !s.val(source, 'clock'))) return 'Rake'
   }
   if (m.kind === 'filter' && Object.hasOwn(vowelControls, key) && s.val(m, 'type') !== vowelType)
     return 'Vowel'

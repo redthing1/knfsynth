@@ -122,7 +122,8 @@ struct controller_order {
     for (const auto& mod : after.modulators) {
       unsigned slot = limits::modulators;
       for (unsigned j = 0; j < before.modulators.size(); ++j) {
-        if (before.modulators[j].id == mod.id && before.modulators[j].kind() == mod.kind()) {
+        if (before.modulators[j].id == mod.id && before.modulators[j].kind() == mod.kind() &&
+            before.modulators[j].trigger_from == mod.trigger_from) {
           slot = j;
           break;
         }

@@ -55,6 +55,7 @@ enum class activity { ended, controls, waiting, sounding };
 struct note_input {
   part_voice member;
   double pitch, velocity;
+  motion_history& movements;
 };
 
 struct group_level {
@@ -149,7 +150,7 @@ class renderer {
 
   bool generate(
       path&,
-      const voice&,
+      const note_input&,
       const part_clock&,
       const monitor&,
       dsp::render_slice,

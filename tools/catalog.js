@@ -69,6 +69,7 @@ import {
   vowelType,
   grainRead,
   hitLaunch,
+  hitClocks,
   orbitRead,
   kinds,
   fields as ports,
@@ -229,6 +230,7 @@ ${Object.entries(contactPoint)
 };
 inline constexpr unsigned grain_read = ${grainRead};
 inline constexpr unsigned hit_launch = ${hitLaunch};
+inline constexpr unsigned hold_hits = ${hitClocks.hold.value};
 inline constexpr unsigned orbit_read = ${orbitRead};
 inline constexpr int vowel_type = ${vowelType};
 inline constexpr double resonance_onset = ${resonanceOnset};
@@ -324,6 +326,7 @@ constexpr bool is_modulator(module_kind k) noexcept { return ${kindTest(modulato
 constexpr bool is_source(module_kind k) noexcept { return ${kindTest(synths)}; }
 constexpr bool is_oscillator(module_kind k) noexcept { return ${kindTest(oscillators)}; }
 constexpr bool is_impact_source(module_kind k) noexcept { return ${kindTest(impactSources)}; }
+constexpr bool has_hit_clock(module_kind k) noexcept { return ${kindTest(Object.keys(hitClocks))}; }
 constexpr bool is_audio_driver(module_kind k) noexcept { return ${kindTest(audioDrivers)}; }
 constexpr bool has_band(module_kind k) noexcept { return ${kindTest(Object.keys(sourceBands))}; }
 constexpr bool has_peak_band(module_kind k) noexcept { return ${kindTest(synths.filter(hasPeakBand))}; }

@@ -200,6 +200,26 @@ bool program::build() {
     }
   }
 
+  for (unsigned i = 0; i < sound.modulators.size(); ++i) {
+    const auto from = sound.modulators[i].trigger_from;
+    if (!from) {
+      continue;
+    }
+    const auto it = index.find(from);
+    if (it == index.end() || !it->second.generator) {
+      return false;
+    }
+    const auto& entry = it->second;
+    if (is_impact_source(entry.module->kind())) {
+      entry.generator->ports.emits = true;
+      entry.generator->hit_clocks.push_back(i);
+    } else if (!std::ranges::any_of(entry.owner->data.sources, [from](const auto& s) {
+                 return s.module.id == from && s.can_be(is_impact_source);
+               })) {
+      return false;
+    }
+  }
+
   if (!build_chain(sound.inserts) || !build_listeners()) {
     return false;
   }

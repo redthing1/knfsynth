@@ -364,14 +364,19 @@ export const driveHarmonics = driveWeights.map((_, i) => 'h' + (i + 1))
 
 const sampleReaders = ['Once', 'Loop', 'Bounce', 'Grains', 'Orbit']
 const strokeDirection = choice('Strokes', ['Both', 'Right', 'Left'])
+const hitPattern = {
+  first: number('First', 1, 1, 8, '', 7, { step: 1, hint: 'First hit to play' }),
+  every: number('Every', 1, 1, 8, '', 7, { step: 1, hint: 'Count incoming hits' }),
+  direction: strokeDirection
+}
 const grainLaunches = ['Cloud', 'Trigger', 'At strike', 'Hits']
 export const hitLaunch = grainLaunches.indexOf('Hits')
 export const grainRead = sampleReaders.indexOf('Grains')
 export const orbitRead = sampleReaders.indexOf('Orbit')
-export const hitFields = ['first', 'every', 'pitchSource', 'direction']
+export const hitFields = Object.keys(hitPattern)
 export const grainFields = [
   'size', 'speed', 'density', 'spray', 'spread', 'gate', 'skew', 'trigger', 'threshold', 'gap',
-  ...hitFields
+  ...hitFields, 'pitchSource'
 ]
 
 const svfShapes = ['Low pass', 'Band pass', 'High pass', 'Notch', 'Low 24', 'Vowel']
@@ -420,12 +425,29 @@ const operations = {
   lower: 'Lower',
   higher: 'Higher'
 }
-const contourModes = { hold: 'Hold', bounce: 'Bounce', loop: 'Loop', scan: 'Scan', trigger: 'Trigger' }
+const contourModes = {
+  hold: 'Hold',
+  bounce: 'Bounce',
+  loop: 'Loop',
+  scan: 'Scan',
+  trigger: 'Trigger',
+  hits: 'Hits'
+}
+const holdClocks = ['Beat', 'Trigger', 'At strike', 'Hits']
+export const hitClocks = {
+  contour: { key: 'mode', value: Object.keys(contourModes).indexOf('hits') },
+  hold: { key: 'clock', value: holdClocks.indexOf('Hits') }
+}
+export const readsHits = (m) => {
+  const clock = hitClocks[m?.kind]
+  return !!clock && m[clock.key] === clock.value
+}
 const scanMode = Object.keys(contourModes).indexOf('scan')
 const triggerMode = Object.keys(contourModes).indexOf('trigger')
 const scansContour = (m) => m.kind === 'contour' && m.mode === scanMode
 const triggersContour = (m) => m.kind === 'contour' && m.mode === triggerMode
-const drivenContour = (m) => scansContour(m) || triggersContour(m)
+const drivenContour = (m) =>
+  m.kind === 'contour' && (scansContour(m) || triggersContour(m) || readsHits(m))
 const triggerControls = (gap) => ({
   threshold: { ...range('Threshold', 25), min: 1 },
   gap: { ...ms('Gap', gap, 500), hint: 'Minimum time between triggers' }
@@ -698,10 +720,10 @@ const defs = {
       log: true,
       hint: 'Sample length per half cycle'
     }),
-    first: number('First', 1, 1, 8, '', 7, { step: 1, hint: 'First hit to play' }),
-    every: number('Every', 1, 1, 8, '', 7, { step: 1, hint: 'Count incoming hits' }),
+    first: hitPattern.first,
+    every: hitPattern.every,
     pitchSource: choice('Track pitch', ['Key', 'Hit']),
-    direction: strokeDirection
+    direction: hitPattern.direction
   },
   soundboard: {
     on: toggle,
@@ -922,7 +944,8 @@ const defs = {
       hint: 'Release or hold at key up'
     },
     seek: { ...range('Input'), hint: 'Scan or trigger the curve' },
-    ...triggerControls(50)
+    ...triggerControls(50),
+    ...hitPattern
   },
   lfo: {
     on: toggle,
@@ -1247,9 +1270,10 @@ const defs = {
   hold: {
     on: toggle,
     level: range('Input'),
-    clock: choice('Capture', ['Beat', 'Trigger', 'At strike']),
+    clock: choice('Capture', holdClocks),
     division: { ...division('Period', lfoRates), initial: 1 },
-    ...triggerInput
+    ...triggerInput,
+    ...hitPattern
   },
   compressor: {
     on: toggle,
@@ -1565,10 +1589,10 @@ const optionalPorts = {
   main: ['floor', 'restrike', 'cutAt', 'glideSnap'],
   amp: ['duration', 'pitch', 'stackDetune', 'stackPan', 'velocityOut', ...envelopeBends],
   env: ['clock', ...envelopeBends],
-  contour: ['sync', 'lift', 'seek', 'threshold', 'gap'],
+  contour: ['sync', 'lift', 'seek', 'threshold', 'gap', ...hitFields],
   receive: ['clock', 'size', 'wait', 'root', 'track'],
   contact: ['spacing', 'texture', 'clock', 'seek', 'direction'],
-  hold: ['gap'],
+  hold: ['gap', ...hitFields],
   imprint: ['morph', ...imprintBands.map((b) => b.to)],
   follower: ['type', 'window'],
   parallel: ['type', 'cut', 'window', 'every', 'spread', 'q', 'notches'],

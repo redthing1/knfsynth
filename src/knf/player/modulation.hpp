@@ -19,13 +19,21 @@ inline unsigned step_at(const control_values& m) noexcept {
   return std::min(count - 1, unsigned(m.level() * count / 100));
 }
 
-inline bool triggered_contour(const control_values& m) noexcept {
-  return m.kind() == module_kind::contour &&
-         contour_mode(unsigned(m.mode())) == contour_mode::trigger;
+inline bool reads_hits(const control_values& m) noexcept {
+  return (m.kind() == module_kind::contour &&
+          contour_mode(unsigned(m.mode())) == contour_mode::hits) ||
+         (m.kind() == module_kind::hold && m.clock() == catalog::hold_hits);
 }
 
 inline bool reads_trigger(const control_values& m) noexcept {
-  return triggered_contour(m) || (m.kind() == module_kind::hold && m.clock() == 1);
+  return reads_hits(m) ||
+         (m.kind() == module_kind::contour &&
+          contour_mode(unsigned(m.mode())) == contour_mode::trigger) ||
+         (m.kind() == module_kind::hold && m.clock() == 1);
+}
+
+inline bool triggered_contour(const control_values& m) noexcept {
+  return m.kind() == module_kind::contour && reads_trigger(m);
 }
 
 struct envelope_time {
@@ -41,9 +49,13 @@ struct motion_memory {
   frame at{-1};
   dsp::trigger edge;
   double value{}, marker{-1};
-  unsigned clock{};
+  std::uint8_t clock{};
+  dsp::hit_pattern pattern;
+  bool pending{};
 
-  double step(module_view, const render_time&, const control_values* base = nullptr) noexcept;
+  double step(
+      module_view, const render_time&, const control_values* base = nullptr, bool hit = false
+  ) noexcept;
 };
 
 struct part_memory {

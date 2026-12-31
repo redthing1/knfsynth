@@ -472,7 +472,7 @@ bool instrument::play_voice(voice& v, const render_time& time, unsigned pass) no
       }
       listen.measure = heard && !measured[i];
 
-      const note_input input{member, key, velocity};
+      const note_input input{member, key, velocity, v.controls.history};
       const auto state = render_path.render(layer, input, time, listen, part_buffer);
       if (state == activity::sounding) {
         if (listen.measure) {

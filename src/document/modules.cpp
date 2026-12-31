@@ -154,7 +154,7 @@ void side::settings(value data, module_spec& spec, node_id pad, overrides& edits
   check(
       spec.kind() == module_kind::part || !get(data, "preAmp"), "Amp position belongs to a part"
   );
-  check(spec.kind() == module_kind::take || !get(data, "triggerFrom"), "Invalid trigger input");
+  spec.trigger_from = reference(get(data, "triggerFrom"), true);
   check(is_source(spec.kind()) || !get(data, "modFx"), "Modulation inserts need a source");
   if (get(data, "modTap")) {
     check(

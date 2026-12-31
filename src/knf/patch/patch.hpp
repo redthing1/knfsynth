@@ -37,7 +37,6 @@ struct generator {
   node_id output{};  // the audible signal can take a different path before the amp
   node_id follows{}; // zero tunes from the played note
   std::optional<node_id> band_output{}; // absent follows output, zero goes straight to the amp
-  node_id trigger_from{};
   std::vector<module_kind> variants{};
   insert_chain mod_fx{}; // shared by audio-rate consumers, before level and pan
 

@@ -45,7 +45,7 @@ function response(m) {
     else if (!steps) [across, up] = ['a', 'r']
     else {
       const clock = val(m, 'clock')
-      across = ['division', 'trigger', 'level'][clock]
+      across = ['division', 'trigger', 'level', 'every'][clock]
       up = clock === 1 ? 'threshold' : 'level'
     }
     const name = (key) => defs[m.kind][key].name
@@ -111,7 +111,7 @@ function capture(m, display) {
   const edge = triggerFields(m)
   return live(row('mod-mid', display, group, edge), () => {
     const clock = val(m, 'clock')
-    group.hidden = clock === 2
+    group.hidden = clock !== 0 && clock !== 1
     period.hidden = clock !== 0
     trigger.hidden = edge.hidden = clock !== 1
   })

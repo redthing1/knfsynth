@@ -30,21 +30,35 @@ double capture(voice& note, unsigned slot, const module_spec& mod) noexcept {
 } // namespace
 
 double motion_memory::step(
-    module_view source, const render_time& time, const control_values* base
+    module_view source, const render_time& time, const control_values* base, bool hit
 ) noexcept {
   if (at == time.first) {
     return value;
   }
   const auto& m = source.values;
-  if (m.kind() == module_kind::hold && clock != m.clock()) {
-    *this = {};
-    clock = unsigned(m.clock());
+  if (has_hit_clock(m.kind())) {
+    const auto next = m.kind() == module_kind::contour ? m.mode() : m.clock();
+    if (clock != next) {
+      *this = {};
+      clock = std::uint8_t(next);
+    }
   }
   const bool fresh = at < 0;
   const auto elapsed = fresh ? time.until - time.first : time.first - at;
   at = time.first;
+  // A stroke belongs to this key. All parts see it together on the next
+  // control tick, even if the host split the preceding tick into buffers.
+  if (reads_hits(m)) {
+    if (hit || pending) {
+      edge.fired = time.first;
+    }
+    pending = false;
+    pattern = dsp::hit_pattern(m);
+  } else if (reads_trigger(m)) {
+    edge.crosses(m, time.first, time.rate);
+  }
   if (m.kind() == module_kind::contour) {
-    if (edge.crosses(m, time.first, time.rate)) {
+    if (edge.fired == time.first) {
       marker = 0;
     } else if (edge.fired < 0) {
       return 0;
@@ -72,8 +86,8 @@ double motion_memory::step(
       value = input;
     }
     marker = beat;
-  } else if (clock == 1) {
-    if (edge.crosses(m, time.first, time.rate)) {
+  } else if (reads_trigger(m)) {
+    if (edge.fired == time.first) {
       value = input;
     }
   } else if (fresh) {
@@ -112,7 +126,10 @@ bool motion::transform(
     auto& state = local[i] ? frame.history[i] : shared[i];
     frame.custom(i) = state.step(input, time, &m);
     if (reads_trigger(m)) {
-      triggers[i].observe(input.values, state.edge.fired == time.first);
+      const bool fired = state.edge.fired == time.first;
+      const double peak =
+          reads_hits(m) ? double(fired) : dsp::trigger::input(input.values) * .01;
+      triggers[i].observe(peak, fired);
     }
     if (!local[i]) {
       frame.history[i] = state;
@@ -164,7 +181,7 @@ void motion::sample(
     has_positions |= node.varies_by_member();
     if (node.remembers_input()) {
       has_memory = true;
-      keyed[i] = mod.kind() == module_kind::hold && m.clock() == 2;
+      keyed[i] = reads_hits(m) || (mod.kind() == module_kind::hold && m.clock() == 2);
       if (!m.on()) {
         shared[i] = {};
       }

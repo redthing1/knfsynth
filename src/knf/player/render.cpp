@@ -266,7 +266,7 @@ activity renderer::render(
     const monitor& listen,
     part_audio& audio
 ) noexcept {
-  const auto& [member, key, velocity] = input;
+  const auto& [member, key, velocity, movements] = input;
   const auto& [note, slot] = member;
   const auto* pad = note.drum;
   auto& timing = layer.timing[slot];
@@ -404,7 +404,7 @@ activity renderer::render(
         time.now + skip,
         gate - amp.wait()
     };
-    const bool raw = generate(layer, note, local, listen, source_time, skip, pitch, audio);
+    const bool raw = generate(layer, input, local, listen, source_time, skip, pitch, audio);
     const bool processed = process(position::before_amp, source_time.frames);
 
     capture = raw || processed;

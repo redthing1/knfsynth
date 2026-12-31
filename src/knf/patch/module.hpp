@@ -35,6 +35,7 @@ class module_spec {
 
 public:
   node_id id;
+  node_id trigger_from{};
   control_values base;
   drawing_data drawing;
 

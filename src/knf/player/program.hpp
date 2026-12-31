@@ -77,6 +77,7 @@ struct source {
   receive_link* stream{};
   std::vector<oscillator_output> outputs;
   source_ports ports;
+  std::vector<unsigned> hit_clocks;
   source_route output, band;
   bool can_split{};
   std::vector<dsp::source_copy> copies;

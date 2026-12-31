@@ -35,6 +35,20 @@ inline bool plays_hit(unsigned number, unsigned first, unsigned every) noexcept 
   return number >= first && every && (number - first) % every == 0;
 }
 
+struct hit_pattern {
+  std::uint8_t first{}, every{}, direction{};
+
+  hit_pattern() = default;
+
+  explicit hit_pattern(const control_values& m) noexcept
+      : first(std::uint8_t(m.first() + .5)), every(std::uint8_t(m.every() + .5)),
+        direction(std::uint8_t(m.direction())) {}
+
+  bool operator()(const trigger_event& hit) const noexcept {
+    return plays_hit(hit.index(direction), first, every);
+  }
+};
+
 // one voice, one render slice. keep simultaneous events distinct and stable
 // even when the player draws the rows out of time order.
 class trigger_events {

@@ -33,7 +33,7 @@ void distribute(
 
 bool renderer::generate(
     path& layer,
-    const voice& note,
+    const note_input& key,
     const part_clock& local,
     const monitor& listen,
     dsp::render_slice slice,
@@ -41,6 +41,7 @@ bool renderer::generate(
     double pitch,
     part_audio& audio
 ) noexcept {
+  const auto& note = key.member.note;
   const auto slot = local.state.voice;
   auto inputs = std::span(lanes).first(layer.inputs.count());
   for (auto& lane : inputs) {
@@ -96,6 +97,13 @@ bool renderer::generate(
     node.voices.render(
         slot, model, slice, input, buffer, note.scope, outlet, split || node.copy_band
     );
+    if (!node.hit_clocks.empty()) {
+      const auto events = buffer.events->read();
+      for (const auto index : node.hit_clocks) {
+        auto& movement = key.movements[index];
+        movement.pending |= std::ranges::any_of(events, movement.pattern);
+      }
+    }
     const bool pan = model.values.on() && model.values.pan() != 0;
     if ((buffer.stereo || pan) && !audio.stereo) {
       audio.right.duplicate(audio.left, slice.frames, capture);

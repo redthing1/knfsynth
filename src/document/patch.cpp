@@ -156,7 +156,6 @@ void side::layers(value data, patch& sound) {
       }
       source.output = reference(get(src, "output"), true);
       source.follows = reference(get(src, "follows"), true);
-      source.trigger_from = reference(get(src, "triggerFrom"), true);
       if (const auto variants = get(src, "variants")) {
         fields(variants, "Invalid saved source", [&](text, value model) {
           source.variants.push_back(kind_of(model));
