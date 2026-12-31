@@ -15,8 +15,11 @@ template <unsigned partials> class sampled_cycle {
     return 16 * (1 + unsigned(.5 * upper));
   }
 
-  static constexpr unsigned capacity = length_for(partials);
-  std::array<float, capacity + cycle_kernel::size> samples;
+public:
+  static constexpr unsigned max_length = length_for(partials);
+
+private:
+  std::array<float, max_length + cycle_kernel::size> samples;
   unsigned length{};
 
   cycle_windows<1> window(unsigned i) const noexcept {
@@ -27,7 +30,7 @@ public:
   static constexpr unsigned limit = partials;
 
   void prepare(unsigned n, const auto& fill) noexcept {
-    assert(n >= cycle_kernel::size && n <= capacity);
+    assert(n >= cycle_kernel::size && n <= max_length);
     length = n;
     auto* start = samples.data() + cycle_kernel::radius - 1;
     fill(std::span(start, n));

@@ -100,24 +100,44 @@ void harmonic_state::band::prepare(
     return;
   }
 
-  const auto draw = [&](auto& table, auto values) {
-    table.prepare_odd(highest, [&](auto samples, unsigned length) {
-      for (unsigned i = 0; i < samples.size(); ++i) {
-        const double phase = double(i) / length;
-        double value = 0;
-        for (unsigned j = start; j < highest; ++j) {
-          if (values[j]) {
-            value += values[j] * signal::sine((j + 1) * phase);
-          }
+  // every harmonic visits the same grid in a different order. reuse its
+  // sine values for both the target and the distance from the last spectrum.
+  const auto draw = [&](auto base, std::span<float> distances, unsigned length) {
+    std::array<double, decltype(cycle)::max_length> unit;
+    for (unsigned i = 0; i < length; ++i) {
+      unit[i] = signal::sine.wrapped(double(i) / length);
+    }
+
+    for (unsigned i = 0; i < base.size(); ++i) {
+      unsigned t = ((start + 1) * i) % length;
+      double value = 0., delta = 0.;
+      for (unsigned j = start; j < highest; ++j) {
+        const double tone = unit[t];
+        t += i;
+        if (t >= length) {
+          t -= length;
         }
-        samples[i] = float(value);
+        value += amplitudes[j] * tone;
+        if (!distances.empty()) {
+          delta += change[j] * tone;
+        }
       }
-    });
+      base[i] = float(value);
+      if (!distances.empty()) {
+        distances[i] = float(delta);
+      }
+    }
   };
-  draw(cycle, amplitudes);
-  if (!change.empty()) {
-    draw(offset, change);
-  }
+
+  cycle.prepare_odd(highest, [&](auto samples, unsigned length) {
+    if (change.empty()) {
+      draw(samples, {}, length);
+      return;
+    }
+    offset.prepare_odd(highest, [&](auto offsets, unsigned) {
+      draw(samples, offsets, length);
+    });
+  });
 }
 
 void harmonic_state::prepare(unsigned split) noexcept {
