@@ -1,7 +1,23 @@
 'use strict'
-const { engine, math } = require('../setup.cjs')
-const { addPart } = require('../../../src/editor/model/compose.js')
+const { engine, math, library } = require('../setup.cjs')
+const { addPad, addPart } = require('../../../src/editor/model/compose.js')
 const { build } = require('../../../src/editor/model/create.js')
+
+// Use the three drawings as separate drum strokes with short, fixed durations.
+function partialKit() {
+  const p = build('Partial kit', 'Drum')
+  const { parts } = library.get('sprocket').open().patch
+  for (const [i, { name, sources }] of parts.entries()) {
+    const key = [60, 62, 57][i]
+    const time = 36 + 16 * i
+    const pad = addPad(p, name, key)
+    const source = { partials: sources[0].partials, time, root: key }
+    const b = addPart(p, 'bank', name, pad.id, source, { d: time, length: time })
+    p.local[pad.id + 'B'] = { [b.amp.id + '.level']: -6 }
+  }
+  return p
+}
+
 // run the actual instrument at arbitrary host block sizes.
 function render(m, frequency, samples, block = 128, rate = 48000) {
   const patch = build('Partial test')
@@ -36,4 +52,4 @@ function error(reference, actual, scale = 1) {
   }
   return power ? Math.sqrt(delta / power) : delta === 0 ? 0 : Infinity
 }
-module.exports = { error, synth, render }
+module.exports = { error, synth, render, partialKit }

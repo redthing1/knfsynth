@@ -329,6 +329,30 @@ test('the echo ruler predicts both arrivals, even at the end of delay memory', (
   }
 })
 
+test('a synced echo follows a tempo ramp independently of the host buffer size', () => {
+  const patch = build('Echo')
+  addPart(patch, 'osc', 'Pluck', '', { shape: 2 }, { a: 1, d: 150, s: 0 })
+  insert(patch, null, 'echo', { time: 125, sync: 1, mix: 100, feedback: 23 })
+
+  function play(size, increment) {
+    const sound = playback(patch)
+    const samples = new Float32Array(24000)
+    sound.sync(108, increment)
+    sound.play()
+    for (let at = 0; at < samples.length; at += size) {
+      const frames = Math.min(size, samples.length - at)
+      samples.set(sound.run(frames)[0], at)
+    }
+    return samples
+  }
+
+  const reference = play(128, 0.0005)
+  const split = play(113, 0.0005)
+  const steady = play(128, 0)
+  assert.ok(reference.some((v, i) => Math.abs(v - steady[i]) > 0.01))
+  assert.ok(reference.every((v, i) => Math.abs(v - split[i]) < 1e-6))
+})
+
 test('a split buffer cannot retarget a moving cutoff inside one beat LFO sample', () => {
   const patch = build('Sweep')
   patch.seq.bpm = 113

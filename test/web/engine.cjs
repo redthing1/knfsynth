@@ -90,7 +90,7 @@ test('A zero-direct operator is productive only through its connection. All four
 })
 
 test('Switching source order or sliding a route up the list cannot change the sound', () => {
-  const p = library.get('bass').open().patch
+  const p = library.get('relay').open().patch
   const part = p.parts[0]
   const wire = wireBetween(part, part.sources[1], part.sources[0])
   route(p, 'velocity', wire, 'depth', -80)
@@ -102,8 +102,11 @@ test('Switching source order or sliding a route up the list cannot change the so
 })
 
 test('One parameter edit keeps the clock, oscillator phase, attack and unrelated controller values', () => {
-  const p = library.get('turn').open().patch,
-    a = host(p),
+  const p = library.get('turn').open().patch
+  // Keep the pulse voice sounding when its density changes.
+  p.seq.events = []
+  addEvent(p, 0, { key: 67, hold: 8 })
+  const a = host(p),
     b = host(p)
   for (const h of [a, b]) h.post({ type: 'loop', play: true })
   const unused = p.parts[0].sources[0]
@@ -119,11 +122,11 @@ test('One parameter edit keeps the clock, oscillator phase, attack and unrelated
 })
 
 test('Changing the upper-band split moves the echo input without changing dry harmonics', () => {
-  const p = library.get('glass').open().patch
+  const p = library.get('crowded').open().patch
   p.parts = p.parts.slice(0, 1)
   patchClean(p)
   const m = p.parts[0].sources[0]
-  const delay = p.bus.at(-1).lanes[0].fx[0]
+  const delay = p.bus.at(-1).lanes.find((l) => l.id === p.parts[0].sends[0].to).fx[0]
   m.width = 23
   function variant(split, listen, ms = 420) {
     m.split = split
@@ -141,7 +144,7 @@ test('Changing the upper-band split moves the echo input without changing dry ha
 })
 
 test('Listening to a silent operator leaves oscillator, filter and delay state alone', () => {
-  const p = library.get('bass').open().patch,
+  const p = library.get('relay').open().patch,
     a = host(p),
     b = host(p)
   const op = p.parts[0].sources[1]
@@ -154,7 +157,7 @@ test('Listening to a silent operator leaves oscillator, filter and delay state a
 })
 
 test('A tap across parts returns to the same solo, then the same full mix and tails', () => {
-  const p = library.get('glass').open().patch,
+  const p = library.get('crowded').open().patch,
     [glass, halo] = p.parts
   insert(p, null, 'drive', { drive: 8, mix: 60 })
   const live = host(p),
@@ -286,7 +289,7 @@ test('Changing an unheard stack leaves even the quietest solo and probe tails al
 })
 
 test('Solo retains the selected part’s shared processing and send', () => {
-  const p = library.get('glass').open().patch,
+  const p = library.get('crowded').open().patch,
     a = host(p),
     chosen = p.parts[1]
   a.post({ type: 'solo', id: chosen.id })
@@ -519,7 +522,7 @@ test('Simultaneous repeats capture both gates even when only the sender sounds',
 
 test('A held sample travels with an event. A fresh strike takes the new value', () => {
   const p = library.get('turn').open().patch
-  const scan = p.mods.find((m) => m.name === 'Pulse'),
+  const scan = p.mods.find((m) => m.name === 'Ripple'),
     e = p.seq.events[0]
   e.holds[scan.id] = 0.721
   const a = host(p)
@@ -622,7 +625,7 @@ test('Stopping a pattern releases its notes and preserves a held key, including 
 })
 
 test('Stopping the pattern lets releases ring. Panic clears everything immediately', () => {
-  const a = host(library.get('glass').open().patch)
+  const a = host(library.get('crowded').open().patch)
   a.post({ type: 'loop', play: true })
   a.run(280)
   a.post({ type: 'loop', play: false })
@@ -711,7 +714,7 @@ test('Bipolar sources invert around zero. Unipolar ones invert around the middle
 })
 
 test('Busy engine changes under a held chord stay finite and preserve the transport', () => {
-  const p = library.get('glass').open().patch,
+  const p = library.get('crowded').open().patch,
     a = host(p)
   a.post({ type: 'loop', play: true })
   a.run(100)
@@ -795,7 +798,7 @@ test('Changing drawn material on an alternate stroke never changes the main stro
 
 test('A drawn strike changes the next preview without replacing or retiming a held note', () => {
   const p = library.get('turn').open().patch
-  const scan = p.mods.find((m) => m.name === 'Pulse')
+  const scan = p.mods.find((m) => m.name === 'Ripple')
   const event = p.seq.events[0]
   event.holds[scan.id] = 0.17
   const player = host(p)
@@ -927,6 +930,8 @@ test('An answer can last twice as long without moving the flam or stretching the
   const { patch } = library.get('ghosts').open()
   const pad = patch.pads.find((p) => p.name === 'Flam')
   const [lead, answer] = patch.parts.filter((p) => p.pad === pad.id)
+  answer.amp.wait = 20.6
+  patch.mods.find((m) => m.name === 'Hand').value = 0
   const strike = (alt) => {
     const s = host(patch)
     s.on(pad.note, 'hit', 96, { pad: pad.id, alt })
@@ -947,7 +952,11 @@ test('An answer can last twice as long without moving the flam or stretching the
   assert.ok(!slow.info().parts.includes(answer.id))
   slow.run(16.6)
   assert.ok(bent(slow, answer) > 1)
-  for (const m of answer.sources) assert.ok(Math.abs(slow.info().cursor[m.id] - at[m.id]) < 0.001)
+  for (const m of answer.sources) {
+    // Contact cursors are in milliseconds, the other two are fractions of a scan.
+    const tolerance = m.kind === 'contact' ? 1000 / 48000 : 0.001
+    assert.ok(Math.abs(slow.info().cursor[m.id] - at[m.id]) < tolerance)
+  }
   assert.equal(slow.info().timing[answer.id].gate, 1020.6)
 
   const other = strike(true)
@@ -1345,7 +1354,7 @@ test('The map graph and the played notes agree on bends, crossed ends and thresh
 
 test('a live phrase can replace future notes and locks without disturbing the sounding note', () => {
   const p = library.get('turn').open().patch
-  const scan = p.mods.find((m) => m.name === 'Pulse')
+  const scan = p.mods.find((m) => m.name === 'Ripple')
   p.seq.bpm = 120
   p.seq.swing = 0
   p.seq.events = []

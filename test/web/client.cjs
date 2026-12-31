@@ -126,12 +126,12 @@ test('Native captures follow audio across meter polls and stop on a host replace
   const next = audio.capture.start()
   await Promise.resolve()
   host.receive({ rate, values: [], capture: { id, samples: [0.5], done: true } })
-  host.receive({ rate, values: [], file: media.pack(library.get('glass').open().patch) })
+  host.receive({ rate, values: [], file: media.pack(library.get('sunroom').open().patch) })
   assert.equal(await next, null)
 })
 
 test('a replacement drops the old pending save and keeps subsequent edits local', async () => {
-  const { U, s, host, packets, types } = studio('glass')
+  const { U, s, host, packets, types } = studio('sunroom')
   host.poll()
   s.param(s.p.main, 'level').set(-9)
   const file = media.pack(library.get('crowded').open().patch)
@@ -277,7 +277,7 @@ test('reassigning a lane and switching sides each publish one live revision', as
 })
 
 test('a host slot switches Repeat between steps and MIDI without writing edits back', async () => {
-  const { s, host, packets } = studio('relay')
+  const { s, host, packets } = studio('sprocket')
   const rule = s.p.mods.find((m) => m.kind === 'repeat')
   const node = Number(rule.id.slice(1))
   s.edit('MIDI return', () => (rule.channel = 2))
@@ -466,7 +466,7 @@ test('showing a hidden window clears the audition without sending commands or lo
 
 test('a whole-sound audition keeps host lanes bound to the current sound', () => {
   const { s, audio, host, packets } = studio('bass')
-  const candidate = library.get('glass').open().patch
+  const candidate = library.get('sunroom').open().patch
   const original = s.byId.get(s.p.automation[0])
   const other = lookup(candidate, candidate.automation[0])
   assert.equal(original.id, other.id)

@@ -2,13 +2,22 @@
   "version": 1,
   "name": "Twelve parts",
   "device": "Voice",
-  "serial": 127,
-  "automation": ["n1", "n2", "n3", "n4"],
+  "serial": 174,
+  "automation": [
+    "n1",
+    "n2",
+    "n3",
+    "n4",
+    "n131",
+    "n137",
+    "n143",
+    "n114.level"
+  ],
   "parts": [
     {
       "id": "n8",
       "kind": "part",
-      "name": "Glass",
+      "name": "Glass · Core",
       "on": 1,
       "velLow": 1,
       "velHigh": 127,
@@ -19,7 +28,7 @@
         {
           "id": "n10",
           "kind": "wave",
-          "name": "Harmonics",
+          "name": "Prism",
           "on": 1,
           "pitch": 0,
           "cents": 0,
@@ -34,28 +43,87 @@
           "low": 100,
           "frames": [
             [
-              1, 0.14, 0.28, 0, 0.1, 0.04, 0.19, 0.08, 0.13, 0, 0.08, 0.03, 0.17, 0.1, 0, 0.06, 0,
-              0, 0, 0, 0, 0, 0, 0
+              1,
+              0.14,
+              0.28,
+              0,
+              0.1,
+              0.04,
+              0.19,
+              0.08,
+              0.13,
+              0,
+              0.08,
+              0.03,
+              0.17,
+              0.1,
+              0,
+              0.06,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
             ],
             [
-              0.69, 0.27, 0.08, 0.34, 0.09, 0.19, 0.1, 0.26, 0.13, 0.21, 0.06, 0.07, 0.14, 0.03,
-              0.1, 0.15, 0.02, 0.03, 0.07, 0.09, 0.03, 0.02, 0.05, 0.02
+              0.69,
+              0.27,
+              0.08,
+              0.34,
+              0.09,
+              0.19,
+              0.1,
+              0.26,
+              0.13,
+              0.21,
+              0.06,
+              0.07,
+              0.14,
+              0.03,
+              0.1,
+              0.15,
+              0.02,
+              0.03,
+              0.07,
+              0.09,
+              0.03,
+              0.02,
+              0.05,
+              0.02
             ]
-          ]
+          ],
+          "restart": 0,
+          "ratio": 1,
+          "unison": 1,
+          "detune": 9,
+          "scatter": 56,
+          "stereo": 72,
+          "spacing": 0,
+          "wander": 0,
+          "wanderRate": 0.72,
+          "weight": 0,
+          "offsetHz": 0,
+          "pan": 0
         }
       ],
       "fx": [
         {
           "id": "n11",
           "kind": "filter",
-          "name": "Filter",
+          "name": "Shade",
           "on": 1,
           "cut": 2030,
           "q": 12,
           "mix": 100,
           "key": 28,
           "type": 4,
-          "trim": 0
+          "trim": 0,
+          "ratio": 1.76,
+          "balance": 0,
+          "fm": 0
         }
       ],
       "pad": "",
@@ -73,25 +141,37 @@
         "level": -8,
         "pan": 0,
         "gate": 0,
-        "length": 0
+        "length": 0,
+        "releaseBend": -35,
+        "duration": 100,
+        "pitch": 0,
+        "stackDetune": 9,
+        "stackPan": 72,
+        "velocityOut": 100,
+        "attackBend": 0,
+        "ease": 0
       },
       "sends": [
         {
           "id": "n116",
           "kind": "feed",
-          "name": "Send",
+          "name": "Highs to echo",
           "on": 1,
-          "level": 28,
+          "level": 0,
           "to": "n114",
           "from": "n10",
           "outlet": "band"
         }
-      ]
+      ],
+      "keyFade": 0,
+      "keyRole": 0,
+      "stack": 1,
+      "output": "n128"
     },
     {
       "id": "n18",
       "kind": "part",
-      "name": "Halo",
+      "name": "Halo · Core",
       "on": 1,
       "velLow": 1,
       "velHigh": 127,
@@ -102,7 +182,7 @@
         {
           "id": "n20",
           "kind": "osc",
-          "name": "Oscillator",
+          "name": "Saw",
           "on": 1,
           "pitch": 0,
           "cents": -8,
@@ -112,12 +192,31 @@
           "shape": 2,
           "skew": 49,
           "sub": 0,
-          "ratio": 1
+          "ratio": 1,
+          "restart": 0,
+          "unison": 1,
+          "detune": 9,
+          "scatter": 56,
+          "stereo": 72,
+          "spacing": 0,
+          "wander": 0,
+          "wanderRate": 0.72,
+          "weight": 0,
+          "pulseMix": 0,
+          "duty": 50,
+          "charge": 0,
+          "waveSpan": 0,
+          "warpSpan": 0,
+          "peakRatio": 3,
+          "peakGain": 0,
+          "peakWidth": 0.5,
+          "offsetHz": 0,
+          "pan": 0
         },
         {
           "id": "n21",
           "kind": "osc",
-          "name": "Oscillator 2",
+          "name": "Octave",
           "on": 1,
           "pitch": 12,
           "cents": 5,
@@ -127,21 +226,43 @@
           "shape": 3,
           "skew": 62,
           "sub": 0,
-          "ratio": 1
+          "ratio": 1,
+          "restart": 0,
+          "unison": 1,
+          "detune": 9,
+          "scatter": 56,
+          "stereo": 72,
+          "spacing": 0,
+          "wander": 0,
+          "wanderRate": 0.72,
+          "weight": 0,
+          "pulseMix": 0,
+          "duty": 50,
+          "charge": 0,
+          "waveSpan": 0,
+          "warpSpan": 0,
+          "peakRatio": 3,
+          "peakGain": 0,
+          "peakWidth": 0.5,
+          "offsetHz": 0,
+          "pan": 0
         }
       ],
       "fx": [
         {
           "id": "n22",
           "kind": "filter",
-          "name": "Filter",
+          "name": "Veil",
           "on": 1,
           "cut": 890,
           "q": 18,
           "mix": 100,
           "key": 48,
           "type": 0,
-          "trim": 0
+          "trim": 0,
+          "ratio": 1.76,
+          "balance": 0,
+          "fm": 0
         }
       ],
       "pad": "",
@@ -159,23 +280,35 @@
         "level": -14,
         "pan": -18,
         "gate": 0,
-        "length": 0
+        "length": 0,
+        "releaseBend": -35,
+        "duration": 100,
+        "pitch": 0,
+        "stackDetune": 9,
+        "stackPan": 72,
+        "velocityOut": 100,
+        "attackBend": 0,
+        "ease": 0
       },
       "sends": [
         {
           "id": "n117",
           "kind": "feed",
-          "name": "Send",
+          "name": "To echo",
           "on": 1,
-          "level": 21,
+          "level": 0,
           "to": "n114"
         }
-      ]
+      ],
+      "keyFade": 0,
+      "keyRole": 0,
+      "stack": 1,
+      "output": "n129"
     },
     {
       "id": "n27",
       "kind": "part",
-      "name": "Air",
+      "name": "Air · Core",
       "on": 1,
       "velLow": 1,
       "velHigh": 127,
@@ -186,20 +319,21 @@
         {
           "id": "n29",
           "kind": "noise",
-          "name": "Noise",
+          "name": "Breath",
           "on": 1,
           "level": 69,
           "tone": 5800,
           "grain": 0,
           "color": 1,
-          "seed": 7
+          "seed": 7,
+          "pan": 0
         }
       ],
       "fx": [
         {
           "id": "n30",
           "kind": "body",
-          "name": "Resonator",
+          "name": "Bell",
           "on": 1,
           "mode": 3,
           "tune": 660,
@@ -209,7 +343,50 @@
           "stretch": 4,
           "position": 45,
           "mix": 98,
-          "modes": [1,0.82,0.63,0.56,0.47,0.39,0.3,0.23]
+          "modes": {
+            "levels": [
+              1,
+              0.82,
+              0.63,
+              0.56,
+              0.47,
+              0.39,
+              0.3,
+              0.23
+            ],
+            "cents": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "lengths": [
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          },
+          "coupling": 0,
+          "partner": 0,
+          "interval": 0,
+          "ringB": 1400,
+          "felt": 0,
+          "aim": 0,
+          "pickup": 0,
+          "spot": 50,
+          "press": 0,
+          "breadth": 0,
+          "strikeMap": 0,
+          "mallet": 0
         }
       ],
       "pad": "",
@@ -227,23 +404,35 @@
         "level": -16,
         "pan": 0,
         "gate": 0,
-        "length": 0
+        "length": 0,
+        "releaseBend": -35,
+        "duration": 100,
+        "pitch": 0,
+        "stackDetune": 9,
+        "stackPan": 72,
+        "velocityOut": 100,
+        "attackBend": 0,
+        "ease": 0
       },
       "sends": [
         {
           "id": "n118",
           "kind": "feed",
-          "name": "Send",
+          "name": "To echo",
           "on": 1,
-          "level": 33,
+          "level": 0,
           "to": "n114"
         }
-      ]
+      ],
+      "keyFade": 0,
+      "keyRole": 0,
+      "stack": 1,
+      "output": "n130"
     },
     {
       "id": "n41",
       "kind": "part",
-      "name": "Thread",
+      "name": "Glass · Left",
       "on": 1,
       "velLow": 1,
       "velHigh": 127,
@@ -254,7 +443,7 @@
         {
           "id": "n42",
           "kind": "wave",
-          "name": "Harmonics",
+          "name": "Prism",
           "on": 1,
           "pitch": 0,
           "cents": -12,
@@ -269,28 +458,87 @@
           "low": 100,
           "frames": [
             [
-              1, 0.14, 0.28, 0, 0.1, 0.04, 0.19, 0.08, 0.13, 0, 0.08, 0.03, 0.17, 0.1, 0, 0.06, 0,
-              0, 0, 0, 0, 0, 0, 0
+              1,
+              0.14,
+              0.28,
+              0,
+              0.1,
+              0.04,
+              0.19,
+              0.08,
+              0.13,
+              0,
+              0.08,
+              0.03,
+              0.17,
+              0.1,
+              0,
+              0.06,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
             ],
             [
-              0.69, 0.27, 0.08, 0.34, 0.09, 0.19, 0.1, 0.26, 0.13, 0.21, 0.06, 0.07, 0.14, 0.03,
-              0.1, 0.15, 0.02, 0.03, 0.07, 0.09, 0.03, 0.02, 0.05, 0.02
+              0.69,
+              0.27,
+              0.08,
+              0.34,
+              0.09,
+              0.19,
+              0.1,
+              0.26,
+              0.13,
+              0.21,
+              0.06,
+              0.07,
+              0.14,
+              0.03,
+              0.1,
+              0.15,
+              0.02,
+              0.03,
+              0.07,
+              0.09,
+              0.03,
+              0.02,
+              0.05,
+              0.02
             ]
-          ]
+          ],
+          "restart": 0,
+          "ratio": 1,
+          "unison": 1,
+          "detune": 9,
+          "scatter": 56,
+          "stereo": 72,
+          "spacing": 0,
+          "wander": 0,
+          "wanderRate": 0.72,
+          "weight": 0,
+          "offsetHz": 0,
+          "pan": 0
         }
       ],
       "fx": [
         {
           "id": "n43",
           "kind": "filter",
-          "name": "Filter",
+          "name": "Shade",
           "on": 1,
           "cut": 2030,
           "q": 12,
           "mix": 100,
           "key": 28,
           "type": 4,
-          "trim": 0
+          "trim": 0,
+          "ratio": 1.76,
+          "balance": 0,
+          "fm": 0
         }
       ],
       "pad": "",
@@ -308,25 +556,37 @@
         "level": -21,
         "pan": -60,
         "gate": 0,
-        "length": 0
+        "length": 0,
+        "releaseBend": -35,
+        "duration": 100,
+        "pitch": 0,
+        "stackDetune": 9,
+        "stackPan": 72,
+        "velocityOut": 100,
+        "attackBend": 0,
+        "ease": 0
       },
       "sends": [
         {
           "id": "n119",
           "kind": "feed",
-          "name": "Send",
+          "name": "Highs to echo",
           "on": 1,
-          "level": 28,
+          "level": 0,
           "to": "n114",
           "from": "n42",
           "outlet": "band"
         }
-      ]
+      ],
+      "keyFade": 0,
+      "keyRole": 0,
+      "stack": 1,
+      "output": "n128"
     },
     {
       "id": "n50",
       "kind": "part",
-      "name": "Dust",
+      "name": "Halo · Left",
       "on": 1,
       "velLow": 1,
       "velHigh": 127,
@@ -337,7 +597,7 @@
         {
           "id": "n51",
           "kind": "osc",
-          "name": "Oscillator",
+          "name": "Saw",
           "on": 1,
           "pitch": 0,
           "cents": -9,
@@ -347,12 +607,31 @@
           "shape": 2,
           "skew": 49,
           "sub": 0,
-          "ratio": 1
+          "ratio": 1,
+          "restart": 0,
+          "unison": 1,
+          "detune": 9,
+          "scatter": 56,
+          "stereo": 72,
+          "spacing": 0,
+          "wander": 0,
+          "wanderRate": 0.72,
+          "weight": 0,
+          "pulseMix": 0,
+          "duty": 50,
+          "charge": 0,
+          "waveSpan": 0,
+          "warpSpan": 0,
+          "peakRatio": 3,
+          "peakGain": 0,
+          "peakWidth": 0.5,
+          "offsetHz": 0,
+          "pan": 0
         },
         {
           "id": "n52",
           "kind": "osc",
-          "name": "Oscillator 2",
+          "name": "Octave",
           "on": 1,
           "pitch": 12,
           "cents": 5,
@@ -362,21 +641,43 @@
           "shape": 3,
           "skew": 62,
           "sub": 0,
-          "ratio": 1
+          "ratio": 1,
+          "restart": 0,
+          "unison": 1,
+          "detune": 9,
+          "scatter": 56,
+          "stereo": 72,
+          "spacing": 0,
+          "wander": 0,
+          "wanderRate": 0.72,
+          "weight": 0,
+          "pulseMix": 0,
+          "duty": 50,
+          "charge": 0,
+          "waveSpan": 0,
+          "warpSpan": 0,
+          "peakRatio": 3,
+          "peakGain": 0,
+          "peakWidth": 0.5,
+          "offsetHz": 0,
+          "pan": 0
         }
       ],
       "fx": [
         {
           "id": "n53",
           "kind": "filter",
-          "name": "Filter",
+          "name": "Veil",
           "on": 1,
           "cut": 890,
           "q": 18,
           "mix": 100,
           "key": 48,
           "type": 0,
-          "trim": 0
+          "trim": 0,
+          "ratio": 1.76,
+          "balance": 0,
+          "fm": 0
         }
       ],
       "pad": "",
@@ -394,23 +695,35 @@
         "level": -27,
         "pan": -45,
         "gate": 0,
-        "length": 0
+        "length": 0,
+        "releaseBend": -35,
+        "duration": 100,
+        "pitch": 0,
+        "stackDetune": 9,
+        "stackPan": 72,
+        "velocityOut": 100,
+        "attackBend": 0,
+        "ease": 0
       },
       "sends": [
         {
           "id": "n120",
           "kind": "feed",
-          "name": "Send",
+          "name": "To echo",
           "on": 1,
-          "level": 21,
+          "level": 0,
           "to": "n114"
         }
-      ]
+      ],
+      "keyFade": 0,
+      "keyRole": 0,
+      "stack": 1,
+      "output": "n129"
     },
     {
       "id": "n59",
       "kind": "part",
-      "name": "Fibre",
+      "name": "Air · Left",
       "on": 1,
       "velLow": 1,
       "velHigh": 127,
@@ -421,20 +734,21 @@
         {
           "id": "n60",
           "kind": "noise",
-          "name": "Noise",
+          "name": "Breath",
           "on": 1,
           "level": 69,
           "tone": 5800,
           "grain": 0,
           "color": 1,
-          "seed": 7
+          "seed": 7,
+          "pan": 0
         }
       ],
       "fx": [
         {
           "id": "n61",
           "kind": "body",
-          "name": "Resonator",
+          "name": "Bell",
           "on": 1,
           "mode": 3,
           "tune": 660,
@@ -444,7 +758,50 @@
           "stretch": 4,
           "position": 45,
           "mix": 98,
-          "modes": [1,0.82,0.63,0.56,0.47,0.39,0.3,0.23]
+          "modes": {
+            "levels": [
+              1,
+              0.82,
+              0.63,
+              0.56,
+              0.47,
+              0.39,
+              0.3,
+              0.23
+            ],
+            "cents": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "lengths": [
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          },
+          "coupling": 0,
+          "partner": 0,
+          "interval": 0,
+          "ringB": 1400,
+          "felt": 0,
+          "aim": 0,
+          "pickup": 0,
+          "spot": 50,
+          "press": 0,
+          "breadth": 0,
+          "strikeMap": 0,
+          "mallet": 0
         }
       ],
       "pad": "",
@@ -462,23 +819,35 @@
         "level": -29,
         "pan": -30,
         "gate": 0,
-        "length": 0
+        "length": 0,
+        "releaseBend": -35,
+        "duration": 100,
+        "pitch": 0,
+        "stackDetune": 9,
+        "stackPan": 72,
+        "velocityOut": 100,
+        "attackBend": 0,
+        "ease": 0
       },
       "sends": [
         {
           "id": "n121",
           "kind": "feed",
-          "name": "Send",
+          "name": "To echo",
           "on": 1,
-          "level": 33,
+          "level": 0,
           "to": "n114"
         }
-      ]
+      ],
+      "keyFade": 0,
+      "keyRole": 0,
+      "stack": 1,
+      "output": "n130"
     },
     {
       "id": "n65",
       "kind": "part",
-      "name": "Bloom",
+      "name": "Glass · Middle",
       "on": 1,
       "velLow": 1,
       "velHigh": 127,
@@ -489,7 +858,7 @@
         {
           "id": "n66",
           "kind": "wave",
-          "name": "Harmonics",
+          "name": "Prism",
           "on": 1,
           "pitch": 0,
           "cents": -3,
@@ -504,28 +873,87 @@
           "low": 100,
           "frames": [
             [
-              1, 0.14, 0.28, 0, 0.1, 0.04, 0.19, 0.08, 0.13, 0, 0.08, 0.03, 0.17, 0.1, 0, 0.06, 0,
-              0, 0, 0, 0, 0, 0, 0
+              1,
+              0.14,
+              0.28,
+              0,
+              0.1,
+              0.04,
+              0.19,
+              0.08,
+              0.13,
+              0,
+              0.08,
+              0.03,
+              0.17,
+              0.1,
+              0,
+              0.06,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
             ],
             [
-              0.69, 0.27, 0.08, 0.34, 0.09, 0.19, 0.1, 0.26, 0.13, 0.21, 0.06, 0.07, 0.14, 0.03,
-              0.1, 0.15, 0.02, 0.03, 0.07, 0.09, 0.03, 0.02, 0.05, 0.02
+              0.69,
+              0.27,
+              0.08,
+              0.34,
+              0.09,
+              0.19,
+              0.1,
+              0.26,
+              0.13,
+              0.21,
+              0.06,
+              0.07,
+              0.14,
+              0.03,
+              0.1,
+              0.15,
+              0.02,
+              0.03,
+              0.07,
+              0.09,
+              0.03,
+              0.02,
+              0.05,
+              0.02
             ]
-          ]
+          ],
+          "restart": 0,
+          "ratio": 1,
+          "unison": 1,
+          "detune": 9,
+          "scatter": 56,
+          "stereo": 72,
+          "spacing": 0,
+          "wander": 0,
+          "wanderRate": 0.72,
+          "weight": 0,
+          "offsetHz": 0,
+          "pan": 0
         }
       ],
       "fx": [
         {
           "id": "n67",
           "kind": "filter",
-          "name": "Filter",
+          "name": "Shade",
           "on": 1,
           "cut": 2030,
           "q": 12,
           "mix": 100,
           "key": 28,
           "type": 4,
-          "trim": 0
+          "trim": 0,
+          "ratio": 1.76,
+          "balance": 0,
+          "fm": 0
         }
       ],
       "pad": "",
@@ -543,25 +971,37 @@
         "level": -21,
         "pan": -15,
         "gate": 0,
-        "length": 0
+        "length": 0,
+        "releaseBend": -35,
+        "duration": 100,
+        "pitch": 0,
+        "stackDetune": 9,
+        "stackPan": 72,
+        "velocityOut": 100,
+        "attackBend": 0,
+        "ease": 0
       },
       "sends": [
         {
           "id": "n122",
           "kind": "feed",
-          "name": "Send",
+          "name": "Highs to echo",
           "on": 1,
-          "level": 28,
+          "level": 0,
           "to": "n114",
           "from": "n66",
           "outlet": "band"
         }
-      ]
+      ],
+      "keyFade": 0,
+      "keyRole": 0,
+      "stack": 1,
+      "output": "n128"
     },
     {
       "id": "n74",
       "kind": "part",
-      "name": "Tail",
+      "name": "Halo · Middle",
       "on": 1,
       "velLow": 1,
       "velHigh": 127,
@@ -572,7 +1012,7 @@
         {
           "id": "n75",
           "kind": "osc",
-          "name": "Oscillator",
+          "name": "Saw",
           "on": 1,
           "pitch": 0,
           "cents": 0,
@@ -582,12 +1022,31 @@
           "shape": 2,
           "skew": 49,
           "sub": 0,
-          "ratio": 1
+          "ratio": 1,
+          "restart": 0,
+          "unison": 1,
+          "detune": 9,
+          "scatter": 56,
+          "stereo": 72,
+          "spacing": 0,
+          "wander": 0,
+          "wanderRate": 0.72,
+          "weight": 0,
+          "pulseMix": 0,
+          "duty": 50,
+          "charge": 0,
+          "waveSpan": 0,
+          "warpSpan": 0,
+          "peakRatio": 3,
+          "peakGain": 0,
+          "peakWidth": 0.5,
+          "offsetHz": 0,
+          "pan": 0
         },
         {
           "id": "n76",
           "kind": "osc",
-          "name": "Oscillator 2",
+          "name": "Octave",
           "on": 1,
           "pitch": 12,
           "cents": 5,
@@ -597,21 +1056,43 @@
           "shape": 3,
           "skew": 62,
           "sub": 0,
-          "ratio": 1
+          "ratio": 1,
+          "restart": 0,
+          "unison": 1,
+          "detune": 9,
+          "scatter": 56,
+          "stereo": 72,
+          "spacing": 0,
+          "wander": 0,
+          "wanderRate": 0.72,
+          "weight": 0,
+          "pulseMix": 0,
+          "duty": 50,
+          "charge": 0,
+          "waveSpan": 0,
+          "warpSpan": 0,
+          "peakRatio": 3,
+          "peakGain": 0,
+          "peakWidth": 0.5,
+          "offsetHz": 0,
+          "pan": 0
         }
       ],
       "fx": [
         {
           "id": "n77",
           "kind": "filter",
-          "name": "Filter",
+          "name": "Veil",
           "on": 1,
           "cut": 890,
           "q": 18,
           "mix": 100,
           "key": 48,
           "type": 0,
-          "trim": 0
+          "trim": 0,
+          "ratio": 1.76,
+          "balance": 0,
+          "fm": 0
         }
       ],
       "pad": "",
@@ -629,23 +1110,35 @@
         "level": -27,
         "pan": 0,
         "gate": 0,
-        "length": 0
+        "length": 0,
+        "releaseBend": -35,
+        "duration": 100,
+        "pitch": 0,
+        "stackDetune": 9,
+        "stackPan": 72,
+        "velocityOut": 100,
+        "attackBend": 0,
+        "ease": 0
       },
       "sends": [
         {
           "id": "n123",
           "kind": "feed",
-          "name": "Send",
+          "name": "To echo",
           "on": 1,
-          "level": 21,
+          "level": 0,
           "to": "n114"
         }
-      ]
+      ],
+      "keyFade": 0,
+      "keyRole": 0,
+      "stack": 1,
+      "output": "n129"
     },
     {
       "id": "n83",
       "kind": "part",
-      "name": "Tine",
+      "name": "Air · Middle",
       "on": 1,
       "velLow": 1,
       "velHigh": 127,
@@ -656,20 +1149,21 @@
         {
           "id": "n84",
           "kind": "noise",
-          "name": "Noise",
+          "name": "Breath",
           "on": 1,
           "level": 69,
           "tone": 5800,
           "grain": 0,
           "color": 1,
-          "seed": 7
+          "seed": 7,
+          "pan": 0
         }
       ],
       "fx": [
         {
           "id": "n85",
           "kind": "body",
-          "name": "Resonator",
+          "name": "Bell",
           "on": 1,
           "mode": 3,
           "tune": 660,
@@ -679,7 +1173,50 @@
           "stretch": 4,
           "position": 45,
           "mix": 98,
-          "modes": [1,0.82,0.63,0.56,0.47,0.39,0.3,0.23]
+          "modes": {
+            "levels": [
+              1,
+              0.82,
+              0.63,
+              0.56,
+              0.47,
+              0.39,
+              0.3,
+              0.23
+            ],
+            "cents": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "lengths": [
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          },
+          "coupling": 0,
+          "partner": 0,
+          "interval": 0,
+          "ringB": 1400,
+          "felt": 0,
+          "aim": 0,
+          "pickup": 0,
+          "spot": 50,
+          "press": 0,
+          "breadth": 0,
+          "strikeMap": 0,
+          "mallet": 0
         }
       ],
       "pad": "",
@@ -697,23 +1234,35 @@
         "level": -29,
         "pan": 15,
         "gate": 0,
-        "length": 0
+        "length": 0,
+        "releaseBend": -35,
+        "duration": 100,
+        "pitch": 0,
+        "stackDetune": 9,
+        "stackPan": 72,
+        "velocityOut": 100,
+        "attackBend": 0,
+        "ease": 0
       },
       "sends": [
         {
           "id": "n124",
           "kind": "feed",
-          "name": "Send",
+          "name": "To echo",
           "on": 1,
-          "level": 33,
+          "level": 0,
           "to": "n114"
         }
-      ]
+      ],
+      "keyFade": 0,
+      "keyRole": 0,
+      "stack": 1,
+      "output": "n130"
     },
     {
       "id": "n89",
       "kind": "part",
-      "name": "Haze",
+      "name": "Glass · Right",
       "on": 1,
       "velLow": 1,
       "velHigh": 127,
@@ -724,7 +1273,7 @@
         {
           "id": "n90",
           "kind": "wave",
-          "name": "Harmonics",
+          "name": "Prism",
           "on": 1,
           "pitch": 0,
           "cents": 6,
@@ -739,28 +1288,87 @@
           "low": 100,
           "frames": [
             [
-              1, 0.14, 0.28, 0, 0.1, 0.04, 0.19, 0.08, 0.13, 0, 0.08, 0.03, 0.17, 0.1, 0, 0.06, 0,
-              0, 0, 0, 0, 0, 0, 0
+              1,
+              0.14,
+              0.28,
+              0,
+              0.1,
+              0.04,
+              0.19,
+              0.08,
+              0.13,
+              0,
+              0.08,
+              0.03,
+              0.17,
+              0.1,
+              0,
+              0.06,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
             ],
             [
-              0.69, 0.27, 0.08, 0.34, 0.09, 0.19, 0.1, 0.26, 0.13, 0.21, 0.06, 0.07, 0.14, 0.03,
-              0.1, 0.15, 0.02, 0.03, 0.07, 0.09, 0.03, 0.02, 0.05, 0.02
+              0.69,
+              0.27,
+              0.08,
+              0.34,
+              0.09,
+              0.19,
+              0.1,
+              0.26,
+              0.13,
+              0.21,
+              0.06,
+              0.07,
+              0.14,
+              0.03,
+              0.1,
+              0.15,
+              0.02,
+              0.03,
+              0.07,
+              0.09,
+              0.03,
+              0.02,
+              0.05,
+              0.02
             ]
-          ]
+          ],
+          "restart": 0,
+          "ratio": 1,
+          "unison": 1,
+          "detune": 9,
+          "scatter": 56,
+          "stereo": 72,
+          "spacing": 0,
+          "wander": 0,
+          "wanderRate": 0.72,
+          "weight": 0,
+          "offsetHz": 0,
+          "pan": 0
         }
       ],
       "fx": [
         {
           "id": "n91",
           "kind": "filter",
-          "name": "Filter",
+          "name": "Shade",
           "on": 1,
           "cut": 2030,
           "q": 12,
           "mix": 100,
           "key": 28,
           "type": 4,
-          "trim": 0
+          "trim": 0,
+          "ratio": 1.76,
+          "balance": 0,
+          "fm": 0
         }
       ],
       "pad": "",
@@ -778,25 +1386,37 @@
         "level": -21,
         "pan": 30,
         "gate": 0,
-        "length": 0
+        "length": 0,
+        "releaseBend": -35,
+        "duration": 100,
+        "pitch": 0,
+        "stackDetune": 9,
+        "stackPan": 72,
+        "velocityOut": 100,
+        "attackBend": 0,
+        "ease": 0
       },
       "sends": [
         {
           "id": "n125",
           "kind": "feed",
-          "name": "Send",
+          "name": "Highs to echo",
           "on": 1,
-          "level": 28,
+          "level": 0,
           "to": "n114",
           "from": "n90",
           "outlet": "band"
         }
-      ]
+      ],
+      "keyFade": 0,
+      "keyRole": 0,
+      "stack": 1,
+      "output": "n128"
     },
     {
       "id": "n98",
       "kind": "part",
-      "name": "Fold",
+      "name": "Halo · Right",
       "on": 1,
       "velLow": 1,
       "velHigh": 127,
@@ -807,7 +1427,7 @@
         {
           "id": "n99",
           "kind": "osc",
-          "name": "Oscillator",
+          "name": "Saw",
           "on": 1,
           "pitch": 0,
           "cents": 9,
@@ -817,12 +1437,31 @@
           "shape": 2,
           "skew": 49,
           "sub": 0,
-          "ratio": 1
+          "ratio": 1,
+          "restart": 0,
+          "unison": 1,
+          "detune": 9,
+          "scatter": 56,
+          "stereo": 72,
+          "spacing": 0,
+          "wander": 0,
+          "wanderRate": 0.72,
+          "weight": 0,
+          "pulseMix": 0,
+          "duty": 50,
+          "charge": 0,
+          "waveSpan": 0,
+          "warpSpan": 0,
+          "peakRatio": 3,
+          "peakGain": 0,
+          "peakWidth": 0.5,
+          "offsetHz": 0,
+          "pan": 0
         },
         {
           "id": "n100",
           "kind": "osc",
-          "name": "Oscillator 2",
+          "name": "Octave",
           "on": 1,
           "pitch": 12,
           "cents": 5,
@@ -832,21 +1471,43 @@
           "shape": 3,
           "skew": 62,
           "sub": 0,
-          "ratio": 1
+          "ratio": 1,
+          "restart": 0,
+          "unison": 1,
+          "detune": 9,
+          "scatter": 56,
+          "stereo": 72,
+          "spacing": 0,
+          "wander": 0,
+          "wanderRate": 0.72,
+          "weight": 0,
+          "pulseMix": 0,
+          "duty": 50,
+          "charge": 0,
+          "waveSpan": 0,
+          "warpSpan": 0,
+          "peakRatio": 3,
+          "peakGain": 0,
+          "peakWidth": 0.5,
+          "offsetHz": 0,
+          "pan": 0
         }
       ],
       "fx": [
         {
           "id": "n101",
           "kind": "filter",
-          "name": "Filter",
+          "name": "Veil",
           "on": 1,
           "cut": 890,
           "q": 18,
           "mix": 100,
           "key": 48,
           "type": 0,
-          "trim": 0
+          "trim": 0,
+          "ratio": 1.76,
+          "balance": 0,
+          "fm": 0
         }
       ],
       "pad": "",
@@ -864,23 +1525,35 @@
         "level": -27,
         "pan": 45,
         "gate": 0,
-        "length": 0
+        "length": 0,
+        "releaseBend": -35,
+        "duration": 100,
+        "pitch": 0,
+        "stackDetune": 9,
+        "stackPan": 72,
+        "velocityOut": 100,
+        "attackBend": 0,
+        "ease": 0
       },
       "sends": [
         {
           "id": "n126",
           "kind": "feed",
-          "name": "Send",
+          "name": "To echo",
           "on": 1,
-          "level": 21,
+          "level": 0,
           "to": "n114"
         }
-      ]
+      ],
+      "keyFade": 0,
+      "keyRole": 0,
+      "stack": 1,
+      "output": "n129"
     },
     {
       "id": "n107",
       "kind": "part",
-      "name": "Ash",
+      "name": "Air · Right",
       "on": 1,
       "velLow": 1,
       "velHigh": 127,
@@ -891,20 +1564,21 @@
         {
           "id": "n108",
           "kind": "noise",
-          "name": "Noise",
+          "name": "Breath",
           "on": 1,
           "level": 69,
           "tone": 5800,
           "grain": 0,
           "color": 1,
-          "seed": 27
+          "seed": 27,
+          "pan": 0
         }
       ],
       "fx": [
         {
           "id": "n109",
           "kind": "body",
-          "name": "Resonator",
+          "name": "Bell",
           "on": 1,
           "mode": 3,
           "tune": 660,
@@ -914,7 +1588,50 @@
           "stretch": 4,
           "position": 45,
           "mix": 98,
-          "modes": [1,0.82,0.63,0.56,0.47,0.39,0.3,0.23]
+          "modes": {
+            "levels": [
+              1,
+              0.82,
+              0.63,
+              0.56,
+              0.47,
+              0.39,
+              0.3,
+              0.23
+            ],
+            "cents": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "lengths": [
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          },
+          "coupling": 0,
+          "partner": 0,
+          "interval": 0,
+          "ringB": 1400,
+          "felt": 0,
+          "aim": 0,
+          "pickup": 0,
+          "spot": 50,
+          "press": 0,
+          "breadth": 0,
+          "strikeMap": 0,
+          "mallet": 0
         }
       ],
       "pad": "",
@@ -932,18 +1649,30 @@
         "level": -29,
         "pan": 60,
         "gate": 0,
-        "length": 0
+        "length": 0,
+        "releaseBend": -35,
+        "duration": 100,
+        "pitch": 0,
+        "stackDetune": 9,
+        "stackPan": 72,
+        "velocityOut": 100,
+        "attackBend": 0,
+        "ease": 0
       },
       "sends": [
         {
           "id": "n127",
           "kind": "feed",
-          "name": "Send",
+          "name": "To echo",
           "on": 1,
-          "level": 33,
+          "level": 0,
           "to": "n114"
         }
-      ]
+      ],
+      "keyFade": 0,
+      "keyRole": 0,
+      "stack": 1,
+      "output": "n130"
     }
   ],
   "pads": [],
@@ -958,7 +1687,7 @@
     {
       "id": "n2",
       "kind": "macro",
-      "name": "Glass",
+      "name": "Light",
       "value": 40,
       "color": "gold"
     },
@@ -1013,7 +1742,32 @@
       "r": 1130,
       "curve": -35,
       "wait": 0,
-      "color": "red"
+      "color": "red",
+      "releaseBend": -35,
+      "clock": 0,
+      "attackBend": 0,
+      "ease": 0
+    },
+    {
+      "id": "n131",
+      "kind": "macro",
+      "name": "Glass",
+      "value": 100,
+      "color": "gold"
+    },
+    {
+      "id": "n137",
+      "kind": "macro",
+      "name": "Halo",
+      "value": 100,
+      "color": "violet"
+    },
+    {
+      "id": "n143",
+      "kind": "macro",
+      "name": "Air",
+      "value": 100,
+      "color": "green"
     }
   ],
   "links": [
@@ -1029,7 +1783,8 @@
       "to": "n10",
       "key": "morph",
       "amount": 48,
-      "via": ""
+      "via": "",
+      "follow": 0
     },
     {
       "id": "n13",
@@ -1043,7 +1798,8 @@
       "to": "n116",
       "key": "level",
       "amount": 72,
-      "via": ""
+      "via": "n131",
+      "follow": 0
     },
     {
       "id": "n14",
@@ -1057,7 +1813,8 @@
       "to": "n10",
       "key": "tilt",
       "amount": 40,
-      "via": ""
+      "via": "",
+      "follow": 0
     },
     {
       "id": "n15",
@@ -1071,7 +1828,8 @@
       "to": "n9",
       "key": "pan",
       "amount": 45,
-      "via": "n3"
+      "via": "n3",
+      "follow": 0
     },
     {
       "id": "n16",
@@ -1085,7 +1843,8 @@
       "to": "n11",
       "key": "cut",
       "amount": 29,
-      "via": "n1"
+      "via": "n1",
+      "follow": 0
     },
     {
       "id": "n17",
@@ -1099,7 +1858,8 @@
       "to": "n115",
       "key": "level",
       "amount": 12,
-      "via": ""
+      "via": "",
+      "follow": 0
     },
     {
       "id": "n23",
@@ -1113,7 +1873,8 @@
       "to": "n22",
       "key": "cut",
       "amount": 14,
-      "via": ""
+      "via": "",
+      "follow": 0
     },
     {
       "id": "n24",
@@ -1127,7 +1888,8 @@
       "to": "n22",
       "key": "cut",
       "amount": 24,
-      "via": "n1"
+      "via": "n1",
+      "follow": 0
     },
     {
       "id": "n25",
@@ -1141,7 +1903,8 @@
       "to": "n21",
       "key": "skew",
       "amount": 25,
-      "via": "n3"
+      "via": "n3",
+      "follow": 0
     },
     {
       "id": "n26",
@@ -1155,7 +1918,8 @@
       "to": "n19",
       "key": "pan",
       "amount": -43,
-      "via": ""
+      "via": "",
+      "follow": 0
     },
     {
       "id": "n31",
@@ -1169,7 +1933,8 @@
       "to": "n30",
       "key": "position",
       "amount": 30,
-      "via": "n3"
+      "via": "n3",
+      "follow": 0
     },
     {
       "id": "n32",
@@ -1183,7 +1948,8 @@
       "to": "n28",
       "key": "level",
       "amount": 8,
-      "via": ""
+      "via": "",
+      "follow": 0
     },
     {
       "id": "n45",
@@ -1197,7 +1963,8 @@
       "to": "n42",
       "key": "morph",
       "amount": 48,
-      "via": ""
+      "via": "",
+      "follow": 0
     },
     {
       "id": "n46",
@@ -1211,7 +1978,8 @@
       "to": "n119",
       "key": "level",
       "amount": 72,
-      "via": ""
+      "via": "n131",
+      "follow": 0
     },
     {
       "id": "n47",
@@ -1225,7 +1993,8 @@
       "to": "n42",
       "key": "tilt",
       "amount": 40,
-      "via": ""
+      "via": "",
+      "follow": 0
     },
     {
       "id": "n48",
@@ -1239,7 +2008,8 @@
       "to": "n44",
       "key": "pan",
       "amount": 45,
-      "via": "n3"
+      "via": "n3",
+      "follow": 0
     },
     {
       "id": "n49",
@@ -1253,7 +2023,8 @@
       "to": "n43",
       "key": "cut",
       "amount": 29,
-      "via": "n1"
+      "via": "n1",
+      "follow": 0
     },
     {
       "id": "n55",
@@ -1267,7 +2038,8 @@
       "to": "n53",
       "key": "cut",
       "amount": 14,
-      "via": ""
+      "via": "",
+      "follow": 0
     },
     {
       "id": "n56",
@@ -1281,7 +2053,8 @@
       "to": "n53",
       "key": "cut",
       "amount": 24,
-      "via": "n1"
+      "via": "n1",
+      "follow": 0
     },
     {
       "id": "n57",
@@ -1295,7 +2068,8 @@
       "to": "n52",
       "key": "skew",
       "amount": 25,
-      "via": "n3"
+      "via": "n3",
+      "follow": 0
     },
     {
       "id": "n58",
@@ -1309,7 +2083,8 @@
       "to": "n54",
       "key": "pan",
       "amount": -43,
-      "via": ""
+      "via": "",
+      "follow": 0
     },
     {
       "id": "n63",
@@ -1323,7 +2098,8 @@
       "to": "n61",
       "key": "position",
       "amount": 30,
-      "via": "n3"
+      "via": "n3",
+      "follow": 0
     },
     {
       "id": "n64",
@@ -1337,7 +2113,8 @@
       "to": "n62",
       "key": "level",
       "amount": 8,
-      "via": ""
+      "via": "",
+      "follow": 0
     },
     {
       "id": "n69",
@@ -1351,7 +2128,8 @@
       "to": "n66",
       "key": "morph",
       "amount": 48,
-      "via": ""
+      "via": "",
+      "follow": 0
     },
     {
       "id": "n70",
@@ -1365,7 +2143,8 @@
       "to": "n122",
       "key": "level",
       "amount": 72,
-      "via": ""
+      "via": "n131",
+      "follow": 0
     },
     {
       "id": "n71",
@@ -1379,7 +2158,8 @@
       "to": "n66",
       "key": "tilt",
       "amount": 40,
-      "via": ""
+      "via": "",
+      "follow": 0
     },
     {
       "id": "n72",
@@ -1393,7 +2173,8 @@
       "to": "n68",
       "key": "pan",
       "amount": 45,
-      "via": "n3"
+      "via": "n3",
+      "follow": 0
     },
     {
       "id": "n73",
@@ -1407,7 +2188,8 @@
       "to": "n67",
       "key": "cut",
       "amount": 29,
-      "via": "n1"
+      "via": "n1",
+      "follow": 0
     },
     {
       "id": "n79",
@@ -1421,7 +2203,8 @@
       "to": "n77",
       "key": "cut",
       "amount": 14,
-      "via": ""
+      "via": "",
+      "follow": 0
     },
     {
       "id": "n80",
@@ -1435,7 +2218,8 @@
       "to": "n77",
       "key": "cut",
       "amount": 24,
-      "via": "n1"
+      "via": "n1",
+      "follow": 0
     },
     {
       "id": "n81",
@@ -1449,7 +2233,8 @@
       "to": "n76",
       "key": "skew",
       "amount": 25,
-      "via": "n3"
+      "via": "n3",
+      "follow": 0
     },
     {
       "id": "n82",
@@ -1463,7 +2248,8 @@
       "to": "n78",
       "key": "pan",
       "amount": -43,
-      "via": ""
+      "via": "",
+      "follow": 0
     },
     {
       "id": "n87",
@@ -1477,7 +2263,8 @@
       "to": "n85",
       "key": "position",
       "amount": 30,
-      "via": "n3"
+      "via": "n3",
+      "follow": 0
     },
     {
       "id": "n88",
@@ -1491,7 +2278,8 @@
       "to": "n86",
       "key": "level",
       "amount": 8,
-      "via": ""
+      "via": "",
+      "follow": 0
     },
     {
       "id": "n93",
@@ -1505,7 +2293,8 @@
       "to": "n90",
       "key": "morph",
       "amount": 48,
-      "via": ""
+      "via": "",
+      "follow": 0
     },
     {
       "id": "n94",
@@ -1519,7 +2308,8 @@
       "to": "n125",
       "key": "level",
       "amount": 72,
-      "via": ""
+      "via": "n131",
+      "follow": 0
     },
     {
       "id": "n95",
@@ -1533,7 +2323,8 @@
       "to": "n90",
       "key": "tilt",
       "amount": 40,
-      "via": ""
+      "via": "",
+      "follow": 0
     },
     {
       "id": "n96",
@@ -1547,7 +2338,8 @@
       "to": "n92",
       "key": "pan",
       "amount": 45,
-      "via": "n3"
+      "via": "n3",
+      "follow": 0
     },
     {
       "id": "n97",
@@ -1561,7 +2353,8 @@
       "to": "n91",
       "key": "cut",
       "amount": 29,
-      "via": "n1"
+      "via": "n1",
+      "follow": 0
     },
     {
       "id": "n103",
@@ -1575,7 +2368,8 @@
       "to": "n101",
       "key": "cut",
       "amount": 14,
-      "via": ""
+      "via": "",
+      "follow": 0
     },
     {
       "id": "n104",
@@ -1589,7 +2383,8 @@
       "to": "n101",
       "key": "cut",
       "amount": 24,
-      "via": "n1"
+      "via": "n1",
+      "follow": 0
     },
     {
       "id": "n105",
@@ -1603,7 +2398,8 @@
       "to": "n100",
       "key": "skew",
       "amount": 25,
-      "via": "n3"
+      "via": "n3",
+      "follow": 0
     },
     {
       "id": "n106",
@@ -1617,7 +2413,8 @@
       "to": "n102",
       "key": "pan",
       "amount": -43,
-      "via": ""
+      "via": "",
+      "follow": 0
     },
     {
       "id": "n111",
@@ -1631,7 +2428,8 @@
       "to": "n109",
       "key": "position",
       "amount": 30,
-      "via": "n3"
+      "via": "n3",
+      "follow": 0
     },
     {
       "id": "n112",
@@ -1645,6 +2443,412 @@
       "to": "n110",
       "key": "level",
       "amount": 8,
+      "via": "",
+      "follow": 0
+    },
+    {
+      "id": "n132",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n131",
+      "to": "n128",
+      "key": "level",
+      "amount": 100,
+      "via": ""
+    },
+    {
+      "id": "n133",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n131",
+      "to": "n116",
+      "key": "level",
+      "amount": 28,
+      "via": ""
+    },
+    {
+      "id": "n134",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n131",
+      "to": "n119",
+      "key": "level",
+      "amount": 28,
+      "via": ""
+    },
+    {
+      "id": "n135",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n131",
+      "to": "n122",
+      "key": "level",
+      "amount": 28,
+      "via": ""
+    },
+    {
+      "id": "n136",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n131",
+      "to": "n125",
+      "key": "level",
+      "amount": 28,
+      "via": ""
+    },
+    {
+      "id": "n138",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n137",
+      "to": "n129",
+      "key": "level",
+      "amount": 100,
+      "via": ""
+    },
+    {
+      "id": "n139",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n137",
+      "to": "n117",
+      "key": "level",
+      "amount": 21,
+      "via": ""
+    },
+    {
+      "id": "n140",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n137",
+      "to": "n120",
+      "key": "level",
+      "amount": 21,
+      "via": ""
+    },
+    {
+      "id": "n141",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n137",
+      "to": "n123",
+      "key": "level",
+      "amount": 21,
+      "via": ""
+    },
+    {
+      "id": "n142",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n137",
+      "to": "n126",
+      "key": "level",
+      "amount": 21,
+      "via": ""
+    },
+    {
+      "id": "n144",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n143",
+      "to": "n130",
+      "key": "level",
+      "amount": 100,
+      "via": ""
+    },
+    {
+      "id": "n145",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n143",
+      "to": "n118",
+      "key": "level",
+      "amount": 33,
+      "via": ""
+    },
+    {
+      "id": "n146",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n143",
+      "to": "n121",
+      "key": "level",
+      "amount": 33,
+      "via": ""
+    },
+    {
+      "id": "n147",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n143",
+      "to": "n124",
+      "key": "level",
+      "amount": 33,
+      "via": ""
+    },
+    {
+      "id": "n148",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n143",
+      "to": "n127",
+      "key": "level",
+      "amount": 33,
+      "via": ""
+    },
+    {
+      "id": "n149",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "pressure",
+      "to": "n22",
+      "key": "cut",
+      "amount": 19,
+      "via": ""
+    },
+    {
+      "id": "n150",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "pressure",
+      "to": "n53",
+      "key": "cut",
+      "amount": 19,
+      "via": ""
+    },
+    {
+      "id": "n151",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "pressure",
+      "to": "n77",
+      "key": "cut",
+      "amount": 19,
+      "via": ""
+    },
+    {
+      "id": "n152",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "pressure",
+      "to": "n101",
+      "key": "cut",
+      "amount": 19,
+      "via": ""
+    },
+    {
+      "id": "n153",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "wheel",
+      "to": "n28",
+      "key": "level",
+      "amount": 2.45,
+      "via": ""
+    },
+    {
+      "id": "n154",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "wheel",
+      "to": "n30",
+      "key": "position",
+      "amount": -16,
+      "via": ""
+    },
+    {
+      "id": "n155",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "wheel",
+      "to": "n62",
+      "key": "level",
+      "amount": 2.45,
+      "via": ""
+    },
+    {
+      "id": "n156",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "wheel",
+      "to": "n61",
+      "key": "position",
+      "amount": -16,
+      "via": ""
+    },
+    {
+      "id": "n157",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "wheel",
+      "to": "n86",
+      "key": "level",
+      "amount": 2.45,
+      "via": ""
+    },
+    {
+      "id": "n158",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "wheel",
+      "to": "n85",
+      "key": "position",
+      "amount": -16,
+      "via": ""
+    },
+    {
+      "id": "n159",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "wheel",
+      "to": "n110",
+      "key": "level",
+      "amount": 2.45,
+      "via": ""
+    },
+    {
+      "id": "n160",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "wheel",
+      "to": "n109",
+      "key": "position",
+      "amount": -16,
       "via": ""
     }
   ],
@@ -1659,15 +2863,55 @@
     "mode": 0,
     "glide": 65,
     "voices": 16,
-    "velocity": 0
+    "velocity": 0,
+    "floor": 11.5,
+    "restrike": 0,
+    "cutAt": 1,
+    "glideSnap": 0
   },
   "bus": [
     {
       "id": "n113",
       "kind": "groups",
-      "name": "Returns",
+      "name": "Layers",
       "on": 1,
       "lanes": [
+        {
+          "id": "n128",
+          "kind": "lane",
+          "name": "Glass",
+          "on": 1,
+          "level": 0,
+          "input": 0,
+          "invert": 0,
+          "pan": 0,
+          "stereo": 100,
+          "fx": []
+        },
+        {
+          "id": "n129",
+          "kind": "lane",
+          "name": "Halo",
+          "on": 1,
+          "level": 0,
+          "input": 0,
+          "invert": 0,
+          "pan": 0,
+          "stereo": 100,
+          "fx": []
+        },
+        {
+          "id": "n130",
+          "kind": "lane",
+          "name": "Air",
+          "on": 1,
+          "level": 0,
+          "input": 0,
+          "invert": 0,
+          "pan": 0,
+          "stereo": 100,
+          "fx": []
+        },
         {
           "id": "n114",
           "kind": "lane",
@@ -1677,7 +2921,7 @@
             {
               "id": "n115",
               "kind": "echo",
-              "name": "Delay",
+              "name": "Trail",
               "on": 1,
               "time": 489,
               "feedback": 51,
@@ -1685,10 +2929,17 @@
               "width": 72,
               "level": -8,
               "spread": 32,
-              "mix": 100
+              "mix": 100,
+              "fx": [],
+              "sync": 0,
+              "type": 0
             }
           ],
-          "level": 100
+          "level": 100,
+          "input": 0,
+          "invert": 0,
+          "pan": 0,
+          "stereo": 100
         }
       ],
       "mix": 100
@@ -1804,41 +3055,265 @@
         "pad": "",
         "alt": false,
         "holds": {}
+      },
+      {
+        "id": "n161",
+        "kind": "event",
+        "name": "Strike",
+        "v": 94,
+        "key": 44,
+        "hold": 12.6,
+        "offset": 0,
+        "step": 32,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n162",
+        "kind": "event",
+        "name": "Strike",
+        "v": 78,
+        "key": 51,
+        "hold": 12.5,
+        "offset": 5,
+        "step": 32,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n163",
+        "kind": "event",
+        "name": "Strike",
+        "v": 69,
+        "key": 58,
+        "hold": 7.6,
+        "offset": 9,
+        "step": 32,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n164",
+        "kind": "event",
+        "name": "Strike",
+        "v": 86,
+        "key": 60,
+        "hold": 11.2,
+        "offset": 14,
+        "step": 32,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n165",
+        "kind": "event",
+        "name": "Strike",
+        "v": 91,
+        "key": 67,
+        "hold": 5.8,
+        "offset": 19,
+        "step": 32,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n166",
+        "kind": "event",
+        "name": "Strike",
+        "v": 78,
+        "key": 65,
+        "hold": 2.7,
+        "offset": -7,
+        "step": 39,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n167",
+        "kind": "event",
+        "name": "Strike",
+        "v": 72,
+        "key": 63,
+        "hold": 3.6,
+        "offset": 2,
+        "step": 42,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n168",
+        "kind": "event",
+        "name": "Strike",
+        "v": 92,
+        "key": 43,
+        "hold": 12.8,
+        "offset": 2,
+        "step": 47,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n169",
+        "kind": "event",
+        "name": "Strike",
+        "v": 83,
+        "key": 53,
+        "hold": 10.4,
+        "offset": 8,
+        "step": 47,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n170",
+        "kind": "event",
+        "name": "Strike",
+        "v": 70,
+        "key": 57,
+        "hold": 7.3,
+        "offset": 14,
+        "step": 47,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n171",
+        "kind": "event",
+        "name": "Strike",
+        "v": 87,
+        "key": 62,
+        "hold": 9.6,
+        "offset": 23,
+        "step": 47,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n172",
+        "kind": "event",
+        "name": "Strike",
+        "v": 90,
+        "key": 60,
+        "hold": 3.24,
+        "offset": 6,
+        "step": 55,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n173",
+        "kind": "event",
+        "name": "Strike",
+        "v": 72,
+        "key": 59,
+        "hold": 2.15,
+        "offset": 3,
+        "step": 59,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n174",
+        "kind": "event",
+        "name": "Strike",
+        "v": 54,
+        "key": 55,
+        "hold": 1.3,
+        "offset": 1,
+        "step": 62,
+        "pad": "",
+        "alt": false,
+        "holds": {}
       }
     ],
-    "steps": 32
+    "steps": 64
   },
   "views": [
     {
-      "name": "Distance",
+      "name": "Play",
       "pad": "",
       "fields": [
-        "n10.morph",
-        "n91.cut",
-        "n109.decay"
+        "n1.value",
+        "n2.value",
+        "n3.value",
+        "n4.value",
+        "n131.value",
+        "n137.value",
+        "n143.value",
+        "n114.level"
       ]
     },
     {
-      "name": "Cutoffs",
+      "name": "Glass",
       "pad": "",
       "fields": [
+        "n9.level",
+        "n44.level",
+        "n68.level",
+        "n92.level",
         "n11.cut",
-        "n22.cut",
         "n43.cut",
-        "n53.cut",
         "n67.cut",
+        "n91.cut"
+      ]
+    },
+    {
+      "name": "Halo",
+      "pad": "",
+      "fields": [
+        "n19.level",
+        "n54.level",
+        "n78.level",
+        "n102.level",
+        "n22.cut",
+        "n53.cut",
         "n77.cut",
-        "n91.cut",
         "n101.cut"
       ]
     },
     {
-      "name": "Onsets",
+      "name": "Air",
       "pad": "",
       "fields": [
-        "n9.wait",
-        "n19.wait",
-        "n28.wait",
+        "n28.level",
+        "n62.level",
+        "n86.level",
+        "n110.level",
+        "n30.decay",
+        "n61.decay",
+        "n85.decay",
+        "n109.decay"
+      ]
+    },
+    {
+      "name": "Motion",
+      "pad": "",
+      "fields": [
+        "n5.rate",
+        "n6.rate",
+        "n7.a",
+        "n7.d",
+        "n7.s",
+        "n7.r"
+      ]
+    },
+    {
+      "name": "Entrances",
+      "pad": "",
+      "fields": [
         "n44.wait",
         "n54.wait",
         "n62.wait",
@@ -1849,6 +3324,37 @@
         "n102.wait",
         "n110.wait"
       ]
+    },
+    {
+      "name": "Echo",
+      "pad": "",
+      "fields": [
+        "n114.level",
+        "n115.time",
+        "n115.feedback",
+        "n115.tone",
+        "n115.width",
+        "n115.spread"
+      ]
     }
-  ]
+  ],
+  "view": {
+    "aux": "Strip",
+    "first": 36,
+    "hold": 2550,
+    "zoom": 4000,
+    "note": 48,
+    "focus": "n10",
+    "collapsed": [
+      "n41",
+      "n50",
+      "n59",
+      "n65",
+      "n74",
+      "n83",
+      "n89",
+      "n98",
+      "n107"
+    ]
+  }
 }

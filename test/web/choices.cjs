@@ -985,7 +985,7 @@ test('a split on a single source can belong to one drum stroke', () => {
 })
 
 test('audition a processor on the partial group and keep the new path in a single edit', () => {
-  const s = sound('fortyTwo')
+  const s = sound('tack')
   const start = copy(s.p)
   const m = s.group[0].sources[0]
   const choice = insertChoice(s, m, 'drive', { band: true })

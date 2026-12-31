@@ -57,7 +57,7 @@ test('All factory states are ordinary JSON and all their addresses resolve', () 
 })
 
 test('One drawing is one undo, Escape discards the entire gesture', () => {
-  const s = new Session(library.get('bass').open().patch)
+  const s = new Session(library.get('relay').open().patch)
   const p0 = JSON.stringify(s.p)
   const m = s.group[0].fx[0]
   s.begin('Filter plot')
@@ -371,7 +371,7 @@ test('A parked engine uses the same modulation sources and depth limits as the l
 })
 
 test('An independent part keeps internal wiring. Shared modulation stays shared only when requested', () => {
-  const p = library.get('bass').open().patch,
+  const p = library.get('relay').open().patch,
     b = p.parts[0]
   const n = p.mods.length
   const data = copyParts(p, [b], 'shared')
@@ -459,14 +459,19 @@ test('A temporarily hidden amount can return to a named strip, and retiring its 
 })
 
 test('Duplicate Turn with new controllers, then restore the wide drawing independently', () => {
-  const p = library.get('turn').open().other,
-    m = p.parts[0].sources[0]
-  const q = paste(p, copyParts(p, [p.parts[0]], 'shared')),
+  const p = library.get('turn').open().patch,
+    part = p.parts[2],
+    m = part.sources[0]
+  const q = paste(p, copyParts(p, [part], 'shared')),
     copy = q.sources[0]
   replace(p, copy, 'bank')
   const controls = incoming(p, copy.id, 'seek')
-  a.equal(controls.length, 3)
-  a.ok(controls.every((l) => !incoming(p, m.id).some((n) => n.from === l.from)))
+  a.equal(controls.length, 4)
+  a.equal(controls.filter((l) => l.from === 'pressure').length, 1)
+  const original = incoming(p, m.id)
+  for (const l of controls) {
+    if (l.from !== 'pressure') a.ok(!original.some((n) => n.from === l.from))
+  }
   a.notEqual(copy.partials, m.variants.bank.partials)
   a.deepEqual(copy.partials, m.variants.bank.partials)
   roundtrip(p)
@@ -498,7 +503,7 @@ test('A pad travels as one playable object. Its performance stays behind', () =>
 })
 
 test('Only the timing, curve and sensitivity can be lifted into a different instrument', () => {
-  const p = library.get('bass').open().patch
+  const p = library.get('relay').open().patch
   const l = incoming(p, p.parts[0].fx[0].id, 'cut')[0]
   const data = copyResponse(p, l),
     q = library.get('kit').open().patch,
@@ -525,7 +530,7 @@ test('Bad imports fail before entering the editor or render thread', () => {
     (p) => (p.parts[0].wires[0].to = p.parts[0].sources[1].id),
     (p) => (p.local = { noSuchStroke: {} })
   ]) {
-    const p = library.get('bass').open().patch
+    const p = library.get('relay').open().patch
     bad(p)
     a.throws(() => validate(p))
   }
@@ -640,7 +645,7 @@ test('Retuning a chord swaps the final occupied key only and leaves no hidden ev
 })
 
 test('Chord following survives copying between shared targets and remains local to the route', () => {
-  const p = library.get('bass').open().patch
+  const p = library.get('relay').open().patch
   const l = addRoute(p, 'velocity', p.bus.at(-1).lanes[0].fx[0], 'level', -12)
   l.follow = 2
   const copy = copyResponse(p, l)

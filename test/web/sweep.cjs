@@ -8,7 +8,7 @@ const { create } = require('../../src/editor/model/create.js')
 const { validate } = require('../../src/editor/model/material.js')
 const { copy, incoming, lookup, read } = require('../../src/editor/model/patch.js')
 const { play } = require('./support/stereo.cjs')
-const { evaluate, measure } = require('./support/response.cjs')
+const { evaluate, measure, sweepPair } = require('./support/response.cjs')
 test('Small-signal plots agree with measured amplitude and phase at all taps', () => {
   for (const kind of ['ladder', 'transistor', 'diode'])
     for (const rate of [32000, 44100, 48000, 96000])
@@ -110,7 +110,7 @@ test('Sweeps are matched in aggregate without hiding level variation at new keys
 })
 
 test('The filter reports input and internal attenuation independently', () => {
-  const p = library.get('sweep').open().patch
+  const p = sweepPair().patch
   const m = p.parts[0].fx[0]
   const readPeak = (cells) => {
     m.cells = cells
@@ -133,7 +133,7 @@ test('Edge plots include the resampler phase, and the Clip tap moves attenuation
       a.ok(result.error < 1e-5, type + ' / ' + hz + ' / ' + result.error)
     }
   }
-  const p = library.get('sweep').open().patch
+  const p = sweepPair().patch
   const m = p.parts[0].fx[0]
   replace(p, m, 'edge')
   m.push = 21
@@ -151,7 +151,7 @@ test('Edge plots include the resampler phase, and the Clip tap moves attenuation
 })
 
 test('Swapping filter engines preserves shared cutoff gestures and parks exclusive changes', () => {
-  const { patch: p, other } = library.get('sweep').open()
+  const { patch: p, other } = sweepPair()
   const m = p.parts[0].fx[0],
     id = m.id
   const before = copy(incoming(p, id, 'cut'))
@@ -239,7 +239,7 @@ test('Moving the centre through a notch and band-pass agrees with measured audio
 })
 
 test('A three-way filter exchange retains shared motion and independent staging', () => {
-  const p = library.get('sweep').open().patch
+  const p = sweepPair().patch
   const m = p.parts[0].fx[0]
   const cut = copy(incoming(p, m.id, 'cut'))
   replace(p, m, 'sweep')

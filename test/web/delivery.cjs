@@ -107,7 +107,7 @@ test('a delayed preset change lets the previous keys release while the take load
   for (let i = 0; i < 6; i++) render()
 
   inbox.receive({ type: 'materials', items: [recording('long', 560000)] })
-  send({ type: 'program', patch: library.get('glass').open().patch, restart: true, revision: 2 })
+  send({ type: 'program', patch: library.get('sunroom').open().patch, restart: true, revision: 2 })
   send({ type: 'off', id: 'old' })
   send({ type: 'on', id: 'new', key: 65, v: 96 })
 
@@ -163,7 +163,7 @@ test('a queued restart plays the latest expression on both sides of a transfer',
 test('panic, releases and a stopped preview do not leave queued attacks behind', () => {
   for (const stop of [{ type: 'panic' }, { type: 'release' }, { type: 'off', id: 'queued' }]) {
     const { inbox, render, send, run, errors } = player()
-    send({ type: 'program', patch: library.get('glass').open().patch, revision: 1 })
+    send({ type: 'program', patch: library.get('sunroom').open().patch, revision: 1 })
     render()
     inbox.receive({ type: 'materials', items: [recording('new', 207777)] })
     send({ type: 'loop', play: true })
@@ -252,7 +252,7 @@ test('a full cache drops unused audio, keeps live takes and can reload an evicte
 test('a burst prepares one graph per block and keeps attacks with their new sound', () => {
   const { render, run, send, errors } = player()
   for (let i = 1; i <= 3; i++) {
-    const patch = library.get(['init', 'glass', 'crowded'][i - 1]).open().patch
+    const patch = library.get(['init', 'sunroom', 'crowded'][i - 1]).open().patch
     send({ type: 'program', patch, restart: true, revision: i })
     for (let n = 0; n < i; n++) send({ type: 'on', id: 'key' + n, key: 45 + n, v: 100 })
   }

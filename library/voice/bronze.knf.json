@@ -2,8 +2,13 @@
   "version": 1,
   "name": "Bronze keys",
   "device": "Voice",
-  "serial": 34,
-  "automation": ["n1", "n2", "n3", "n4"],
+  "serial": 76,
+  "automation": [
+    "n1",
+    "n2",
+    "n3",
+    "n4"
+  ],
   "parts": [
     {
       "id": "n7",
@@ -19,30 +24,74 @@
         {
           "id": "n9",
           "kind": "noise",
-          "name": "Noise",
+          "name": "Mallet",
           "on": 1,
           "level": 92,
-          "tone": 540,
+          "tone": 604,
           "grain": 3,
           "color": 0,
-          "seed": 7
+          "seed": 7,
+          "pan": 0
         }
       ],
       "fx": [
         {
           "id": "n10",
           "kind": "body",
-          "name": "Resonator",
+          "name": "Bronze",
           "on": 1,
           "mode": 3,
-          "tune": 263,
+          "tune": 261.6255653005986,
           "key": 100,
-          "decay": 1000,
-          "damp": 40,
+          "decay": 1210,
+          "damp": 18,
           "stretch": 2,
-          "position": 38,
-          "mix": 95,
-          "modes": [1,0.82,0.63,0.56,0.47,0.39,0.3,0.23]
+          "position": 35,
+          "mix": 97,
+          "modes": {
+            "levels": [
+              1,
+              0.83,
+              0.57,
+              0.61,
+              0.38,
+              0.32,
+              0.28,
+              0.22
+            ],
+            "cents": [
+              0,
+              4,
+              7,
+              -13,
+              8,
+              -3,
+              4,
+              -9
+            ],
+            "lengths": [
+              1,
+              1.23,
+              0.73,
+              1.12,
+              0.91,
+              0.72,
+              0.8,
+              0.63
+            ]
+          },
+          "coupling": 0,
+          "partner": 0,
+          "interval": 0,
+          "ringB": 1400,
+          "felt": 0,
+          "aim": 0,
+          "pickup": 0,
+          "spot": 50,
+          "press": 0,
+          "breadth": 0,
+          "strikeMap": 0,
+          "mallet": 16
         }
       ],
       "pad": "",
@@ -57,10 +106,18 @@
         "r": 37,
         "curve": -35,
         "wait": 0,
-        "level": -3,
+        "level": -1.3,
         "pan": 0,
         "gate": 0,
-        "length": 0
+        "length": 0,
+        "releaseBend": -35,
+        "duration": 100,
+        "pitch": 0,
+        "stackDetune": 9,
+        "stackPan": 72,
+        "velocityOut": 100,
+        "attackBend": 0,
+        "ease": 0
       },
       "sends": [
         {
@@ -71,7 +128,10 @@
           "level": 8,
           "to": "n32"
         }
-      ]
+      ],
+      "keyFade": 0,
+      "keyRole": 0,
+      "stack": 1
     },
     {
       "id": "n17",
@@ -87,7 +147,7 @@
         {
           "id": "n19",
           "kind": "osc",
-          "name": "Oscillator",
+          "name": "Wood",
           "on": 1,
           "pitch": 0,
           "cents": 0,
@@ -97,7 +157,26 @@
           "shape": 0,
           "skew": 50,
           "sub": 0,
-          "ratio": 1.005
+          "ratio": 1.001,
+          "restart": 0,
+          "unison": 1,
+          "detune": 9,
+          "scatter": 56,
+          "stereo": 72,
+          "spacing": 0,
+          "wander": 0,
+          "wanderRate": 0.72,
+          "weight": 0,
+          "pulseMix": 0,
+          "duty": 50,
+          "charge": 0,
+          "waveSpan": 0,
+          "warpSpan": 0,
+          "peakRatio": 3,
+          "peakGain": 0,
+          "peakWidth": 0.5,
+          "offsetHz": 0,
+          "pan": 0
         }
       ],
       "fx": [],
@@ -108,16 +187,27 @@
         "name": "Amp",
         "on": 1,
         "a": 0.2,
-        "d": 454,
+        "d": 395,
         "s": 0,
         "r": 112,
-        "curve": -61,
+        "curve": -52,
         "wait": 0,
-        "level": -9,
+        "level": -9.5,
         "pan": -9,
         "gate": 0,
-        "length": 0
-      }
+        "length": 0,
+        "releaseBend": -61,
+        "duration": 100,
+        "pitch": 0,
+        "stackDetune": 9,
+        "stackPan": 72,
+        "velocityOut": 100,
+        "attackBend": 0,
+        "ease": 0
+      },
+      "keyFade": 0,
+      "keyRole": 0,
+      "stack": 1
     },
     {
       "id": "n22",
@@ -133,27 +223,84 @@
         {
           "id": "n24",
           "kind": "noise",
-          "name": "Noise",
+          "name": "Cloth",
           "on": 1,
-          "level": 73,
+          "level": 56,
           "tone": 2410,
           "grain": 25,
           "color": 2,
-          "seed": 7
+          "seed": 7,
+          "pan": 0
+        },
+        {
+          "id": "n36",
+          "kind": "contact",
+          "name": "Latch",
+          "on": 1,
+          "pitch": 0,
+          "track": 53,
+          "stretch": 1,
+          "touch": 0,
+          "seed": 0,
+          "level": 61,
+          "pan": 0,
+          "spacing": 1,
+          "texture": 0,
+          "contacts": [
+            {
+              "name": "Key",
+              "at": 0.35,
+              "hz": 637,
+              "level": 45,
+              "rise": 0.91,
+              "decay": 18.66,
+              "width": 43,
+              "bend": -1.23,
+              "sweep": 6.13,
+              "seed": 204
+            },
+            {
+              "name": "Bed",
+              "at": 2.77,
+              "hz": 1828,
+              "level": 39,
+              "rise": 0.56,
+              "decay": 12.76,
+              "width": 645,
+              "bend": -1.1,
+              "sweep": 5.4,
+              "seed": 76
+            },
+            {
+              "name": "Pin",
+              "at": 5.7,
+              "hz": 2868,
+              "level": 13,
+              "rise": 0.21,
+              "decay": 7.42,
+              "width": 1351,
+              "bend": 0,
+              "sweep": 2,
+              "seed": 54
+            }
+          ]
         }
       ],
       "fx": [
         {
           "id": "n25",
           "kind": "filter",
-          "name": "Filter",
+          "name": "Felt",
           "on": 1,
-          "cut": 2140,
-          "q": 22,
-          "mix": 100,
+          "cut": 1770,
+          "q": 14,
+          "mix": 77,
           "key": 0,
           "type": 1,
-          "trim": 0
+          "trim": 0,
+          "ratio": 1.76,
+          "balance": 0,
+          "fm": 0
         }
       ],
       "pad": "",
@@ -163,16 +310,37 @@
         "name": "Amp",
         "on": 1,
         "a": 1,
-        "d": 77,
+        "d": 81,
         "s": 0,
-        "r": 84,
+        "r": 108,
         "curve": -35,
         "wait": 0,
-        "level": -12,
-        "pan": 21,
+        "level": -8.5,
+        "pan": 5,
         "gate": 1,
-        "length": 155
-      }
+        "length": 155,
+        "releaseBend": -35,
+        "duration": 100,
+        "pitch": 0,
+        "stackDetune": 9,
+        "stackPan": 72,
+        "velocityOut": 100,
+        "attackBend": 0,
+        "ease": 0
+      },
+      "keyFade": 0,
+      "keyRole": 0,
+      "stack": 1,
+      "sends": [
+        {
+          "id": "n48",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 14,
+          "to": "n32"
+        }
+      ]
     }
   ],
   "pads": [],
@@ -216,7 +384,11 @@
       "r": 20,
       "curve": -35,
       "wait": 0,
-      "color": "red"
+      "color": "red",
+      "releaseBend": -35,
+      "clock": 0,
+      "attackBend": 0,
+      "ease": 0
     },
     {
       "id": "n6",
@@ -230,6 +402,31 @@
       "division": 2,
       "bend": 0,
       "color": "blue"
+    },
+    {
+      "id": "n35",
+      "kind": "variation",
+      "name": "Mallets",
+      "on": 1,
+      "order": 0,
+      "slots": 4,
+      "offset1": -68,
+      "offset2": 63,
+      "offset3": -39,
+      "offset4": 78,
+      "offset5": -100,
+      "offset6": 100,
+      "offset7": -100,
+      "offset8": 100,
+      "offset9": -100,
+      "offset10": 100,
+      "offset11": -100,
+      "offset12": 100,
+      "offset13": -100,
+      "offset14": 100,
+      "offset15": -100,
+      "offset16": 100,
+      "color": "green"
     }
   ],
   "links": [
@@ -245,7 +442,8 @@
       "to": "n9",
       "key": "tone",
       "amount": 32,
-      "via": "velocity"
+      "via": "velocity",
+      "follow": 0
     },
     {
       "id": "n12",
@@ -259,7 +457,8 @@
       "to": "n9",
       "key": "tone",
       "amount": 26,
-      "via": ""
+      "via": "",
+      "follow": 0
     },
     {
       "id": "n13",
@@ -273,7 +472,8 @@
       "to": "n10",
       "key": "decay",
       "amount": 1700,
-      "via": ""
+      "via": "",
+      "follow": 0
     },
     {
       "id": "n14",
@@ -287,7 +487,8 @@
       "to": "n10",
       "key": "damp",
       "amount": 58,
-      "via": ""
+      "via": "",
+      "follow": 0
     },
     {
       "id": "n15",
@@ -301,7 +502,8 @@
       "to": "n10",
       "key": "position",
       "amount": 10,
-      "via": ""
+      "via": "",
+      "follow": 0
     },
     {
       "id": "n16",
@@ -315,7 +517,8 @@
       "to": "n34",
       "key": "level",
       "amount": 79,
-      "via": ""
+      "via": "",
+      "follow": 0
     },
     {
       "id": "n20",
@@ -329,7 +532,8 @@
       "to": "n19",
       "key": "pitch",
       "amount": 15,
-      "via": "velocity"
+      "via": "velocity",
+      "follow": 0
     },
     {
       "id": "n21",
@@ -343,6 +547,172 @@
       "to": "n19",
       "key": "cents",
       "amount": 3,
+      "via": "",
+      "follow": 0
+    },
+    {
+      "id": "n37",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n35",
+      "to": "n8",
+      "key": "pan",
+      "amount": 23,
+      "via": ""
+    },
+    {
+      "id": "n38",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n35",
+      "to": "n18",
+      "key": "pan",
+      "amount": 16,
+      "via": ""
+    },
+    {
+      "id": "n39",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n35",
+      "to": "n23",
+      "key": "pan",
+      "amount": 24,
+      "via": ""
+    },
+    {
+      "id": "n40",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n35",
+      "to": "n36",
+      "key": "stretch",
+      "amount": 0.17,
+      "via": ""
+    },
+    {
+      "id": "n41",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n35",
+      "to": "n9",
+      "key": "tone",
+      "amount": 2.6,
+      "via": ""
+    },
+    {
+      "id": "n42",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "pressure",
+      "to": "n10",
+      "key": "press",
+      "amount": 74,
+      "via": ""
+    },
+    {
+      "id": "n43",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "wheel",
+      "to": "n10",
+      "key": "position",
+      "amount": 34,
+      "via": ""
+    },
+    {
+      "id": "n44",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n3",
+      "to": "n10",
+      "key": "mallet",
+      "amount": 49,
+      "via": ""
+    },
+    {
+      "id": "n45",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n3",
+      "to": "n18",
+      "key": "d",
+      "amount": -205,
+      "via": ""
+    },
+    {
+      "id": "n46",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n1",
+      "to": "n36",
+      "key": "touch",
+      "amount": 56,
+      "via": ""
+    },
+    {
+      "id": "n49",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n4",
+      "to": "n47",
+      "key": "decay",
+      "amount": 1025,
       "via": ""
     }
   ],
@@ -351,13 +721,17 @@
     "id": "main",
     "kind": "main",
     "name": "Output",
-    "level": -6,
+    "level": -4.88,
     "stereo": 100,
     "tune": 0,
     "mode": 0,
     "glide": 65,
-    "voices": 16,
-    "velocity": 0
+    "voices": 20,
+    "velocity": 3,
+    "floor": 7,
+    "restrike": 69,
+    "cutAt": 1,
+    "glideSnap": 0
   },
   "bus": [
     {
@@ -369,24 +743,55 @@
         {
           "id": "n32",
           "kind": "lane",
-          "name": "Echo",
+          "name": "Room",
           "on": 1,
           "fx": [
             {
               "id": "n33",
               "kind": "echo",
-              "name": "Delay",
+              "name": "Back wall",
               "on": 1,
-              "time": 202,
-              "feedback": 27,
-              "tone": 3600,
+              "time": 108,
+              "feedback": 16,
+              "tone": 4840,
               "width": 72,
-              "level": -6,
-              "spread": 43,
-              "mix": 100
+              "level": -4.5,
+              "spread": 36,
+              "mix": 26,
+              "fx": [],
+              "sync": 0,
+              "type": 0
+            },
+            {
+              "id": "n47",
+              "kind": "room",
+              "name": "Bronze room",
+              "on": 1,
+              "time": 14,
+              "size": 54,
+              "bloom": 10,
+              "decay": 1600,
+              "bassTime": 0.8,
+              "bassFreq": 230,
+              "dampFreq": 2200,
+              "damp": 57,
+              "motion": 12,
+              "cut": 260,
+              "width": 92,
+              "mix": 100,
+              "position": 0,
+              "distance": 0,
+              "balance": 0,
+              "wallSpan": 1,
+              "ceiling": 1,
+              "fx": []
             }
           ],
-          "level": 100
+          "level": 100,
+          "input": 0,
+          "invert": 0,
+          "pan": 0,
+          "stereo": 100
         }
       ],
       "mix": 100
@@ -396,16 +801,16 @@
     "id": "loop",
     "kind": "transport",
     "name": "Loop",
-    "bpm": 95,
+    "bpm": 105,
     "swing": 0,
     "events": [
       {
-        "id": "n26",
+        "id": "n50",
         "kind": "event",
         "name": "Strike",
-        "v": 85,
+        "v": 97,
         "key": 54,
-        "hold": 3.6,
+        "hold": 3.62,
         "offset": 0,
         "step": 0,
         "pad": "",
@@ -413,58 +818,429 @@
         "holds": {}
       },
       {
-        "id": "n27",
+        "id": "n51",
         "kind": "event",
         "name": "Strike",
-        "v": 105,
+        "v": 83,
         "key": 61,
-        "hold": 5,
-        "offset": 0,
+        "hold": 1.08,
+        "offset": 1,
+        "step": 3,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n52",
+        "kind": "event",
+        "name": "Strike",
+        "v": 103,
+        "key": 66,
+        "hold": 2.71,
+        "offset": 6,
         "step": 4,
         "pad": "",
         "alt": false,
         "holds": {}
       },
       {
-        "id": "n28",
+        "id": "n53",
         "kind": "event",
         "name": "Strike",
-        "v": 67,
-        "key": 66,
-        "hold": 2,
-        "offset": 0,
+        "v": 98,
+        "key": 73,
+        "hold": 0.58,
+        "offset": -3,
         "step": 6,
         "pad": "",
         "alt": false,
         "holds": {}
       },
       {
-        "id": "n29",
+        "id": "n54",
         "kind": "event",
         "name": "Strike",
-        "v": 111,
-        "key": 73,
-        "hold": 3,
-        "offset": 0,
-        "step": 10,
+        "v": 74,
+        "key": 69,
+        "hold": 2.28,
+        "offset": 5,
+        "step": 8,
         "pad": "",
         "alt": false,
         "holds": {}
       },
       {
-        "id": "n30",
+        "id": "n55",
         "kind": "event",
         "name": "Strike",
-        "v": 70,
-        "key": 54,
-        "hold": 1,
+        "v": 57,
+        "key": 64,
+        "hold": 0.44,
+        "offset": -2,
+        "step": 11,
+        "pad": "",
+        "alt": false,
+        "holds": {
+          "n3": 0.72
+        }
+      },
+      {
+        "id": "n56",
+        "kind": "event",
+        "name": "Strike",
+        "v": 101,
+        "key": 50,
+        "hold": 5.41,
         "offset": 0,
-        "step": 13,
+        "step": 12,
         "pad": "",
         "alt": false,
         "holds": {}
+      },
+      {
+        "id": "n57",
+        "kind": "event",
+        "name": "Strike",
+        "v": 88,
+        "key": 61,
+        "hold": 2.35,
+        "offset": 12,
+        "step": 12,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n58",
+        "kind": "event",
+        "name": "Strike",
+        "v": 83,
+        "key": 66,
+        "hold": 0.72,
+        "offset": -2,
+        "step": 15,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n59",
+        "kind": "event",
+        "name": "Strike",
+        "v": 112,
+        "key": 69,
+        "hold": 3.46,
+        "offset": 2,
+        "step": 16,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n60",
+        "kind": "event",
+        "name": "Strike",
+        "v": 67,
+        "key": 68,
+        "hold": 0.62,
+        "offset": -6,
+        "step": 19,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n61",
+        "kind": "event",
+        "name": "Strike",
+        "v": 85,
+        "key": 64,
+        "hold": 1.83,
+        "offset": 4,
+        "step": 20,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n62",
+        "kind": "event",
+        "name": "Strike",
+        "v": 69,
+        "key": 61,
+        "hold": 0.68,
+        "offset": -7,
+        "step": 22,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n63",
+        "kind": "event",
+        "name": "Strike",
+        "v": 103,
+        "key": 47,
+        "hold": 3.33,
+        "offset": 0,
+        "step": 24,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n64",
+        "kind": "event",
+        "name": "Strike",
+        "v": 76,
+        "key": 59,
+        "hold": 1.43,
+        "offset": 7,
+        "step": 24,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n65",
+        "kind": "event",
+        "name": "Strike",
+        "v": 99,
+        "key": 62,
+        "hold": 1.13,
+        "offset": 1,
+        "step": 26,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n66",
+        "kind": "event",
+        "name": "Strike",
+        "v": 91,
+        "key": 66,
+        "hold": 2.83,
+        "offset": 6,
+        "step": 28,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n67",
+        "kind": "event",
+        "name": "Strike",
+        "v": 108,
+        "key": 73,
+        "hold": 1.16,
+        "offset": -2,
+        "step": 30,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n68",
+        "kind": "event",
+        "name": "Strike",
+        "v": 72,
+        "key": 71,
+        "hold": 2.89,
+        "offset": 2,
+        "step": 32,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n69",
+        "kind": "event",
+        "name": "Strike",
+        "v": 67,
+        "key": 69,
+        "hold": 0.56,
+        "offset": -2,
+        "step": 35,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n70",
+        "kind": "event",
+        "name": "Strike",
+        "v": 97,
+        "key": 49,
+        "hold": 6.45,
+        "offset": 1,
+        "step": 36,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n71",
+        "kind": "event",
+        "name": "Strike",
+        "v": 72,
+        "key": 59,
+        "hold": 3.62,
+        "offset": 12,
+        "step": 36,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n72",
+        "kind": "event",
+        "name": "Strike",
+        "v": 95,
+        "key": 68,
+        "hold": 1.63,
+        "offset": 18,
+        "step": 36,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n73",
+        "kind": "event",
+        "name": "Strike",
+        "v": 73,
+        "key": 66,
+        "hold": 0.65,
+        "offset": 7,
+        "step": 39,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n74",
+        "kind": "event",
+        "name": "Strike",
+        "v": 92,
+        "key": 65,
+        "hold": 2.35,
+        "offset": 2,
+        "step": 40,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n75",
+        "kind": "event",
+        "name": "Strike",
+        "v": 65,
+        "key": 61,
+        "hold": 1.39,
+        "offset": -6,
+        "step": 44,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n76",
+        "kind": "event",
+        "name": "Strike",
+        "v": 51,
+        "key": 56,
+        "hold": 0.58,
+        "offset": 7,
+        "step": 46,
+        "pad": "",
+        "alt": false,
+        "holds": {
+          "n3": 0.74
+        }
       }
     ],
-    "steps": 16
+    "steps": 48,
+    "meter": [
+      {
+        "unit": 4,
+        "groups": [
+          1,
+          1,
+          1
+        ]
+      }
+    ]
+  },
+  "views": [
+    {
+      "name": "Play",
+      "pad": "",
+      "fields": [
+        "n1.value",
+        "n2.value",
+        "n3.value",
+        "n4.value",
+        "n18.level",
+        "n23.level",
+        "n10.position"
+      ]
+    },
+    {
+      "name": "Mallet",
+      "pad": "",
+      "fields": [
+        "n9.tone",
+        "n5.d",
+        "n8.d",
+        "n10.mallet",
+        "n18.d",
+        "n8.level"
+      ]
+    },
+    {
+      "name": "Ring",
+      "pad": "",
+      "fields": [
+        "n10.decay",
+        "n10.damp",
+        "n10.stretch",
+        "n10.press",
+        "n10.spot",
+        "n10.breadth"
+      ]
+    },
+    {
+      "name": "Lift",
+      "pad": "",
+      "fields": [
+        "n36.level",
+        "n36.pitch",
+        "n24.level",
+        "n25.cut",
+        "n23.d",
+        "n23.level"
+      ]
+    },
+    {
+      "name": "Room",
+      "pad": "",
+      "fields": [
+        "n33.time",
+        "n33.mix",
+        "n47.time",
+        "n47.size",
+        "n47.decay",
+        "n47.damp"
+      ]
+    }
+  ],
+  "view": {
+    "aux": "Strip",
+    "first": 36,
+    "hold": 1220,
+    "zoom": 1500,
+    "note": 48,
+    "focus": "n9"
   }
 }

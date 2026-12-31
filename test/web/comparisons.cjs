@@ -3,19 +3,19 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { library, math, renderNote, engine } = require('./setup.cjs')
 const { fieldBands } = require('../../src/editor/model/bank.js')
-const { replace, addPart } = require('../../src/editor/model/compose.js')
+const { replace, addPart, insert } = require('../../src/editor/model/compose.js')
 const { create, build } = require('../../src/editor/model/create.js')
 const { media, validate } = require('../../src/editor/model/material.js')
 const { copy, incoming } = require('../../src/editor/model/patch.js')
 const { Session } = require('../../src/editor/model/session.js')
 
-test('Turn B has two resolutions, keeps the same three inputs and saves both sets of drawings', () => {
-  const p = library.get('turn').open().other,
-    m = p.parts[0].sources[0]
+test('Turn saves both drawings and keeps four inputs when switching resolution', () => {
+  const p = library.get('turn').open().patch,
+    m = p.parts[2].sources[0]
   const wide = media.open(
     JSON.parse(JSON.stringify(require('../../library/voice/turn.knf.json')))
-  ).other
-  replace(wide, wide.parts[0].sources[0], 'bank')
+  ).patch
+  replace(wide, wide.parts[2].sources[0], 'bank')
   const narrow = copy(m.frames),
     pos = m.morph
   const controls = (k) =>
@@ -29,7 +29,7 @@ test('Turn B has two resolutions, keeps the same three inputs and saves both set
       on
     }))
   const assignments = controls('morph')
-  assert.equal(assignments.length, 3)
+  assert.equal(assignments.length, 4)
   replace(p, m, 'bank')
   validate(p)
   assert.equal(m.seek, pos)
@@ -53,11 +53,11 @@ test('Turn B has two resolutions, keeps the same three inputs and saves both set
   assert.deepEqual(controls('morph'), assignments)
   assert.deepEqual(m.frames, narrow)
   const saved = media.open(media.pack(p)).patch,
-    other = saved.parts[0].sources[0]
+    other = saved.parts[2].sources[0]
   replace(saved, other, 'bank')
   validate(saved)
   assert.equal(other.partials.points[3].levels[10], 0.42)
-  assert.notEqual(wide.parts[0].sources[0].partials.points[3].levels[10], 0.42)
+  assert.notEqual(wide.parts[2].sources[0].partials.points[3].levels[10], 0.42)
 })
 
 test('Factory comparisons are independently recoverable after copying a side', () => {
@@ -102,9 +102,28 @@ test('Filter graph follows the actual DSP, including phase cancellations in a pa
 
 test('Missing overlap is really silent. Moving the same insert to Shared keeps each isolated tone', () => {
   const P = require('./support/overlap.cjs')
+  const tone = build('Interval')
+  tone.main.level = -7
+  const part = addPart(
+    tone,
+    'osc',
+    'Sine',
+    '',
+    { shape: 0, level: 74 },
+    {
+      a: 8,
+      d: 210,
+      s: 86,
+      r: 142,
+      level: 3.0103
+    }
+  )
+  insert(tone, part, 'drive', { type: 2, drive: 11.6, tone: 11500, mix: 90, trim: -9 })
+  const shared = copy(tone)
+  shared.bus.push(shared.parts[0].fx.pop())
   for (const interval of [3, 6, 7]) {
-    const a = P.compare(library.get('pair').open().patch, interval),
-      b = P.compare(library.get('pair').open().other, interval)
+    const a = P.compare(tone, interval),
+      b = P.compare(shared, interval)
     for (const note of ['low', 'high'])
       assert.ok(P.rms(a[note].map((v, i) => v - b[note][i])) < 1e-7)
     assert.ok(a.relative < -130 && b.relative > -10)

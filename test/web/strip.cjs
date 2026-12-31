@@ -24,7 +24,23 @@ test('a saved strip reopens numbered EQ controls without accepting malformed nam
   }
 })
 
-const busy = () => new Session(library.get('crowded').open().patch)
+const busy = () => {
+  const p = library.get('crowded').open().patch
+  const filters = p.parts.flatMap((b) => b.fx.filter((m) => m.kind === 'filter'))
+  p.views = [
+    {
+      name: 'Distance',
+      pad: '',
+      fields: [
+        address(p.parts[0].sources[0], 'morph'),
+        address(p.parts[9].fx[0], 'cut'),
+        address(p.parts[11].fx[0], 'decay')
+      ]
+    },
+    { name: 'Cutoffs', pad: '', fields: filters.map((m) => address(m, 'cut')) }
+  ]
+  return new Session(p)
+}
 const from = (s, i = 0) => S.collect(s, s.p.views[i].fields)
 const render = (p, keys = [48]) => renderNote(p, { keys, velocity: 97, frames: 33600 })
 const error = (a, b) => Math.sqrt(a.reduce((v, x, i) => v + (x - b[i]) ** 2, 0) / a.length)
@@ -50,7 +66,7 @@ test('A named strip stores addresses. All editors still operate on the same para
     set = from(s)
   assert.deepEqual(
     set.map((c) => c.owner.name),
-    ['Glass', 'Haze', 'Ash']
+    ['Glass · Core', 'Glass · Right', 'Air · Right']
   )
   const { m, key } = set[1]
   assert.equal(s.param(m, key), s.param(s.p.parts[9].fx[0], 'cut'))
@@ -67,7 +83,7 @@ test('A named strip stores addresses. All editors still operate on the same para
   const label = copy.p.views.find((v) => v.name === w.name)
   assert.deepEqual(
     S.collect(copy, label.fields).map((c) => c.owner.name),
-    ['Glass', 'Haze', 'Ash']
+    ['Glass · Core', 'Glass · Right', 'Air · Right']
   )
   s.edit('Exchange', (p) => replace(p, m, 'drive'))
   assert.equal(from(s).length, 2)
@@ -138,9 +154,9 @@ test('Turning three edits into a macro preserves both sounds, the existing motio
   const altered = clone(s.p)
   assert.equal(S.changes(s, gesture).length, 3)
   const m = S.makeMacro(s, gesture, 'Light')
-  assert.equal(s.p.links.length, 48)
+  assert.equal(s.p.links.length, base.links.length + 3)
   assert.equal(m.value, 100)
-  assert.deepEqual(s.p.links.slice(0, 45), base.links)
+  assert.deepEqual(s.p.links.slice(0, base.links.length), base.links)
   assert.deepEqual(
     from(s).map((c) => c.m[c.key]),
     from(busy()).map((c) => c.m[c.key])

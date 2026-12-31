@@ -112,13 +112,13 @@ void published_paths() {
   CHECK(again.sound->find(51)->base.feedback() == 31);
   CHECK(again.sound->find(52)->base.level() == 17);
 
-  // the other side and every saved filter use the same id.
-  const auto file = published("sweep", R"("n8.cut")");
+  // Both sides of Spar use the same id for different filter engines.
+  const auto file = published("spar", R"("n8.cut")");
   const auto first = document::open(file);
   CHECK(!first.error && first.active == 0);
   const auto change = slot_edit(first.automation[0], 742.125);
   const auto saved = document::update(file, {&change, 1});
-  constexpr std::string_view cut = R"("cut":460)";
+  constexpr std::string_view cut = R"("cut":570)";
   auto expected = file;
   expected.replace(expected.find(cut), cut.size(), R"("cut":742.125)");
   CHECK(saved == expected);
@@ -128,7 +128,7 @@ void published_paths() {
   other.replace(other.find(selected), selected.size(), R"("active":1)");
   CHECK(!document::validate(other));
   CHECK(document::update(other, {&change, 1}).empty());
-  CHECK(document::validate(published("sweep", R"("n8.poles")")));
+  CHECK(document::validate(published("spar", R"("n8.morph")")));
 
   for (auto bad :
        {R"("n1.value")",

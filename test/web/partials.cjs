@@ -15,7 +15,7 @@ function partialPatch(partials) {
   return p
 }
 const { play } = require('./support/stereo.cjs')
-const { synth, error, render: probe } = require('./support/partials.cjs')
+const { synth, error, render: probe, partialKit } = require('./support/partials.cjs')
 const params = (p) => p.parts[0].sources[0]
 const render = (p, alt = false) =>
   renderNote(p, { keys: [48], pad: p.pads[0]?.id, alt, frames: 16800 })
@@ -36,10 +36,11 @@ test('Scrubbing between partials is continuous and settles on the played phase',
 })
 
 test('Group is independent of the frame. Moving a member out recovers that partial’s pitch', () => {
-  const m = params(library.get('fortyTwo').open().patch),
+  const m = params(library.get('tack').open().patch),
     x = m.partials
   assert.equal(x.group.length, 42)
-  assert.equal(x.group.filter(Boolean).length, 29)
+  assert.equal(x.group.filter(Boolean).length, 39)
+  x.offsets.fill(0)
   const original = copy(x)
   m.tune = 12
   const pitch = (i) => {
@@ -87,7 +88,7 @@ test('A partial range follows the drag in either direction and names the soundin
 })
 
 test('Resizing pads all frames with silent, unselected partials and bounds saved data', () => {
-  const p = library.get('taps').open().patch,
+  const p = partialKit(),
     m = params(p),
     x = m.partials
   const before = render(p)
@@ -122,7 +123,7 @@ test('A neutral new frame interpolates complex coefficients even at the phase wr
 })
 
 test('Block boundaries do not smear an attack. Adding a frame stays neutral before it is edited', () => {
-  for (const b of library.get('taps').open().patch.parts) {
+  for (const b of partialKit().parts) {
     const m = b.sources[0]
     const base = math.hz(m.root)
     const a = synth(m, base, 4100)
@@ -135,7 +136,7 @@ test('Block boundaries do not smear an attack. Adding a frame stays neutral befo
 })
 
 test('Frame time and oscillator pitch are independent, with optional duration tracking', () => {
-  const m = params(library.get('taps').open().patch),
+  const m = params(partialKit()),
     ref = math.hz(m.root)
   const run = (freq) => probe(m, freq, 512).position
   const a = run(ref)
@@ -157,7 +158,7 @@ test('Frame time and oscillator pitch are independent, with optional duration tr
 })
 
 test('Group split sums to the original with active modulation and separate stroke drawings', () => {
-  for (const patch of [library.get('taps').open().patch, library.get('fortyTwo').open().patch]) {
+  for (const patch of [partialKit(), library.get('tack').open().patch]) {
     const s = new Session(patch),
       m = params(s.p),
       b = s.group[0]
@@ -193,7 +194,7 @@ test('Group split sums to the original with active modulation and separate strok
 })
 
 test('Splitting during a held note transfers phase and elapsed time, including detuned partials', () => {
-  for (const p of [library.get('fortyTwo').open().patch, library.get('taps').open().patch]) {
+  for (const p of [library.get('tack').open().patch, partialKit()]) {
     const m = params(p)
     m.tune = 2.319
     m.stagger = 78

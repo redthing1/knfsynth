@@ -59,15 +59,19 @@ test('snare follows the name before the MIDI key and retains alternate hits', ()
 
 test('a smaller kit exposes unmatched pads and rejects conflicting hits on one step', () => {
   const original = patch('kit')
+  const before = clone(original.seq.events)
   const fit = patternFit(original, patch('hold'))
   const preview = fit.build()
-  assert.equal(preview.missing.length, 3)
-  assert.equal(preview.patch.seq.events.length, 21)
+  assert.deepEqual(preview.missing.map((r) => r.source.name), [
+    'Open hat', 'Rim', 'Shaker', 'Clap', 'Tom'
+  ])
+  const skipped = preview.missing.reduce((n, r) => n + r.count, 0)
+  assert.equal(preview.patch.seq.events.length, before.length - skipped)
   for (const r of preview.missing) r.to = null
   assert.deepEqual(fit.build().missing, [])
   for (const r of fit.rows) r.to = r.targets[0]
   assert.throws(() => fit.build(), /two hits at step/)
-  assert.equal(original.seq.events.length, 28)
+  assert.deepEqual(original.seq.events, before)
 })
 
 test('strike holds require a corresponding LFO, even when numeric IDs coincide', () => {

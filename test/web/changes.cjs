@@ -1,6 +1,7 @@
 'use strict'
 
 const test = require('node:test')
+const { partialKit } = require('./support/partials.cjs')
 const assert = require('node:assert/strict')
 const { library } = require('./setup.cjs')
 const { samePhrase } = require('../../src/editor/model/changes.js')
@@ -204,7 +205,7 @@ test('Host automation rejects missing and duplicate targets before importing eit
 })
 
 test('an engine exchange keeps shared ports and releases parked controls and routes', () => {
-  const { session: s } = editing('relay')
+  const { session: s } = editing('slalom')
   const filter = s.group[0].fx[0]
   const route = s.p.links.find((l) => l.to === filter.id && l.key === 'cut')
   const cut = filter.id + '.cut'
@@ -450,7 +451,7 @@ test('an engine swap retires its controls and depths but preserves other live bi
 })
 
 test('a late partial edit can be cancelled, undone and redone without touching the other side', () => {
-  const { session: s } = editing('taps')
+  const s = new Session(partialKit(), () => {}, partialKit())
   const source = () => s.p.parts.at(-1).sources[0]
   const row = (bank) => bank.points.at(-1).levels
   const level = () => row(source().partials).at(-1)

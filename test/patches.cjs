@@ -2,7 +2,7 @@
 const { library } = require('./web/setup.cjs')
 const { replace, addMod, publish, route } = require('../src/editor/model/compose.js')
 const { media } = require('../src/editor/model/material.js')
-const { copy } = require('../src/editor/model/patch.js')
+const { copy, lookup } = require('../src/editor/model/patch.js')
 const { Session } = require('../src/editor/model/session.js')
 
 function editedKit() {
@@ -20,6 +20,7 @@ function editedKit() {
 
   for (const side of saved.sides) {
     const macro = addMod(side, 'macro', 'Touch')
+    publish(side, lookup(side, side.automation[0]), 0)
     publish(side, macro, 1)
     route(side, macro, side.parts[0].amp, 'level', -4)
   }

@@ -128,7 +128,7 @@ function processor(postMessage, initial = []) {
 test('Capture returns the played signal even across uneven blocks and a partial last block', async () => {
   const initial = []
   const send = encodeTo((m) => initial.push(m))
-  send({ type: 'program', patch: library.get('glass').open().patch, restart: true })
+  send({ type: 'program', patch: library.get('sunroom').open().patch, restart: true })
   send({ type: 'on', id: 'held', key: 60, v: 98 })
   const node = processor((data, transfer) => {
     if (data.type === 'capture') audio.receive(structuredClone(data, { transfer }))
@@ -225,7 +225,7 @@ test('the shipped worklet plays its first quantum and a later live edit with the
   const messages = []
   const initial = []
   const encode = encodeTo((data) => initial.push(data))
-  const patch = library.get('glass').open().patch
+  const patch = library.get('sunroom').open().patch
   const start = [
     { type: 'program', patch, restart: true },
     { type: 'on', id: 'held', key: 60, v: 100 }

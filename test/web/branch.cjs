@@ -16,7 +16,7 @@ const rms = (a, b) => Math.sqrt(a.reduce((s, v, i) => s + (v - b[i]) ** 2, 0) / 
 const render = (p, keys = [48, 55]) => renderNote(p, { keys, velocity: 112, frames: 68000 })
 
 test('The two sources sum to the original. Separating the upper range keeps the linear path and the echo', () => {
-  const p = library.get('glass').open().patch,
+  const p = library.get('crowded').open().patch,
     b = p.parts[0],
     m = b.sources[0]
   const hiSend = b.sends.find((s) => s.from === m.id && s.outlet === 'band')
@@ -42,7 +42,7 @@ test('The two sources sum to the original. Separating the upper range keeps the 
 })
 
 test('The split follows the carrier’s inputs including operators with audible direct signals', () => {
-  const p = library.get('glass').open().patch,
+  const p = library.get('crowded').open().patch,
     b = p.parts[0],
     m = b.sources[0]
   const op = addSource(p, b, 'osc', { name: 'Buzz', ratio: 1.3 }, m, { link: 0, depth: 18 })
@@ -64,7 +64,7 @@ test('The split follows the carrier’s inputs including operators with audible 
 })
 
 test('Adding the second oscillator during held notes preserves oscillator phase and ringing filter state', () => {
-  const p = library.get('glass').open().patch,
+  const p = library.get('crowded').open().patch,
     b = p.parts[0],
     m = b.sources[0]
   const voices = [makePlayer(48000), makePlayer(48000)]

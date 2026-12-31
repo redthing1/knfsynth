@@ -1,6 +1,13 @@
 'use strict'
-const { engine, math, library, renderNote } = require('../setup.cjs')
-const { addPart, insert, replace } = require('../../../src/editor/model/compose.js')
+const { engine, math, renderNote } = require('../setup.cjs')
+const {
+  addMod,
+  addPart,
+  addSource,
+  insert,
+  replace,
+  route
+} = require('../../../src/editor/model/compose.js')
 const { chainNodes, copy, uid } = require('../../../src/editor/model/patch.js')
 const { build } = require('../../../src/editor/model/create.js')
 const { media } = require('../../../src/editor/model/material.js')
@@ -83,8 +90,66 @@ function measure(m, f, level = 0.00001, sr = rate, expected) {
     error: Math.hypot(a - u, b - v)
   }
 }
+
+// Calibrated saw and pulse, with a pressure route that follows the driven model.
+// Keep this input fixed so changing a factory sound cannot change the reference.
+function sweepPair() {
+  const patch = build('Filter reference')
+  patch.main.level = -6
+  const env = addMod(patch, 'env', 'Sweep', {
+    a: 53,
+    d: 521,
+    s: 13,
+    r: 135,
+    curve: -18,
+    releaseBend: -18
+  })
+  const open = addMod(patch, 'macro', 'Open', { value: 35 })
+  const drift = addMod(patch, 'lfo', 'Drift', { rate: 0.39 })
+  const part = addPart(
+    patch,
+    'osc',
+    'Saw',
+    '',
+    { shape: 2, width: 17, level: 71, skew: 54 },
+    { a: 3, d: 440, s: 84, r: 135, level: -4 }
+  )
+  const pulse = addSource(patch, part, 'osc', {
+    shape: 3,
+    width: 9,
+    level: 46,
+    skew: 36,
+    pitch: 12,
+    cents: 6,
+    phase: 11
+  })
+  const fx = insert(patch, part, 'filter', { cut: 460, q: 34, key: 67 })
+  route(patch, env, fx, 'cut', 47, 'velocity', { viaAmount: 75 })
+  route(patch, open, fx, 'cut', 19)
+  route(patch, drift, pulse, 'skew', 16)
+  for (const [kind, trim] of Object.entries({
+    diode: 2.18,
+    sweep: 0.36,
+    edge: 2.42,
+    junction: 3.03,
+    rise: 0.54,
+    ladder: 2.55,
+    transistor: 2.12
+  })) {
+    replace(patch, fx, kind)
+    fx.trim = trim
+  }
+  fx.push = 13
+  fx.bass = 84
+  route(patch, 'pressure', fx, 'push', 18)
+  replace(patch, fx, 'filter')
+  const other = copy(patch)
+  replace(other, other.parts[0].fx[0], 'ladder')
+  return { patch, other }
+}
+
 function evaluate(opts = {}) {
-  const { patch: a, other: b } = library.get('sweep').open()
+  const { patch: a, other: b } = sweepPair()
   if (opts.kind) replace(b, b.parts[0].fx[0], opts.kind)
   if (opts.zero) b.parts[0].fx[0].trim = 0
   function set(pairs) {
@@ -128,4 +193,4 @@ function evaluate(opts = {}) {
     ])
   }
 }
-module.exports = { measure, evaluate, filter }
+module.exports = { measure, evaluate, filter, sweepPair }

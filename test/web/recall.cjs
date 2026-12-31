@@ -1,5 +1,6 @@
 'use strict'
 const test = require('node:test')
+const { partialKit } = require('./support/partials.cjs')
 const a = require('node:assert/strict')
 const { renderNote, library } = require('./setup.cjs')
 const { pagesFor, pageForField } = require('../../src/editor/model/pages.js')
@@ -107,7 +108,8 @@ test('A comparison restores intent and the prior selection without window coordi
 })
 
 test('Keep oscillator detail selection and both independently edited sides of a saved comparison', () => {
-  const { patch, other } = library.get('taps').open()
+  const patch = partialKit(),
+    other = partialKit()
   for (const side of [patch, other]) bank.resize(side.parts[1].sources[0].partials, 96)
   const s = new Session(patch, () => {}, other)
   const v = state(s)
@@ -416,7 +418,7 @@ test('a phone can stay on Pattern across a sound change without saving a differe
 test('Parallax opens in Rack with Motion and respects an explicit layout link', () => {
   const ui = workspace()
   ui.documents.go('relay', 'desk')
-  a.equal(ui.view.aux, 'Repeat')
+  a.equal(ui.view.aux, 'Strip')
   ui.documents.load('parallax')
   a.equal(ui.layout, 'Rack')
   a.equal(ui.view.aux, 'Motion')
@@ -514,7 +516,7 @@ test('a host preset change keeps the edited project in Session without collectin
   project.undo()
 
   ui.documents.load('undertow')
-  load('glass')
+  load('sunroom')
   load('relay')
   const entries = ui.documents.sources().filter((e) => e.bank === 'Session')
   a.deepEqual(entries.map((e) => e.category).sort(), ['Draft', 'Project'])

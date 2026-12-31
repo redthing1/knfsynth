@@ -133,7 +133,9 @@ function measure(name, patch, held = 0, action) {
 if (require.main === module) {
   console.log(`${block} frames at ${rate} Hz, ${budget.toFixed(3)} ms per block`)
   for (let i = 0; i < 3; i++) {
-    const rows = ['glass', 'crowded'].map((key) => measure(key, library.get(key).open().patch, 16))
+    const rows = ['sunroom', 'crowded'].map((key) =>
+      measure(key, library.get(key).open().patch, 16)
+    )
     if (process.argv.includes('--edits')) {
       for (const action of ['cutoff', 'phrase', 'exchange'])
         rows.push(measure(action, library.get('crowded').open().patch, 16, action))

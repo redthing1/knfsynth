@@ -1,5 +1,6 @@
 'use strict'
 const test = require('node:test')
+const { partialKit } = require('./support/partials.cjs')
 const assert = require('node:assert/strict')
 const { library, engine: makePlayer } = require('./setup.cjs')
 const {
@@ -191,7 +192,7 @@ test('A recording follows new keys, with its original speed at the pad’s sound
 })
 
 test('Playing a pad on keys resolves local settings of parked variants without dropping their routes', () => {
-  const p = library.get('taps').open().patch,
+  const p = partialKit(),
     d = p.pads[0],
     b = p.parts[0],
     m = b.sources[0]

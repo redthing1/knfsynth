@@ -599,8 +599,12 @@ void instrument::render(std::span<float> left, std::span<float> right) noexcept 
       controllers.apply(tail, loaded->modulation(), tail_pressure, time);
     }
 
+    // A synced delay targets one time for the entire control interval. Splitting
+    // it at a host buffer boundary must not move the read head during a ramp.
+    const double bus_bpm =
+        project.tempo_at(time.midpoint() - .5, loaded->sequence.clock.base.bpm());
     mix.finish(
-        loaded->bus, shared(), loaded->output, time.bpm, left.first(frames), right.first(frames)
+        loaded->bus, shared(), loaded->output, bus_bpm, left.first(frames), right.first(frames)
     );
     // Preserve the signed channels before follower detection and clearing.
     for (auto& link : loaded->streams) {

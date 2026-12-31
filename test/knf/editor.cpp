@@ -494,7 +494,7 @@ void last_value_during_block() {
 }
 
 void queued_splits() {
-  const auto original = preset_file("glass");
+  const auto original = preset_file("swerve");
   const auto layers = preset_file("crowded");
   const auto other = preset_file("crosswind");
 
@@ -534,10 +534,10 @@ void queued_splits() {
     return std::pair{left, right};
   };
 
-  // twelve parts adds three detuned copies of slow glass's first oscillator.
-  const edit split{layers, {{42, 10}}};
+  // Copy the phase of the sounding string to two detuned oscillators.
+  const edit split{layers, {{42, 9}}};
   const edit again{layers, {{66, 42}}};
-  const edit both{layers, {{42, 10}, {66, 10}}};
+  const edit both{layers, {{42, 9}, {66, 9}}};
   const auto unsplit = play({{layers}});
   CHECK(play({split}) != unsplit);
   CHECK(play({split, {layers}}) == play({split}));
@@ -673,19 +673,19 @@ void session_edits() {
 
 void replacement_during_poll() {
   using editor::result;
-  const auto glass = preset_file("glass");
+  const auto keys = preset_file("sunroom");
   const auto crowded = preset_file("crowded");
   session project(device::voice);
   editor::connection window(project);
-  CHECK(project.load(glass));
+  CHECK(project.load(keys));
   CHECK(project.activate(48000));
   CHECK(window.receive("ready") == result::ready);
   window.display(48000);
 
   const auto edit = panel(project.current(), 57);
-  const auto save = R"({"type":"remember","file":)" + glass + "}";
-  const auto preview = R"({"type":"audition","file":)" + glass + "}";
-  const auto load = R"({"type":"program","restart":true,"file":)" + glass + "}";
+  const auto save = R"({"type":"remember","file":)" + keys + "}";
+  const auto preview = R"({"type":"audition","file":)" + keys + "}";
+  const auto load = R"({"type":"program","restart":true,"file":)" + keys + "}";
   CHECK(window.receive("poll") == result::poll);
   CHECK(project.load(crowded));
 
@@ -761,7 +761,7 @@ void compare_settings() {
   // a larger comparison borrows the unedited graph.
   hear(23);
   CHECK(
-      window.receive(R"({"type":"audition","file":)" + preset_file("glass") + "}") ==
+      window.receive(R"({"type":"audition","file":)" + preset_file("sunroom") + "}") ==
       result::sent
   );
   consume();
@@ -807,7 +807,7 @@ void audition() {
 
   CHECK(play("kit") == result::invalid);
   CHECK(play("undertow") == result::invalid);
-  CHECK(play("glass") == result::sent);
+  CHECK(play("sunroom") == result::sent);
   CHECK(player.current() == original);
   consume();
   CHECK(player.current() != original && player.inspect().count == 1);
@@ -815,7 +815,7 @@ void audition() {
   CHECK(live.set(101, 27.25));
   const auto automated = project.current().save();
 
-  CHECK(play("relay") == result::sent);
+  CHECK(play("luma") == result::sent);
   consume();
   const auto macro = project.current().find(101)->node;
   CHECK(player.current()->find(macro)->base.value() == 27.25);
@@ -834,7 +834,7 @@ void audition() {
   CHECK(player.current()->find(macro)->base.value() == 27.25);
   CHECK(player.inspect().count == 1 && project.current().save() == automated);
 
-  CHECK(play("glass") == result::sent);
+  CHECK(play("sunroom") == result::sent);
   consume();
   window.close();
   consume();
@@ -854,7 +854,7 @@ void audition() {
   consume();
   CHECK(player.current()->settings().output.base.level() == 0);
   CHECK(live.set(101, 11) && live.set(1, -9.5));
-  CHECK(listen("glass") == result::sent);
+  CHECK(listen("sunroom") == result::sent);
   consume();
   const auto bloom = player.current()->find(macro)->base.value();
   CHECK(bloom != 11 && live.set(101, 71));
@@ -872,7 +872,7 @@ void audition() {
   // the queued audition cannot replace a more recent edit of the same patch.
   CHECK(window.receive("ready") == result::ready);
   window.display(48000);
-  CHECK(play("glass") == result::sent);
+  CHECK(play("sunroom") == result::sent);
   const auto next = preset_file("relay");
   CHECK(project.revise(next));
   consume();
@@ -1108,7 +1108,7 @@ void hidden_editor() {
     in_audio_callback = false;
   };
   const auto original = player.current();
-  const auto trial = R"({"type":"audition","file":)" + preset_file("glass") + "}";
+  const auto trial = R"({"type":"audition","file":)" + preset_file("sunroom") + "}";
   const auto note = R"({"type":"on","handle":1500000001,"key":50,"v":90})";
   const auto loop = R"({"type":"loop","play":true})";
   output.play(output.keys.midi(0x90, 41, 100));

@@ -141,8 +141,8 @@ test('borrow a processor by its name, engine, path or receiving group without op
   const [chorus] = matching(bus, queryChorus)
   assert.equal(chorus.key, 'sateen')
   assert.equal(suggestedSide(chorus, 'Chorus'), 0)
-  const [loft] = matching(bus, { query: 'Loft Room' })
-  assert.equal(loft.key, 'latch')
+  const loft = matching(bus, { query: 'Loft Room' }).find((e) => e.key === 'latch')
+  assert.ok(loft)
   assert.equal(suggestedSide(loft, ''), undefined)
   assert.equal(suggestedSide(loft, 'Loft Room'), 1)
 

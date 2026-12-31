@@ -2,8 +2,17 @@
   "version": 1,
   "name": "Relay",
   "device": "Voice",
-  "serial": 54,
-  "automation": ["n1", "n2", "n3", "n4"],
+  "serial": 65,
+  "automation": [
+    "n1",
+    "n2",
+    "n3",
+    "n4",
+    "n9.level",
+    "n20.level",
+    "n28.level",
+    "n50.level"
+  ],
   "parts": [
     {
       "id": "n8",
@@ -29,7 +38,26 @@
           "shape": 1,
           "skew": 55,
           "sub": 13,
-          "ratio": 1
+          "ratio": 1,
+          "restart": 0,
+          "unison": 1,
+          "detune": 9,
+          "scatter": 56,
+          "stereo": 72,
+          "spacing": 0,
+          "wander": 0,
+          "wanderRate": 0.72,
+          "weight": 0,
+          "pulseMix": 0,
+          "duty": 50,
+          "charge": 0,
+          "waveSpan": 0,
+          "warpSpan": 0,
+          "peakRatio": 3,
+          "peakGain": 0,
+          "peakWidth": 0.5,
+          "offsetHz": 0,
+          "pan": 0
         },
         {
           "id": "n11",
@@ -44,28 +72,50 @@
           "shape": 0,
           "skew": 53,
           "sub": 0,
-          "ratio": 2
+          "ratio": 2,
+          "restart": 0,
+          "unison": 1,
+          "detune": 9,
+          "scatter": 56,
+          "stereo": 72,
+          "spacing": 0,
+          "wander": 0,
+          "wanderRate": 0.72,
+          "weight": 0,
+          "pulseMix": 0,
+          "duty": 50,
+          "charge": 0,
+          "waveSpan": 0,
+          "warpSpan": 0,
+          "peakRatio": 3,
+          "peakGain": 0,
+          "peakWidth": 0.5,
+          "offsetHz": 0,
+          "pan": 0
         }
       ],
       "fx": [
         {
           "id": "n12",
           "kind": "filter",
-          "name": "Filter",
+          "name": "Body",
           "on": 1,
           "cut": 198,
           "q": 28,
           "mix": 100,
           "key": 40,
           "type": 0,
-          "trim": 0
+          "trim": 0,
+          "ratio": 1.76,
+          "balance": 0,
+          "fm": 0
         }
       ],
       "pad": "",
       "amp": {
         "id": "n9",
         "kind": "amp",
-        "name": "Amp",
+        "name": "Core",
         "on": 1,
         "a": 7,
         "d": 413,
@@ -76,21 +126,33 @@
         "level": -7.5,
         "pan": 0,
         "gate": 0,
-        "length": 0
+        "length": 0,
+        "releaseBend": -35,
+        "duration": 100,
+        "pitch": 0,
+        "stackDetune": 9,
+        "stackPan": 72,
+        "velocityOut": 100,
+        "attackBend": 0,
+        "ease": 0
       },
       "keyFade": 0,
       "wires": [
         {
           "id": "n54",
           "kind": "wire",
-          "name": "Connection",
+          "name": "FM",
           "on": 1,
           "from": "n11",
           "to": "n10",
           "link": 0,
-          "depth": 4
+          "depth": 4,
+          "window": 0,
+          "every": 1
         }
-      ]
+      ],
+      "keyRole": 0,
+      "stack": 1
     },
     {
       "id": "n19",
@@ -106,7 +168,7 @@
         {
           "id": "n21",
           "kind": "wave",
-          "name": "Harmonics",
+          "name": "Wire",
           "on": 1,
           "pitch": 12,
           "cents": 0,
@@ -121,35 +183,94 @@
           "low": 100,
           "frames": [
             [
-              0.47, 0.18, 0.33, 0.04, 0.24, 0.09, 0.1, 0.05, 0.15, 0.08, 0.08, 0.05, 0.06, 0.04,
-              0.02, 0.03, 0, 0, 0, 0, 0, 0, 0, 0
+              0.47,
+              0.18,
+              0.33,
+              0.04,
+              0.24,
+              0.09,
+              0.1,
+              0.05,
+              0.15,
+              0.08,
+              0.08,
+              0.05,
+              0.06,
+              0.04,
+              0.02,
+              0.03,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
             ],
             [
-              0.1, 0.07, 0.36, 0.1, 0.1, 0.04, 0.23, 0.11, 0.08, 0.15, 0.12, 0.07, 0.03, 0.04, 0.08,
-              0.03, 0.01, 0.04, 0, 0, 0, 0, 0, 0
+              0.1,
+              0.07,
+              0.36,
+              0.1,
+              0.1,
+              0.04,
+              0.23,
+              0.11,
+              0.08,
+              0.15,
+              0.12,
+              0.07,
+              0.03,
+              0.04,
+              0.08,
+              0.03,
+              0.01,
+              0.04,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
             ]
-          ]
+          ],
+          "restart": 0,
+          "ratio": 1,
+          "unison": 1,
+          "detune": 9,
+          "scatter": 56,
+          "stereo": 72,
+          "spacing": 0,
+          "wander": 0,
+          "wanderRate": 0.72,
+          "weight": 0,
+          "offsetHz": 0,
+          "pan": 0
         }
       ],
       "fx": [
         {
           "id": "n22",
           "kind": "filter",
-          "name": "Filter",
+          "name": "String",
           "on": 1,
-          "cut": 870,
+          "cut": 782,
           "q": 21,
-          "mix": 42,
-          "key": 0,
+          "mix": 69,
+          "key": 27,
           "type": 1,
-          "trim": 0
+          "trim": 0,
+          "ratio": 1.76,
+          "balance": 0,
+          "fm": 0
         }
       ],
       "pad": "",
       "amp": {
         "id": "n20",
         "kind": "amp",
-        "name": "Amp",
+        "name": "Wire",
         "on": 1,
         "a": 1,
         "d": 230,
@@ -157,10 +278,18 @@
         "r": 99,
         "curve": -50,
         "wait": 0,
-        "level": -7,
+        "level": -2.9,
         "pan": 7,
         "gate": 0,
-        "length": 0
+        "length": 0,
+        "releaseBend": -50,
+        "duration": 100,
+        "pitch": 0,
+        "stackDetune": 9,
+        "stackPan": 72,
+        "velocityOut": 100,
+        "attackBend": 0,
+        "ease": 0
       },
       "keyFade": 0,
       "rule": "n46",
@@ -168,22 +297,14 @@
         {
           "id": "n52",
           "kind": "feed",
-          "name": "Send",
+          "name": "Wire to echo",
           "on": 1,
-          "level": 10,
+          "level": 0,
           "to": "n50"
-        },
-        {
-          "id": "n53",
-          "kind": "feed",
-          "name": "Send",
-          "on": 1,
-          "level": 18,
-          "to": "n50",
-          "from": "n21",
-          "outlet": "band"
         }
-      ]
+      ],
+      "keyRole": 0,
+      "stack": 1
     },
     {
       "id": "n27",
@@ -199,34 +320,38 @@
         {
           "id": "n29",
           "kind": "noise",
-          "name": "Noise",
+          "name": "Pick",
           "on": 1,
           "level": 74,
           "tone": 5700,
           "grain": 17,
           "color": 1,
-          "seed": 7
+          "seed": 7,
+          "pan": 0
         }
       ],
       "fx": [
         {
           "id": "n30",
           "kind": "filter",
-          "name": "Filter",
+          "name": "Click",
           "on": 1,
           "cut": 2030,
           "q": 13,
           "mix": 88,
           "key": 0,
           "type": 1,
-          "trim": 0
+          "trim": 0,
+          "ratio": 1.76,
+          "balance": 0,
+          "fm": 0
         }
       ],
       "pad": "",
       "amp": {
         "id": "n28",
         "kind": "amp",
-        "name": "Amp",
+        "name": "Contact",
         "on": 1,
         "a": 0.3,
         "d": 21,
@@ -234,13 +359,33 @@
         "r": 32,
         "curve": -35,
         "wait": 0,
-        "level": -21,
+        "level": -9.6,
         "pan": -14,
         "gate": 0,
-        "length": 0
+        "length": 0,
+        "releaseBend": -35,
+        "duration": 100,
+        "pitch": 0,
+        "stackDetune": 9,
+        "stackPan": 72,
+        "velocityOut": 100,
+        "attackBend": 0,
+        "ease": 0
       },
       "keyFade": 0,
-      "rule": "n46"
+      "rule": "n46",
+      "keyRole": 0,
+      "stack": 1,
+      "sends": [
+        {
+          "id": "n55",
+          "kind": "feed",
+          "name": "Pick to echo",
+          "on": 1,
+          "level": 0,
+          "to": "n50"
+        }
+      ]
     }
   ],
   "pads": [],
@@ -270,7 +415,7 @@
       "id": "n4",
       "kind": "macro",
       "name": "Space",
-      "value": 48,
+      "value": 34,
       "color": "green"
     },
     {
@@ -284,7 +429,11 @@
       "r": 85,
       "curve": -52,
       "wait": 0,
-      "color": "red"
+      "color": "red",
+      "releaseBend": -52,
+      "clock": 0,
+      "attackBend": 0,
+      "ease": 0
     },
     {
       "id": "n6",
@@ -297,12 +446,16 @@
       "r": 130,
       "curve": -35,
       "wait": 0,
-      "color": "gold"
+      "color": "gold",
+      "releaseBend": -35,
+      "clock": 0,
+      "attackBend": 0,
+      "ease": 0
     },
     {
       "id": "n7",
       "kind": "lfo",
-      "name": "Drift LFO",
+      "name": "Wander",
       "on": 1,
       "rate": 0.31,
       "phase": 0,
@@ -519,7 +672,9 @@
           "accent": 100
         }
       ],
-      "color": "red"
+      "color": "red",
+      "channel": 0,
+      "playback": 1
     }
   ],
   "links": [
@@ -535,7 +690,8 @@
       "to": "n54",
       "key": "depth",
       "amount": 40,
-      "via": "velocity"
+      "via": "velocity",
+      "follow": 0
     },
     {
       "id": "n14",
@@ -549,7 +705,8 @@
       "to": "n54",
       "key": "depth",
       "amount": 12,
-      "via": ""
+      "via": "",
+      "follow": 0
     },
     {
       "id": "n15",
@@ -563,7 +720,8 @@
       "to": "n12",
       "key": "cut",
       "amount": 31,
-      "via": "velocity"
+      "via": "velocity",
+      "follow": 0
     },
     {
       "id": "n16",
@@ -577,7 +735,8 @@
       "to": "n12",
       "key": "cut",
       "amount": 11,
-      "via": ""
+      "via": "",
+      "follow": 0
     },
     {
       "id": "n17",
@@ -591,7 +750,8 @@
       "to": "n10",
       "key": "sub",
       "amount": 45,
-      "via": ""
+      "via": "",
+      "follow": 0
     },
     {
       "id": "n18",
@@ -605,7 +765,8 @@
       "to": "n11",
       "key": "cents",
       "amount": 9,
-      "via": "n3"
+      "via": "n3",
+      "follow": 0
     },
     {
       "id": "n23",
@@ -619,7 +780,8 @@
       "to": "n21",
       "key": "morph",
       "amount": 71,
-      "via": "velocity"
+      "via": "velocity",
+      "follow": 0
     },
     {
       "id": "n24",
@@ -633,7 +795,8 @@
       "to": "n22",
       "key": "cut",
       "amount": 17,
-      "via": ""
+      "via": "",
+      "follow": 0
     },
     {
       "id": "n25",
@@ -647,7 +810,8 @@
       "to": "n20",
       "key": "pan",
       "amount": 43,
-      "via": "n3"
+      "via": "n3",
+      "follow": 0
     },
     {
       "id": "n26",
@@ -660,8 +824,9 @@
       "from": "n4",
       "to": "n52",
       "key": "level",
-      "amount": 75,
-      "via": ""
+      "amount": 86,
+      "via": "",
+      "follow": 0
     },
     {
       "id": "n31",
@@ -675,7 +840,8 @@
       "to": "n30",
       "key": "cut",
       "amount": 18,
-      "via": ""
+      "via": "",
+      "follow": 0
     },
     {
       "id": "n32",
@@ -689,7 +855,8 @@
       "to": "n28",
       "key": "level",
       "amount": 5,
-      "via": ""
+      "via": "",
+      "follow": 0
     },
     {
       "id": "n47",
@@ -703,7 +870,8 @@
       "to": "n12",
       "key": "cut",
       "amount": 19,
-      "via": ""
+      "via": "",
+      "follow": 0
     },
     {
       "id": "n48",
@@ -717,6 +885,142 @@
       "to": "n21",
       "key": "tilt",
       "amount": 19,
+      "via": "",
+      "follow": 0
+    },
+    {
+      "id": "n56",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n4",
+      "to": "n55",
+      "key": "level",
+      "amount": 68,
+      "via": ""
+    },
+    {
+      "id": "n57",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n4",
+      "to": "n51",
+      "key": "feedback",
+      "amount": 28,
+      "via": ""
+    },
+    {
+      "id": "n59",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "pressure",
+      "to": "n21",
+      "key": "morph",
+      "amount": 25,
+      "via": ""
+    },
+    {
+      "id": "n60",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "pressure",
+      "to": "n22",
+      "key": "cut",
+      "amount": 18,
+      "via": ""
+    },
+    {
+      "id": "n61",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "pressure",
+      "to": "n28",
+      "key": "level",
+      "amount": 5,
+      "via": ""
+    },
+    {
+      "id": "n62",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "wheel",
+      "to": "n20",
+      "key": "d",
+      "amount": 325,
+      "via": ""
+    },
+    {
+      "id": "n63",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "wheel",
+      "to": "n51",
+      "key": "feedback",
+      "amount": 26,
+      "via": ""
+    },
+    {
+      "id": "n64",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "wheel",
+      "to": "n21",
+      "key": "tilt",
+      "amount": 27,
+      "via": ""
+    },
+    {
+      "id": "n65",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "wheel",
+      "to": "n20",
+      "key": "level",
+      "amount": 3.45,
       "via": ""
     }
   ],
@@ -725,26 +1029,38 @@
     "id": "main",
     "kind": "main",
     "name": "Output",
-    "level": -5,
+    "level": -2.2,
     "stereo": 100,
     "tune": 0,
     "mode": 0,
     "glide": 65,
     "voices": 16,
     "velocity": 0,
-    "floor": 11.5
+    "floor": 11.5,
+    "restrike": 0,
+    "cutAt": 1,
+    "glideSnap": 0
   },
   "bus": [
     {
       "id": "n33",
       "kind": "drive",
-      "name": "Drive",
+      "name": "Round",
       "on": 1,
       "type": 0,
       "drive": 4,
       "tone": 6200,
       "mix": 49,
-      "trim": -2
+      "trim": -2,
+      "tilt": 0,
+      "h1": 76,
+      "h2": 0,
+      "h3": -18,
+      "h4": 0,
+      "h5": 6,
+      "h6": 0,
+      "h7": 0,
+      "h8": 0
     },
     {
       "id": "n49",
@@ -761,18 +1077,43 @@
             {
               "id": "n51",
               "kind": "echo",
-              "name": "Delay",
+              "name": "Answer",
               "on": 1,
-              "time": 278,
-              "feedback": 32,
-              "tone": 3900,
-              "width": 72,
-              "level": -8,
-              "spread": 8,
-              "mix": 100
+              "time": 375,
+              "feedback": 10,
+              "tone": 3960,
+              "width": 84,
+              "level": 2.4,
+              "spread": 0,
+              "mix": 100,
+              "fx": [],
+              "sync": 1,
+              "type": 0,
+              "tapAt1": 66.667,
+              "tapLevel1": 20,
+              "tapPan1": 52
+            },
+            {
+              "id": "n58",
+              "kind": "filter",
+              "name": "Keep lows dry",
+              "on": 1,
+              "cut": 239,
+              "fm": 0,
+              "q": 13,
+              "mix": 100,
+              "key": 0,
+              "type": 2,
+              "trim": 0,
+              "ratio": 1.76,
+              "balance": 0
             }
           ],
-          "level": 100
+          "level": 100,
+          "input": 0,
+          "invert": 0,
+          "pan": 0,
+          "stereo": 100
         }
       ],
       "mix": 100
@@ -865,5 +1206,77 @@
       }
     ],
     "steps": 32
+  },
+  "views": [
+    {
+      "name": "Play",
+      "pad": "",
+      "fields": [
+        "n1.value",
+        "n2.value",
+        "n3.value",
+        "n4.value",
+        "n9.level",
+        "n20.level",
+        "n28.level",
+        "n50.level"
+      ]
+    },
+    {
+      "name": "Skip",
+      "pad": "",
+      "fields": [
+        "n46.length",
+        "n46.accentLength",
+        "n46.swing",
+        "n20.d",
+        "n28.d",
+        "n21.tilt"
+      ]
+    },
+    {
+      "name": "Core",
+      "pad": "",
+      "fields": [
+        "n10.sub",
+        "n11.ratio",
+        "n54.depth",
+        "n5.d",
+        "n12.cut",
+        "n9.r"
+      ]
+    },
+    {
+      "name": "Attack",
+      "pad": "",
+      "fields": [
+        "n30.cut",
+        "n28.level",
+        "n21.morph",
+        "n22.cut",
+        "n22.q",
+        "n20.level"
+      ]
+    },
+    {
+      "name": "Echo",
+      "pad": "",
+      "fields": [
+        "n51.time",
+        "n51.level",
+        "n51.feedback",
+        "n51.tone",
+        "n51.width",
+        "n58.cut"
+      ]
+    }
+  ],
+  "view": {
+    "aux": "Strip",
+    "first": 24,
+    "hold": 2130,
+    "zoom": 2000,
+    "note": 36,
+    "focus": "n10"
   }
 }
