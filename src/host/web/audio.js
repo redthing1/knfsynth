@@ -119,7 +119,10 @@ function host(callbacks, processor, surface = window, script) {
     }
   }
 
-  function wake() {
+  function wake(event) {
+    // On touch the first key can lift before the context is allowed to run.
+    const key = event?.type === 'on' || event?.type === 'off'
+    const at = key && (!controls.info || !controls.running) ? performance.now() : null
     if (!current) {
       // iOS silences ambient Web Audio with the ringer.
       const session = surface.navigator?.audioSession
@@ -127,6 +130,7 @@ function host(callbacks, processor, surface = window, script) {
       current = { context: new surface.AudioContext({ latencyHint: 'interactive' }) }
     }
     const player = current
+    if (at != null) event.startupFrame = Math.round((at * player.context.sampleRate) / 1000)
     resume(player)
     player.ready ??= setup(player).catch((error) => {
       if (current !== player) return

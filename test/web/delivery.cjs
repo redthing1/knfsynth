@@ -177,6 +177,24 @@ test('panic, releases and a stopped preview do not leave queued attacks behind',
   }
 })
 
+test('a cut, stop or new patch cancels a tap still waiting for its first block', () => {
+  const patch = library.get('init').open().patch
+  for (const stop of ['cut', 'panic', 'release', 'program']) {
+    const { send, render, errors } = player()
+    send({ type: 'program', patch })
+    send({ type: 'on', id: 'tap', key: 60, v: 100, startupFrame: 0 })
+    send({ type: 'off', id: 'tap', cut: stop === 'cut', startupFrame: 1200 })
+    if (stop === 'program') send({ type: stop, patch, restart: true })
+    else if (stop !== 'cut') send({ type: stop })
+    for (let i = 0; i < 3; ++i)
+      assert.ok(
+        render().every((v) => !v),
+        stop
+      )
+    assert.deepEqual(errors, [])
+  }
+})
+
 test('recordings share one copy budget while unrelated releases stay immediate', () => {
   const events = [],
     wrote = [],

@@ -552,7 +552,7 @@ test('A sustained retrigger and the live key release independently, including on
   ])
 })
 
-test('a restored page keeps the patch and cannot inherit a late worklet or note', async () => {
+function sleepingHost() {
   const contexts = [],
     packets = []
   const surface = {
@@ -561,6 +561,7 @@ test('a restored page keeps the patch and cannot inherit a late worklet or note'
       this[event] = action
     },
     AudioContext: class {
+      sampleRate = 48000
       state = 'running'
       load = Promise.withResolvers()
       audioWorklet = { addModule: () => this.load.promise }
@@ -594,6 +595,42 @@ test('a restored page keeps the patch and cannot inherit a late worklet or note'
     }
   }
   const audio = host({ update() {}, error: assert.fail }, '', surface)
+  return { audio, surface, contexts, packets }
+}
+
+test('a quick first touch plays for its original duration after the worklet wakes', async () => {
+  const { audio, contexts, packets } = sleepingHost()
+  const patch = library.get('init').open().patch
+  audio.program(patch)
+  const held = audio.hit({ id: 'tap', key: 60, v: 100 })
+  audio.off('tap')
+  contexts[0].load.resolve()
+  await held
+  const start = packets.find((m) => m.type === 'on')
+  const end = packets.find((m) => m.type === 'off')
+  assert.ok(end.startupFrame >= start.startupFrame)
+
+  // A five-block touch that finished entirely before the first render.
+  end.startupFrame = start.startupFrame + 5 * 128
+  const player = processor(() => {})
+  for (const data of packets) player.port.onmessage({ data })
+  const live = engine(48000)
+  live.message({ type: 'program', patch })
+  live.message({ type: 'on', id: 'tap', key: 60, v: 100 })
+  const block = () => [new Float32Array(128), new Float32Array(128)]
+  const output = block(),
+    expected = block()
+  for (let i = 0; i < 20; ++i) {
+    if (i === 5) live.message({ type: 'off', id: 'tap' })
+    live.render(...expected)
+    player.process([], [output])
+    if (!i) assert.ok(output[0].some((v) => v !== 0))
+    assert.deepEqual(output, expected)
+  }
+})
+
+test('a restored page keeps the patch and cannot inherit a late worklet or note', async () => {
+  const { audio, surface, contexts, packets } = sleepingHost()
   audio.program(library.get('init').open().patch)
   surface.pointerup()
   assert.equal(contexts.length, 0)

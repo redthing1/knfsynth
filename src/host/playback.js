@@ -80,7 +80,7 @@ function playback(port, { update, error }) {
     const token = epoch
     const owner = trial || active
     try {
-      const opening = port.wake?.()
+      const opening = port.wake?.(m)
       if (opening) await opening
       if (token !== epoch) return
       const keyed = m.type === 'on' || m.type === 'keyPressure' || m.type === 'keyTuning'

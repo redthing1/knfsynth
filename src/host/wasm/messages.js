@@ -60,6 +60,7 @@ function encodeTo(send, prepare) {
     }
     let data = message(m)
     if (!data) return
+    if (m.startupFrame != null) data.startupFrame = m.startupFrame
     if (data.type === 'program') {
       const { body, batches } = program(data.patch, data.restart)
       data.data = encoder.encode(body)

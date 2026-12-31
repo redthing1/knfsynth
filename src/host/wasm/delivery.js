@@ -4,6 +4,7 @@ const recordingBudget = 65536
 // still reach the playing sound while dependent edits wait for the new one.
 function delivery(player, report, recycle) {
   const pending = []
+  const releases = []
   const expression = { bend: null, pressure: null, wheel: null }
   let next = 0,
     offset = 0
@@ -16,10 +17,11 @@ function delivery(player, report, recycle) {
     }
   }
 
-  function cancel(type, handle) {
+  function cancel(type, openingOnly = false) {
     for (let i = next; i < pending.length; i++) {
       const command = pending[i]
-      if (command?.type === type && (!handle || command.handle === handle)) pending[i] = null
+      if (command?.type === type && (!openingOnly || command.startupFrame != null))
+        pending[i] = null
     }
   }
 
@@ -27,6 +29,7 @@ function delivery(player, report, recycle) {
     m?.type === 'panel' && m.changes.some((c) => c.kind === 'table' && c.drawing)
 
   function receive(m) {
+    if (m.type === 'panic' || m.type === 'release') releases.length = 0
     if (m.type === 'prepared') return apply(m)
     if (preparesTable(m)) {
       pending.push(m)
@@ -43,7 +46,15 @@ function delivery(player, report, recycle) {
         m = sound
       }
       // a preset change retires the old key handles before the new sound is ready.
-      if (pending.length && m.restart) apply({ type: 'release' })
+      if (m.restart && (pending.length || releases.length)) {
+        releases.length = 0
+        cancel('on', true)
+        apply({ type: 'release' })
+      }
+      pending.push(m)
+      return
+    }
+    if (m.type === 'on' && m.startupFrame != null) {
       pending.push(m)
       return
     }
@@ -54,8 +65,7 @@ function delivery(player, report, recycle) {
         cancel('on')
         break
       case 'release':
-      case 'off':
-        cancel('on', m.handle)
+        cancel('on')
         break
       case 'loop':
         cancel('loop')
@@ -64,16 +74,20 @@ function delivery(player, report, recycle) {
           return
         }
         break
+      case 'off':
       case 'keyPressure':
       case 'keyTuning':
-        // a held key responds immediately. an attack waiting for a drawing
-        // only needs the last finger position before it sounds.
+        // Preserve a complete tap through startup. During an edit a lifted
+        // key must still release the old sound and cancel its queued attack.
         for (let i = pending.length - 1; i >= next; i--) {
           const key = pending[i]
-          if (key?.type === 'on' && key.handle === m.handle) {
-            key[m.type] = m
-            return
+          if (key?.type !== 'on' || key.handle !== m.handle) continue
+          if (m.type === 'off' && (m.cut || key.startupFrame == null || m.startupFrame == null)) {
+            pending[i] = null
+            continue
           }
+          key[m.type] = m
+          return
         }
         break
       case 'bend':
@@ -90,7 +104,13 @@ function delivery(player, report, recycle) {
     apply(m)
   }
 
-  function advance() {
+  function advance(frame = 0) {
+    for (let i = releases.length - 1; i >= 0; --i) {
+      if (frame < releases[i].at) continue
+      apply(releases[i])
+      releases[i] = releases[releases.length - 1]
+      releases.pop()
+    }
     if (!pending.length) return
     let frames = recordingBudget
     let operations = 32
@@ -128,6 +148,10 @@ function delivery(player, report, recycle) {
         offset = 0
       } else if (command) {
         apply(command)
+        if (command.off) {
+          command.off.at = frame + command.off.startupFrame - command.startupFrame
+          releases.push(command.off)
+        }
         if (command.keyPressure) apply(command.keyPressure)
         if (command.keyTuning) apply(command.keyTuning)
       }

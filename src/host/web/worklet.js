@@ -74,7 +74,7 @@ export function register(scope) {
     }
 
     process(inputs, outputs) {
-      this.inbox.advance()
+      this.inbox.advance(scope.currentFrame)
       const [left, right] = outputs[0]
       this.player.render(left, right)
       const take = this.take
