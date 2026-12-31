@@ -7,10 +7,15 @@ import { editor } from './context.js'
 
 let current
 const endAudition = () => current?.stop()
+// The next performance takes over a one-shot preview. A held comparison
+// stays live so it can be played from the instrument's keys.
+export function endTappedAudition() {
+  if (current?.tapped?.()) endAudition()
+}
 export const auditionFrame = (info) => current?.draw?.(info)
-function ownAudition(stop, draw) {
+function ownAudition(stop, draw, tapped) {
   endAudition()
-  current = { stop, draw }
+  current = { stop, draw, tapped }
   return () => {
     if (current?.stop === stop) {
       current = undefined
@@ -19,8 +24,7 @@ function ownAudition(stop, draw) {
   }
 }
 
-function previewNote(patch, pad, parts, alt) {
-  const key = pad?.key ?? editor.view.note
+function previewNote({ patch, pad, parts, key = pad?.key ?? editor.view.note }, alt) {
   const v = pad ? (alt ? 62 : 112) : alt ? 52 : editor.view.rangeVel
   const note = { id: 'audition', key, v, pad: pad?.id || '', alt, whenIdle: true }
   const scope = pad ? pad.id + (alt ? 'B' : 'A') : ''
@@ -55,12 +59,12 @@ export function auditionVoice(audio) {
     audio.audition(patch, { monitor, band, index, solo, whole: !!duration })
   }
   function play(candidate, shiftKey) {
-    const { patch, pad, parts, scope, duration } = candidate
+    const { patch, pad, scope, duration } = candidate
     release()
     update(candidate)
     if (editor.playing && patch.seq.events.some((e) => e.pad === (pad?.id || ''))) return
     const alt = pad && scope ? scope === 'B' : shiftKey
-    const strike = previewNote(patch, pad, parts, alt)
+    const strike = previewNote(candidate, alt)
     if (duration) {
       strike.whenIdle = false
       strike.v = 127
@@ -155,7 +159,7 @@ function audition(prepare, report, label) {
           return
         }
         active?.leave()
-        release = ownAudition(stop, trial.draw)
+        release = ownAudition(stop, trial.draw, () => timeout != null)
         sounding = true
         window.addEventListener('blur', stop)
         dialog = button.closest('dialog')

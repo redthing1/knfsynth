@@ -11,7 +11,12 @@ const { copy } = require('../../src/editor/model/patch.js')
 const { copyPad, copyParts, copySource } = require('../../src/editor/model/transfer.js')
 const { media } = require('../../src/editor/model/material.js')
 const { details } = require('../../src/editor/library/ingredients.js')
-const { audibleItem, audition, ownAudition } = require('../../src/editor/workspace/audition.js')
+const {
+  audibleItem,
+  audition,
+  ownAudition,
+  endTappedAudition
+} = require('../../src/editor/workspace/audition.js')
 const { playback } = require('../../src/host/playback.js')
 const { createPad } = require('../../src/editor/workspace/build.js')
 
@@ -146,6 +151,25 @@ test('a rejected pad leaves the listening position, focus and undo stack alone',
   assert.equal(s.scope, 'B')
   assert.equal(s.monitor, before.focus)
   assert.deepEqual(v, before)
+})
+
+test('Starting to play ends a tapped preview while keeping a held comparison', () => {
+  const s = new Session(patch('luma'))
+  const actions = []
+  editor.current = { s, v: { note: 48, rangeVel: 100 } }
+  editor.audio = {
+    audition: (p) => actions.push(p ? 'preview' : 'live'),
+    hit: (note) => actions.push(note.key),
+    off: () => actions.push('off')
+  }
+  const tap = audition(() => ({ patch: s.p, parts: s.p.parts, key: 60 }), assert.fail)
+  tap.play()
+  endTappedAudition()
+  assert.deepEqual(actions.splice(0), ['preview', 60, 'off', 'live'])
+  press(tap)
+  endTappedAudition()
+  assert.deepEqual(actions, ['preview', 60])
+  tap.stop()
 })
 
 test('a held audition changes candidates directly and lets go when the key leaves the list', () => {

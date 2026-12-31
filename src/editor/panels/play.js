@@ -20,6 +20,7 @@ import { keyVelocity, padVelocity } from '../model/velocity.js'
 import { choke } from '../model/choke.js'
 import { clamp } from '../model/patch.js'
 import { editor, pressure, wheel } from '../workspace/context.js'
+import { endTappedAudition } from '../workspace/audition.js'
 import { number, knob, segments } from '../workspace/controls.js'
 import { motion } from '../workspace/live.js'
 import { say } from '../workspace/messages.js'
@@ -80,6 +81,7 @@ function followPitch(key) {
 }
 
 function down(id, key, v, { pad, alt = false, channel = 0 } = {}) {
+  endTappedAudition()
   if (!editor.session.kit) followPitch(key)
   // a raw MIDI key can be outside the kit. let the player resolve the pad,
   // velocity split and sounding pitch, then light the articulation it played.
@@ -291,6 +293,7 @@ function shiftOct(delta) {
 }
 
 function setLoop(want) {
+  if (want) endTappedAudition()
   editor.playing = want
   editor.audio.loop(want)
   refreshLoop()
@@ -322,6 +325,9 @@ function stop() {
 }
 
 export const input = {
+  get held() {
+    return pressedKeys.size > 0
+  },
   press: (id, key, v, channel) => down(id, key, v, { channel }),
   release: up,
   keyPressure: (id, value) => editor.audio.keyPressure(id, value),
