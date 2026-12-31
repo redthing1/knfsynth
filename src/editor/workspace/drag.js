@@ -7,6 +7,8 @@ import { editor, get, tint } from './context.js'
 import { insertDrop } from './insert_actions.js'
 
 function modulationDrop(source, target, point) {
+  const lane = target?.closest('[data-source-drop]')
+  if (lane) return lane.sourceDrop(source)
   const element = target?.closest('[data-target],.plot,.plot-field')
   if (!element) return
   const field = element.fieldAt?.({ x: point.clientX, y: point.clientY })

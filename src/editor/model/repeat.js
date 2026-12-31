@@ -71,10 +71,11 @@ function write(row, key, value) {
   else row[key] = value
 }
 
+const parts = (p, rule) => p.parts.filter((part) => part.rule === rule.id)
+
 function holdTargets(p, rule) {
   const outputs = new Set()
-  for (const part of p.parts) {
-    if (part.rule !== rule.id) continue
+  for (const part of parts(p, rule)) {
     outputs.add(part.id)
     if (part.pad) outputs.add(part.pad)
     for (const m of constituents(part)) outputs.add(m.id)
@@ -222,6 +223,7 @@ function imprint(rule, take) {
 
 export const repeat = {
   initial,
+  parts,
   holdTargets,
   hold,
   pick,

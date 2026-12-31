@@ -229,6 +229,12 @@ function allRoutes() {
   follow({}, editor.view.route)
 }
 
+export function editRepeat(rule, source, visible = true) {
+  const choices = (editor.view.repeatValues ??= {})
+  choices[rule.id] = { id: source.id, visible }
+  open(rule.id)
+}
+
 function setDock(name) {
   if (name === 'Routes' && editor.view.aux === 'Routes') return allRoutes()
   editor.view.routeBack = null

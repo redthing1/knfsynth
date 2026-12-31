@@ -7,6 +7,7 @@ import { symbol } from '../fabric/symbols.js'
 import { repeat } from '../model/repeat.js'
 import { color, editor, tint } from '../workspace/context.js'
 import { live } from '../workspace/live.js'
+import { editRepeat } from '../workspace/navigation.js'
 import { columnAt, drawSteps } from './draw_steps.js'
 import { cells } from './repeat_lanes.js'
 import { holdParameter } from './strike_values.js'
@@ -107,18 +108,25 @@ export function repeatHolds(rule) {
   const { session, view } = editor
   const targets = repeat.holdTargets(session.p, rule)
   if (!targets.length) return {}
-  const choices = (view.repeatValues ??= {})
-  const choice = choices[rule.id]
+  const choice = view.repeatValues?.[rule.id]
   const selected =
     targets.find((t) => t.source.id === choice?.id) || targets.find((t) => t.saved) || targets[0]
   const visible = choice?.visible ?? selected.saved
-  const select = (id, visible = true) => {
-    choices[rule.id] = { id, visible }
-    editor.redraw.dock()
-  }
   const { source } = selected
+  const drop = (element) => {
+    element.dataset.sourceDrop = ''
+    element.sourceDrop = (m) => {
+      if (!targets.some((t) => t.source.id === m.id)) return
+      return {
+        element,
+        label: m.name + ' → ' + rule.name,
+        commit: () => editRepeat(rule, m)
+      }
+    }
+    return element
+  }
   const toggle = short('Hold a control on individual hits', 'Values', () =>
-    select(source.id, !visible)
+    editRepeat(rule, source, !visible)
   )
   const count = (id) => {
     let hits = 0
@@ -132,18 +140,18 @@ export function repeatHolds(rule) {
     if (b.textContent !== text) b.textContent = text
   })
   pressed(toggle, visible)
-  if (!visible) return { toggle }
+  drop(toggle)
 
   const list = () => {
     const items = targets.map(({ source: m, active }) => {
       const hits = count(m.id)
       return {
-        ...cmd(m.name, () => select(m.id)),
-        current: m === source,
+        ...cmd(m.name, () => editRepeat(rule, m)),
+        current: visible && m === source,
         hint: !active ? 'Inactive' : hits ? hits + ' held' : ''
       }
     })
-    if (count(source.id))
+    if (visible && count(source.id))
       items.push({
         ...cmd('Clear row', () =>
           session.reshape(rule, (grid) => {
@@ -154,9 +162,14 @@ export function repeatHolds(rule) {
       })
     return items
   }
-  const label = menu('Step values', list, span('', source.name), 'flat repeat-control')
-  onContext(label, (_, point) => openCommands(label, 'Step values', list(), point))
+  const picker = (button) =>
+    onContext(button, (_, point) => openCommands(button, 'Step values', list(), point))
+  picker(toggle)
+  if (!visible) return { toggle }
+
+  const label = drop(menu('Step values', list, span('', source.name), 'flat repeat-control'))
+  picker(label)
   label.prepend(marker(color(source)))
   label.append(symbol('down'))
-  return { toggle, label, lane: (n, w) => holdLane(rule, selected, n, w) }
+  return { toggle, label, lane: (n, w) => drop(holdLane(rule, selected, n, w)) }
 }

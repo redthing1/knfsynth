@@ -360,6 +360,10 @@
   paint-order: stroke fill;
   -webkit-text-stroke: 1.5px var(--knf-row);
 }
+.knf.assigning .repeat-editor [data-source-drop][data-drop] {
+  background: var(--knf-hit);
+  color: var(--knf-ink);
+}
 .knf .kf-btn.repeat-control {
   padding-inline: 0;
   justify-content: flex-start;

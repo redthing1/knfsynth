@@ -39,8 +39,10 @@ import { get, part, editor, strokeLabel, clipboard, offerBand } from './context.
 import { setSolo, soloAction, listen, tapName } from './listening.js'
 import { say } from './messages.js'
 import { atStrike } from '../model/pattern_lane.js'
+import { repeat } from '../model/repeat.js'
 import {
   editInput,
+  editRepeat,
   openDrawing,
   follow,
   open,
@@ -295,15 +297,39 @@ function hostAction(m, key) {
   return { name: 'Host automation…', hint: current ? label + current : '', slot: current, action: choose }
 }
 
+export function repeatChoices(rules, pick, current) {
+  return rules.map((rule) => {
+    const parts = repeat.parts(editor.session.p, rule)
+    const hint = parts.length === 1 ? parts[0].name : parts.length + ' parts'
+    return { ...cmd(rule.name, () => pick(rule)), hint, current: current && rule === current }
+  })
+}
+
 function movementActions(m) {
   const actions = [cmd('Assignments', () => follow({ from: m.id }))]
-  if (atStrike(m))
+  if (!atStrike(m)) return actions
+
+  actions.push(
+    cmd('Edit in Pattern', () => {
+      editor.view.lockMod = m.id
+      setDock('Pattern')
+    })
+  )
+
+  const { p } = editor.session
+  const rules = p.mods.filter(
+    (rule) => rule.kind === 'repeat' && repeat.holdTargets(p, rule).some((t) => t.source === m)
+  )
+  if (rules.length === 1) {
+    actions.push({ ...cmd('Edit in Repeat', () => editRepeat(rules[0], m)), hint: rules[0].name })
+  } else if (rules.length > 1) {
     actions.push(
-      cmd('Edit in Pattern', () => {
-        editor.view.lockMod = m.id
-        setDock('Pattern')
+      cmd('Edit in Repeat…', (anchor) => {
+        const items = repeatChoices(rules, (rule) => editRepeat(rule, m))
+        openCommands(anchor, m.name, items)
       })
     )
+  }
   return actions
 }
 

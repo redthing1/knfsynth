@@ -21,7 +21,7 @@ import { fmt } from '../fabric/parameter.js'
 import { symbol } from '../fabric/symbols.js'
 import { separate } from '../model/movements.js'
 import { repeat } from '../model/repeat.js'
-import { addMod, modActions } from '../workspace/actions.js'
+import { addMod, modActions, repeatChoices } from '../workspace/actions.js'
 import { get, tint, color, editor } from '../workspace/context.js'
 import { power, choice, number, drag } from '../workspace/controls.js'
 import { live, motion } from '../workspace/live.js'
@@ -34,7 +34,7 @@ import { repeatMidi } from './repeat_midi.js'
 import { repeatHolds } from './repeat_holds.js'
 
 const rules = () => editor.session.p.mods.filter((m) => m.kind === 'repeat')
-const partsFor = (m) => editor.session.p.parts.filter((b) => b.rule === m.id)
+const partsFor = (m) => repeat.parts(editor.session.p, m)
 const open = (m) => viewOpen(m.id)
 
 function ruleButton(b) {
@@ -145,12 +145,7 @@ function partTargets(m) {
 function header(m, targets, keep, toggle) {
   const picker = menu(
     'Choose a repeat',
-    () =>
-      rules().map((rule) => {
-        const parts = partsFor(rule)
-        const hint = parts.length === 1 ? parts[0].name : parts.length + ' parts'
-        return { ...cmd(rule.name, () => open(rule)), current: rule === m, hint }
-      }),
+    () => repeatChoices(rules(), open, m),
     span('', m.name),
     'flat repeat-name'
   )
