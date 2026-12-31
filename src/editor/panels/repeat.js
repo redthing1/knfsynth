@@ -25,12 +25,13 @@ import { addMod, modActions, repeatChoices } from '../workspace/actions.js'
 import { get, tint, color, editor } from '../workspace/context.js'
 import { power, choice, number, drag } from '../workspace/controls.js'
 import { live, motion } from '../workspace/live.js'
-import { soloAction } from '../workspace/listening.js'
+import { listenOnHold, soloAction } from '../workspace/listening.js'
+import { listenLabel } from '../workspace/listen_path.js'
 import { drawSteps } from './draw_steps.js'
 import { pickLane } from './repeat_keys.js'
 import { cells, laneLabel, startHere } from './repeat_lanes.js'
 import { played, arrivals } from './repeat_output.js'
-import { open as viewOpen } from '../workspace/navigation.js'
+import { open as viewOpen, openPart } from '../workspace/navigation.js'
 import { repeatMidi } from './repeat_midi.js'
 import { repeatHolds } from './repeat_holds.js'
 
@@ -131,7 +132,9 @@ function partTargets(m) {
     const label = pad && pad !== part.name ? pad + ' · ' + part.name : part.name
     const b = short(label + ' · ' + (assigned?.name || 'Direct'), span('', label), toggle.action)
     if (selected && members.length > 1) b.title += ' · Shared by ' + members.length + ' parts'
-    b.title += ' · ' + toggle.name
+    b.title += ' · ' + toggle.name + ' · Hold to hear'
+    listenOnHold(listenLabel(b, part))
+    b.listenAt = () => ({ accept: () => openPart(part) })
     b.dataset.assign = part.id
     if (assigned) b.prepend(marker(color(assigned)))
     onContext(b, (_, point) => openCommands(b, label, menu(), point))
