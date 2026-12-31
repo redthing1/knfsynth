@@ -226,7 +226,13 @@ export function inputUnits(index) {
   return mode.range ? scaledUnit(mode.unit, mode.range / 100) : null
 }
 
-export const inputDepth = (mode) => (audioLinks[mode].clock ? 100 : defs.wire.depth.initial)
+// At full Ring the carrier falls silent between strikes.
+export function inputDepth(mode) {
+  const role = audioLinks[mode]
+  return role.clock || role.id === 'ring' ? 100 : defs.wire.depth.initial
+}
+
+export const companionTone = { width: 0, level: 40 }
 
 const newClock = { kind: 'osc', name: 'Clock' }
 
@@ -247,7 +253,11 @@ export function inputSettings(kind, mode, { input, depth } = {}) {
   if (isAudioDriver({ kind })) return { source: {}, wire }
   const source = { ratio: role.clock ? 0.5 : 2, width: 0 }
   if (kind === 'osc') source.shape = 0
-  if (!role.clock) return { source, wire }
+  const target = { ...companionTone }
+  if (!role.clock) {
+    if (kind === 'osc') target.shape = 0
+    return { source, wire, target }
+  }
 
   // the window makes a new clock audible at a pure octave. when adding
   // a receiver, start a soft lock near its edge and a hard reset midway.
@@ -255,7 +265,7 @@ export function inputSettings(kind, mode, { input, depth } = {}) {
     wire.window = 50
     source.name = newClock.name
   }
-  const target = { ratio: role.id === 'pull' ? 2.11 : 1.5 }
+  target.ratio = role.id === 'pull' ? 2.11 : 1.5
   return { source, wire, target }
 }
 

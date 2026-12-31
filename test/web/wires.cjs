@@ -371,6 +371,33 @@ test('a connection added to one stroke starts silent on the other', () => {
   assert.deepEqual(s.p, original)
 })
 
+test('a new Ring target sounds on contact and falls quiet between taps', () => {
+  const p = build('Muted key')
+  const contacts = [0, 52].map((at) => ({ ...contact.make([], at), decay: 4 }))
+  addPart(p, 'contact', 'Pick', '', { level: 0, contacts }, { a: 0.1 })
+  const s = new Session(p)
+  const part = s.group[0]
+  const [source] = part.sources
+  const mode = audioLinks.findIndex((m) => m.id === 'ring')
+  const op = extensionChoice(s, part, source, 'osc', { mode })
+  const listen = (patch) => renderNote(patch, { keys: [60], frames: 4800 })
+  const preview = listen(op.hear().patch)
+  const tone = op.commit()
+  assert.equal(tone.shape, 0)
+  assert.equal(tone.width, 0)
+  assert.equal(part.wires[0].depth, 100)
+  assert.deepEqual(listen(s.p), preview)
+  assert.ok(preview.slice(0, 500).some(Boolean))
+  assert.ok(preview.slice(1000, 2300).every((x) => Math.abs(x) < 1e-6))
+  assert.ok(preview.slice(2450, 3100).some(Boolean))
+  part.wires[0].depth = 50
+  assert.ok(
+    listen(s.p)
+      .slice(1000, 2300)
+      .some((x) => Math.abs(x) > 0.001)
+  )
+})
+
 test('a sync clock opens two turns at its tuned rate and leaves the receiver alone', () => {
   const p = build('Clock')
   addPart(p, 'osc', 'Reed', '', { ratio: 2.38, shape: 0, width: 0 })

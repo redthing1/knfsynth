@@ -43,6 +43,7 @@ import {
   acceptsDriver,
   addWire,
   canFeed,
+  companionTone,
   connected,
   freeOutput,
   hitSource,
@@ -321,7 +322,7 @@ export function companionChoice(s, part, parent, mode) {
       mode === 'sine'
         ? addSource(p, owner, 'osc', { shape: 0 })
         : addTone(p, owner, reference, s.scopeFor(reference) ? s.scope : 'both')
-    Object.assign(node, { name, follows: reference.id, width: 0, level: 40 })
+    Object.assign(node, companionTone, { name, follows: reference.id })
     if (twin) node.offsetHz = 0.8
     else node.pitch = -12
     return { node, sources: [node] }

@@ -12,7 +12,7 @@ import {
 import { filterDestinations } from '../modules/filter/input.js'
 import { grainDestinations } from '../modules/grain_input.js'
 import { audibleItem } from './audition.js'
-import { editor, get, part, val } from './context.js'
+import { editor, get, part, playsHits, val } from './context.js'
 import { scoped } from './commands.js'
 import { segments } from './controls.js'
 import { inputList, wireAmount } from './input_list.js'
@@ -107,12 +107,14 @@ export function wirePicker(anchor, pivot, input, move) {
     const { items, depth } = choices[i]
     inputs.show(items, depth)
   }
-  const first = choices[0]
+  const struck = !input && !move && (isImpactSource(pivot) || playsHits(pivot))
+  const ring = struck && choices.find((tab) => audioLinks[tab.index]?.id === 'ring')
+  const first = ring || choices[0]
   const type =
     choices.length === 1
       ? first.name
       : segments('Connection', choices, first.name, (_, i) => show(i))
   const header = row('add-as routing-head', span('from', name), type)
-  show(0)
+  show(choices.indexOf(first))
   showPicker(anchor, name, header, inputs.list)
 }
