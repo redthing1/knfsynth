@@ -1,5 +1,5 @@
 import { math } from '../../host/wasm/module.js'
-import { drivenContour } from '../../knf/patch/catalog.js'
+import { drivenContour, inputContour } from '../../knf/patch/catalog.js'
 import { $, div, row, span, gap } from '../fabric/elements.js'
 import { menu } from '../fabric/controls.js'
 import { symbol } from '../fabric/symbols.js'
@@ -35,10 +35,9 @@ function duration(m) {
 function start(m) {
   const field = choice(m, 'clock', { arrows: false })
   field.classList.add('envelope-start')
-  field.title = 'Start with the key or the part'
   if (m.kind === 'contour')
     live(field, (node) => {
-      node.hidden = drivenContour(m)
+      node.hidden = inputContour(m)
     })
   return field
 }

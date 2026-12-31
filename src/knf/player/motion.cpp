@@ -35,6 +35,15 @@ double capture(voice& note, unsigned slot, const module_spec& mod) noexcept {
 
 } // namespace
 
+double song_position(
+    const control_values& m, const contour_shape& line, double beat, double seconds
+) noexcept {
+  const double ms = m.sync() ? beat * (60000. / catalog::reference_bpm) : seconds * 1000.;
+  return signal::contour_position(
+      ms / m.time(), line.held[line.loop].at, contour_mode(m.mode())
+  );
+}
+
 void motion_memory::advance(unsigned index, const control_values& m) noexcept {
   next_step = std::uint8_t(index + 1);
   const int shift = int(std::floor(m.shift() + .5));
@@ -97,7 +106,11 @@ double motion_memory::step(
     return value;
   }
   if (m.kind() == module_kind::contour) {
-    if (edge.fired == time.first) {
+    const auto& line = drawing_as<contour_shape>(source.drawing);
+    const auto mode = contour_mode(m.mode());
+    if (song_contour(m)) {
+      marker = song_position(m, line, time.beat, time.song_seconds);
+    } else if (edge.fired == time.first) {
       marker = 0;
     } else if (edge.fired < 0) {
       return 0;
@@ -107,9 +120,7 @@ double motion_memory::step(
                    : elapsed * 1000. / time.rate;
       marker = std::min(1., marker + ms / m.time());
     }
-    value = signal::contour_level(
-        drawing_as<contour_shape>(source.drawing), marker, contour_mode::trigger
-    );
+    value = signal::contour_level(line, marker, mode);
     return value;
   }
   const bool strength = reads_hits(m) && m.input();
@@ -310,7 +321,7 @@ void motion::apply(
 
     const auto& mod = patch.settings().modulators[i];
     const auto& m = mod.base;
-    if (mod.kind() == module_kind::contour && !triggered_contour(m)) {
+    if (mod.kind() == module_kind::contour && !plan.nodes[i].remembers_input()) {
       controls.history[i] = {};
     }
     if (mod.kind() == module_kind::map) {

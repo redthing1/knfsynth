@@ -105,14 +105,14 @@ double target::envelope(
 
 bool target::remembers_input() const noexcept {
   return remembers_motion(module->kind()) || reads_trigger(module->base) ||
-         reads_beat(module->base);
+         reads_beat(module->base) || song_contour(module->base);
 }
 
 bool target::transforms_input() const noexcept {
   const auto kind = module->kind();
   if (kind == module_kind::contour) {
     const auto mode = contour_mode(unsigned(module->base.mode()));
-    return mode == contour_mode::scan || triggered_contour(module->base);
+    return mode == contour_mode::scan || remembers_input();
   }
   return processes_motion(kind) || kind == module_kind::combine;
 }

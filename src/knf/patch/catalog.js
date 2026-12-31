@@ -474,6 +474,8 @@ const operations = {
   blend: 'Blend'
 }
 export const blendOperation = Object.keys(operations).indexOf('blend')
+const envelopeClocks = { key: 'Key', part: 'Part' }
+const contourClocks = { ...envelopeClocks, song: 'Song' }
 const contourModes = {
   hold: 'Hold',
   bounce: 'Bounce',
@@ -519,14 +521,16 @@ const scanMode = Object.keys(contourModes).indexOf('scan')
 const triggerMode = hitClocks.contour.trigger
 const scansContour = (m) => m.kind === 'contour' && m.mode === scanMode
 const triggersContour = (m) => m.kind === 'contour' && m.mode === triggerMode
-const drivenContour = (m) =>
+const inputContour = (m) =>
   m.kind === 'contour' && (scansContour(m) || triggersContour(m) || readsHits(m))
+const songClock = Object.keys(contourClocks).indexOf('song')
+const songContour = (m) => m.kind === 'contour' && m.clock === songClock && !inputContour(m)
+const drivenContour = (m) => inputContour(m) || songContour(m)
 const triggerControls = (gap) => ({
   threshold: { ...range('Threshold', 25), min: 1 },
   gap: { ...ms('Gap', gap, 500), hint: 'Minimum time between triggers' }
 })
 const triggerInput = { trigger: range('Trigger'), ...triggerControls(0) }
-const envelopeStart = choice('Start', ['Key', 'Part'])
 const repeatSteps = 32
 const strikePitch = number('Pitch', 0, -24, 24, 'st', 0, { step: 1 })
 const repeatStarts = { press: 'Press', beat: 'Beat', join: 'Join' }
@@ -1052,11 +1056,11 @@ const defs = {
     ...env,
     s: range('Sustain', 0),
     wait: ms('Delay', 0, 1000),
-    clock: envelopeStart
+    clock: choice('Start', Object.values(envelopeClocks))
   },
   contour: {
     on: toggle,
-    clock: envelopeStart,
+    clock: choice('Start', Object.values(contourClocks)),
     mode: choice('Cycle', Object.values(contourModes), 1),
     time: time('Travel', 1200, 30000, 1),
     r: time('Release', 320, 15000, 1),
@@ -2080,7 +2084,10 @@ export {
   contactPoint,
   optionalPorts,
   strikePitch,
+  contourClocks,
   contourModes,
+  inputContour,
+  songContour,
   scanMode,
   triggerMode,
   triggersContour,

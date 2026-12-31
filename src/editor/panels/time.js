@@ -1,5 +1,5 @@
 import { math } from '../../host/wasm/module.js'
-import { envelopes, labels, drivenContour } from '../../knf/patch/catalog.js'
+import { envelopes, labels, inputContour, songContour } from '../../knf/patch/catalog.js'
 import { contourControls } from '../modules/contour.js'
 import { menu } from '../fabric/controls.js'
 import { div, span, row, head, panel, gap, pressed, short, cmd } from '../fabric/elements.js'
@@ -14,7 +14,7 @@ import { beatMenu } from '../modules/beats.js'
 import { part, val, param, tint, editor, tempo } from '../workspace/context.js'
 import { pair, number, power, source, drag } from '../workspace/controls.js'
 import { solo, tap } from '../workspace/listening.js'
-import { live, timed } from '../workspace/live.js'
+import { live, timed, trackScan } from '../workspace/live.js'
 import { openDrawing, open, setView } from '../workspace/navigation.js'
 import { read as viewRead } from '../workspace/readout.js'
 
@@ -169,16 +169,25 @@ function contourTime(m) {
   const area = plot.trace('shade')
   const line = plot.trace()
   const release = plot.trace('gate-line')
+  const position = plot.handle('Song', 'locator')
+  let span
+  const scan = trackScan(plot, m, (point) => {
+    position(point && songContour(m) ? point.x * span : -1, 0)
+  })
   timed(plot, () => {
     const { zoom, hold } = editor.view
+    const scale = scaledTime(editor.session, m, 'time', tempo())
+    const gate = songContour(m) ? zoom : hold
+    span = (m.time * scale) / zoom
     const path = math.traceContour(
       m,
-      (sample) => curve(600, (x) => 0.91 - 0.82 * sample(x * zoom, hold)),
-      scaledTime(editor.session, m, 'time', tempo())
+      (sample) => curve(600, (x) => 0.91 - 0.82 * sample(x * zoom, gate)),
+      scale
     )
     line(path)
     area(fill(path))
-    release(hold < zoom ? 'M' + (hold / zoom) * 360 + ' 0v100' : '')
+    release(gate < zoom ? 'M' + (gate / zoom) * 360 + ' 0v100' : '')
+    scan()
   })
   envelope.track(plot, m, (age) => age / editor.view.zoom)
   plot.onclick = () => open(m.id)
@@ -222,7 +231,7 @@ function timeRow(m, b) {
   if (mod) tint(r, m)
   if (contour)
     live(r, (n) => {
-      n.hidden = drivenContour(m)
+      n.hidden = inputContour(m)
     })
   return r
 }
@@ -282,7 +291,7 @@ function timeline() {
     })
     if (envs.length) {
       const title = live(head('time-sub', 'Modulation'), (n) => {
-        n.hidden = envs.every(drivenContour)
+        n.hidden = envs.every(inputContour)
       })
       block.append(title, ...envs.map((m) => timeRow(m)))
     }

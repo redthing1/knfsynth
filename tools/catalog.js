@@ -7,6 +7,7 @@ import {
   shapes,
   colors,
   optionalPorts,
+  contourClocks,
   contourModes,
   strikeMaps,
   splitInputs,
@@ -161,6 +162,7 @@ ${constants(routeModes)}
 enum class module_kind : std::uint8_t { ${kinds.join(', ')}, count };
 
 enum class operation : unsigned { ${Object.keys(operations).join(', ')} };
+enum class contour_clock : unsigned { ${Object.keys(contourClocks).join(', ')} };
 enum class contour_mode : unsigned { ${Object.keys(contourModes).join(', ')} };
 enum class strike_map : unsigned { ${Object.keys(strikeMaps).join(', ')} };
 enum class repeat_start : unsigned { ${Object.keys(repeatStarts).join(', ')} };

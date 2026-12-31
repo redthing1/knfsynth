@@ -1,4 +1,4 @@
-import { scansContour, triggersContour, readsHits } from '../../knf/patch/catalog.js'
+import { scansContour, triggersContour, drivenContour } from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
 import { div, row, mark, span } from '../fabric/elements.js'
 import { onContext, openCommands } from '../fabric/menu.js'
@@ -229,7 +229,7 @@ function controls(m) {
     const scan = scansContour(m)
     const trigger = triggersContour(m)
     travel.hidden = scan
-    lift.hidden = scan || trigger || readsHits(m)
+    lift.hidden = drivenContour(m)
     input.hidden = !scan && !trigger
     edge.hidden = !trigger
     label.hidden = !scan

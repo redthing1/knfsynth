@@ -300,13 +300,21 @@ snapshot instrument::read_meters(meter_sink& sink, node_id pad) noexcept {
           sink.variation(mod.id, unsigned(position.marker), 0);
         }
       }
+      if (song_contour(mod.base) && mod.base.on() &&
+          (status.current || clock.running || project.playing())) {
+        const auto& line = drawing_as<contour_shape>(mod.drawing);
+        const double at = frame ? frame->history[i].marker : -1;
+        sink.cursor(
+            mod.id, at >= 0 ? at : song_position(mod.base, line, sampled_beat, sampled_seconds)
+        );
+      }
       if (!reads_trigger(mod.base)) {
         continue;
       }
       const auto meter = std::exchange(controllers.triggers[i], {});
       if (mod.base.on()) {
         sink.levels(mod.id, meter.peak, meter.fired ? 1 : 0);
-        if (triggered_contour(mod.base) && frame && frame->history[i].edge.fired >= 0) {
+        if (mod.kind() == module_kind::contour && frame && frame->history[i].edge.fired >= 0) {
           sink.cursor(mod.id, frame->history[i].marker);
         }
       }

@@ -19,9 +19,14 @@ inline unsigned step_at(const control_values& m) noexcept {
   return std::min(count - 1, unsigned(m.level() * count / 100));
 }
 
-inline bool triggered_contour(const control_values& m) noexcept {
-  return m.kind() == module_kind::contour && reads_trigger(m);
+inline bool song_contour(const control_values& m) noexcept {
+  return m.kind() == module_kind::contour && contour_clock(m.clock()) == contour_clock::song &&
+         contour_mode(m.mode()) != contour_mode::scan && !reads_trigger(m);
 }
+
+double song_position(
+    const control_values&, const contour_shape&, double beat, double seconds
+) noexcept;
 
 struct envelope_time {
   double age{}, gate{};

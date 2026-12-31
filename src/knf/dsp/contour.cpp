@@ -4,11 +4,11 @@
 namespace knf::signal {
 
 double contour_position(double travel, double start, contour_mode mode) noexcept {
-  if (travel <= 1) {
+  if (travel >= 0 && travel <= 1) {
     return travel;
   }
   if (mode != contour_mode::loop && mode != contour_mode::bounce) {
-    return 1;
+    return travel < 0 ? 0 : 1;
   }
 
   const double width = 1 - start;
