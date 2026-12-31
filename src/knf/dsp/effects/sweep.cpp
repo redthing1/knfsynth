@@ -7,10 +7,10 @@ namespace {
 using complex = std::complex<double>;
 
 struct shape {
-  double damping, trim, drive;
+  double damping, drive;
   double low, band, high;
 
-  explicit shape(const control_values& m) noexcept : trim(signal::gain(m.trim())) {
+  explicit shape(const control_values& m) noexcept {
     set(m.q(), .23 * signal::gain(m.push()), m.morph(), m.band());
   }
 
@@ -154,8 +154,7 @@ void sweep_state::run(
     return oversample(*this, input, pitch, balance, step);
   };
 
-  const filter_mix balance{mix.trim, m.mix() * .01, signal::switch_step(rate)};
-  resonate(*this, audio, pitch, balance, gated ? 0 : rate, process);
+  resonate(*this, audio, pitch, m, rate, gated, process);
   peak = std::max(peak, filter.peak * filter.peak - 1);
 }
 
@@ -163,7 +162,7 @@ complex sweep_response(const control_values& m, double frequency, double cutoff)
   const shape mix(m);
   const loop filter(mix, cutoff);
   const auto stage = [&](double f) { return filter.response(f); };
-  return mix.trim * sweep_state::sampler::response(frequency, stage);
+  return signal::gain(m.trim()) * sweep_state::sampler::response(frequency, stage);
 }
 
 } // namespace knf::dsp

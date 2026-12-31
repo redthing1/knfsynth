@@ -84,10 +84,7 @@ void ladder_state::run(
     }
     return oversample(*this, input, pitch, balance, step);
   };
-  const double trim = signal::gain(settings.trim());
-  resonate(
-      *this, audio, pitch, {trim, settings.mix() * .01, signal::switch_step(rate)}, 0, process
-  );
+  resonate(*this, audio, pitch, settings, rate, true, process);
   peak = std::max(peak, filter.input.loss());
 }
 

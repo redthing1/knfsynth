@@ -7,9 +7,7 @@ namespace knf::dsp {
 // cutoff and limit are fractions of the host rate. lift is in semitones.
 double rise_limit(double cutoff, double lift) noexcept;
 
-struct rise_state {
-  using sampler = oversampler_4x;
-
+struct rise_state : oversampled_filter {
   struct channel {
     sampler oversample;
     resonant_filter<2> circuit;
@@ -20,7 +18,6 @@ struct rise_state {
   };
 
   std::array<channel, 2> sides{};
-  sampler::side_input modulator;
   filter_ramp<ramp_scale::linear> loss, lift;
   filter_ramp<ramp_scale::pitch> threshold;
 

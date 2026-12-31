@@ -4,9 +4,7 @@
 
 namespace knf::dsp {
 
-struct sweep_state {
-  using sampler = oversampler_4x;
-
+struct sweep_state : oversampled_filter {
   struct channel {
     sampler oversample;
     resonant_filter<2> circuit;
@@ -19,7 +17,6 @@ struct sweep_state {
   };
 
   std::array<channel, 2> sides{};
-  sampler::side_input modulator;
   filter_ramp<ramp_scale::linear> resonance, morph, centre;
   filter_ramp<ramp_scale::pitch> drive;
 

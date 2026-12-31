@@ -4,9 +4,7 @@
 
 namespace knf::dsp {
 
-struct junction_state {
-  using sampler = oversampler_4x;
-
+struct junction_state : oversampled_filter {
   struct channel {
     sampler oversample;
     resonant_filter<2> circuit;
@@ -17,7 +15,6 @@ struct junction_state {
   };
 
   std::array<channel, 2> sides{};
-  sampler::side_input modulator;
   filter_ramp<ramp_scale::linear> feedback, morph;
   filter_ramp<ramp_scale::pitch> drive;
   double previous_power{};

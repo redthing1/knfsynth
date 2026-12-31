@@ -4,12 +4,9 @@
 
 namespace knf::dsp {
 
-struct transistor_state {
-  using sampler = oversampler_4x;
-
+struct transistor_state : oversampled_filter {
   // four ladder cells and two coupling capacitors share one release.
   std::array<ladder_channel<6>, 2> sides{};
-  sampler::side_input modulator;
   ladder_motion motion;
   std::optional<double> return_level;
 

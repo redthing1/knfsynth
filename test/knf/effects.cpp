@@ -593,7 +593,7 @@ void check_junction() {
   CHECK(std::abs(level * .7 - audio.back()) < 1e-4);
 }
 
-enum class filter_move { cutoff, vowel, resonance };
+enum class filter_move { cutoff, vowel, resonance, output };
 
 void check_filter_glide(module_kind kind, filter_move move = filter_move::cutoff) {
   auto m = defaults(kind);
@@ -626,7 +626,12 @@ void check_filter_glide(module_kind kind, filter_move move = filter_move::cutoff
       m[param::balance] = 87 * sweep;
       m[param::q] = 65 + 20 * sweep;
     }
-    if (move == filter_move::resonance) {
+    if (move == filter_move::output) {
+      m[param::cut] = 690;
+      m[param::push] = 17;
+      m[param::mix] = 70 + 28 * sweep;
+      m[param::trim] = -2 + 6 * std::cos(signal::tau * i / period);
+    } else if (move == filter_move::resonance) {
       m[param::q] = 55 + 42 * sweep;
       if (kind == module_kind::sweep || kind == module_kind::junction) {
         m[param::cut] = 320;
@@ -1247,6 +1252,7 @@ void check_effects() {
   check_junction();
   check_rise();
   check_filter_glide(module_kind::filter, filter_move::vowel);
+  check_filter_glide(module_kind::junction, filter_move::output);
   for (auto kind :
        {module_kind::ladder,
         module_kind::transistor,

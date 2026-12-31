@@ -4,11 +4,8 @@
 
 namespace knf::dsp {
 
-struct diode_state {
-  using sampler = oversampler_4x;
-
+struct diode_state : oversampled_filter {
   std::array<ladder_channel<4>, 2> sides{};
-  sampler::side_input modulator;
   ladder_motion motion;
 
   void sleep() noexcept {

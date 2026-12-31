@@ -156,8 +156,7 @@ void junction_state::run(
     };
     return oversample(*this, input, pitch, mix, step);
   };
-  const filter_mix balance{signal::gain(m.trim()), m.mix() * .01, signal::switch_step(rate)};
-  resonate(*this, audio, pitch, balance, gated ? 0 : rate, process);
+  resonate(*this, audio, pitch, m, rate, gated, process);
   peak.report(peaks);
 }
 

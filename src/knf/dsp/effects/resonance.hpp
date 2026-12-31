@@ -96,8 +96,15 @@ template <std::size_t N> struct resonant_filter {
   }
 };
 
+struct oversampled_filter {
+  using sampler = oversampler_4x;
+  sampler::side_input modulator;
+  filter_ramp<ramp_scale::linear> mix_amount, wet_gain;
+};
+
 struct filter_mix {
   double gain, amount, step;
+  bool converted;
   wet_meter* levels{};
 };
 
@@ -108,11 +115,17 @@ void resonate(
     Filter& filter,
     filter_audio audio,
     cutoff_motion& pitch,
-    filter_mix mix,
-    double idle_rate,
+    const control_values& settings,
+    double rate,
+    bool gated,
     auto&& process
 ) noexcept {
-  mix.levels = audio.levels;
+  const double target = settings.mix() * .01;
+  filter.mix_amount.set(target, rate);
+  filter.wet_gain.set(signal::gain(settings.trim()), rate);
+  const double step = signal::switch_step(rate);
+
+  const double idle_rate = gated ? 0 : rate;
   // the note's amp will end the sound when idle_rate is zero.
   const auto hold = unsigned(idle_rate * .04);
   const auto stop = unsigned(idle_rate * resonance_tail_ms * .001);
@@ -133,7 +146,7 @@ void resonate(
           circuit.quiet = circuit.asleep;
         }
         if (circuit.sleeping()) {
-          lanes[ch][i] = float((1 - mix.amount) * value);
+          lanes[ch][i] = float((1 - target) * value);
           continue;
         }
         awake = true;
@@ -145,6 +158,8 @@ void resonate(
       if (!awake) {
         // forget shared control history when the last channel goes to sleep.
         pitch.sleep();
+        filter.mix_amount.sleep();
+        filter.wet_gain.sleep();
         if constexpr (requires { filter.sleep(); }) {
           filter.sleep();
         }
@@ -155,6 +170,11 @@ void resonate(
         }
         continue;
       }
+      // both channels hear one move. parallel dry paths start their converter
+      // fade on the edit itself, even while the wet level is still moving.
+      const filter_mix mix{
+          filter.wet_gain.next(), filter.mix_amount.next(), step, target > 0, audio.levels
+      };
       const auto wet = process(input, mix);
       for (unsigned ch = 0; ch < n; ++ch) {
         auto& circuit = filter.sides[ch].circuit;
@@ -226,7 +246,7 @@ std::array<double, n> oversample(
   std::array<double, n> out;
   for (unsigned ch = 0; ch < n; ++ch) {
     auto& converter = filter.sides[ch].oversample;
-    out[ch] = converter.finish(input[ch], wet[ch], mix.amount > 0, mix.step);
+    out[ch] = converter.finish(input[ch], wet[ch], mix.converted, mix.step);
   }
   return out;
 }

@@ -177,15 +177,7 @@ void edge_state::run(
     }
     return result;
   };
-  const double gain = signal::gain(m.trim());
-  resonate(
-      *this,
-      audio,
-      pitch,
-      {gain, m.mix() * .01, signal::switch_step(rate)},
-      gated ? 0 : rate,
-      process
-  );
+  resonate(*this, audio, pitch, m, rate, gated, process);
 }
 
 std::complex<double> edge_response(

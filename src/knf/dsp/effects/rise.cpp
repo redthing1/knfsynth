@@ -137,8 +137,7 @@ void rise_state::run(
     }
     return oversample(*this, input, pitch, balance, step);
   };
-  const filter_mix balance{signal::gain(m.trim()), m.mix() * .01, signal::switch_step(rate)};
-  resonate(*this, audio, pitch, balance, gated ? 0 : rate, process);
+  resonate(*this, audio, pitch, m, rate, gated, process);
 
   const auto [low, high, damping_at_peak] = filter.reached;
   if (high > 0) {

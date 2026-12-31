@@ -186,15 +186,7 @@ void transistor_state::run(
     return oversample(*this, input, pitch, balance, step);
   };
 
-  const double gain = signal::gain(m.trim());
-  resonate(
-      *this,
-      audio,
-      pitch,
-      {gain, m.mix() * .01, signal::switch_step(rate)},
-      gated ? 0 : rate,
-      process
-  );
+  resonate(*this, audio, pitch, m, rate, gated, process);
   peaks.include(filter.junctions.peaks());
 }
 

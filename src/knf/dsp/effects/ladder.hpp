@@ -85,11 +85,8 @@ inline std::complex<double> ladder_transfer(
   return output / (1. + feedback * fourth);
 }
 
-struct ladder_state {
-  using sampler = oversampler_4x;
-
+struct ladder_state : oversampled_filter {
   std::array<ladder_channel<4>, 2> sides{};
-  sampler::side_input modulator;
   ladder_motion motion;
 
   void run(

@@ -4,9 +4,7 @@
 
 namespace knf::dsp {
 
-struct edge_state {
-  using sampler = oversampler_4x;
-
+struct edge_state : oversampled_filter {
   struct controls {
     double feedback{}, drive{}, high{}, clip{}, load{};
     bool operator==(const controls&) const = default;
@@ -34,7 +32,6 @@ struct edge_state {
   };
 
   std::array<channel, 2> sides{};
-  sampler::side_input modulator;
 
   void run(
       const control_values&,
