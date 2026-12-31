@@ -34,6 +34,7 @@ import {
 } from './patch.js'
 import { inputUnits } from './oscillators.js'
 import { intervalEntry, ratioEntry, fractionEntry } from './intervals.js'
+import { blendEntry } from './blend.js'
 import { ranges } from './ranges.js'
 import { paste, pastePad } from './transfer.js'
 
@@ -627,6 +628,7 @@ class Session {
     return {
       ...def,
       ...beatSettings(this, m, k, scope),
+      ...(def.crossfade ? blendEntry : {}),
       ...(def === oscillator.ratio ? ratioEntry : {}),
       ...(m.kind === 'echo' && delayTaps.some((t) => t.at === k)
         ? { ...fractionEntry, detents: () => tapGrid(this, m).stops }

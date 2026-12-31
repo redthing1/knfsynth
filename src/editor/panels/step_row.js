@@ -18,7 +18,7 @@ import { activePlot, live, trackScan } from '../workspace/live.js'
 import { say } from '../workspace/messages.js'
 import { inspectCandidates } from '../workspace/model_comparison.js'
 import { read } from '../workspace/readout.js'
-import { chooseBar, stepControls } from './step_controls.js'
+import { chooseStep, stepControls } from './step_controls.js'
 import { incomingHits } from './step_hits.js'
 import { drawSteps } from './draw_steps.js'
 
@@ -104,7 +104,7 @@ export function stepRow(m, link, options = {}) {
         (error) => say(error.message)
       ).play()
     const actions = [cmd('Hear step', play)]
-    const pick = chooseBar(m, stepCells[i], scale, point)
+    const pick = chooseStep(m, stepCells[i], scale, point)
     if (pick) actions.push(pick)
     if (map?.steps[i]?.length) actions.push(editMarks(map.hand, map.steps[i]))
     return valueMenu(fields[i], actions, point)
@@ -193,7 +193,7 @@ export function stepRow(m, link, options = {}) {
   }
   const min = fields[0].parameter.min
   const level = (y) => Math.round(100 - (100 - min) * y)
-  const snap = (v, fine) => (scale && !fine ? scale.snap(v) : v)
+  const snap = (v, fine) => (scale && !fine ? scale.draw(v) : v)
   drawSteps(
     lane,
     m.kind === 'steps' ? 'Draw steps' : 'Draw offsets',

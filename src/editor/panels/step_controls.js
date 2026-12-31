@@ -11,7 +11,7 @@ import { openCommands } from '../fabric/menu.js'
 import { fmt } from '../fabric/parameter.js'
 import { barAt } from '../model/bar_position.js'
 import { hearBarStep } from '../model/bar_strike.js'
-import { drawingChoice } from '../model/choices.js'
+import { drawingChoice, listenPosition } from '../model/choices.js'
 import { incoming, spec, title } from '../model/patch.js'
 import { melodies } from '../model/pitch_rows.js'
 import { launchControl } from '../modules/hit_input.js'
@@ -52,25 +52,31 @@ export function stepDestination(m, path) {
   return { picker, link }
 }
 
-// The headphones hold a proposed note. Keeping it writes just this cell.
-export function chooseBar(m, key, scale, point) {
-  if (!scale?.stops) return
-  return cmd('Choose bar…', (anchor) => {
+// The headphones hold a proposed value. Keeping it writes just this cell.
+export function chooseStep(m, key, scale, point) {
+  const stops = scale?.stops ?? scale?.blend?.positions
+  if (!stops) return
+  const title = scale.bars ? 'Choose bar' : 'Choose blend'
+  const hear = scale.bars ? hearBarStep : listenPosition
+  return cmd(title + '…', (anchor) => {
     const s = editor.session
-    const current = scale.snap(scale.read(s.val(m, key)))
-    const items = scale.stops.map((y) => {
+    const y0 = scale.read(s.val(m, key))
+    const current = scale.bars ? scale.snap(y0) : y0
+    const items = stops.map((y) => {
       const name = scale.format(y)
       const raw = s.param(m, key).clamp(scale.write(y))
       const item = audibleItem(name, () => {
         const { choice } = drawingChoice(s, m, name, { [key]: raw })
         if (!input.idle) return choice
-        return { ...choice, hear: () => hearBarStep(s, m, key, raw) }
+        return { ...choice, hear: () => hear(s, m, key, raw) }
       })
-      item.hint = 'Bar ' + (barAt(scale.value(y) / 100) + 1)
+      item.hint = scale.bars
+        ? 'Bar ' + (barAt(scale.value(y) / 100) + 1)
+        : scale.blend.hint(scale.value(y))
       item.current = Math.abs(current - y) < 1e-6
       return item
     })
-    openCommands(anchor, 'Choose bar', compareItems(items), point)
+    openCommands(anchor, title, compareItems(items), point)
   })
 }
 

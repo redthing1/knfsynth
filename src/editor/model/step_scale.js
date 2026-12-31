@@ -3,6 +3,7 @@ import { math } from '../../host/wasm/module.js'
 import { defs, oscillator, stepCells } from '../../knf/patch/catalog.js'
 import { interval, transfer } from './assignment.js'
 import { barPitches, barPositions } from './bar_position.js'
+import { blendScale } from './blend.js'
 import { clamp, spec } from './patch.js'
 import { fitPhrase, stepRun, tuningScales } from './scales.js'
 
@@ -53,7 +54,8 @@ export function stepScale(s, link, source) {
   const pitches = d === defs.body.position && barPitches(s, m)
   const bars = pitches && barPositions(pitches, base + low, base + high)
   const ratio = d === oscillator.ratio
-  const absolute = d.logPitch || ratio || bars
+  const blend = d.crossfade && blendScale(s, m, position(50 - base))
+  const absolute = d.logPitch || ratio || bars || blend
   function parse(text, current = zero) {
     if (bars) {
       const v = bars.parse(text, value(current))
@@ -67,6 +69,7 @@ export function stepScale(s, link, source) {
       const v = value(y)
       return bars.name(v) + (showResult ? ' · ' + target.format(v, true) : '')
     }
+    if (blend && showResult) return blend.describe(value(y))
     if (absolute) return target.format(value(y))
     const n = offset(y)
     const trim = (n > 0 ? '+' : '') + s.param(link, 'amount').format(n)
@@ -114,7 +117,10 @@ export function stepScale(s, link, source) {
     zero,
     beforeVia,
     snap,
+    draw: blend ? blend.snap : snap,
     runs,
+    blend,
+    compact: blend ? (y) => target.compact(value(y)) : format,
     bars: bars ? m : undefined,
     stops: bars && bars.stops.length > 1 ? bars.stops.map((v) => position(v - base)) : undefined,
     semitones: bars
@@ -181,6 +187,7 @@ export function stepParameter(s, link, key, scale, describe) {
     min: -100,
     max: 100,
     format: (v) => scale()?.format?.(v) ?? '',
+    compact: (v) => scale()?.compact?.(v) ?? '',
     parse: (text) => scale().parse?.(text, p.value),
     change: () => raw.end(),
     settle: () => raw.end(true)
