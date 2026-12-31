@@ -6,10 +6,10 @@ namespace knf::player {
 namespace {
 
 double global_cycle(const control_values& m, const render_time& time) noexcept {
-  switch (int(m.clock())) {
-  case 3:
+  switch (lfo_clock(m.clock())) {
+  case lfo_clock::beat:
     return time.beat / tempo::period_beats(m);
-  case 4:
+  case lfo_clock::song:
     return time.song_seconds * m.rate();
   default:
     return time.midpoint() * m.rate() / time.rate;
@@ -173,9 +173,13 @@ void motion::sample(
     } else if (mod.kind() == module_kind::variation || is_motion_target(mod.kind())) {
       src.per_note = m.on();
     } else if (mod.kind() == module_kind::lfo && m.on()) {
-      src.per_note = m.clock() == 1 || m.clock() == 2;
-      if (!src.per_note) {
+      const auto clock = lfo_clock(m.clock());
+      src.per_note = clock == lfo_clock::restart || clock == lfo_clock::strike ||
+                     clock == lfo_clock::voice;
+      if (clock == lfo_clock::voice || !src.per_note) {
         src.phase = global_cycle(m, time);
+      }
+      if (!src.per_note) {
         src.value = signal::lfo(m, src.phase);
       }
     }
@@ -279,10 +283,14 @@ void motion::apply(
       continue;
     } else if (is_envelope(mod.kind())) {
       value = plan.nodes[i].envelope(controls, controls.key);
-    } else if (m.clock() == 2) {
+    } else if (lfo_clock(m.clock()) == lfo_clock::strike) {
       value = capture(v, i, mod);
     } else {
-      v.cycles[i] = age * m.rate();
+      // a free clock for each finger. spread the repeating shapes around
+      // a turn and put random walks on distant parts of the same sequence.
+      constexpr double stride = 65536.61803398875;
+      v.cycles[i] = lfo_clock(m.clock()) == lfo_clock::voice ? src.phase + stride * v.held_slot
+                                                             : age * m.rate();
       value = signal::lfo(m, v.cycles[i]);
     }
   }

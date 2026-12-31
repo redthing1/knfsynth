@@ -2,6 +2,7 @@ import { math } from '../../host/wasm/module.js'
 import { envelopes, routeDepth } from '../../knf/patch/catalog.js'
 import { available, inputRange, interval, sourceRange, transfer } from './assignment.js'
 import { contour } from './contour.js'
+import { traceLfo } from './lfo.js'
 import { envelopeShape, envelopeTrace } from './envelope_shape.js'
 import { motionSource, soleTarget, spec } from './patch.js'
 
@@ -62,7 +63,7 @@ export function contourTarget(s, m) {
 
 function trace(s, m, visit) {
   if (m.kind === 'lfo') {
-    for (let i = 0; i <= 280; i++) visit(i / 280, math.lfo(m, i / 280))
+    traceLfo(m, visit)
     return 1
   }
   if (m.kind === 'contour') {

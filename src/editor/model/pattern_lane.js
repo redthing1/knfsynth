@@ -1,8 +1,9 @@
 import { defs } from '../../knf/patch/catalog.js'
+import { lfoClock } from './lfo.js'
 import { clamp } from './patch.js'
 
 export const canHold = (m) => m?.kind === 'macro' || m?.kind === 'lfo'
-export const atStrike = (m) => canHold(m) && (m.kind === 'macro' || m.clock === 2)
+export const atStrike = (m) => canHold(m) && (m.kind === 'macro' || lfoClock(m) === 'strike')
 
 export const velocityLane = { id: 'velocity', name: defs.event.v.name }
 export const pitchLane = { id: 'pitch', name: defs.event.pitch.name }

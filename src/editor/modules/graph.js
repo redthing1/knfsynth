@@ -4,6 +4,7 @@ import { clamp } from '../model/patch.js'
 import { editor } from '../workspace/context.js'
 import { drag, plotField } from '../workspace/controls.js'
 import { live, activePlot as active } from '../workspace/live.js'
+import { lfo } from './lfo.js'
 import { harmonics } from './harmonics.js'
 import { bankOverview } from './partials/overview.js'
 import { delayPlot } from './delay.js'
@@ -26,28 +27,6 @@ import { room } from './room.js'
 import { recording } from './take.js'
 import { waveform } from './waveform.js'
 import { formant } from './formant.js'
-
-function lfo(m) {
-  const g = canvas('Drag to move phase and skew', 'bipolar')
-  const line = g.trace(),
-    cursor = g.handle('Phase', 'locator')
-  cursor(-1, 0)
-  live(g, () => line(curve(280, (t) => 0.5 - 0.41 * math.lfo(m, t))))
-  active(g, m, (i) => {
-    cursor(i?.cursor?.[m.id] ?? -1, 0)
-  })
-  drag(
-    g,
-    'Phase and skew',
-    () => ({ phase: m.phase, bend: m.bend }),
-    (q, v) => {
-      const { dx, dy } = q.travel()
-      editor.session.update(m, 'phase', v.phase - dx * 100)
-      editor.session.update(m, 'bend', v.bend - dy * 140)
-    }
-  )
-  return g
-}
 
 function mapping(m) {
   const g = canvas('Shift-drag to move the range', 'mapping')

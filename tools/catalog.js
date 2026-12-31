@@ -17,6 +17,8 @@ import {
   trailBands,
   trailSteps,
   lfoRates,
+  lfoClocks,
+  lfoShapes,
   repeatRates,
   repeatStarts,
   repeatOrder,
@@ -152,6 +154,8 @@ enum class repeat_start : unsigned { ${Object.keys(repeatStarts).join(', ')} };
 enum class table_mode : unsigned { ${Object.keys(tableModes).join(', ')} };
 enum class split_mode : unsigned { ${splitInputs.map((mode) => mode.id).join(', ')} };
 enum class phase_mode : unsigned { ${Object.keys(phaseModes).join(', ')} };
+enum class lfo_shape : unsigned { ${Object.keys(lfoShapes).join(', ')} };
+enum class lfo_clock : unsigned { ${Object.keys(lfoClocks).join(', ')} };
 enum class variation_order : unsigned { ${Object.keys(variationModes).join(', ')} };
 enum class key_role : unsigned { ${Object.keys(keyRoles).join(', ')} };
 enum class key_order : unsigned { ${Object.keys(repeatOrder).join(', ')} };

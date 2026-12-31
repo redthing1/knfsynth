@@ -173,6 +173,13 @@ const tableModes = {
   spectral: 'Spectral',
   aligned: 'Zero phase'
 }
+const lfoShapes = {
+  sine: 'Sine', triangle: 'Triangle', ramp: 'Ramp', square: 'Square', random: 'Random', drift: 'Drift'
+}
+const lfoClocks = {
+  free: 'Free', restart: 'Restart', strike: 'At strike', beat: 'Beat', song: 'Song', voice: 'Voice'
+}
+
 const variationModes = { cycle: 'Cycle', held: 'Held', key: 'Key', rotate: 'Rotate' }
 const chordNotes = { all: 'All notes', lowest: 'Lowest', inner: 'Inner', highest: 'Highest' }
 const keyRoles = Object.fromEntries(Object.keys(chordNotes).map((key, i) => [key, i]))
@@ -972,10 +979,14 @@ const defs = {
     on: toggle,
     rate: number('Rate', 0.6, 0.025, 25, 'Hz', 0, { digits: 3, log: true }),
     phase: range('Phase'),
-    type: choice('Shape', ['Sine', 'Triangle', 'Ramp', 'Square', 'Random']),
-    clock: choice('Clock', ['Free', 'Restart', 'At strike', 'Beat', 'Song']),
+    type: choice('Shape', Object.values(lfoShapes)),
+    clock: choice('Clock', Object.values(lfoClocks)),
     division: division('Period', lfoRates),
-    bend: percent('Skew')
+    bend: percent('Skew'),
+    seed: number('Seed', 0, 0, 999, '', 0, {
+      step: 1,
+      hint: 'Choose a sequence for Random and Drift'
+    })
   },
   map: {
     on: toggle,
@@ -1660,6 +1671,7 @@ const bandEdges = [
 // these ports were added within version 1. earlier documents use their catalog defaults.
 const envelopeBends = ['attackBend', 'ease', 'releaseBend']
 const optionalPorts = {
+  lfo: ['seed'],
   comb: ['even', 'stretch', 'loopDrive'],
   mesh: [...meshLines.map(({ pickup }) => pickup), 'loopDrive'],
   event: ['pitch', 'tie'],
@@ -1934,6 +1946,8 @@ export {
   liveSources,
   waveStops,
   phaseModes,
+  lfoClocks,
+  lfoShapes,
   variationModes,
   keyRoles,
   stepCells,

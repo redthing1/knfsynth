@@ -19,15 +19,26 @@ double dice(std::uint32_t seed) noexcept {
 double lfo(const control_values& m, double phase) noexcept {
   const double p = phase + m.phase() * .01;
   const double t = bend(fraction(p), factor(m.bend() * .55));
-  switch (int(m.type())) {
-  case 1:
+  switch (lfo_shape(m.type())) {
+  case lfo_shape::triangle:
     return 1 - std::abs(4 * t - 2);
-  case 2:
+  case lfo_shape::ramp:
     return 2 * t - 1;
-  case 3:
+  case lfo_shape::square:
     return t < .5 ? 1 : -1;
-  case 4:
-    return 2 * dice(831u + static_cast<std::uint32_t>(std::int64_t(std::floor(p)))) - 1;
+  case lfo_shape::random:
+  case lfo_shape::drift: {
+    // both shapes visit the same values, including before the downbeat.
+    // seed zero preserves the original random sequence.
+    const auto seed = 831u + std::uint32_t(m.seed()) * 0x9e3779b1u;
+    const auto i = seed + std::uint32_t(std::int64_t(std::floor(p)));
+    const auto a = 2 * dice(i) - 1;
+    if (lfo_shape(m.type()) == lfo_shape::random) {
+      return a;
+    }
+    const auto b = 2 * dice(i + 1) - 1;
+    return a + smoothstep(t) * (b - a);
+  }
   default:
     return sine(t);
   }

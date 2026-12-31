@@ -8,6 +8,7 @@ import {
 import { menu } from '../fabric/controls.js'
 import { div, span, row, head, panel, gap, icon, short } from '../fabric/elements.js'
 import { midi } from '../fabric/parameter.js'
+import { lfoClock, lfoShape, lfoSpan } from '../model/lfo.js'
 import { paths, title } from '../model/patch.js'
 import { launchControl } from '../modules/hit_input.js'
 import { contourEditor } from '../modules/contour.js'
@@ -133,15 +134,21 @@ function modPanel(m, large = false) {
     const tempo = live(
       div('tempo', number(m, 'rate'), choice(m, 'division', { arrows: false })),
       (node) => {
-        node.firstChild.hidden = m.clock === 3
-        node.lastChild.hidden = m.clock !== 3
+        node.firstChild.hidden = lfoClock(m) === 'beat'
+        node.lastChild.hidden = !node.firstChild.hidden
       }
     )
     section.append(
       row(
         'mod-mid',
         div('display', chart(m), choices),
-        div('mini-fields', tempo, pair(m, 'phase'), pair(m, 'bend'))
+        div(
+          'mini-fields',
+          tempo,
+          pair(m, 'phase'),
+          live(pair(m, 'bend'), (field) => (field.hidden = lfoShape(m) === 'random')),
+          live(pair(m, 'seed'), (field) => (field.hidden = lfoSpan(m) === 1))
+        )
       )
     )
   }

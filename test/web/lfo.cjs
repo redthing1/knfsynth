@@ -1,0 +1,113 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { math } = require('./setup.cjs')
+const { host } = require('./support/host.cjs')
+const { addPart, addMod, route } = require('../../src/editor/model/compose.js')
+const { build } = require('../../src/editor/model/create.js')
+const { traceLfo } = require('../../src/editor/model/lfo.js')
+const { media } = require('../../src/editor/model/material.js')
+const { lfoClocks, lfoShapes } = require('../../src/knf/patch/catalog.js')
+
+const shape = (kind) => Object.keys(lfoShapes).indexOf(kind)
+const timing = (name) => Object.keys(lfoClocks).indexOf(name)
+const close = (a, b, margin = 1e-7) => assert.ok(Math.abs(a - b) < margin, a + ' vs ' + b)
+
+function tone(clock, type = 'drift') {
+  const patch = build('Pulse')
+  const part = addPart(patch, 'osc', 'Edge', '', { width: 0, pulseMix: -80, duty: 42 })
+  const m = addMod(patch, 'lfo', 'Wind', {
+    clock: timing(clock),
+    type: shape(type),
+    seed: 7,
+    rate: 1.4
+  })
+  route(patch, m, part.sources[0], 'duty', 21)
+  const audio = host(patch)
+  const position = () => audio.info().cursor[m.id]
+  const value = () => audio.info().x[m.id]
+  return { patch, m, audio, position, value }
+}
+
+test('a drift visits the same knots as a stepped sequence in either direction from beat zero', () => {
+  const { m, patch } = tone('song')
+  const steps = { ...m, type: shape('random') }
+  for (const skew of [-100, 0, 100]) {
+    m.bend = skew
+    for (let i = -8; i <= 8; i++) {
+      const a = math.lfo(steps, i)
+      const b = math.lfo(steps, i + 1)
+      close(math.lfo(m, i), a)
+      close(math.lfo(m, i + 1e-6), a)
+      close(math.lfo(m, i - 1e-6), a)
+      for (let j = 1; j < 20; j++) {
+        const y = math.lfo(m, i + j / 20)
+        assert.ok(y >= Math.min(a, b) && y <= Math.max(a, b))
+        if (!skew && j === 10) close(y, (a + b) / 2)
+      }
+    }
+  }
+  const zero = math.lfo({ ...m, seed: 0 }, 0.6)
+  assert.notEqual(zero, math.lfo(m, 0.6))
+  delete m.seed
+  const opened = media.open(patch).patch.mods[0]
+  assert.equal(opened.seed, 0)
+  close(math.lfo(opened, 0.6), zero)
+})
+
+test('the drawing shows several steps with vertical jumps in the same window as Drift', () => {
+  const { m } = tone('free', 'random')
+  m.phase = 27
+  const points = []
+  traceLfo(m, (x, y) => points.push([x, y]), -2)
+  assert.equal(points.length, 14)
+  for (let i = 1; i < points.length - 1; i += 2) {
+    close(points[i][0], points[i + 1][0])
+    close(points[i][1], points[i - 1][1])
+    close(points[i + 1][1], math.lfo(m, -2 + points[i][0] * 6 + 1e-6))
+  }
+  m.type = shape('drift')
+  traceLfo(m, (x, y) => close(y, math.lfo(m, -2 + 6 * x)), -2)
+})
+
+test('Voice follows independent free clocks and reuses a released finger without moving the others', () => {
+  for (const type of ['drift', 'sine']) {
+    const free = tone('free', type)
+    const voices = tone('voice', type)
+    const pair = [free, voices]
+    for (const { audio } of pair) {
+      audio.on(52)
+      audio.run(1100)
+    }
+    close(free.value(), voices.value())
+    for (const { audio } of pair) {
+      audio.on(57, 'b')
+      audio.run(45)
+    }
+    close(voices.value(), math.lfo(voices.m, voices.position()))
+    assert.ok(Math.abs(free.value() - voices.value()) > 0.01)
+    for (const { audio } of pair) {
+      audio.off()
+      audio.run(10)
+      audio.on(60, 'c')
+      audio.run(32)
+    }
+    close(free.value(), voices.value())
+  }
+})
+
+test('a negative pre-roll and a held strike point at the actual part of the path', () => {
+  for (const clock of ['song', 'strike']) {
+    const { audio, m, value, position } = tone(clock)
+    audio.post({ type: 'transport', beat: -3, seconds: -3.8, bpm: 82, playing: true })
+    audio.on()
+    audio.run(72)
+    if (clock === 'song') assert.ok(position() < -1)
+    const first = position()
+    close(value(), math.lfo(m, first))
+    audio.run(852)
+    if (clock === 'strike') close(first, position())
+    else assert.ok(position() - first > 1)
+    close(value(), math.lfo(m, position()))
+  }
+})

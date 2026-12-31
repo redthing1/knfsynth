@@ -10,7 +10,8 @@ double tempo::period_beats(const control_values& lfo) noexcept {
 }
 
 double tempo::period(const control_values& lfo) const noexcept {
-  return lfo.clock() == 3 ? 60 * period_beats(lfo) / bpm : 1 / lfo.rate();
+  return lfo_clock(lfo.clock()) == lfo_clock::beat ? 60 * period_beats(lfo) / bpm
+                                                   : 1 / lfo.rate();
 }
 
 double beat_span::elapsed(double frames) const noexcept {

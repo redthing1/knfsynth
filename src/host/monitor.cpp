@@ -310,7 +310,11 @@ const double* monitor::read(player::instrument& player, node_id pad, double rate
       const auto& mod = mods[i];
       record(report::value, mod.id, values[player::input_count + i]);
       if (mod.kind() == module_kind::lfo && mod.base.on()) {
-        cursor(mod.id, signal::fraction(v->cycles[i]));
+        // random shapes need the full turn number to draw the actual path.
+        const auto type = lfo_shape(mod.base.type());
+        const bool sequence = type == lfo_shape::random || type == lfo_shape::drift;
+        const auto turn = v->cycles[i];
+        cursor(mod.id, sequence ? turn : signal::fraction(turn));
       }
       if (v->controls.held[i]) {
         record(report::hold, mod.id, v->locks[i]);
