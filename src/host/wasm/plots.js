@@ -810,6 +810,7 @@ export function plots(api) {
     playsHit(number, { first, every, hitMask = 1 }) {
       return !!api.plays_hit(number, Math.round(first), Math.round(every), hitMask)
     },
+    shiftedStep: api.shifted_step,
     dustImpacts(m, first, count) {
       bind()
       set('dust', m)

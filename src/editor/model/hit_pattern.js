@@ -26,7 +26,9 @@ export function followedContacts(s, row) {
   const hand = s.byId.get(row.triggerFrom)
   if (hand?.kind !== 'contact') return
   const steps = Array.from({ length: row.slots }, () => [])
-  s.val(hand, 'contacts').forEach((_, i) => steps[i % row.slots].push(i))
+  s.val(hand, 'contacts').forEach((_, i) => {
+    steps[math.shiftedStep(i, row.slots, row.shift)].push(i)
+  })
   return { hand, steps }
 }
 

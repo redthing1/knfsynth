@@ -1454,6 +1454,9 @@ const defs = {
     level: range('Input'),
     ...stepRow(5, 'Step', 0, (i) => Math.min(i * 25, 100)),
     clock: choice('Advance', stepClocks),
+    shift: number('Shift', 0, 1 - stepCells.length, stepCells.length - 1, '', stepCells.length - 1, {
+      step: 1, excursion: () => 1, hint: 'Move the row left or right on the next advance'
+    }),
     ...hitPattern,
     order: choice('On hit', [
       { name: 'Advance', hint: 'Next step' },
@@ -1799,7 +1802,7 @@ const optionalPorts = {
   contact: ['spacing', 'texture', 'clock', 'seek', 'direction'],
   hold: ['gap', ...hitFields, 'input'],
   combine: ['mix'],
-  steps: ['clock', ...hitFields, 'order', 'threshold', 'gap'],
+  steps: ['clock', ...hitFields, 'order', 'threshold', 'gap', 'shift'],
   imprint: ['morph', ...imprintBands.map((b) => b.to)],
   follower: ['type', 'window'],
   parallel: ['type', 'cut', 'window', 'every', 'spread', 'q', 'notches', 'tune', 'key', 'teeth'],

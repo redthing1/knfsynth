@@ -108,6 +108,7 @@ export function requires(s, m, key) {
     if (key === 'fade' && clock === orbitRead) return 'Playback'
   }
   if (m.kind === 'steps') {
+    if (key === 'shift' && !m.clock) return 'Hits or Trigger'
     if (key === 'level' && readsHits(m)) return 'Input'
     if (key === 'order' && !readsHits(m)) return 'Hits'
   }

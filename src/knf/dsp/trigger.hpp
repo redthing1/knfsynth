@@ -41,6 +41,14 @@ inline bool plays_hit(
   return (mask >> ((number - first) % every)) & 1u;
 }
 
+// A positive shift delays the accents. The hand keeps counting in its
+// own order, even when the shift changes on every strike.
+inline unsigned shifted_step(unsigned position, unsigned count, int shift) noexcept {
+  const int size = int(count);
+  const int index = (int(position % count) - shift) % size;
+  return unsigned(index < 0 ? index + size : index);
+}
+
 struct hit_pattern {
   std::uint8_t first{}, every{}, direction{};
   static_assert(limits::contacts <= 16);

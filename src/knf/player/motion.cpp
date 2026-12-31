@@ -63,11 +63,15 @@ double motion_memory::step(
   }
   if (m.kind() == module_kind::steps) {
     // One accent moves the row once, even when several voices struck together.
+    const unsigned count = unsigned(m.slots());
     if (edge.fired == time.first) {
-      marker = reads_hits(m) && m.order() ? accent.index % unsigned(m.slots()) : marker + 1;
-    }
-    if (marker >= m.slots()) {
+      const unsigned next = next_step < count ? next_step : 0;
+      const unsigned index = reads_hits(m) && m.order() ? accent.index % count : next;
+      next_step = std::uint8_t(index + 1);
+      marker = dsp::shifted_step(index, count, int(m.shift()));
+    } else if (marker >= count) {
       marker = 0;
+      next_step = 1;
     }
     value = marker < 0 ? 0 : m[step_cells[unsigned(marker)]] * .01;
     return value;

@@ -49,7 +49,7 @@ struct motion_memory {
   frame at{-1};
   dsp::trigger edge;
   double value{}, marker{-1};
-  std::uint8_t clock{};
+  std::uint8_t clock{}, next_step{};
   dsp::hit_pattern pattern;
   motion_hit accent, pending;
 

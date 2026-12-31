@@ -103,6 +103,34 @@ test('Steps waits for its first picked hit and keeps counting across the hand rh
   }
 })
 
+test('Pressure shifts the next accent without changing the held step or losing the count', () => {
+  const { p, row, pitch } = tapped([0, 12, 24, 36, 48])
+  route(p, 'pressure', row, 'shift', 2)
+  const run = play(p)
+  const first = run(160)
+  assert.equal(pitch(first.info()), 6)
+  first.post({ type: 'keyPressure', id: 'hit', value: 1 })
+  assert.equal(pitch(run(304).info()), 6)
+  const moved = run(288).info()
+  assert.equal(moved.steps[row.id], 2)
+  assert.equal(pitch(moved), 3)
+  first.post({ type: 'keyPressure', id: 'hit', value: 0 })
+  assert.equal(pitch(run(576).info()), 3)
+  assert.equal(pitch(run(576).info()), 6)
+  first.post({ type: 'panel', changes: [{ id: row.id, key: 'shift', value: -7 }] })
+  assert.equal(pitch(run(576).info()), 3)
+})
+
+test('Shifting Follow keeps the labels attached to the right marks', () => {
+  const { p, row, pitch } = tapped([12, 24, 0, 36])
+  Object.assign(row, { order: 1, shift: -1 })
+  const s = new Session(p)
+  assert.deepEqual(followedContacts(s, s.byId.get(row.id)).steps, [[2], [0, 3], [1]])
+  const run = play(p)
+  assert.equal(pitch(run(160).info()), 6)
+  for (const expected of [12, 3, 12]) assert.equal(pitch(run(576).info()), expected)
+})
+
 test('Follow plays the same mark in either direction, even after the ridges move', () => {
   const { p, row, hand, pitch } = tapped([0, 10, 20])
   hand.clock = 1

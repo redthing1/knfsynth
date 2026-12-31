@@ -1121,6 +1121,10 @@ bool plays_hit(unsigned number, unsigned first, unsigned every, unsigned mask) K
   return dsp::plays_hit(number, first, every, mask);
 }
 
+unsigned shifted_step(unsigned position, unsigned count, int shift) KNF_EXPORT(shifted_step) {
+  return count ? dsp::shifted_step(position, count, shift) : 0;
+}
+
 const double* dust_impacts(unsigned first, unsigned count) KNF_EXPORT(dust_impacts) {
   static std::array<double, 1 + 2 * 256> data;
   if (count > (data.size() - 1) / 2) {
