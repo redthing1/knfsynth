@@ -99,6 +99,10 @@ struct voice_fade : gain_ramp {
 inline constexpr unsigned row_lengths = std::size(step_cells) + 1;
 using rotations = std::array<std::uint8_t, row_lengths>;
 
+struct played_pitch {
+  double key{}, tuning{};
+};
+
 struct voice {
   // slots index a path's DSP state. different inputs never share a path.
   unsigned slot{}, held_slot{}, turn{};
@@ -109,7 +113,8 @@ struct voice {
   frame start{};
   voice_fade fade;
   frame glide_at{};
-  double glide_from{}, glide_ms{}, phase{};
+  played_pitch glide_from;
+  double glide_ms{}, glide_snap{}, phase{};
 
   modulation_frame controls;
   std::bitset<limits::modulators> captured;
@@ -127,7 +132,8 @@ struct voice {
   void hold(std::span<const module_spec>, std::span<const step::hold>) noexcept;
   unsigned variation_step(const control_values&) const noexcept;
   double pitch(double time, double rate) const noexcept;
-  void retarget(key_state, double from, frame time, double glide) noexcept;
+  played_pitch position(double time, double rate) const noexcept;
+  void retarget(key_state, std::optional<played_pitch>, frame, const control_values&) noexcept;
 };
 
 struct strike {

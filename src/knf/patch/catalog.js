@@ -909,7 +909,8 @@ const defs = {
     voices: number('Voices', 16, 1, 24, '', 0, { step: 1 }),
     velocity: number('Touch', 0, -100, 100, '%', 0, { digits: 1 }),
     floor: number('Floor', 11.5, 0, 100, '%', 0, { digits: 1 }),
-    cutAt
+    cutAt,
+    glideSnap: number('Snap', 0, 0, 100, '%', 0, { hint: 'Glide in semitone steps' })
   },
   transport: {
     bpm: number('Tempo', 112, 45, 200, 'bpm', 0, { step: 1 }),
@@ -1406,7 +1407,7 @@ const optionalPorts = {
   wire: Object.keys(syncControls),
   part: ['velLow', 'velHigh', 'keyLow', 'keyHigh', 'fade', 'keyFade', 'keyRole', 'stack'],
   pad: ['altMax', 'cutAt', 'restrike', 'cutTime'],
-  main: ['floor', 'restrike', 'cutAt'],
+  main: ['floor', 'restrike', 'cutAt', 'glideSnap'],
   amp: ['duration', 'pitch', 'stackDetune', 'stackPan', 'velocityOut', ...envelopeBends],
   env: ['clock', ...envelopeBends],
   contour: ['sync', 'lift', 'seek', 'threshold', 'gap'],

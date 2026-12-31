@@ -109,6 +109,23 @@ inline double bend(double t, double k) noexcept {
   return t / (t + k * (1. - t));
 }
 
+// Snap spends more of each semitone on the keys and less between them.
+// An interrupted slide can start partway through the first interval.
+inline double glide_key(double from, double to, double progress, double snap) noexcept {
+  const double span = from - to;
+  const double offset = span * (1 - unit(progress));
+  if (!snap || std::abs(offset) > std::floor(std::abs(span))) {
+    return to + offset;
+  }
+
+  const double distance = std::abs(offset);
+  const double step = std::floor(distance);
+  const double x = distance - step;
+  const double travel =
+      snap >= 100 ? double(x > .5) : unit((x - .005 * snap) / (1 - .01 * snap));
+  return to + std::copysign(step + travel, offset);
+}
+
 inline double touch(double velocity, double curve, double floor_percent) noexcept {
   const double minimum = floor_percent * .01;
   return minimum + (1 - minimum) * bend(velocity, factor(curve));

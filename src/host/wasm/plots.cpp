@@ -145,6 +145,10 @@ double damping(double velocity, double full_cut) KNF_EXPORT(damping) {
   return 1 - signal::retained_gain(velocity, full_cut);
 }
 
+double glide_key(double progress, double steps, double snap) KNF_EXPORT(glide_key) {
+  return signal::glide_key(0, steps, progress, snap);
+}
+
 double touch(double velocity, double curve, double floor_percent) KNF_EXPORT(touch) {
   return signal::touch(velocity, curve, floor_percent);
 }

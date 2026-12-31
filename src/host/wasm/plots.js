@@ -612,6 +612,7 @@ export function plots(api) {
     frac: api.frac,
     damping: (v, fullCut) => api.damping(v, fullCut),
     ampTouch: api.amp_touch,
+    glideKey: api.glide_key,
     touch: (v, curve, floor = defs.main.floor.initial) => api.touch(v, curve, floor),
     grainPeak: api.grain_peak,
     follow(m, seconds, bpm = 120) {

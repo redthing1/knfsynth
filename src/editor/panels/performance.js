@@ -21,6 +21,7 @@ import {
   choice,
   number,
   drag,
+  dragAxis,
   plotField
 } from '../workspace/controls.js'
 import { playAs } from '../workspace/files.js'
@@ -231,7 +232,7 @@ function transition(output, key) {
   const limit = defs.main[key].max
   const title = poly
     ? 'Fade repeated notes · 0 lets them ring'
-    : 'Drag for glide time between overlapping keys'
+    : 'Overlapping keys · Time ↔ · Snap ↕'
   const plot = canvas(title, key)
   if (poly) plot.trace('base-line')('M72 96L75 16H360')
   const line = plot.trace()
@@ -242,23 +243,32 @@ function transition(output, key) {
       line(duration ? 'M0 40H72L' + end + ' 95' : 'M0 40H360')
       plot.text(duration ? ms(duration) + ' fade' : 'Same key · let ring')
     } else {
-      line('M0 81H72L' + end + ' 18H360')
-      plot.text(ms(duration) + ' · overlap')
+      const snap = output.glideSnap
+      const shape = snap === 100 ? 'Semitones' : snap ? Math.round(snap) + '% snap' : 'Smooth'
+      line(
+        duration && snap
+          ? curve(240, (x) => 0.81 - 0.09 * math.glideKey((360 * x - 72) / (end - 72), 7, snap))
+          : 'M0 81H72L' + end + ' 18H360'
+      )
+      plot.text(duration ? ms(duration) + ' · ' + shape : 'No glide')
     }
   })
-  drag(
-    plot,
-    poly ? 'Same-key fade' : 'Glide time',
-    () => true,
-    (q) => editor.session.update(output, key, limit * clamp((q.x - 0.2) / 0.75) ** 2)
-  )
   const controls = playerControl(plot, output, key)
   if (poly) {
+    drag(
+      plot,
+      'Same-key fade',
+      () => true,
+      (q) => editor.session.update(output, key, limit * clamp((q.x - 0.2) / 0.75) ** 2)
+    )
     controls.append(
       live(knob(output, 'cutAt', 'Full cut'), (n) => {
         n.hidden = !output.restrike
       })
     )
+  } else {
+    dragAxis(plot, output, 'Glide', key, 'glideSnap')
+    controls.append(knob(output, 'glideSnap'))
   }
   return live(controls, (n) => {
     n.hidden = poly !== (output.mode === 0)

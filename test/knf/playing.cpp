@@ -135,6 +135,47 @@ void legato() {
   CHECK(first->playing.pressure == .65);
 }
 
+void stepped_glide() {
+  auto settings = defaults(module_kind::main);
+  settings[param::mode] = 2;
+  settings[param::glide] = 100;
+  settings[param::glide_snap] = 100;
+  voices bank;
+  auto* lead = bank.press(key(1, 48), settings, 0, rate);
+  CHECK(!bank.press(key(2, 52), settings, 1000, rate));
+  settings[param::glide_snap] = 50;
+  CHECK(lead && !lead->start && bank.size() == 1);
+  CHECK(lead->pitch(1599, rate) == 48);
+  CHECK(lead->pitch(1601, rate) == 49);
+  CHECK(lead->pitch(2799, rate) == 49);
+  CHECK(lead->pitch(3400, rate) == 50);
+
+  // Release halfway through. The two remaining steps take the whole glide time.
+  bank.release(2, 3400);
+  bank.expire(settings, 3400, rate);
+  CHECK(lead->pitch(3400, rate) == 50);
+  CHECK(lead->pitch(4000, rate) == 50);
+  CHECK(lead->pitch(4300, rate) == 49.75);
+  CHECK(lead->pitch(5800, rate) == 49);
+  CHECK(lead->pitch(8200, rate) == 48);
+
+  // An unfinished step can reverse direction without a jump.
+  bank.press(key(3, 52), settings, 9000, rate);
+  CHECK(lead->pitch(9450, rate) == 48.25);
+  bank.release(3, 9450);
+  bank.expire(settings, 9450, rate);
+  CHECK(lead->pitch(9450, rate) == 48.25);
+  CHECK(lead->pitch(11850, rate) == 48.125);
+
+  // A tuned key can still bend while the slide moves in semitones.
+  settings[param::glide_snap] = 100;
+  bank.press(key(4, 52), settings, 15000, rate);
+  bank.key_tuning(4, .5, 15000);
+  CHECK(lead->pitch(16200, rate) == 49.125);
+  CHECK(lead->pitch(16500, rate) == 49.15625);
+  CHECK(lead->pitch(19800, rate) == 52.5);
+}
+
 void tuned_legato() {
   auto settings = defaults(module_kind::main);
   settings[param::mode] = 2;
@@ -398,6 +439,7 @@ void check_playing() {
   timeline_boundaries();
   legato();
   tuned_legato();
+  stepped_glide();
   restrike();
   pad_chokes();
   stealing();

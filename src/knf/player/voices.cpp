@@ -99,21 +99,37 @@ double voice::pitch(double time, double rate) const noexcept {
   if (drum) {
     return playing.pitch_from(drum->settings.base.note()) + playing.tuning;
   }
-  const double key = playing.trigger.key + playing.tuning;
-  if (!glide_ms || glide_from == key) {
-    return key;
+  const auto [key, tuning] = position(time, rate);
+  return key + tuning;
+}
+
+played_pitch voice::position(double time, double rate) const noexcept {
+  const double key = playing.trigger.key;
+  if (!glide_ms) {
+    return {key, playing.tuning};
   }
 
   const double progress = (time - glide_at) * 1000 / rate / glide_ms;
-  return key + (glide_from - key) * signal::unit(1 - progress);
+  if (progress >= 1) {
+    return {key, playing.tuning};
+  }
+
+  // Follow the frets with the finger. Per-note expression stays continuous.
+  return {
+      signal::glide_key(glide_from.key, key, progress, glide_snap),
+      playing.tuning + (glide_from.tuning - playing.tuning) * signal::unit(1 - progress)
+  };
 }
 
-void voice::retarget(key_state key, double from, frame time, double glide) noexcept {
+void voice::retarget(
+    key_state key, std::optional<played_pitch> from, frame time, const control_values& output
+) noexcept {
   playing = key;
-  glide_from = from;
+  glide_from = from.value_or(played_pitch{});
   glide_at = time;
-  // lengthening the next glide must never pull a settled key back.
-  glide_ms = glide;
+  // Capture the gesture at each change of key, including the way back.
+  glide_ms = from ? output.glide() : 0;
+  glide_snap = output.glide_snap();
   controls.input(ids::velocity) = key.trigger.velocity / 127.;
   controls.input(ids::key) = signal::unit((key.trigger.key - 24.) / 72.);
 }
@@ -315,7 +331,7 @@ void voices::expire(const control_values& output, frame now, double rate) noexce
     lead = nullptr;
   } else if (lead && lead->playing.gate <= now) {
     // only the top note changed. resume the previous held key without an attack.
-    lead->retarget(held[keys - 1], lead->pitch(now, rate), now, output.glide());
+    lead->retarget(held[keys - 1], lead->position(now, rate), now, output);
   }
 }
 
@@ -375,10 +391,10 @@ voice_start voices::start(
 
   // an isolated strike has no glide, even if its tuning arrives after note-on.
   const bool continuing = mono && lead;
-  const double from = continuing ? lead->pitch(now, rate) : 0;
+  const auto from = continuing ? std::optional{lead->position(now, rate)} : std::nullopt;
   if (continuing) {
     if (output.mode() == 2) {
-      lead->retarget(hit.key, from, now, output.glide());
+      lead->retarget(hit.key, from, now, output);
       return {.accepted = true};
     }
     lead->fade.begin(now, rate);
@@ -429,7 +445,7 @@ voice_start voices::start(
 
   auto& next = *slot;
   next.fade.target = gain;
-  next.retarget(hit.key, from, now, continuing ? output.glide() : 0);
+  next.retarget(hit.key, from, now, output);
   next.phase = hit.phase;
   next.drum = hit.drum;
   next.slot = std::countr_one(sounding);

@@ -688,6 +688,20 @@ test('Legato borrows the current envelope and glides only across overlaps. Mono 
   assert.equal(b.info().age, 60)
 })
 
+test('the Keys curve follows the sounding pitch through a legato fifth', () => {
+  const p = library.get('init').open().patch
+  Object.assign(p.main, { mode: 2, glide: 280, glideSnap: 100 })
+  const a = host(p)
+  a.on(48)
+  a.run(20)
+  a.on(55, 'b')
+  for (let time = 10; time <= 280; time += 10) {
+    a.run(10)
+    assert.equal(a.info().pitch, 48 + math.glideKey(time / 280, 7, 100))
+  }
+  assert.equal(a.info().age, 300)
+})
+
 test('Bipolar sources invert around zero. Unipolar ones invert around the middle', () => {
   const { response } = math
   assert.equal(response({ scale: 2 }, -0.5, 1, true), 0.5)
