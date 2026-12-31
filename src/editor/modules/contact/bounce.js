@@ -1,6 +1,7 @@
 import { math } from '../../../host/wasm/module.js'
 import { limits } from '../../../knf/patch/catalog.js'
 import { relativeMotion } from '../../fabric/adjustment.js'
+import { captureDrag } from '../../fabric/input.js'
 import { number } from '../../fabric/controls.js'
 import { div, el, gap, head, row, span, textButton } from '../../fabric/elements.js'
 import { Parameter } from '../../fabric/parameter.js'
@@ -89,7 +90,7 @@ function graph(room, status, change) {
     e.preventDefault()
     const i = nearest(e)
     held = { i, hits, span: width, x: e.clientX, y: e.clientY, motion: relativeMotion() }
-    plot.setPointerCapture(e.pointerId)
+    captureDrag(plot, e)
     show(i)
   }
   plot.onpointermove = (e) => {

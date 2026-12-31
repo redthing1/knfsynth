@@ -1,4 +1,5 @@
 import { div, $, mark } from '../fabric/elements.js'
+import { captureDrag } from '../fabric/input.js'
 import { clamp } from '../model/patch.js'
 import { editor } from './context.js'
 import { refresh } from './live.js'
@@ -81,7 +82,7 @@ function separator(rail) {
       base = size()
     const start = rail ? e.clientX : -e.clientY
     let moved = false
-    handle.setPointerCapture(p)
+    captureDrag(handle, e)
     handle.dataset.active = ''
     function finish(cancel) {
       handle.onpointermove =

@@ -1,6 +1,7 @@
 import { available } from '../model/assignment.js'
 import { blockedSources } from '../model/movements.js'
 import { address, motionSource, spec, targetTypes, title } from '../model/patch.js'
+import { captureDrag } from '../fabric/input.js'
 import { $ } from '../fabric/elements.js'
 import { editor, get, tint } from './context.js'
 import { insertDrop } from './insert_actions.js'
@@ -70,7 +71,7 @@ export function dragNode(start) {
       if (!handle.isConnected) return listeners.abort()
       moving = true
       root.classList.add(mode)
-      handle.setPointerCapture(event.pointerId)
+      captureDrag(handle, event)
       tint(tag, node)
       tag.hidden = false
     }

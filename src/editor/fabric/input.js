@@ -7,6 +7,23 @@ export const holdTime = 240
 const field = (e) => ({ ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 })[e.key]
 const enabled = (el) => el.getAttribute('aria-disabled') !== 'true'
 
+// After a fast drag a browser can treat the next tap as stopping a fling.
+// Keep native scrolling everywhere outside the captured control.
+export function captureDrag(el, e) {
+  el.setPointerCapture(e.pointerId)
+  if (e.pointerType !== 'touch') return
+  function move(event) {
+    if (event.cancelable) event.preventDefault()
+  }
+  function end(event) {
+    if (event.pointerId !== e.pointerId) return
+    el.removeEventListener('touchmove', move)
+    el.removeEventListener('lostpointercapture', end)
+  }
+  el.addEventListener('touchmove', move, { passive: false })
+  el.addEventListener('lostpointercapture', end)
+}
+
 // Start on contact. A quick tap latches, a hold or cancellation releases.
 export function pressLatch(e, start) {
   if (e.button !== 0 || e.ctrlKey) return
@@ -232,7 +249,7 @@ function valueDrag(el, { rail, relative, horizontal = false, button = false, see
       move: adjustment(p, travel)
     }
     el.setAttribute('data-active', '')
-    el.setPointerCapture(e.pointerId)
+    captureDrag(el, e)
     window.addEventListener('keydown', keyDuringDrag)
     window.addEventListener('keyup', keyDuringDrag)
     window.addEventListener('blur', el.cancel)

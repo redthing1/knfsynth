@@ -1,5 +1,6 @@
 import { math } from '../../../host/wasm/module.js'
 import { contactMask } from '../../../knf/patch/catalog.js'
+import { captureDrag } from '../../fabric/input.js'
 import { canvas, wavePath } from '../../fabric/plot.js'
 import { contact } from '../../model/contact.js'
 import { clamp } from '../../model/patch.js'
@@ -25,7 +26,7 @@ export function overview(m, axis) {
       at,
       grab: at < axis.left || at > axis.left + axis.span ? axis.span * 0.5 : at - axis.left
     }
-    g.setPointerCapture(e.pointerId)
+    captureDrag(g, e)
   })
   const move = (e) => {
     if (!g.hasPointerCapture(e.pointerId) || !start) return

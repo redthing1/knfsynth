@@ -1,5 +1,6 @@
 import { menu } from '../../fabric/controls.js'
 import { cmd, row, span } from '../../fabric/elements.js'
+import { captureDrag } from '../../fabric/input.js'
 import { canvas, svg } from '../../fabric/plot.js'
 import { symbol } from '../../fabric/symbols.js'
 import { amplitude, levelAt } from '../../model/harmonics.js'
@@ -36,7 +37,7 @@ function slide(node, start, move) {
   }
   node.onpointerdown = (ev) => {
     if (ev.button || ev.ctrlKey) return
-    node.setPointerCapture(ev.pointerId)
+    captureDrag(node, ev)
     anchor = start(x(ev), ev)
     move(x(ev), anchor)
     ev.preventDefault()

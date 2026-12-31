@@ -9,7 +9,7 @@ import {
   toggle as controlToggle
 } from '../fabric/controls.js'
 import { span, marker as controlMarker, mark, row, gap, short, icon } from '../fabric/elements.js'
-import { adjustable } from '../fabric/input.js'
+import { adjustable, captureDrag } from '../fabric/input.js'
 import { hasContext, holdMenu } from '../fabric/menu.js'
 import { plotAxis, relativeMotion } from '../fabric/adjustment.js'
 import { Parameter } from '../fabric/parameter.js'
@@ -266,7 +266,7 @@ function drag(n, label, start, move, up) {
     const data = start(point(e))
     if (data === false) return
     e.preventDefault()
-    n.setPointerCapture(p)
+    captureDrag(n, e)
     const s = editor.session
     // A picker can own its selection without opening a patch edit.
     if (label) s.begin(label, data?.owner)

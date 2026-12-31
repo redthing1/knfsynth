@@ -1,6 +1,7 @@
 import { limits } from '../../../knf/patch/catalog.js'
 import { frameCount } from '../../../knf/patch/cycles.js'
 import { menu, number } from '../../fabric/controls.js'
+import { captureDrag } from '../../fabric/input.js'
 import { div, head, el, row, span, gap, textButton, mark } from '../../fabric/elements.js'
 import { Parameter } from '../../fabric/parameter.js'
 import { canvas } from '../../fabric/plot.js'
@@ -59,7 +60,7 @@ function preview(cut) {
   }
   across.onpointerdown = (e) => {
     if (e.button !== 0) return
-    across.setPointerCapture(e.pointerId)
+    captureDrag(across, e)
     move(e)
   }
   across.onpointermove = (e) => {
