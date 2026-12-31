@@ -176,7 +176,7 @@ class classic_wave {
         }
 
         // use relative velocity for the moving edge, including backwards travel.
-        return swept_edge(pos, nominal + edge.shift, edge.amount, jump, slope);
+        return modulation[start + i].correct(pos, nominal, edge, jump, slope);
       };
 
       const double split = signal::fraction(p - w);

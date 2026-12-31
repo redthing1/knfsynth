@@ -121,6 +121,54 @@ void moving_depth() {
   }
 }
 
+void stalled_edge(unsigned turns, double bend, bool fm) {
+  auto m = defaults(module_kind::osc);
+  m[param::shape] = 2;
+  m[param::width] = 0;
+  m[param::phase] = 50;
+
+  // at index one the saw stops on its reset. a little more depth
+  // adds two crossings. bend both clocks together through the turn.
+  oscillator_bank bank;
+  source_input input;
+  source_output out{};
+  spectrum played{};
+  std::array<fft::bin, 8 * size> target{};
+  double phase = 0;
+  for (unsigned start = 0; start < 2 * size; start += quantum) {
+    const double step = turns * (1 + bend * std::sin(signal::tau * start / size)) / size;
+    const auto drive = [&](double i) {
+      const double index = 1 + .3 * std::sin(signal::tau * (start + i) / size);
+      return index / signal::tau * std::sin(signal::tau * (phase + i * step));
+    };
+    input.clear(quantum);
+    for (unsigned i = 0; i < quantum; ++i) {
+      if (fm) {
+        input.frequency[i] = float(drive(i + 1) - drive(i));
+      } else {
+        input.phase[i] = float(drive(i));
+      }
+    }
+    bank.render({m, {}}, {rate, rate * step, 0, quantum}, &input, out);
+    if (start >= size) {
+      for (unsigned i = 0; i < quantum; ++i) {
+        played[start - size + i].real = out.audio[i] / size;
+      }
+      for (unsigned i = 0; i < 8 * quantum; ++i) {
+        double sum = 0;
+        for (unsigned j = 0; j < 16; ++j) {
+          const double t = (i + (j + .5) / 16 - .5) / 8;
+          sum += 2 * signal::fraction(.5 + phase + step * t + drive(t)) - 1;
+        }
+        target[(start - size) * 8 + i].real = float(sum / (16 * target.size()));
+      }
+    }
+    phase += quantum * step;
+  }
+  fft::forward(target);
+  compare(played, target, 1);
+}
+
 void check_cycle(
     module_view model,
     unsigned turns,
@@ -319,6 +367,11 @@ void split_harmonics() {
 
 void check_projected_cycle() {
   moving_depth();
+  for (bool fm : {false, true}) {
+    stalled_edge(11, 0, fm);
+    stalled_edge(11, .03, fm);
+    stalled_edge(43, 0, fm);
+  }
   warped_table();
 
   // sweep through nyquist at each order, then sit inside each transition.

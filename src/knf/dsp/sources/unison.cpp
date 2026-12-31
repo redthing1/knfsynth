@@ -249,12 +249,15 @@ std::span<const phase_motion> oscillator_bank::modulation_history::measure(
     const double change = std::max(std::abs(after - before), .9375 * last.change);
     const double peak = std::max(std::abs(shift), (255. / 256) * last.peak);
     const double mean = last.mean + (shift - last.mean) / 64;
+    const double second = before - last.increment;
     last = {
         shift,
         change < 1e-12 ? 0 : change,
         peak < 1e-12 ? 0 : peak,
         std::abs(mean) < 1e-12 ? 0 : mean,
-        before
+        before,
+        second,
+        second - last.second
     };
     motion[i] = last;
     moving |= shift != 0 || last.change != 0 || last.mean != 0;

@@ -91,6 +91,12 @@ public:
     }
     return sum;
   }
+
+  // a single crossing can use a period exactly as long as the kernel.
+  double crossing(double time, double speed, double jump, double slope) const noexcept {
+    constexpr double period = 2 * radius;
+    return periodic<true>(time / period, 1 / period, jump, slope * speed * period);
+  }
 };
 
 inline constexpr double edge_bandwidth = .82;
@@ -101,11 +107,15 @@ inline const edge_table<14> edges(edge_bandwidth);
 inline const edge_table<4> swept_edges(1.);
 
 struct phase_motion {
-  double shift, change, peak, mean, increment;
+  double shift, change, peak, mean, increment, second, third;
 
   struct sweep {
     double shift, amount;
   };
+
+  double correct(
+      double phase, double rate, sweep edge, double jump, double slope
+  ) const noexcept;
 
   sweep movement(double step) const noexcept {
     // shallow fm needs a steady taper. as the phase begins to reverse,

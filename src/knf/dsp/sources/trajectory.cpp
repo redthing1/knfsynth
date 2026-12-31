@@ -9,6 +9,87 @@
 #include <limits>
 
 namespace knf::dsp {
+
+// a slow reversal leaves room for a longer, steeper edge correction.
+const edge_table<7> turning_edges(1.);
+
+double phase_motion::correct(
+    double phase, double rate, sweep edge, double jump, double slope
+) const noexcept {
+  const auto direct = [&] {
+    return swept_edge(phase, rate + edge.shift, edge.amount, jump, slope);
+  };
+  // stay on the tangent unless the clock slows towards a stop.
+  // large third differences make poor predictions for a rough driver.
+  if (!jump || !change || std::abs(rate + shift) >= .75 * std::abs(rate) ||
+      std::abs(third) >= .25 * peak) {
+    return direct();
+  }
+
+  // near a stall the same edge can cross, turn back and cross again.
+  // fit a cubic through the current phase and its three predecessors.
+  const double v = rate + increment + .5 * second + third / 3;
+  const double a = .5 * (second + third);
+  const double b = third / 6;
+  const auto travel = [&](double r) {
+    return r * (std::abs(v) + r * (std::abs(a) + r * std::abs(b)));
+  };
+
+  // use only a window in which the nearest copy of the edge suffices.
+  const bool wide = travel(turning_edges.radius) <= .5;
+  const double radius = wide ? turning_edges.radius : swept_edges.radius;
+  const double reach = travel(radius);
+  if (reach > .5) {
+    return direct();
+  }
+  const double p = phase < .5 ? phase : phase - 1;
+  if (std::abs(p) > reach) {
+    return 0;
+  }
+  const auto position = [&](double t) { return p + t * (v + t * (a + t * b)); };
+  double left = -radius, sum = 0;
+  const auto advance = [&](double right) {
+    if (right <= left || right > radius) {
+      return;
+    }
+    double lo = left, hi = right;
+    left = right;
+    const bool rising = position(lo) < 0;
+    if ((position(hi) < 0) == rising) {
+      return;
+    }
+
+    // keep the exact side at the sample, even on a stationary crossing.
+    const bool past = hi <= 0 || (lo < 0 && (p < 0) != rising);
+    // narrow to less than a quarter sample before interpolating.
+    for (unsigned i = 0; i < 6; ++i) {
+      const double mid = .5 * (lo + hi);
+      if ((position(mid) < 0) == rising) {
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+    const double t = lo - position(lo) * (hi - lo) / (position(hi) - position(lo));
+    const double speed = std::abs(v + t * (2 * a + 3 * b * t));
+    const double step = past == rising ? jump : -jump;
+    sum += wide ? turning_edges.crossing(std::abs(t), speed, step, slope)
+                : swept_edges.crossing(std::abs(t), speed, step, slope);
+  };
+
+  // cut at the zeros of velocity so each interval has at most one root.
+  const double square = a * a - 3 * b * v;
+  if (square > 0) {
+    const double root = -a - std::copysign(std::sqrt(square), a);
+    const double x = v / root;
+    const double y = b ? root / (3 * b) : x;
+    advance(std::min(x, y));
+    advance(std::max(x, y));
+  }
+  advance(radius);
+  return sum;
+}
+
 namespace {
 
 constexpr auto radius = phase_projection::radius;
@@ -46,12 +127,22 @@ prediction fit(phase_projection& state, double step, projection_band band) noexc
   const double cosine = std::clamp(product / power, -cosine_limit, 1.);
   double error = state.total - cosine * (2 * product - cosine * state.power);
 
+  // peak acceleration is independent of this cycle's angle. a straight
+  // tangent suffices until its drift across the window reaches 1/32 turn.
+  const double sum = step + previous;
+  const double change = step - previous;
+  const double acceleration =
+      std::sqrt(change * change + (1 - cosine) / (1 + cosine) * sum * sum);
+
+  bool needed = .5 * radius * radius * acceleration * band.partials > 1. / 32;
+  const bool sharp = needed && !band.step;
+
   // a depth sweep or a detuned pair can change level within the window.
   // a local gain r per sample gives middle = r cos(w) x[n-1] + d x[n-2],
   // where d = (1-r*r)/2. skip roundoff and clearly non-tonal inputs.
   double factor = cosine, lag = 1;
   const double noise = power * 1.e-10 + 1.e-14;
-  if (cosine < .9 && error > noise && error < .01 * power) {
+  if ((cosine < .9 || sharp) && error > noise && error < .01 * power) {
     // fit only the part of x[n-2] independent of x[n-1]. recover its
     // product with middle from the difference of the endpoint powers.
     const double current = .5 * state.power + displacement * displacement;
@@ -59,15 +150,16 @@ prediction fit(phase_projection& state, double step, projection_band band) noexc
     const double variance = prior - cross * overlap;
     const double residual = state.total + .25 * (prior - current) - cosine * cross;
 
-    // a short arc of a slow driver poorly separates pitch from gain.
-    // fade in as the window covers a turn. bound growth near beat nulls.
-    const double mix = signal::smoothstep(signal::unit(10 * (.9 - cosine)));
+    // a slow turn can hide two crossings of a jump. keep the depth
+    // estimate there. smooth cycles can fade it in with driver speed.
+    const double mix = sharp ? 1. : signal::smoothstep(signal::unit(10 * (.9 - cosine)));
     const double d = std::clamp(mix * residual / std::max(variance, 1.e-15), -.04, .04);
     const double fitted = cosine - d * overlap;
     const double square = 1 - 2 * d;
 
     // keep the same margin from nyquist as the steady fit.
-    if (fitted * fitted < cosine_limit * cosine_limit * square) {
+    const double limit = fitted > 0 && sharp ? 1. : cosine_limit;
+    if (fitted * fitted < limit * limit * square) {
       lag = square;
       factor = fitted;
       error -= d * (2 * residual - d * variance);
@@ -75,15 +167,8 @@ prediction fit(phase_projection& state, double step, projection_band band) noexc
   }
   const double next = (2 * factor - memory) * displacement - lag * state.last;
   const double curvature = next - lag * step;
-  const double sum = step + previous;
-  const double change = step - previous;
   state.prior = state.last;
   state.last = displacement;
-
-  // peak acceleration is independent of this cycle's angle. a straight
-  // tangent suffices until its drift across the window reaches 1/32 turn.
-  const double acceleration =
-      std::sqrt(change * change + (1 - cosine) / (1 + cosine) * sum * sum);
 
   // compare the error to curvature. leave room for rounding in
   // the incoming float samples near a slow turn.
@@ -91,7 +176,6 @@ prediction fit(phase_projection& state, double step, projection_band band) noexc
   const double miss = std::max(0., error) / (reference + 1e-8);
   constexpr double lock = 1e-5, release = 1e-3;
   const double confidence = signal::unit((release - miss) / (release - lock));
-  bool needed = .5 * radius * radius * acceleration * band.partials > 1. / 32;
 
   // a smooth cycle can run directly until its highest partial and
   // sidebands reach nyquist. allow a little room for a moving band.
