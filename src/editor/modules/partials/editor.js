@@ -29,6 +29,7 @@ import { airPlot } from './air.js'
 import { barGraph } from './bars.js'
 import { partialCurve } from './curve.js'
 import { group } from './group.js'
+import { pitchPlot } from './pitch.js'
 import { stereo } from './stereo.js'
 import { measure, staggerHandles } from './playback.js'
 import { spectrumPlot, preview, levelCurve } from './overview.js'
@@ -110,6 +111,7 @@ function travel(m) {
   )
   const { mode } = state(m)
   if (mode === 'Group') return div('bank-time', airPlot(m), footer)
+  if (mode === 'Tune') return div('bank-time', pitchPlot(m), footer)
   const image = mode === 'Ring' ? spectrumPlot(m, true) : n > 1 ? fieldTime(m) : preview(m)
   if (n > 1 && mode !== 'Ring') staggerHandles(image, m)
   return div('bank-time', image, footer)
@@ -133,7 +135,7 @@ export function bankEditor(m) {
     n > 1 ? bank.modes : bank.modes.filter((k) => k !== 'Curves'),
     v.mode,
     (mode) => {
-      const rebuild = [v.mode, mode].some((k) => ['Group', 'Curves', 'Ring'].includes(k))
+      const rebuild = [v.mode, mode].some((k) => ['Group', 'Curves', 'Ring', 'Tune'].includes(k))
       v.mode = mode
       if (rebuild) editor.redraw.editors()
       else refresh()
