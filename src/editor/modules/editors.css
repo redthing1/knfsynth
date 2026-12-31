@@ -216,7 +216,7 @@
   position: relative;
   min-height: 66px;
   align-items: center;
-  padding: 3px 3px 9px;
+  padding: 3px 3px 11px;
   z-index: 2;
 }
 .rotaries > .setting {
@@ -291,6 +291,13 @@
    moves the knob, just like dragging its face. */
 .setting > .kf-knob:not(.bare) + .mod-mark {
   width: 100%;
+}
+.knf .rotaries .kf-knob + .mod-mark {
+  top: calc(100% - 2px);
+  height: 9px;
+}
+.knf .rotaries .mod-mark .mark-add {
+  line-height: 9px;
 }
 .setting > .kf-knob:not(.bare) + .mod-mark::before,
 .strip-card .dial-value > .mod-mark::before {

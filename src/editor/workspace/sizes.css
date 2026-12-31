@@ -468,19 +468,25 @@
   }
 }
 
-@container editors (height <= 444px) {
+@container editors (height <= 470px) {
   .knf .module.large > :is(.module-title, .motion-header) {
     height: 25px;
   }
-  .module.large .module-content {
+  .knf .module.large > .kf-row.module-content {
     padding-block: 5px 2px;
   }
-  .module.large .rotaries {
-    min-height: 70px;
-    padding-block: 4px 10px;
+  .knf .module.large .source-tools {
+    padding-block: 3px 0;
   }
-  .module.large .parameters {
-    gap: 3px;
+  .knf .module.large .source-tools ~ .module-content {
+    padding-block: 3px 1px;
+  }
+  .knf .module.large > .kf-row.rotaries {
+    min-height: 68px;
+    padding-block: 3px 10px;
+  }
+  .knf .module.large .parameters {
+    gap: 2px;
   }
   .knf .module.large .adsr .kf-rail {
     height: 62px;
