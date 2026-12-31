@@ -165,6 +165,9 @@
   flex: none;
 }
 @media (pointer: coarse) {
+  .knf .contact-lanes {
+    --name-width: 114px;
+  }
   .knf .contact-check {
     width: 30px;
     height: 100%;
