@@ -73,6 +73,18 @@ export function audioGraph(part, dormant = false) {
 export const inputsOf = (b, m) => audioGraph(b).inputs(m)
 export const outputsOf = (b, m) => audioGraph(b).outputs(m)
 
+// an explicitly selected oscillator wins. from an amp or effect, start
+// with a carrier in the part receiving the new source.
+export function inputTargets(part, focus) {
+  const targets = part.sources.filter(isOscillator)
+  const graph = audioGraph(part)
+  const chosen =
+    targets.find((m) => m.id === focus) ||
+    targets.find((m) => !graph.outputs(m).length) ||
+    targets[0]
+  return { targets, chosen }
+}
+
 // keep the quick depth dial on its driver. at a fork put the amounts on
 // individual receivers instead, provided each has just that one connection.
 export function quickWire(b, m) {

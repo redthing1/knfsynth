@@ -1,4 +1,4 @@
-import { audioLinks, isOscillator, limits, synths } from '../../knf/patch/catalog.js'
+import { audioLinks, limits, synths } from '../../knf/patch/catalog.js'
 import { select } from '../fabric/controls.js'
 import { cmd, row, span } from '../fabric/elements.js'
 import { pickerButton, showPicker } from './module_picker.js'
@@ -6,7 +6,7 @@ import { Parameter } from '../fabric/parameter.js'
 import { browse } from '../library/browser.js'
 import { afterSources } from '../model/patch.js'
 import { sourceChoice } from '../model/choices.js'
-import { inputOptions, outputsOf, wireBetween } from '../model/oscillators.js'
+import { inputOptions, inputTargets, wireBetween } from '../model/oscillators.js'
 import { audibleItem } from './audition.js'
 import { modes } from './wire_picker.js'
 import { inputList } from './input_list.js'
@@ -18,13 +18,12 @@ import { editInput, open } from './navigation.js'
 
 const roles = [{ name: 'Mix', text: 'Mix' }, ...modes]
 
-function destination(targets, focus, mix, change) {
-  const chosen =
-    targets.find((m) => m.id === focus) ||
-    targets.find((m) => !outputsOf(part, m).length) ||
-    targets[0]
+function destination(part, focus, change) {
+  const { targets, chosen } = inputTargets(part, focus)
+  if (!chosen) return null
+
   const visible = span('source-target')
-  const direct = span('mix-receiver', mix.name)
+  const direct = span('mix-receiver', afterSources(part).name)
   const index = targets.indexOf(chosen)
   const choices =
     targets.length > 1
@@ -49,12 +48,9 @@ function destination(targets, focus, mix, change) {
 
 function chooseSource(anchor, part) {
   const s = editor.session
-  const targets = part.sources.filter(isOscillator)
-  let header
   const inputs = inputList('Source')
-  const target = targets.length
-    ? destination(targets, editor.view.focus, afterSources(part), inputs.refresh)
-    : null
+  const target = destination(part, editor.view.focus, inputs.refresh)
+  let header
   if (target) {
     const type = segments('Add as', roles, 'Mix', (_, i) => show(i))
     header = row('add-as', type, span('connector', '→'), target.visible)

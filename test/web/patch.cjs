@@ -5,6 +5,7 @@ const { hasLevel, controlUse } = require('../../src/editor/model/assignment.js')
 const {
   canFeed,
   audioGraph,
+  inputTargets,
   oscillatorPath,
   oscillatorLines
 } = require('../../src/editor/model/oscillators.js')
@@ -222,6 +223,8 @@ test('Trace any oscillator to its mix point and stop at an ambiguous input', () 
   a.deepEqual(order(extra), [extra, middle, carrier])
   a.deepEqual(oscillatorPath(b, carrier)[0].inputs, [source, extra])
   a.deepEqual(order(b.amp), [])
+  a.equal(inputTargets(b, b.amp.id).chosen, carrier)
+  a.equal(inputTargets(b, middle.id).chosen, middle)
   a.deepEqual(
     oscillatorLines(b, tail).branches.map((e) => e.from),
     [extra]
