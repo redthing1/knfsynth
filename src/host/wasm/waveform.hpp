@@ -1,6 +1,7 @@
 #pragma once
 
 #include "host/wasm/peaks.hpp"
+#include "knf/dsp/trigger.hpp"
 #include "knf/patch/patch.hpp"
 
 namespace knf::host::plots {
@@ -11,6 +12,7 @@ enum class wave_view { trace, spectrum, capture, divided };
 class waveform {
   std::vector<generator> sources;
   std::vector<audio_wire> wires;
+  std::array<dsp::trigger_events, limits::chain> triggers;
   source_peaks peaks;
   unsigned effect_count{};
 

@@ -8,7 +8,8 @@ namespace knf::player {
 namespace {
 
 node_id trigger_origin(const path& layer, const source& node) noexcept {
-  return node.trigger_from ? layer.sources[*node.trigger_from].controls.spec().id : 0;
+  const auto from = node.ports.trigger_from;
+  return from ? layer.sources[*from].controls.spec().id : 0;
 }
 
 bool transfer_insert(

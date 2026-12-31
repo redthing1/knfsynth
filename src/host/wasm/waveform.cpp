@@ -201,13 +201,13 @@ const float* waveform::render(
     const double age = start * 1000. / rate;
     dsp::render_slice slice{rate, hz, age, frames, 0, dsp::quantum - frames, duration};
     for (unsigned i = 0; i < order.size(); ++i) {
-      if (order[i].receives) {
+      if (order[i].ports.audio) {
         channels[i].modulation.clear(frames);
       }
     }
     for (unsigned i = 0; i < order.size(); ++i) {
-      const auto& [node, outputs, receives, stops] = order[i];
-      if (node != &output && outputs.empty()) {
+      const auto& [node, outputs, ports, stops] = order[i];
+      if (node != &output && outputs.empty() && !ports.emits) {
         continue;
       }
       const auto& m = node->module.base;
@@ -215,7 +215,7 @@ const float* waveform::render(
       auto& state = channels[i];
       block.clock = outputs.empty() ? nullptr : &state.clock;
       block.audition = view == wave_view::divided && node == &output ? &divided : nullptr;
-      const auto* input = receives ? &state.modulation : nullptr;
+      const auto* input = ports.bind(i, state.modulation, block, triggers);
       state.voices.render(0, *settings[i].model, slice, input, block);
       if (stops.empty() || !m.on()) {
         continue;

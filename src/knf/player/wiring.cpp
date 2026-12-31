@@ -139,7 +139,8 @@ source_plan wire_sources(std::span<generator> sources, std::span<audio_wire> wir
       return {};
     }
     if (is_impact_source(sources[from].module.kind())) {
-      plan.triggers.push_back({position[from], to});
+      order[position[from]].ports.emits = true;
+      order[to].ports.trigger_from = position[from];
     } else if (!sources[from].can_be(is_impact_source)) {
       return {};
     }
@@ -159,7 +160,7 @@ source_plan wire_sources(std::span<generator> sources, std::span<audio_wire> wir
           is_oscillator(order[to].node->module.kind())) {
         connect_stop(from.stops, *stop).wires.push_back(unsigned(from.outputs.size() - 1));
         out.to = to;
-        order[to].receives = true;
+        order[to].ports.audio = true;
       }
     }
   }

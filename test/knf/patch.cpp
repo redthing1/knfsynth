@@ -321,13 +321,13 @@ void check_preparation() {
   CHECK(order.size() == 3);
   CHECK(order[0].controls.spec().id == 5 && order[0].outputs.size() == 2);
   CHECK(order[0].outputs[0].to == 1 && order[0].outputs[1].to == 2);
-  CHECK(order[1].controls.spec().id == 4 && order[1].receives);
+  CHECK(order[1].controls.spec().id == 4 && order[1].ports.audio);
   CHECK(order[1].outputs.size() == 1 && order[1].outputs.front().to == 2);
   const auto depth = fixture::parameter(module_kind::wire, "depth");
   CHECK(patch->set({8, depth, stroke::shared, 38}) == edit_result::applied);
   CHECK(order[0].outputs[1].controls.spec().base.depth() == 38);
   CHECK(order[0].outputs[0].controls.spec().base.depth() == 24);
-  CHECK(order[2].controls.spec().id == 3 && order[2].outputs.empty() && order[2].receives);
+  CHECK(order[2].controls.spec().id == 3 && order[2].outputs.empty() && order[2].ports.audio);
   CHECK(patch->settings().parts[0].sources[0].module.id == 3);
 
   const auto level = fixture::parameter(module_kind::osc, "level");

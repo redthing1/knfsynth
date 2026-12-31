@@ -53,7 +53,7 @@ bool renderer::generate(
     const auto& control = sources[i].controls;
     settings[i].model.emplace(control.read(adjustments[i], note.scope, note.controls, &local));
     settings[i].reference = slice.hz;
-    if (sources[i].receives) {
+    if (sources[i].ports.audio) {
       links[i].clear(slice.frames);
     }
   }
@@ -69,14 +69,7 @@ bool renderer::generate(
     slice.hz = settings[i].reference;
     const bool tapped = listen.probe == node.controls.spec().id && model.values.on();
     const auto outlet = tapped ? listen.outlet : 0;
-    if (node.trigger_from) {
-      links[i].events = triggers[*node.trigger_from].read();
-    }
-    const auto* input = node.receives || node.trigger_from ? &links[i] : nullptr;
-    buffer.events = node.emits_triggers ? &triggers[i] : nullptr;
-    if (buffer.events) {
-      buffer.events->clear();
-    }
+    const auto* input = node.ports.bind(i, links[i], buffer, triggers);
 
     const auto& main = node.output;
     const auto& band = node.band;

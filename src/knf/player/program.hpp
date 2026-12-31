@@ -66,9 +66,7 @@ struct oscillator_output {
 struct source {
   target controls;
   std::vector<oscillator_output> outputs;
-  bool receives = false;
-  bool emits_triggers{};
-  std::optional<unsigned> trigger_from;
+  source_ports ports;
   source_route output, band;
   bool can_split{};
   std::vector<dsp::source_copy> copies;

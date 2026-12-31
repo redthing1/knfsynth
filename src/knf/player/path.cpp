@@ -243,9 +243,9 @@ bool program::build_path(part& layer) {
 
   result.tuning = std::move(plan.pitch);
   result.sources.reserve(plan.audio.size());
-  for (auto& [node, outputs, receives, stops] : plan.audio) {
+  for (auto& [node, outputs, ports, stops] : plan.audio) {
     auto& source = result.sources.emplace_back(node->module);
-    source.receives = receives;
+    source.ports = ports;
     source.stops = std::move(stops);
     source.output.target = result.inputs.slot(node->output);
     if (node->output && !source.output.target) {
@@ -271,10 +271,6 @@ bool program::build_path(part& layer) {
     }
   }
 
-  for (const auto& link : plan.triggers) {
-    result.sources[link.from].emits_triggers = true;
-    result.sources[link.to].trigger_from = link.from;
-  }
   return build_outputs(layer, result) && build_chain(layer.inserts, &result, plan.audio);
 }
 
