@@ -3,6 +3,27 @@
   overflow: visible;
   flex: 1;
 }
+.knf .stage-probe {
+  width: 100%;
+  height: auto;
+  justify-content: flex-start;
+  line-height: inherit;
+  color: inherit;
+}
+.knf .stage-probe[aria-pressed='true'] {
+  color: var(--knf-case);
+  background: var(--knf-gold);
+}
+.pair:has(.stage-probe:is([aria-pressed='true'], [data-heard])) .kf-number::before {
+  content: attr(data-probe);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  background: var(--knf-key);
+  color: var(--knf-gold);
+  border-radius: inherit;
+}
 .pre-gain + .kf-slot {
   display: none;
 }

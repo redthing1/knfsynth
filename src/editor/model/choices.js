@@ -589,15 +589,12 @@ export function copyImprint(source, pair) {
   return copyInsert(p, insert(p, null, 'imprint', heldImprint(source, pair)))
 }
 
-// Borrow the drawing from a copied effect. The receiving instrument owns
-// the clock, signal path and every assignment to the points in the drawing.
-export function listenSettings(s, target, settings) {
-  const scope = s.scopeFor(target)
+function settingTrial(s, target, settings, apply) {
   const { id, kind } = target
   let node
   const trial = previewAt(s, target, (p) => {
     node = lookup(p, id)
-    for (const [key, value] of Object.entries(settings)) write(p, node, key, value, scope)
+    apply(p, node)
   })
 
   // meters only send moving values. fill the gaps from the audition,
@@ -639,21 +636,21 @@ export function listenRoute(s, link, from) {
   )
 }
 
-// Hold the chosen settings still while the rest of the patch keeps moving.
+export function listenSettings(s, target, settings) {
+  const scope = s.scopeFor(target)
+  return settingTrial(s, target, settings, (p, node) => {
+    for (const [key, value] of Object.entries(settings)) write(p, node, key, value, scope)
+  })
+}
+
+// hold the chosen settings still while the rest of the patch keeps moving.
 export function listenFixed(s, target, values) {
-  const owner = s.owners.get(target.id)
-  return preview(
-    s,
-    owner,
-    (p) => {
-      const m = lookup(p, target.id)
-      pin(p, m, 'on', 1)
-      for (const [key, value] of Object.entries(values)) pin(p, m, key, value)
-      for (const link of incoming(p, m.id))
-        if (Object.hasOwn(values, link.key)) pin(p, link, 'on', 0)
-    },
-    destination(s, target)
-  )
+  return settingTrial(s, target, values, (p, m) => {
+    pin(p, m, 'on', 1)
+    for (const [key, value] of Object.entries(values)) pin(p, m, key, value)
+    for (const link of incoming(p, m.id))
+      if (Object.hasOwn(values, link.key)) pin(p, link, 'on', 0)
+  })
 }
 
 // pin the sound of a position without changing the player's rotation.
@@ -680,6 +677,7 @@ export function listenAlone(s, target, values) {
   return trial
 }
 
+// borrow an effect drawing. its receiver keeps the clock and assignments.
 const drawings = {
   echo: { name: 'taps', keys: tapKeys },
   trails: { name: 'steps', keys: trailBands.map((b) => b.key) },

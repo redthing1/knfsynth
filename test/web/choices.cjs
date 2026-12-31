@@ -17,6 +17,7 @@ const {
   sendChoice,
   exchangeChoice,
   listenAlone,
+  listenFixed,
   listenSettings,
   insertOptions,
   dryBranch,
@@ -451,6 +452,21 @@ async function heldFilter(s) {
   checkNote()
   return { audio, sent, checkNote }
 }
+
+test('hearing a stage at minimum lifts only that control and its movement', () => {
+  const s = sound('stave')
+  const filter = s.group[0].fx[0]
+  const probe = listenFixed(s, filter, { cells: 0 })
+  const trial = lookup(probe.patch, filter.id)
+  assert.equal(trial.cells, 0)
+  assert.equal(trial.push, filter.push)
+
+  const active = (p, key) => p.links.filter((l) => l.on && l.to === filter.id && l.key === key)
+  assert.ok(active(s.p, 'cells').length)
+  assert.equal(active(probe.patch, 'cells').length, 0)
+  assert.deepEqual(active(probe.patch, 'push'), active(s.p, 'push'))
+  assert.deepEqual(s.p, s.initial[0])
+})
 
 test('comparing a trim moves the tap without reloading or striking another note', async () => {
   const s = sound('lilt')

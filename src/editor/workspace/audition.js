@@ -95,7 +95,7 @@ export function listening(select) {
 
 // a tap plays one note. hold to play longer or to hear the current loop
 // through the candidate patch. the audition owns only its own key.
-function audition(prepare, report, label) {
+function audition(prepare, report, label, face) {
   const { session: s, audio } = editor
   const voice = auditionVoice(audio)
   const button = viewButton(
@@ -103,8 +103,8 @@ function audition(prepare, report, label) {
     (e) => {
       if (!e.detail) start(e)
     },
-    label ? 'icon hear' : 'key hear',
-    label ? symbol('headphones') : [symbol('right'), 'Hear']
+    face?.style ?? (label ? 'icon hear' : 'key hear'),
+    face?.text ?? (label ? symbol('headphones') : [symbol('right'), 'Hear'])
   )
   button.title = (label || 'Hold to listen') + (s.kit && !s.scope ? ' · Shift for alternate' : '')
   const trial = {

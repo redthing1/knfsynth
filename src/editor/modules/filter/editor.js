@@ -4,12 +4,13 @@ import { comparison } from './comparison.js'
 import { filterGrips } from './grips.js'
 import { vowelFields } from './vowel.js'
 import { filterInput } from './input.js'
-import { defs, filterEngines, fields, labels } from '../../../knf/patch/catalog.js'
+import { circuitMeters, driveStages } from './stages.js'
+import { defs, fields, filterEngines, labels } from '../../../knf/patch/catalog.js'
 import { group, select } from '../../fabric/controls.js'
-import { div, row, span, $ } from '../../fabric/elements.js'
+import { div, row, span } from '../../fabric/elements.js'
 import { Parameter, freq } from '../../fabric/parameter.js'
 import { canvas, fill } from '../../fabric/plot.js'
-import { clamp, incoming } from '../../model/patch.js'
+import { incoming } from '../../model/patch.js'
 import { pitchOffset } from '../../model/spectrum.js'
 import {
   val,
@@ -22,65 +23,10 @@ import {
   soundingPitch
 } from '../../workspace/context.js'
 import { choice, pair, drag } from '../../workspace/controls.js'
-import { live, motion, activePlot } from '../../workspace/live.js'
+import { live, activePlot } from '../../workspace/live.js'
 import { namedStops } from '../../workspace/stops.js'
 import { inspectModels, inspectSettings } from '../../workspace/model_comparison.js'
 import { switchType } from '../../workspace/module_items.js'
-
-function attenuation(m, label, key, description, range = 24) {
-  const meter = span('saturation')
-  label.title = description + ' · 0–' + range + ' dB'
-  label.classList.add('pre-gain')
-  label.append(meter)
-  let peak = 0,
-    at = 0
-  return motion(label, (info) => {
-    // a pluck can be over in a single frame. give light compression
-    // enough travel on the short scale, then let the peak fall away.
-    const loss = Math.sqrt(clamp((info[key]?.[m.id] || 0) / range))
-    const elapsed = info.seconds - at
-    const held = elapsed < 0 ? 0 : peak - 2.5 * Math.max(0, elapsed - 0.1)
-    if (loss >= held) {
-      peak = loss
-      at = info.seconds
-    }
-    meter.style.width = Math.round(100 * Math.max(loss, held)) + '%'
-  })
-}
-
-export function loopMeter(m, control) {
-  attenuation(m, $('.kf-caption', control), 'loss', 'Peak attenuation in the return', 30)
-}
-
-function metered(m, key = 'push') {
-  const control = pair(m, key)
-  const label = $('.pair-name', control)
-  if (key === 'cells')
-    attenuation(m, label, 'cells', 'Peak attenuation between stages', 16)
-  else attenuation(m, label, 'loss', 'Peak attenuation at the input')
-  return control
-}
-
-function circuitMeters(m) {
-  const junction = m.kind === 'junction'
-  return row(
-    'filter-loss',
-    attenuation(
-      m,
-      span('', 'Out'),
-      'loss',
-      junction ? 'Limiting at the return amplifier' : 'Attenuation at the output tap'
-    ),
-    junction
-      ? attenuation(m, span('', 'Load'), 'cells', 'Shared current between the two arms', 8)
-      : attenuation(
-          m,
-          span('', 'Loop'),
-          'cells',
-          'Strongest attenuation between stages or in the feedback loop'
-        )
-  )
-}
 
 const outputs = defs.ladder.poles.labels.map((name) => {
   if (name === 'Band') return { name, icon: 'bandpass' }
@@ -114,7 +60,6 @@ function controls(m, big, compare) {
   if (fields[m.kind].includes('poles')) {
     const poles = stops('poles', outputs)
     poles.classList.add('ladder-output')
-    const cells = fields[m.kind].includes('cells') ? [metered(m, 'cells')] : []
     const range = stops('bassFocus', [
       { name: 'Full range', text: 'Full' },
       { name: 'Lows only', text: 'Lows' }
@@ -122,12 +67,12 @@ function controls(m, big, compare) {
     const boost = big
       ? [row('pair boost-range', span('pair-name', 'Boost'), range)]
       : [pair(m, 'bass'), range]
-    return [poles, metered(m), ...cells, ...boost, ...common]
+    return [poles, ...driveStages(m), ...boost, ...common]
   }
   return [
     stops('morph', ['Low', 'Mid', 'High']),
     stops('band', ['Notch', 'Band']),
-    metered(m),
+    ...driveStages(m),
     ...common
   ]
 }
