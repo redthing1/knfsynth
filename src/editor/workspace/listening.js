@@ -177,8 +177,9 @@ export function cancelListen() {
 export function listenOnHold(button) {
   onHold(button, (currentTarget, { pointerId, shiftKey }, cancel) => {
     const press = { currentTarget, pointerId, shiftKey }
-    const { playing, audio } = editor
-    const strike = !playing && !audio.info?.playing && !audio.info?.count
+    const { info } = editor.audio
+    const held = info?.key != null && info.gate == null
+    const strike = !editor.playing && !info?.playing && !held
     return compare({ press, cancel, strike })
   })
 }
