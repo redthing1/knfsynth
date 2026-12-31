@@ -63,7 +63,11 @@ export function numberStrip(v, count, inspect, group) {
       const h = harmonic(x)
       selectBand(v, start, h)
       if (h === start) inspect(h)
-      else read('Harmonics ' + v.i + '–' + v.last, 'Drag bars together')
+      else
+        read(
+          'Harmonics ' + v.i + '–' + v.last,
+          (v.mode === 'Phase' ? 'Phase' : v.shape || 'Gain') + ' ↕'
+        )
     }
   )
   return strip

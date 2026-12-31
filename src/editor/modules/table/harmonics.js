@@ -4,6 +4,7 @@ import { onContext, openCommands } from '../../fabric/menu.js'
 import { canvas } from '../../fabric/plot.js'
 import { symbol } from '../../fabric/symbols.js'
 import { fmt } from '../../fabric/parameter.js'
+import { bandTools } from '../../model/harmonic_shape.js'
 import { amplitude, angle, binValue, brush, harmonicRange, levelAt } from '../../model/harmonics.js'
 import { clamp } from '../../model/patch.js'
 import { editor, harmonicSelection } from '../../workspace/context.js'
@@ -54,38 +55,84 @@ function reach(m, v) {
   return select
 }
 
-function value(m, v, axis) {
+const gain = { name: 'Gain', min: amplitude.min, max: -amplitude.min, unit: 'dB' }
+const hints = {
+  Gain: 'Volume',
+  Tilt: 'Dark ↓ · Bright ↑',
+  Contrast: 'Detail ↓ · Peaks ↑',
+  Blur: 'Fill gaps',
+  Thin: 'Open gaps'
+}
+
+function toolMenu(v, count, tool) {
+  const label = live(span(), (n) => (n.textContent = v.i === v.last ? 'Draw' : tool.name))
+  const options = () => {
+    const drawing = v.i === v.last
+    const draw = () => {
+      v.shape = gain.name
+      selectBand(v, v.i)
+      editor.redraw.editors()
+    }
+    return [
+      { ...cmd('Draw', draw), hint: 'Individual bars', current: drawing },
+      ...[gain, ...bandTools].map((t, i) => ({
+        ...cmd(t.name, () => {
+          v.shape = t.name
+          if (drawing) selectBand(v, v.left, v.left + count - 1)
+          editor.redraw.editors()
+        }),
+        heading:
+          i === 0 &&
+          span(
+            'kf-caption',
+            'Harmonics ' + (drawing ? harmonicRange(v.left, v.left + count - 1) : name(v))
+          ),
+        hint: hints[t.name],
+        current: !drawing && tool === t
+      }))
+    ]
+  }
+  const select = menu(
+    'Shape harmonics · Drag numbers to select',
+    options,
+    label,
+    'key harmonic-tool'
+  )
+  select.append(symbol('down'))
+  return select
+}
+
+function value(m, v, axis, count, gesture) {
   const multiple = () => v.last > v.i
   const label = live(
     span('harmonic-number'),
-    (n) => (n.textContent = name(v) + (multiple() ? ' Δ' : ''))
+    (n) => (n.textContent = name(v) + (multiple() && axis === angle ? ' Δ' : ''))
   )
-  const numeric = (group) =>
-    live(
-      div(
-        '',
-        drawingNumber(
-          m,
-          {
-            name: (group ? 'Group ' : 'Harmonic ') + axis.name.toLowerCase(),
-            min: axis.min,
-            max: group ? -axis.min : axis.max,
-            unit: axis.unit,
-            digits: 1,
-            home: group || axis === angle ? 0 : amplitude.min
-          },
-          () => (group ? 0 : binValue(wave(m), axis, v.i)),
-          (drawing, x, edit, preview) => {
-            if (group) edit.move(axis, v.i, v.last, x)
-            else edit.draw(axis, v.i, x)
-            edit.apply(frameData(m, drawing), preview)
-          },
-          () => paint(m, v)
-        )
-      ),
-      (n) => (n.hidden = group !== multiple())
+  function numeric(group) {
+    const spec = group ? gesture.tool : axis
+    const delta = () => (gesture.plot.hasAttribute('data-active') ? gesture.amount : 0)
+    const number = drawingNumber(
+      m,
+      {
+        name: (group ? 'Group ' : 'Harmonic ') + spec.name.toLowerCase(),
+        min: spec.min,
+        max: spec.max,
+        unit: spec.unit,
+        digits: 1,
+        home: group || axis === angle ? 0 : amplitude.min
+      },
+      () => (group ? delta() : binValue(wave(m), axis, v.i)),
+      (drawing, x, edit, preview) => {
+        if (group) edit.move(spec, v.i, v.last, x)
+        else edit.draw(axis, v.i, x)
+        edit.apply(frameData(m, drawing), preview)
+      },
+      () => paint(m, v)
     )
-  return row('harmonic-read', label, numeric(false), numeric(true))
+    return live(div('', number), (n) => (n.hidden = group !== multiple()))
+  }
+  const tools = axis === amplitude && toolMenu(v, count, gesture.tool)
+  return row('harmonic-read', tools, label, numeric(false), numeric(true))
 }
 
 function actions(plot, m, v, count) {
@@ -117,16 +164,26 @@ function actions(plot, m, v, count) {
   })
 }
 
-function stroke(m, v, axis, h) {
+function movement(q, tool) {
+  const dy = -q.travel('y').dy
+  const span = tool === angle ? 360 : tool.max
+  const scale = tool.shape ? Math.max(84, q.h * 0.6) : q.h
+  const value = (dy * span * q.h) / scale
+  return clamp(tool.min === 0 ? Math.abs(value) : value, tool.min, tool.max)
+}
+
+function stroke(m, v, axis, h, gesture) {
+  const { tool } = gesture
+  gesture.amount = 0
   const edit = paint(m, v)
   const finish = (table, preview) => edit.apply(frameData(m, table), preview)
   if (v.last > v.i)
     return {
       adjust(q, preview) {
-        const amount = clamp(-q.travel('y').dy * (axis.max - axis.min), -180, 180)
-        edit.move(axis, v.i, v.last, amount)
+        gesture.amount = movement(q, tool)
+        edit.move(tool, v.i, v.last, gesture.amount)
         editor.session.reshape(m, (table) => finish(table, preview))
-        read('Harmonics ' + name(v), fmt(amount) + ' ' + axis.unit)
+        read(tool.name + ' ' + name(v), fmt(gesture.amount) + ' ' + tool.unit)
       }
     }
   return {
@@ -140,6 +197,7 @@ function stroke(m, v, axis, h) {
 
 export function harmonics(m, { v, count, total }) {
   const axis = v.mode === 'Level' ? amplitude : angle
+  const tool = axis === angle ? angle : (bandTools.find((t) => t.name === v.shape) ?? gain)
   const modes = segments('Harmonic editor', ['Level', 'Phase'], v.mode, (mode) => {
     v.mode = mode
     editor.redraw.editors()
@@ -153,9 +211,10 @@ export function harmonics(m, { v, count, total }) {
     )
   }
   const plot = canvas(
-    'Drag to draw · Shift for one bar · M to listen',
+    'Drag numbers to select · Drag bars to edit · Shift for fine · M to listen',
     'bank-bars harmonic-bars' + (axis === angle ? ' bipolar' : '')
   )
+  const gesture = { plot, tool, amount: 0 }
   const strip = numberStrip(v, count, inspect, grid(m).group)
   const pick = {
     at: (x) => v.left + Math.min(count - 1, Math.floor(x * count)),
@@ -169,6 +228,8 @@ export function harmonics(m, { v, count, total }) {
   }
   listenAcross(plot, m, 'harmonics', pick)
   listenAcross(strip, m, 'harmonics', pick)
+  const overview = navigator(v, count, total, () => wave(m), grid(m).group)
+  overview.append(groupButton(m, v))
   const playing = columns(plot, m, v, count, axis)
   actions(plot, m, v, count)
   drawBars(m, plot, {
@@ -179,22 +240,21 @@ export function harmonics(m, { v, count, total }) {
       if (!selected(v, h)) selectBand(v, h)
     },
     inspect: (i) => inspect(v.left + i),
-    brush: (i) => stroke(m, v, axis, v.left + i)
+    brush: (i) => stroke(m, v, axis, v.left + i, gesture)
   })
   return div(
     'harmonic-editor',
     row(
       'harmonic-tools',
       modes,
-      value(m, v, axis),
+      value(m, v, axis, count, gesture),
       tap(m, 'harmonics'),
-      groupButton(m, v),
       gap(),
       reach(m, v)
     ),
     plot,
     strip,
-    navigator(v, count, total, () => wave(m), grid(m).group),
+    overview,
     groupOutput(m)
   )
 }

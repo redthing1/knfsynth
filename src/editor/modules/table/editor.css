@@ -350,6 +350,15 @@
     --knf-number-width: 51px;
   }
 }
+@container cycle (max-width:335px) {
+  .cycle-tools .frame-word {
+    display: none;
+  }
+  .cycle-tools .frame-number {
+    min-width: 3ch;
+    text-align: center;
+  }
+}
 @container editors (max-height:268px) {
   .cycle-selector {
     padding-block: 3px 0;

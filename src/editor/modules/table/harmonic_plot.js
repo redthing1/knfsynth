@@ -97,6 +97,8 @@ export function columns(plot, m, v, count, axis) {
   })
   const mask = harmonicMask(plot, m, v, bars)
   const playing = passband(plot, m, v, count)
+  const before = plot.trace('harmonic-before')
+  let showing = false
   let cached,
     left,
     first = v.i,
@@ -121,6 +123,26 @@ export function columns(plot, m, v, count, axis) {
     band.setAttribute('x', (start * 360) / count)
     band.setAttribute('width', ((end - start) * 360) / count)
     plot.text(phase && zero ? 'Zero phase · playback ignores phase' : '')
+    if (!editor.session.pending && showing) {
+      before('')
+      showing = false
+    }
+    if (
+      editor.session.pending &&
+      !showing &&
+      cached &&
+      cached.samples !== s.samples &&
+      first !== last
+    ) {
+      let ticks = ''
+      const width = 360 / count
+      for (let i = start; i < end; i++) {
+        const y = barTop(axis.position(binValue(cached, axis, v.left + i)))
+        ticks += 'M' + (i + 0.05) * width + ' ' + y + 'h' + width * 0.9
+      }
+      before(ticks)
+      showing = true
+    }
     if (cached === s && left === v.left) return
     cached = s
     left = v.left
