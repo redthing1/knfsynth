@@ -15,6 +15,7 @@ import {
   icon
 } from '../fabric/elements.js'
 import { fmt, midi } from '../fabric/parameter.js'
+import { keyboard } from '../fabric/keyboard.js'
 import { symbol } from '../fabric/symbols.js'
 import { keyVelocity, padVelocity } from '../model/velocity.js'
 import { choke } from '../model/choke.js'
@@ -205,30 +206,19 @@ function playable(node, pad, alt = false) {
 
 function piano() {
   const { view: v } = editor
-  const kb = div('keyboard')
-  let white = 0
-  const nodes = []
-  for (let i = 0; i <= Math.min(72, 108 - v.first); i++) {
-    const key = v.first + i
-    const black = [1, 3, 6, 8, 10].includes(key % 12)
-    const name = midi(key)
+  const kb = keyboard(v.first, Math.min(73, 109 - v.first), (key, name, black, i) => {
     const n = short(
       name + (keys[i] ? ' · ' + keys[i].toUpperCase() : ''),
       !black && keys[i] ? keys[i].toUpperCase() : key % 12 === 0 ? name : '',
       () => {},
-      'note ' + (black ? 'black' : 'white')
+      'note'
     )
     n.title += ' · Velocity ↓ · Pressure ↑ · Alt ↔ Bend'
     n.dataset.trigger = key
     if (!black) n.dataset.note = key % 12 === 0 ? name : name[0]
     n.tabIndex = -1
-    n.style.setProperty('--index', white)
-    nodes.push(n)
-    if (!black) white++
-  }
-  kb.style.setProperty('--available', white)
-  kb.append(...nodes)
-
+    return n
+  })
   return playable(kb)
 }
 
