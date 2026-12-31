@@ -15,6 +15,7 @@ const {
 } = require('../../src/editor/model/compose.js')
 const { validate } = require('../../src/editor/model/material.js')
 const { Session } = require('../../src/editor/model/session.js')
+const { scalingChoice } = require('../../src/editor/model/choices.js')
 const { copy } = require('../../src/editor/model/patch.js')
 const { sourceRange, reach } = require('../../src/editor/model/assignment.js')
 const { copyParts, paste } = require('../../src/editor/model/transfer.js')
@@ -86,6 +87,27 @@ test('Several connections sum before limiting. A nested combination follows its 
     { via: second.id, on: 0 }
   )
   assert.throws(() => validate(feedback), /routing/i)
+})
+
+test('Listening to another depth source leaves the route and the next module id untouched', () => {
+  const { p, source } = strike()
+  const depth = addMod(p, 'macro', 'Depth', { value: 25 })
+  const output = route(p, 'velocity', source, 'level', 81, depth, { curve: -26, viaAmount: 78 })
+  const s = new Session(p)
+  const heard = note(p)
+  const unscaled = scalingChoice(s, output, '').hear()
+  assert.notDeepEqual(note(unscaled.patch), heard)
+  assert.deepEqual(unscaled.patch.links[0], { ...output, via: '' })
+  for (const multiply of [false, true]) {
+    const change = scalingChoice(s, output, 'velocity', multiply)
+    const preview = change.hear()
+    assert.notDeepEqual(note(preview.patch), heard)
+    assert.deepEqual(s.p, p)
+    change.commit()
+    assert.deepEqual(s.p, preview.patch)
+    s.undo()
+    assert.deepEqual(s.p, p)
+  }
 })
 
 test('Multiplying a Via keeps the original response and can be undone in one step', () => {

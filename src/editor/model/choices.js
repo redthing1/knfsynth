@@ -20,7 +20,7 @@ import {
 import { chain, insert } from './chain.js'
 import { build } from './create.js'
 import { addEffect, addWetReturn, effectName } from './effect_recipes.js'
-import { addMod, addSource } from './compose.js'
+import { addMod, addSource, multiplyVia } from './compose.js'
 import { groups } from './groups.js'
 import { heldImprint, heldTone } from './imprint.js'
 import { driverId, filterInputs, setDriver, setTap } from './mod_path.js'
@@ -195,6 +195,21 @@ export function modulationChoice(s, kind, to, key, amount) {
       return s.newConnection(source, to, key, p, amount)
     },
     destination(s, s.byId.get(to))
+  )
+}
+
+export function scalingChoice(s, link, id, multiply = false) {
+  return choice(
+    s,
+    s.owners.get(link.to),
+    'Scale modulation',
+    (p) => {
+      const route = lookup(p, link.id)
+      if (multiply) return multiplyVia(p, route, id)
+      route.via = id
+      return route
+    },
+    destination(s, s.byId.get(link.to))
   )
 }
 
