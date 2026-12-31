@@ -53,9 +53,11 @@ export function sourceStrip(m, pages) {
   if (pages) tools.append(pages.tab)
   else if (isAudioDriver(m)) tools.append(addTarget(m))
   const scan = m.kind === 'field' || (m.kind === 'bank' && val(m, 'partials').points.length > 1)
-  if (scan || m.kind === 'take') tools.append(choice(m, 'clock', { arrows: false }))
-  if (m.kind === 'take' && val(m, 'clock') === grainRead) tools.append(launchControl(m))
-  if (scan && scanDials(m).includes('time')) tools.append(beatMenu(m))
+  const readers = []
+  if (scan || m.kind === 'take') readers.push(choice(m, 'clock', { arrows: false }))
+  if (m.kind === 'take' && val(m, 'clock') === grainRead) readers.push(launchControl(m))
+  if (scan && scanDials(m).includes('time')) readers.push(beatMenu(m))
+  tools.append(...readers)
   const driven = filterTargets(m)
   const paths = row('source-paths', driven, gap(), span('connector', '→'))
 
@@ -88,5 +90,5 @@ export function sourceStrip(m, pages) {
       span('group-outlet', band, bandEffect(m, tableGroupName(m, true)))
     )
   } else paths.append(target, ins)
-  return { tools, mix: mixDials(m, direct) }
+  return { tools, readers, mix: mixDials(m, direct) }
 }

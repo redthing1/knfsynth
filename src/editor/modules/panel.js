@@ -413,7 +413,7 @@ function moduleBody(m, big) {
 }
 
 function modulePanel(m, big = false, tree = false) {
-  const pages = modulePages(m)
+  const pages = modulePages(m, toneDials)
   const mid = chain.isMixer(m) || m.kind === 'eq' ? null : moduleBody(m, big)
   const homePath = chain.isInsert(m) ? chain.locate(editor.session.p, m).through.at(-1) : null
   const card = panel(
@@ -429,7 +429,7 @@ function modulePanel(m, big = false, tree = false) {
     card.append(returnInput(homePath.lane))
   if (m.kind === 'eq') return mountEQ(m, card)
   const controls = []
-  const tone = []
+  const tone = source?.readers ?? []
   const strip = source ? [...toneDials(m, big), ...source.mix] : dials(m, big)
   if (m.driver) strip.splice(1, 0, ['fm', 'FM'])
   for (const item of strip) {
@@ -444,19 +444,22 @@ function modulePanel(m, big = false, tree = false) {
   card.append(mid)
   if (m.kind === 'take') {
     const trigger = grainTrigger(m)
-    if (trigger) card.append(trigger)
+    if (trigger) {
+      card.append(trigger)
+      tone.push(trigger)
+    }
   }
   card.append(bottom)
   if (m.kind === 'osc') bindShapeComparison(card)
-  if (mid.showField) card.showField = mid.showField
   if (m.kind === 'bank')
-    card.showField = (key) => {
+    mid.showField = (key) => {
       if (['firstPan', 'lastPan', 'air', 'airWidth', 'life'].includes(key)) {
         partialSelection(m, true).mode = key === 'life' ? 'Ring' : 'Group'
         openDrawing(m)
       } else if (['window', 'centre', 'radius', 'tracking'].includes(key)) openDrawing(m)
     }
   if (pages) pages.mount(card, mid, bottom, tone)
+  else if (mid.showField) card.showField = mid.showField
   return card
 }
 

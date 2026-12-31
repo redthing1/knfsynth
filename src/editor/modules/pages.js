@@ -82,11 +82,14 @@ function badge(button, m, id) {
 }
 
 // keep shared dials in place and build each secondary editor on first use.
-export function modulePages(m) {
-  const layout = pagesFor(m)
+export function modulePages(m, toneDials) {
+  let layout = pagesFor(m)
   if (!layout) return
-  const driver = isAudioDriver(m)
-  if (driver && !wiresAt(part(m.id), m).length) return
+  if (isAudioDriver(m)) {
+    if (!wiresAt(part(m.id), m).length) return
+    // Keep the same compact set of sound controls as the rack.
+    layout = { ...layout, shared: [...layout.shared, ...toneDials(m, false)] }
+  }
   const { pages } = layout
   const state = (editor.view.together || editor.view).pages
   const paired = m.kind === 'body' && pairedBody(m)
@@ -115,7 +118,7 @@ export function modulePages(m) {
   }
 
   const mounted = []
-  let strip
+  let strip, depth
 
   function show(index, initial = false) {
     const page = pages[index]
@@ -142,6 +145,7 @@ export function modulePages(m) {
     if (m.kind === 'body' && !initial) followRing(m, mounted[index].body.partner?.())
     state.set(m.id, page.id)
     strip.parentElement.dataset.page = page.id
+    if (depth) depth.hidden = page.id === 'wires'
     current = index
     mounted.forEach(({ body, dials }, i) => {
       body.hidden = i !== index
@@ -152,6 +156,7 @@ export function modulePages(m) {
 
   function mount(card, content, dials, controls) {
     strip = dials
+    depth = dials.querySelector('[data-knob$=".depth"]')
     mounted.push({ body: content, dials: controls })
     card.showField = (key, source = m.id) => {
       const wire = source !== m.id && editor.session.byId.get(source)?.kind === 'wire'
@@ -166,5 +171,5 @@ export function modulePages(m) {
     }
     if (current) show(current, true)
   }
-  return { tab, mount, shared: (key) => driver || layout.shared.includes(key) }
+  return { tab, mount, shared: (key) => layout.shared.includes(key) }
 }

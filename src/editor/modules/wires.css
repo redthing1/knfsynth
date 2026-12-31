@@ -22,6 +22,9 @@
   gap: 3px 8px;
   padding-bottom: 3px;
 }
+.knf .module .wire-body:has(> .audio-wire:only-child) {
+  min-height: min-content;
+}
 .knf .audio-wire:only-child {
   flex: 1;
   grid-template-columns: minmax(0, 1fr);
@@ -104,7 +107,7 @@
 .knf .wire-body .wire-scope {
   width: 100%;
   height: 100%;
-  min-height: 21px;
+  min-height: 48px;
   flex: 1 1 0;
 }
 @container (max-width: 430px) {
@@ -135,9 +138,6 @@
   .knf .wire-depth :is(.kf-fader, .kf-number) {
     min-height: 28px;
   }
-}
-.knf .module[data-page='wires'] > .rotaries [data-knob$='.depth'] {
-  display: none;
 }
 
 .knf .sync-settings {
