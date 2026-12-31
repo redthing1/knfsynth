@@ -20,7 +20,7 @@ const {
   route
 } = require('../../src/editor/model/compose.js')
 const { contact } = require('../../src/editor/model/contact.js')
-const { contactEdit } = require('../../src/editor/model/contact_edit.js')
+const { contactEdit, strikeContacts } = require('../../src/editor/model/contact_edit.js')
 const { build } = require('../../src/editor/model/create.js')
 const { media, validate } = require('../../src/editor/model/material.js')
 const { addWire, sourceTree } = require('../../src/editor/model/oscillators.js')
@@ -266,6 +266,73 @@ test('A bounced selection keeps the receiving sample in the headphones', () => {
   assert.equal(trial.band, 'contact')
   assert.deepEqual(trial.index, [1])
   assert.deepEqual(trial.parts[0].sources[1].contacts, drawing)
+  assert.deepEqual(s.p, p)
+})
+
+test('Striking a stopped Rake uses the chosen pitches even before the reader takes its first turn', () => {
+  const p = build('Study')
+  const contacts = [220, 440, 660].map((hz, i) => ({ ...contact.make([], i * 67), hz }))
+  const part = addPart(p, 'contact', 'Hand', '', { level: 0, clock: 1, contacts })
+  const hand = part.sources[0]
+  const take = addSource(p, part, 'take', {
+    triggerFrom: hand.id,
+    clock: grainRead,
+    gate: hitLaunch,
+    pitchSource: 1,
+    first: 3,
+    every: 2
+  })
+  const s = new Session(p)
+  const hear = (indices, playing) =>
+    strikeContacts(s, s.byId.get(hand.id), s.byId.get(take.id), indices, playing)
+  const hit = hear([1, 2])
+  assert.equal(hit.key, 60)
+  assert.equal(hit.monitor, take.id)
+  const [preview] = hit.parts[0].sources
+  assert.equal(preview.contacts[0].level, 0)
+  assert.deepEqual(
+    preview.contacts.slice(1).map(({ at, hz }) => [at, hz]),
+    [
+      [0, 440],
+      [0, 660]
+    ]
+  )
+  const play = (patch) => renderNote(patch, { keys: [60], frames: 2048 })
+  assert.ok(play(hit.patch).some(Boolean))
+  assert.notDeepEqual(play(hit.patch), play(hear([1]).patch))
+  const running = hear([0], true)
+  assert.deepEqual(running.index, [0])
+  assert.equal(running.band, 'contact')
+  assert.deepEqual(running.patch, p)
+  assert.deepEqual(s.p, p)
+})
+
+test('An isolated timed strike keeps the gaps on just the chosen drum stroke', () => {
+  const p = build('Rim', 'Drum')
+  const pad = addPad(p, 'Edge', 42)
+  const part = addPart(p, 'contact', 'Stick', pad.id)
+  const hand = part.sources[0]
+  const scope = pad.id + 'B'
+  write(
+    p,
+    hand,
+    'contacts',
+    [8, 12, 43].map((at) => contact.make([], at)),
+    scope
+  )
+  const s = new Session(p)
+  s.select(pad.id, 'B')
+  const source = s.byId.get(hand.id)
+  const hit = strikeContacts(s, source, source, [1, 2])
+  const preview = hit.parts[0].sources[0]
+  assert.equal(hit.pad.id, pad.id)
+  assert.deepEqual(
+    read(hit.patch, preview, 'contacts', scope)
+      .filter((row) => row.level)
+      .map((row) => row.at),
+    [0, 31]
+  )
+  assert.deepEqual(preview.contacts, hand.contacts)
   assert.deepEqual(s.p, p)
 })
 

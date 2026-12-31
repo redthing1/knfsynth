@@ -3,6 +3,49 @@ import { contact } from './contact.js'
 import { anchor, placeGroup, positions } from './contact_surface.js'
 import { copy, lookup, write } from './patch.js'
 
+// Listen after the player has counted the crossings in their actual order.
+function contactTrial(s, m, before, indices, apply) {
+  const trial = preview(s, s.owners.get(m.id), apply, { before })
+  if (before && indices) {
+    trial.band = 'contact'
+    trial.index = indices
+  }
+  return trial
+}
+
+export function strikeContacts(s, m, receiver, indices, playing = false) {
+  if (playing) return contactTrial(s, m, receiver, indices, () => {})
+
+  // Strike the selection directly, even when the hand is at rest. Ridges
+  // sound together. Timed taps keep the gaps from the first attack.
+  const rows = s.val(m, 'contacts')
+  const { contacts } = contact.atStrike(rows, indices)
+  const rake = s.val(m, 'clock')
+  // Keep row identities for the grain lights and seeded noise.
+  const drawing = rows.map((row) => ({ ...row, level: 0 }))
+  indices.forEach((row, i) => {
+    if (rake) contacts[i].at = 0
+    drawing[row] = contacts[i]
+  })
+  function strike(p, part) {
+    const hand = lookup(p, m.id)
+    const player = lookup(p, receiver.id)
+    const scopes = part.pad && !s.local ? [part.pad + 'A', part.pad + 'B'] : [s.local]
+    for (const scope of scopes) {
+      write(p, hand, 'contacts', drawing, scope)
+      write(p, hand, 'clock', 0, scope)
+      if (player !== hand) {
+        write(p, player, 'first', 1, scope)
+        write(p, player, 'every', 1, scope)
+      }
+    }
+  }
+  const hit = contactTrial(s, m, receiver, null, strike)
+  // Contact pitch is defined at middle C. A Drum pad owns its own key.
+  if (!hit.pad) hit.key = 60
+  return hit
+}
+
 export function contactEdit(s, m, title, drawing, selection) {
   const scope = s.scopeFor(m)
   function apply(p) {
@@ -15,13 +58,7 @@ export function contactEdit(s, m, title, drawing, selection) {
     hear() {
       const tap = s.byId.get(s.monitor)
       const before = tap === m || tap?.triggerFrom === m.id ? tap : undefined
-      // Listen after the player has counted the crossings in their actual order.
-      const trial = preview(s, s.owners.get(m.id), apply, { before })
-      if (before && s.band === 'contact') {
-        trial.band = 'contact'
-        trial.index = selection
-      }
-      return trial
+      return contactTrial(s, m, before, s.band === 'contact' && selection, apply)
     },
     commit: (select) => s.edit(title, apply, { select })
   }
