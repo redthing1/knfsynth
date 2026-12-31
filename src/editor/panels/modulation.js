@@ -1,6 +1,7 @@
 import { menu } from '../fabric/controls.js'
 import { row, pressed, $, icon } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
+import { isSource, spec } from '../model/patch.js'
 import { modMenu } from '../workspace/actions.js'
 import { get, editor } from '../workspace/context.js'
 import { source, segments } from '../workspace/controls.js'
@@ -82,6 +83,14 @@ function lower() {
   const names = recall.panels(s)
   if (!names.includes(v.aux)) v.aux = 'Motion'
   const n = v.aux
+  if (n === 'Routes') {
+    const { from, to, key } = v.follow
+    if ((from && !isSource(get(from))) || (to && (!get(to) || !spec(s.p, get(to), key)?.span))) {
+      // Undo can remove the source we just opened from a control.
+      if (v.routeBack?.target) return v.routeBack.restore()
+      v.follow = {}
+    }
+  }
   const list = row('source-palette')
   refreshSources(list)
   const tabs = segments('Lower panel', names, n, setDock)

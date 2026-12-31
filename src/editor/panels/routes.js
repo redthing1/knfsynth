@@ -19,12 +19,7 @@ import { voiceLinks } from '../model/variation.js'
 import { hasMotion } from '../model/route_motion.js'
 import { available, offered, requires } from '../model/assignment.js'
 import { upstream, blockedSources } from '../model/movements.js'
-import {
-  destinations as patchDestinations,
-  title as patchTitle,
-  isSource,
-  spec
-} from '../model/patch.js'
+import { destinations as patchDestinations, title as patchTitle, spec } from '../model/patch.js'
 import { get, getSource, targetPad, val, tint, editor, clipboard } from '../workspace/context.js'
 import { power, segments } from '../workspace/controls.js'
 import { destination, targetPath } from './route_target.js'
@@ -154,12 +149,7 @@ function routeModes(source, count, positions) {
 }
 
 function routeTable() {
-  let f = editor.view.follow
-  if (
-    (f.from && !isSource(get(f.from))) ||
-    (f.to && (!get(f.to) || !spec(editor.session.p, get(f.to), f.key)?.span))
-  )
-    editor.view.follow = f = {}
+  const f = editor.view.follow
   const title = f.to
     ? targetPath(get(f.to)) + ' · ' + spec(editor.session.p, get(f.to), f.key).name
     : f.from
