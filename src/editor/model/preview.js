@@ -1,7 +1,10 @@
-import { echoLimit, readsHits } from '../../knf/patch/catalog.js'
+import { echoLimit, liveSources, readsHits } from '../../knf/patch/catalog.js'
+import { available } from './assignment.js'
 import { chain } from './chain.js'
 import { validate } from './material.js'
-import { partEnabled, read, snapshot } from './patch.js'
+import { upstream } from './movements.js'
+import { partEnabled, read, snapshot, soleTarget } from './patch.js'
+import { inputPath, liveInput } from './receive.js'
 
 // keep a latched return in headphones if the candidate feeds it.
 // a muted branch farther inside still needs its own pre-level tap.
@@ -56,6 +59,8 @@ export function preview(session, owner, apply, { group, before } = {}) {
   const monitor = before?.tap ? before.tap(patch) : before?.id
   const candidate = { patch: validate(patch), pad, parts, scope: session.scope, monitor }
   if (player) candidate.player = player
+  const path = listenPath(session, candidate, item)
+  if (path) candidate.path = path
   // A single press should reach the last tap, even on a two-second delay.
   if (item?.kind === 'echo') candidate.listenMs = echoLimit + 350
   return candidate
@@ -69,6 +74,41 @@ function previewPlayer(patch, item) {
         )
       : readsHits(item) && item
   if (reader) return patch.parts.find((b) => b.sources.some((m) => m.id === reader.triggerFrom))
+}
+
+// Audition a control through the parts that make and hear its signal.
+// For a movement in between, follow a single output to its destination.
+function listenPath(s, candidate, item) {
+  if (!item) return
+  const { patch, pad, parts } = candidate
+  const link = item.kind === 'route'
+  const sources = []
+  function include(id) {
+    const sender = s.byId.get(id)
+    if (sender?.kind === 'pad') sources.push(sender)
+    if (sender?.kind === 'part') sources.push(...inputPath(s, sender))
+  }
+  if (link) {
+    if (!patch.mods.some((m) => m.kind === 'follower' && m.on && m.listen)) return
+    const inputs = upstream(patch, [item.from, item.via], (l, target) =>
+      l.on && target.on && available(s, target, l.key)
+    )
+    for (const m of patch.mods)
+      if (inputs.has(m.id) && m.kind === 'follower' && m.on) include(m.listen)
+  } else if (liveSources.includes(item.kind)) include(liveInput(item))
+  else include(item.listen)
+  if (!sources.length) return
+
+  let to = link ? item.to : item.id
+  while (patch.mods.some((m) => m.id === to)) {
+    const next = soleTarget(patch, to)
+    if (!next) break
+    to = next.to
+  }
+  const owner = s.owners.get(to)
+  const receiver = owner ?? (parts.length === 1 ? parts[0] : pad)
+  if (receiver) sources.push(receiver)
+  return sources
 }
 
 export function previewAt(s, target, apply, path = destination(s, target)) {

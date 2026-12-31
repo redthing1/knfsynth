@@ -143,13 +143,13 @@ export function connectMovement(s, source, to, key, p, amount) {
   return link
 }
 
-export function modulationChoice(s, kind, to, key, amount) {
+export function modulationChoice(s, kind, to, key, amount, input) {
   return choice(
     s,
     s.owners.get(to),
     'Connect ' + labels[kind],
     (p, part) => {
-      const source = s.newMovement(kind, part, p)
+      const source = s.newMovement(kind, input ?? part, p)
       if (kind === 'variation' && !s.kit) {
         source.order = Object.keys(variationModes).indexOf('held')
         source.slots = 4
@@ -547,6 +547,7 @@ export function listenRoute(s, link, from) {
         if (!keep && from && l.from !== from) pin(p, l, 'viaAmount', 0, scope)
         else pin(p, l, 'on', keep ? 1 : 0, scope)
       }
+      return lookup(p, link.id)
     },
     destination(s, s.byId.get(link.to))
   )

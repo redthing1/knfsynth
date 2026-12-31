@@ -32,20 +32,18 @@ function auditionVelocity(pad, alt) {
   return pad ? (alt ? 62 : 112) : alt ? 52 : editor.view.rangeVel
 }
 
-function previewNote(candidate, alt) {
+function previewNotes(candidate, alt) {
   const { pad, key = pad?.key ?? editor.view.note } = candidate
-  const v = auditionVelocity(pad, alt)
-  const point = ranges.nearest(candidate, key, v, alt)
-  return { id: 'audition', ...point, pad: pad?.id || '', alt, whenIdle: true }
+  const velocity = auditionVelocity(pad, alt)
+  const notes = ranges.preview(candidate, key, velocity, alt)
+  return notes.map((note) => ({ ...note, alt, whenIdle: true }))
 }
 
 // keep preview keys out of recording and let live input take precedence.
 let testKey = 0
-function testNotes(notes) {
-  const { audio } = editor
-  if (editor.playing || audio.info?.playing) return
+function playNotes(audio, notes) {
   for (const note of notes) {
-    note.id = 'tune' + ++testKey
+    note.id ??= 'tune' + ++testKey
     audio.hit(note)
   }
   return {
@@ -54,6 +52,11 @@ function testNotes(notes) {
       for (const note of notes) audio.off(note.id, cut)
     }
   }
+}
+
+function testNotes(notes) {
+  const { audio } = editor
+  if (!editor.playing && !audio.info?.playing) return playNotes(audio, notes)
 }
 
 export function auditionHit(chord) {
@@ -75,12 +78,8 @@ export function auditionKey(m, { key = editor.view.note, path } = {}) {
   const pad = m.kind === 'pad' ? m : get(owner?.pad || s.pad)
   const alt = s.scope === 'B'
   path ??= inputPath(s, m)
-  if (path.length > 1) {
-    const notes = ranges.along(s.p, path, key, auditionVelocity(pad, alt), alt)
-    return testNotes(notes.map((n) => ({ ...n, alt, whenIdle: true })))
-  }
-  const target = { patch: s.p, pad, key: pad?.key ?? key, parts: owner ? [owner] : [] }
-  return testNotes([previewNote(target, alt)])
+  const target = { patch: s.p, pad, path, key: pad?.key ?? key, parts: owner ? [owner] : [] }
+  return testNotes(previewNotes(target, alt))
 }
 
 export function hearPitch(m) {
@@ -92,13 +91,12 @@ export function playingPad(patch, pad = '') {
   return editor.playing && patch.seq.events.some((e) => e.pad === pad)
 }
 
-// an audition can borrow a loop or held keys. the optional extra
-// note always belongs to its own input, even across engine changes.
+// Borrow the performance when possible. Release only our own keys.
 export function auditionVoice(audio) {
-  let note = false
+  let keys
   function release() {
-    if (note) audio.off('audition', true)
-    note = false
+    keys?.release(true)
+    keys = undefined
   }
   function update({ patch, monitor, band, index, solo, duration, frame }) {
     if (current) current.frame = frame
@@ -110,15 +108,17 @@ export function auditionVoice(audio) {
     update(candidate)
     if (playingPad(patch, pad?.id)) return
     const alt = pad && scope ? scope === 'B' : shiftKey
-    const strike = previewNote(candidate, alt)
+    const notes = previewNotes(candidate, alt)
+    notes[0].id = 'audition'
     if (duration) {
-      strike.whenIdle = false
-      strike.v = 127
+      for (const note of notes) {
+        note.whenIdle = false
+        note.v = 127
+      }
     }
-    note = true
-    audio.hit(strike)
+    keys = playNotes(audio, notes)
   }
-  return { play, update, release, note: () => note }
+  return { play, update, release, note: () => !!keys }
 }
 
 export function listening(select) {

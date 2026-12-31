@@ -2,8 +2,17 @@
 const assert = require('node:assert/strict')
 const test = require('node:test')
 const { engine, library, renderNote } = require('./setup.cjs')
-const { audioLinks, oscillators } = require('../../src/knf/patch/catalog.js')
-const { addSource, publish, route } = require('../../src/editor/model/compose.js')
+const { audioLinks, hitClocks, oscillators } = require('../../src/knf/patch/catalog.js')
+const { build } = require('../../src/editor/model/create.js')
+const { ranges } = require('../../src/editor/model/ranges.js')
+const {
+  addPart,
+  addPad,
+  addMod,
+  addSource,
+  publish,
+  route
+} = require('../../src/editor/model/compose.js')
 const { addWire, outputsOf, wireBetween } = require('../../src/editor/model/oscillators.js')
 const { copy, lookup, read } = require('../../src/editor/model/patch.js')
 const { Session } = require('../../src/editor/model/session.js')
@@ -13,6 +22,9 @@ const { addWetReturn, roomStart, sendOptions } = require('../../src/editor/model
 const { chain } = require('../../src/editor/model/chain.js')
 const {
   sourceChoice,
+  modulationChoice,
+  inputChoice,
+  listenRoute,
   addFilterTarget,
   sendChoice,
   exchangeChoice,
@@ -28,6 +40,62 @@ const { media } = require('../../src/editor/model/material.js')
 const { playback } = require('../../src/host/playback.js')
 
 const sound = (key) => new Session(library.get(key).open().patch)
+
+test('previewing a follower plays the source pad and the part at the end of the row', () => {
+  const p = build('Follow', 'Drum')
+  const kick = addPad(p, 'Kick', 36)
+  const bass = addPad(p, 'Bass', 39)
+  addPart(p, 'osc', 'Foot', kick.id)
+  const layer = addPart(p, 'osc', 'Body', bass.id)
+  const row = addMod(p, 'steps', 'Notes', {
+    clock: hitClocks.steps.trigger,
+    threshold: 5,
+    slots: 2,
+    offset1: 50
+  })
+  const tuning = route(p, row, layer.amp, 'pitch', 12)
+  const s = new Session(p)
+  const original = copy(s.p)
+  const make = modulationChoice(s, 'follower', row.id, 'level', undefined, kick)
+  const trial = make.hear()
+  assert.deepEqual(s.p, original)
+  const notes = ranges.preview(trial, 65, 96, false)
+  assert.deepEqual(notes.map((n) => n.pad), [kick.id, bass.id])
+  const audio = engine(48000)
+  audio.message({ type: 'program', patch: trial.patch, restart: true })
+  for (const n of notes) audio.message({ type: 'on', id: n.pad, ...n, whenIdle: true })
+  for (let i = 0; i < 20; i++) audio.render(new Float32Array(128), new Float32Array(128))
+  assert.equal(audio.info().x[row.id], 0.5)
+  const link = make.commit()
+  assert.deepEqual(s.p, trial.patch)
+  assert.equal(s.byId.get(link.from).listen, kick.id)
+  const hear = () => ranges.preview(listenRoute(s, tuning), 65, 96, false).map((n) => n.pad)
+  assert.deepEqual(hear(), [kick.id, bass.id])
+  s.update(s.byId.get(row.id), 'clock', hitClocks.steps.value)
+  assert.deepEqual(hear(), [bass.id])
+  s.undo()
+  s.undo()
+  assert.deepEqual(s.p, original)
+})
+
+test('a proposed detector shares a playable key where possible and respects a split', () => {
+  const p = build('Split')
+  const low = addPart(p)
+  const high = addPart(p)
+  low.keyHigh = 51
+  high.keyLow = 70
+  const follower = addMod(p, 'follower', 'Low', { listen: high.id })
+  route(p, follower, high.sources[0], 'level', 30)
+  const s = new Session(p)
+  const hear = () => {
+    const trial = inputChoice(s, follower, low.id).hear()
+    return ranges.preview(trial, 56, 90, false).map((n) => n.key)
+  }
+  assert.deepEqual(hear(), [51, 70])
+  s.update(s.byId.get(low.id), 'keyHigh', 78)
+  assert.deepEqual(hear(), [70])
+  assert.equal(s.byId.get(follower.id).listen, high.id)
+})
 
 test('a new send previews either its return or the mix and commits exactly that path', () => {
   const s = sound('init')

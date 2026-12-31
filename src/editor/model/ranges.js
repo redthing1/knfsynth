@@ -61,6 +61,15 @@ function along(patch, path, key, v, alt) {
   return notes.map((n) => ({ pad: n.pad?.id ?? '', ...closest(n.bounds, key, v) }))
 }
 
+function preview(candidate, key, v, alt) {
+  const { patch, path, pad } = candidate
+  if (path?.length) {
+    const notes = along(patch, path, key, v, alt)
+    if (notes.length) return notes
+  }
+  return [{ pad: pad?.id ?? '', ...nearest(candidate, key, v, alt) }]
+}
+
 // Ranges apply to every part. The same constraints govern the plot, dials,
 // keyboard entry and a kept control on Strip.
 const edges = { velLow: 'velHigh', velHigh: 'velLow', keyLow: 'keyHigh', keyHigh: 'keyLow' }
@@ -207,4 +216,4 @@ function restore(p, b, k, scope) {
   if (k.endsWith('High') ? v > b[k] : v < b[k]) delete map[address(b, other)]
 }
 
-export const ranges = { bind, edges, axis, limits, restore, thresholds, pitched, nearest, along }
+export const ranges = { bind, edges, axis, limits, restore, thresholds, pitched, nearest, along, preview }

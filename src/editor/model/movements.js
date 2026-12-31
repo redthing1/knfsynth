@@ -5,13 +5,13 @@ import { emitters, copy, lookup, partOf, motionSource, uid, unique } from './pat
 
 // a movement and its depth source are both dependencies. keep the
 // controls in patch order even when a source appears after its target.
-function connected(p, roots, reverse) {
+function connected(p, roots, reverse, through) {
   // Audio outputs belong to the last control interval. Only dependencies
   // between movements need ordering within the current one.
-  const mods = new Set(p.mods.map((m) => m.id))
+  const mods = new Map(p.mods.map((m) => [m.id, m]))
   const edges = new Map()
   for (const link of p.links) {
-    if (!mods.has(link.to)) continue
+    if (!mods.has(link.to) || (through && !through(link, mods.get(link.to)))) continue
     for (const source of [link.from, link.via]) {
       if (!mods.has(source)) continue
       const from = reverse ? link.to : source
@@ -24,8 +24,8 @@ function connected(p, roots, reverse) {
   return ids
 }
 
-function upstream(p, roots) {
-  return connected(p, roots, true)
+function upstream(p, roots, through) {
+  return connected(p, roots, true, through)
 }
 
 function blockedSources(p, target) {
