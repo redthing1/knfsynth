@@ -32,6 +32,38 @@ const selected = (m) => contactSelection(m).indices
 const current = (m) => points(m)[index(m)]
 const name = (m, i = index(m)) => contact.name(points(m)[i], i)
 
+export function nearestHit(rows, x) {
+  let best = Infinity,
+    index = 0
+  for (const [i, row] of rows.entries()) {
+    const distance = Math.abs(x - row.start)
+    if (distance < best) {
+      best = distance
+      index = i
+    }
+  }
+  return index
+}
+
+// Keep short grains visible, including a reversal between two display frames.
+export function grainLights(plot, take) {
+  const flash = plot.trace('grain-lights')
+  const until = new Float64Array(limits.contacts)
+  let last = 0
+  return (info, rows) => {
+    const now = info?.seconds ?? -1
+    if (now < last) until.fill(0)
+    last = now
+    const mask = info?.grainHits?.[take.id] ?? 0
+    let active = ''
+    for (let i = 0; i < rows.length && now >= 0; ++i) {
+      if (mask & (1 << i)) until[i] = now + 0.09
+      if (until[i] > now) active += rows[i].mark
+    }
+    flash(active)
+  }
+}
+
 export function listenContacts(node, m, receiver, at) {
   listenAcross(node, receiver, 'contact', {
     at,

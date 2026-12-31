@@ -1422,7 +1422,7 @@
   min-width: 0;
   flex-shrink: 1;
 }
-.knf .grain-input .dust.plot {
+.knf .grain-input :is(.dust, .rake-strip).plot {
   flex: 1;
   min-width: 40px;
   min-height: 0;

@@ -357,7 +357,11 @@ export function alternateHits(s, take) {
   const every = s.val(take, 'every')
   const first = s.val(take, 'first') + every
   if (first > defs.take.first.max || every * 2 > defs.take.every.max) return
-  if (hand.kind === 'contact' && s.val(hand, 'contacts').filter((p) => p.level).length < first)
+  if (
+    hand.kind === 'contact' &&
+    !s.val(hand, 'clock') &&
+    s.val(hand, 'contacts').filter((p) => p.level).length < first
+  )
     return
   const outputs = wiresFrom(part, take).filter(
     (w) => connected(w, take, s.byId.get(w.to)) && s.val(w, 'on')

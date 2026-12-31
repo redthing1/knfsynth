@@ -763,6 +763,9 @@ export function plots(api) {
       bind()
       return new Float32Array(buffer, ptr, samples).slice()
     },
+    ridgePosition(at, last) {
+      return api.ridge_position(at, last) * 0.01
+    },
     playsHit(number, { first, every }) {
       return !!api.plays_hit(number, Math.round(first), Math.round(every))
     },

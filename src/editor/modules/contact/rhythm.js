@@ -11,7 +11,18 @@ import { activePlot, live, plotChanges, refresh } from '../../workspace/live.js'
 import { openDrawing } from '../../workspace/navigation.js'
 import { grainOutline } from '../grain.js'
 import { contactMenu } from './menu.js'
-import { index, listenContacts, name, performedContacts, points, select, travel } from './state.js'
+import {
+  grainLights,
+  index,
+  listenContacts,
+  name,
+  nearestHit,
+  performedContacts,
+  points,
+  select,
+  travel
+} from './state.js'
+import { rakeStrip } from './rake.js'
 
 const inset = 0.015
 const width = 1 - 2 * inset
@@ -36,6 +47,7 @@ function hits(shapes, size, peak, fixed) {
 // the waveform shows which samples are read. this strip shows when each
 // window opens, including overlaps between closely spaced contacts.
 export function contactRhythm(source, take) {
+  if (val(source, 'clock')) return rakeStrip(source, take)
   const plot = canvas(
     'Drag time and strength · Click to edit · M to hear one grain',
     'contact-rhythm'
@@ -43,28 +55,17 @@ export function contactRhythm(source, take) {
   const windows = plot.trace('contact-windows')
   const marks = plot.trace('contact-times')
   const skipped = plot.trace('skipped-hits')
+  const light = grainLights(plot, take)
   const current = plot.trace('heard-grain')
   const label = span('pair-name')
   const button = short('Edit ' + source.name, plot, visit, 'flat contact-events')
   button.append(label)
   let shapes,
-    grains = [],
-    last = -1,
-    fired = -1
+    played,
+    grains = []
   let length, fixed, skipClick
 
-  function nearest(x) {
-    let best = Infinity,
-      selected = index(source)
-    for (const grain of grains) {
-      const distance = Math.abs(x - grain.start)
-      if (distance < best) {
-        best = distance
-        selected = grain.i
-      }
-    }
-    return selected
-  }
+  const nearest = (x) => nearestHit(grains, x)
   function visit(e) {
     if (e.detail && skipClick) return
     if (e.detail) {
@@ -122,7 +123,7 @@ export function contactRhythm(source, take) {
   const redraw = plotChanges(take, ['size', 'skew', 'first', 'every'], (player, rate) => {
     const { size, skew } = player
     const burst = hits(shapes, size, math.grainPeak(size, skew), fixed)
-    const played = contact.played(shapes, player, rate / 1000)
+    played = contact.played(shapes, player, rate / 1000)
     length = burst.length
     grains = burst.grains
     const heard = grains.filter((g) => played.has(g.i))
@@ -140,12 +141,8 @@ export function contactRhythm(source, take) {
     strikes(info)
     redraw(info, shapes)
     const grain = grains[index(source)]
-    current(grain ? grain.outline + grain.mark : '')
-    const now = info?.seconds ?? -1
-    if (now < last || !info) fired = -1
-    if (info?.levels?.[take.id]?.output) fired = now + 0.09
-    button.classList.toggle('fired', fired > now)
-    last = now
+    current(grain && played.has(grain.i) ? grain.outline + grain.mark : '')
+    light(info, grains)
   }
   activePlot(button, take, update)
   return live(button, () => update())

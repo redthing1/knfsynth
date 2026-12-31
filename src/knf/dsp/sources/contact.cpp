@@ -180,8 +180,7 @@ void contact_source::strike(
   }
   raking = m.clock() == 1;
   if (raking) {
-    // Map attack times to the strip once, before stretch or spacing. Leave
-    // travel beyond the two outside teeth. An isolated mark sits midway.
+    // Map attack times to the surface once, before stretch or spacing.
     hand = m.seek();
     double last = 0;
     for (const auto& p : pattern.points) {
@@ -191,7 +190,7 @@ void contact_source::strike(
       auto& ridge = ridges[i];
       ridge.outgoing.active = false;
       ridge.remaining = 0;
-      ridge.centre = last ? 6 + 88 * (taps[i].point.at / last) : 50;
+      ridge.centre = ridge_position(taps[i].point.at, last);
       ridge.side = hand > ridge.centre ? 1 : hand < ridge.centre ? -1 : 0;
     }
     return;

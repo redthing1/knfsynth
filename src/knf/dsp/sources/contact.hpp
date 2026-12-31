@@ -7,6 +7,11 @@ namespace knf::dsp {
 
 struct source_output;
 
+// Leave room to cross the outer ridges in either direction.
+constexpr double ridge_position(double at, double last) noexcept {
+  return last ? 6 + 88 * (at / last) : 50;
+}
+
 struct contact_controls {
   double time, spacing, pitch, touch;
 
