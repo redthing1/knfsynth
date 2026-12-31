@@ -325,12 +325,11 @@ test('A bounce audition leaves no edits. Accept writes one stroke and one undo s
     const drawing =
       isolated.patch.local[s.local]?.[m.id + '.contacts'] ??
       isolated.parts[0].sources.find((x) => x.id === m.id).contacts
-    assert.deepEqual(
-      drawing,
-      plan.selection.map((i) => plan.drawing[i])
-    )
-    const heard = math.contactWave(drawing, m, 130)
-    const picked = math.contactWave(plan.drawing, m, 130, contactMask(plan.selection))
+    assert.deepEqual(drawing, plan.drawing)
+    assert.equal(isolated.band, 'contact')
+    assert.deepEqual(isolated.index, plan.selection)
+    const heard = math.contactWave(drawing, m, 130, contactMask(isolated.index))
+    const picked = math.contactWave(copyContacts(plan.drawing, plan.selection), m, 130)
     assert.ok(heard.some((v) => v !== 0))
     assert.equal(difference(heard, picked), 0)
     assert.deepEqual(s.p, before)
