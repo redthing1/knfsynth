@@ -104,7 +104,7 @@ double target::envelope(
 }
 
 bool target::remembers_input() const noexcept {
-  return remembers_motion(module->kind()) || triggered_contour(module->base);
+  return remembers_motion(module->kind()) || reads_trigger(module->base);
 }
 
 bool target::transforms_input() const noexcept {

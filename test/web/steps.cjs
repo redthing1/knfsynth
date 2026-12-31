@@ -1,9 +1,10 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { fields } = require('../../src/knf/patch/catalog.js')
+const { fields, hitClocks } = require('../../src/knf/patch/catalog.js')
 const { build } = require('../../src/editor/model/create.js')
 const { addPart, addMod, route, processResponse } = require('../../src/editor/model/compose.js')
+const { contact } = require('../../src/editor/model/contact.js')
 const { stepScale } = require('../../src/editor/model/step_scale.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { play } = require('./support/stereo.cjs')
@@ -16,6 +17,64 @@ function keys(input) {
   const pitch = (info) => info.controls[osc.id][fields.osc.indexOf('pitch')]
   return { p, osc, row, change, pitch }
 }
+
+function tapped(times) {
+  const { p, row, pitch } = keys('pressure')
+  const contacts = times.map((at) => ({ ...contact.make(), at }))
+  const [hand] = addPart(p, 'contact', 'Hand', '', { level: 0, contacts }).sources
+  Object.assign(row, {
+    clock: hitClocks.steps.value,
+    triggerFrom: hand.id,
+    slots: 3,
+    offset1: 50,
+    offset2: 100,
+    offset3: 25
+  })
+  return { p, row, pitch }
+}
+
+test('Steps waits for its first picked hit and keeps counting across the hand rhythm', () => {
+  const { p, row, pitch } = tapped(Array.from({ length: 16 }, (_, i) => 5 * i))
+  Object.assign(row, { every: 7, hitMask: 0b0010010 })
+  const run = play(p)
+  let step = -1
+  for (let n = 0; n < 16; ++n) {
+    if ([1, 4].includes(n % 7)) step = (step + 1) % 3
+    const info = run(240).info()
+    assert.equal(pitch(info), step < 0 ? 0 : [6, 12, 3][step])
+    assert.equal(info.heldSteps[row.id] ?? 0, step < 0 ? 0 : 1 << step)
+    if (step >= 0) assert.equal(info.steps[row.id], step)
+  }
+})
+
+test('A chord keeps a step per note and simultaneous contacts advance once', () => {
+  const { p, row, pitch } = tapped([0, 0, 5, 5, 10, 15])
+  const run = play(p)
+  const first = run(158)
+  assert.equal(pitch(first.info()), 6)
+  first.post({ type: 'on', id: 'upper', key: 63, v: 97 })
+  const both = run(180).info()
+  assert.equal(pitch(both), 6)
+  assert.equal(both.heldSteps[row.id], 3)
+  const next = run(240).info()
+  assert.equal(pitch(next), 12)
+  assert.equal(next.heldSteps[row.id], 6)
+})
+
+test('Switching Steps back to Input restores the live gesture and rearms Hits', () => {
+  const { p, row, pitch } = tapped([0, 5, 15, 25])
+  const run = play(p)
+  const active = run(425)
+  assert.equal(pitch(active.info()), 12)
+  const set = (value) =>
+    active.post({ type: 'panel', changes: [{ id: row.id, key: 'clock', value }] })
+  active.post({ type: 'keyPressure', id: 'hit', value: 1 })
+  set(0)
+  assert.equal(pitch(run(125).info()), 3)
+  set(hitClocks.steps.value)
+  assert.equal(pitch(run(100).info()), 0)
+  assert.equal(pitch(run(180).info()), 6)
+})
 
 test('pressure picks a step in either direction and each held finger has a position', () => {
   const { p, row, pitch } = keys('pressure')

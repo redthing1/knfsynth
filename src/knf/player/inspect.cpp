@@ -279,7 +279,8 @@ snapshot instrument::read_meters(meter_sink& sink, node_id pad) noexcept {
             controls.read(scratch, stroke::shared, status.current->controls, nullptr, &sink);
         report(sink, controls, root.values);
       }
-      for (const auto& movement : loaded->movements.nodes) {
+      for (unsigned slot = 0; slot < loaded->movements.nodes.size(); ++slot) {
+        const auto& movement = loaded->movements.nodes[slot];
         const auto settings =
             movement.read(scratch, stroke::shared, status.current->controls, nullptr, &sink);
         report(sink, movement, settings.values);
@@ -292,6 +293,10 @@ snapshot instrument::read_meters(meter_sink& sink, node_id pad) noexcept {
           if (m.kind() == module_kind::variation) {
             return v.variation_step(m);
           }
+          if (reads_hits(m)) {
+            const double at = v.controls.history[slot].marker;
+            return at < 0 ? unsigned(m.slots()) : unsigned(at);
+          }
           if (&v == status.current) {
             return step_at(m);
           }
@@ -302,7 +307,9 @@ snapshot instrument::read_meters(meter_sink& sink, node_id pad) noexcept {
         for (unsigned i = 0; i < notes.size(); ++i) {
           const auto& v = notes[i];
           if ((!pad || v.playing.trigger.pad == pad) && v.held(now)) {
-            held |= 1u << position(v);
+            if (const auto at = position(v); at < m.slots()) {
+              held |= 1u << at;
+            }
           }
         }
         sink.variation(movement.spec().id, position(*status.current), held);

@@ -60,6 +60,17 @@ double motion_memory::step(
   } else if (reads_trigger(m)) {
     edge.crosses(m, time.first, time.rate);
   }
+  if (m.kind() == module_kind::steps) {
+    // One accent moves the row once, even when several voices struck together.
+    if (edge.fired == time.first) {
+      ++marker;
+    }
+    if (marker >= m.slots()) {
+      marker = 0;
+    }
+    value = marker < 0 ? 0 : m[step_cells[unsigned(marker)]] * .01;
+    return value;
+  }
   if (m.kind() == module_kind::contour) {
     if (edge.fired == time.first) {
       marker = 0;
@@ -139,6 +150,9 @@ bool motion::transform(
       frame.history[i] = state;
     }
   } else {
+    if (m.kind() == module_kind::steps && frame.history[i].clock) {
+      frame.history[i] = {};
+    }
     frame.custom(i) = node.transform(frame);
   }
   return true;

@@ -455,9 +455,11 @@ const contourModes = {
   hits: 'Hits'
 }
 const holdClocks = ['Beat', 'Trigger', 'At strike', 'Hits']
+const stepClocks = ['Input', 'Hits']
 export const hitClocks = {
   contour: { key: 'mode', value: Object.keys(contourModes).indexOf('hits') },
-  hold: { key: 'clock', value: holdClocks.indexOf('Hits') }
+  hold: { key: 'clock', value: holdClocks.indexOf('Hits') },
+  steps: { key: 'clock', value: stepClocks.indexOf('Hits') }
 }
 export const readsHits = (m) => {
   const clock = hitClocks[m?.kind]
@@ -1369,7 +1371,9 @@ const defs = {
   steps: {
     on: toggle,
     level: range('Input'),
-    ...stepRow(5, 'Step', 0, (i) => Math.min(i * 25, 100))
+    ...stepRow(5, 'Step', 0, (i) => Math.min(i * 25, 100)),
+    clock: choice('Advance', stepClocks),
+    ...hitPattern
   },
   bow: {
     on: toggle,
@@ -1687,6 +1691,7 @@ const optionalPorts = {
   receive: ['clock', 'size', 'wait', 'root', 'track'],
   contact: ['spacing', 'texture', 'clock', 'seek', 'direction'],
   hold: ['gap', ...hitFields, 'input'],
+  steps: ['clock', ...hitFields],
   imprint: ['morph', ...imprintBands.map((b) => b.to)],
   follower: ['type', 'window'],
   parallel: ['type', 'cut', 'window', 'every', 'spread', 'q', 'notches'],
