@@ -3,6 +3,8 @@ import { defs, mixInputs, shapes } from '../../knf/patch/catalog.js'
 import { canFollow } from './oscillators.js'
 import { driverId, storedInputs } from './mod_path.js'
 import { groupMixer, sendTargets, modules, partOf, signals, spec } from './patch.js'
+import { repeat } from './repeat.js'
+import { canHold } from './pattern_lane.js'
 import { pruneLanes } from './automation.js'
 
 // prune outputs first. their removal may retire modulation targets,
@@ -97,7 +99,14 @@ export function clean(p, previousEngine) {
     if (!Object.keys(locals).length) delete p.local[scope]
   }
   for (const ev of p.seq.events)
-    for (const id of Object.keys(ev.holds)) if (!known.has(id)) delete ev.holds[id]
+    for (const id of Object.keys(ev.holds)) if (!canHold(known.get(id))) delete ev.holds[id]
+  for (const m of p.mods) {
+    if (m.kind !== 'repeat') continue
+    for (const step of m.grid) {
+      if (!step.holds) continue
+      for (const id of Object.keys(step.holds)) if (!canHold(known.get(id))) repeat.hold(step, id)
+    }
+  }
   if (p.views) {
     const ids = new Set([...known.keys(), ...saved])
     for (const v of p.views) v.fields = v.fields.filter((path) => ids.has(path.split('.')[0]))

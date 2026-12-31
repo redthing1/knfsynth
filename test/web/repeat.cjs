@@ -106,6 +106,66 @@ test('copy a part with its playing rule, share in place or give a new patch a pr
   validate(target)
 })
 
+test('held values follow a copied part and duplicate independently with its notes', () => {
+  const { p, core, wire, rule } = split()
+  const depth = addMod(p, 'macro', 'Depth')
+  const pulse = addMod(p, 'lfo', 'Pulse', { clock: 2 })
+  const base = addMod(p, 'macro', 'Base')
+  route(p, pulse, wire.amp, 'level', 12, depth.id)
+  route(p, base, core.amp, 'level', 12)
+  repeat.hold(rule.grid[0], depth.id, 0)
+  repeat.hold(rule.grid[0], pulse.id, -0.25)
+  assert.deepEqual(
+    repeat.holdTargets(p, rule).map((t) => t.source),
+    [depth, pulse]
+  )
+
+  repeat.doubleLane(rule, 'notes')
+  repeat.hold(rule.grid[4], depth.id, 1)
+  assert.equal(rule.grid[0].holds[depth.id], 0)
+  repeat.rotate(rule.grid, repeat.lane(rule, 'notes'), 1)
+  assert.equal(rule.grid[5].holds[depth.id], 1)
+
+  const target = library.get('bass').open().patch
+  const part = paste(target, copyParts(p, [wire], 'shared'))
+  const clone = lookup(target, part.rule)
+  const link = target.links.find((l) => l.to === part.amp.id)
+  assert.deepEqual(clone.grid[1].holds, { [link.from]: -0.25, [link.via]: 0 })
+  remove(target, lookup(target, link.from))
+  assert.deepEqual(clone.grid[1].holds, { [link.via]: 0 })
+  validate(target)
+})
+
+test('the value belongs to this hit, even at zero, and free steps follow the macro', () => {
+  const p = build('Pulse')
+  p.seq.bpm = 120
+  const a = addPart(
+    p,
+    'osc',
+    'Tone',
+    '',
+    { shape: 0, restart: 1 },
+    { a: 0.5, d: 0.2, s: 100, r: 6, level: -30 }
+  )
+  const rule = addMod(p, 'repeat', 'Tap', { length: 4 })
+  const depth = addMod(p, 'macro', 'Depth', { value: 50 })
+  a.rule = rule.id
+  route(p, depth, a.amp, 'level', 20)
+  repeat.hold(rule.grid[1], depth.id, 0)
+  repeat.hold(rule.grid[2], depth.id, 1)
+  const player = performance(media.open(media.pack(p)).patch)
+  player.message({ type: 'on', id: 'one', key: 60, v: 96 })
+  const out = new Float32Array(24000)
+  player.render(out, out.slice())
+  const levels = [0, 1, 2, 3].map((i) => {
+    const samples = out.slice(i * 6000 + 400, i * 6000 + 3600)
+    return 10 * Math.log10(samples.reduce((sum, v) => sum + v * v, 0))
+  })
+  for (const [i, db] of [0, -10, 10, 0].entries()) {
+    assert.ok(Math.abs(levels[i] - levels[0] - db) < 0.02)
+  }
+})
+
 test('reject a missing rule, bad ports and malformed hidden steps before playback', () => {
   for (const bad of [
     ({ core, wire }) => {
@@ -129,6 +189,9 @@ test('reject a missing rule, bad ports and malformed hidden steps before playbac
     ({ rule }) => {
       rule.grid[31].action = 'maybe'
     },
+    ...[{ n0: 0 }, { n1: 0 }, { unknown: 1 }, []].map((holds) => ({ rule }) => {
+      rule.grid[31].holds = holds
+    }),
     ...[-46, 46, -0.1, null].map((offset) => ({ rule }) => {
       rule.grid[31].offset = offset
     }),

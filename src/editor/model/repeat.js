@@ -1,6 +1,8 @@
 import { defs, limits, repeatOrder, strikePitch } from '../../knf/patch/catalog.js'
 import { Parameter } from '../fabric/parameter.js'
-import { clamp } from './patch.js'
+import { clamp, constituents } from './patch.js'
+import { upstream } from './movements.js'
+import { atStrike, canHold } from './pattern_lane.js'
 
 const fields = {
   pitch: strikePitch,
@@ -58,16 +60,46 @@ function lane(rule, track) {
     return { count: slots.length, fields: ['pick'], slots }
   }
 
-  const fields = ['action', 'pick', 'pitch', 'offset', 'gate']
+  const fields = ['action', 'pick', 'pitch', 'offset', 'gate', 'holds']
   if (!rule.accentLength) fields.push('accent')
   return { count: rule.length, fields }
 }
 
-// an absent pick follows the rule's key order. copying an empty
-// position must also clear any choice at the destination.
+// copying an empty position also clears any overrides at the destination.
 function write(row, key, value) {
   if (value === undefined) delete row[key]
   else row[key] = value
+}
+
+function holdTargets(p, rule) {
+  const outputs = new Set()
+  for (const part of p.parts) {
+    if (part.rule !== rule.id) continue
+    outputs.add(part.id)
+    if (part.pad) outputs.add(part.pad)
+    for (const m of constituents(part)) outputs.add(m.id)
+  }
+  const roots = p.links.filter((link) => outputs.has(link.to))
+  const used = upstream(
+    p,
+    roots.flatMap((link) => [link.from, link.via])
+  )
+  // keep earlier values reachable if the part or the clock changes.
+  return p.mods.filter(canHold).flatMap((source) => {
+    const active = used.has(source.id) && atStrike(source)
+    const saved = rule.grid.some((step) => step.holds?.[source.id] != null)
+    return active || saved ? [{ source, active, saved }] : []
+  })
+}
+
+function hold(step, id, value) {
+  if (value !== undefined) {
+    step.holds ??= {}
+    step.holds[id] = value
+  } else if (step.holds) {
+    delete step.holds[id]
+    if (!Object.keys(step.holds).length) delete step.holds
+  }
 }
 
 function pick(grid, count, first, last, value) {
@@ -91,7 +123,10 @@ function doubleLane(rule, track) {
   const { count, fields } = lane(rule, track)
   if (count * 2 > limits.repeatSteps) return
   for (let i = 0; i < count; i++) {
-    for (const key of fields) write(rule.grid[i + count], key, rule.grid[i][key])
+    for (const key of fields) {
+      const value = rule.grid[i][key]
+      write(rule.grid[i + count], key, key === 'holds' && value ? { ...value } : value)
+    }
   }
   if (track === 'accents') rule.accentLength = count * 2
   else rule.length = count * 2
@@ -187,6 +222,8 @@ function imprint(rule, take) {
 
 export const repeat = {
   initial,
+  holdTargets,
+  hold,
   pick,
   cell,
   assign,

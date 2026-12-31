@@ -1,4 +1,5 @@
 import { motionTargets, fixed, colors } from '../../knf/patch/catalog.js'
+import { canHold } from './pattern_lane.js'
 import { publishMacro } from './automation.js'
 import { emitters, copy, lookup, partOf, motionSource, uid, unique } from './patch.js'
 
@@ -45,13 +46,17 @@ function collect(p, roots) {
 // listening to a part or effect outside the selection.
 function localInputs(p) {
   const ids = new Map([...p.parts, ...emitters(p, true)].map((m) => [m.id, m.id]))
-  for (const m of p.mods) if (m.triggerFrom) ids.set(m.triggerFrom, m.triggerFrom)
+  for (const m of p.mods) {
+    if (canHold(m)) ids.set(m.id, m.id)
+    if (m.triggerFrom) ids.set(m.triggerFrom, m.triggerFrom)
+  }
   return ids
 }
 
 // paste always receives a private copy. remap an entire set once, including
 // shared inputs and parked assignments, before a destination is connected.
 function install(p, mods, ids, share = false) {
+  const first = p.mods.length
   for (const m of mods) {
     if (share && p.mods.some((t) => t.id === m.id)) {
       ids.set(m.id, m.id)
@@ -69,6 +74,20 @@ function install(p, mods, ids, share = false) {
     }
     m.name = unique(p.mods, m.name)
     p.mods.push(m)
+  }
+
+  // a held value can point to a control later in the same selection.
+  for (const m of p.mods.slice(first)) {
+    if (m.kind !== 'repeat') continue
+    for (const step of m.grid) {
+      if (!step.holds) continue
+      const mapped = {}
+      for (const [id, value] of Object.entries(step.holds)) {
+        if (ids.has(id)) mapped[ids.get(id)] = value
+      }
+      if (Object.keys(mapped).length) step.holds = mapped
+      else delete step.holds
+    }
   }
 }
 
