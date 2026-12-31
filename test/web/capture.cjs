@@ -186,7 +186,7 @@ test('Hear a set of rings alone on the chosen stroke without editing the kit', (
   s.select(s.pad, 'B')
   const before = structuredClone(s.p)
   const body = create('body', 'shell', 'Shell')
-  const result = previewCapture(s, (trial) => ringPart(trial, body, s.padData.note), { solo: true })
+  const result = previewCapture(s, (trial) => ringPart(trial, body, s.padData.note))
   const [part] = result.parts
   assert.equal(result.parts.length, 1)
   assert.equal(part, result.patch.parts.at(-1))
@@ -208,7 +208,9 @@ test('a cut can try a layer, an impulse and a drawing on a running kit without k
   const sample = trial.hear(take, takePart)
   assert.equal(sample.pad.id, s.pad)
   assert.equal(sample.scope, 'B')
-  const id = sample.parts.at(-1).sources[0].asset.id
+  assert.deepEqual(sample.parts, [sample.patch.parts.at(-1)])
+  assert.equal(sample.solo, sample.parts[0].id)
+  const id = sample.parts[0].sources[0].asset.id
   assert.equal(media.frames.get(id).samples[300], -0.5)
   assert.equal(media.rows.has(id), false)
   assert.throws(
@@ -221,7 +223,9 @@ test('a cut can try a layer, an impulse and a drawing on a running kit without k
   )
   assert.ok(media.frames.has(id))
   assert.equal(media.frames.size, frames + 1)
-  const fx = trial.hear(take, addConvolver).patch.bus.at(-1)
+  const bus = trial.hear(take, addConvolver)
+  assert.equal(bus.solo, undefined)
+  const fx = bus.patch.bus.at(-1)
   assert.equal(media.frames.has(id), false)
   assert.equal(media.frames.get(fx.asset.id).samples[300], -0.125)
   const table = trial.hear(take, tablePart)

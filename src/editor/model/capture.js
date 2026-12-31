@@ -96,16 +96,16 @@ function recording({ samples, rate, title, store = media.fromSamples }, gain = 1
   return { id: store(samples, rate, title) }
 }
 
-// use the same stroke and part creation as the edit. a solo preview
-// must pick the velocity range of the new part, even on a crowded pad.
-export function previewCapture(s, create, { solo = false } = {}) {
+// Hear a new layer alone at its own velocity. Replacements and effects
+// need the existing signal to play through them.
+export function previewCapture(s, create) {
   let added
   const candidate = preview(s, null, (p) => {
     added = create({ p, pad: s.pad, kit: s.kit })
     if (added.kind === 'part') s.localize(added, s.pad, p)
     return added
   })
-  if (solo) {
+  if (added.kind === 'part') {
     candidate.parts = [added]
     candidate.solo = added.id
   }

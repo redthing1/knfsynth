@@ -61,7 +61,7 @@ export function fromCut(m) {
 
 function addBank(name, create, select) {
   const item = apply(name, null, () => newPart(create, { drawing: true, select }))
-  const hear = () => previewCapture(editor.session, create, { solo: true })
+  const hear = () => previewCapture(editor.session, create)
   item.tool = audition(hear, (e) => say(e.message), name.replace(/^Add /, 'Hear ')).button
   return item
 }
