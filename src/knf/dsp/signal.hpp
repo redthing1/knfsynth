@@ -1,5 +1,6 @@
 #pragma once
 
+#include "knf/math/fractional_index.hpp"
 #include "knf/patch/catalog.hpp"
 
 #include <algorithm>
@@ -164,9 +165,8 @@ struct sine_table {
   // oscillators keep their own phase in [0, 1]. a tiny negative fraction
   // can round up to one, which is the start of the next cycle.
   double wrapped(double phase) const noexcept {
-    const double p = phase * period;
-    const auto i = unsigned(p);
-    return sample(i % period, p - i);
+    const auto [i, t] = split_index(phase * period);
+    return sample(i % period, t);
   }
 
   double operator()(double cycles) const noexcept {
@@ -176,9 +176,7 @@ struct sine_table {
 
   // a wrapped phase has one fractional index for both sine and cosine.
   std::array<double, 2> quadrature(double phase) const noexcept {
-    const double p = phase * period;
-    const auto i = unsigned(p);
-    const double t = p - i;
+    const auto [i, t] = split_index(phase * period);
     return {sample(i % period, t), sample((i + period / 4) % period, t)};
   }
 };

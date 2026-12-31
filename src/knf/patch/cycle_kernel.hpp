@@ -1,5 +1,6 @@
 #pragma once
 
+#include "knf/math/fractional_index.hpp"
 #include "knf/patch/wavetable.hpp"
 
 #include <array>
@@ -178,9 +179,8 @@ public:
   };
 
   static location locate(double position, unsigned length = 1) noexcept {
-    const double x = position * (length * steps);
-    const auto index = unsigned(x);
-    return {index, float(x - index)};
+    const auto [index, blend] = split_index(position * (length * steps));
+    return {index, float(blend)};
   }
 
   explicit cycle_kernel(double position, const bank& kernels = cycle_kernel::kernels) noexcept
