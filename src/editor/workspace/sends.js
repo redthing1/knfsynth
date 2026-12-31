@@ -42,6 +42,7 @@ export function editSendButton(m, name = 'Send') {
     'key send-origin'
   )
   button.dataset.feed = m.id
+  button.title += ' · M to hear the send'
   return button
 }
 
@@ -78,6 +79,9 @@ export function sendLink(m, back = false) {
     'node-button send-link'
   )
   link.dataset.feed = m.id
+  // Keep the send as the edit target. The two names listen on opposite sides of the FX.
+  if (!back) link.dataset.listen = lane.id
+  link.title += back ? ' · M to hear the send' : ' · M to hear the return'
   const single = m.from && part(m.id).sources.length === 1
   const label = !back && editSendButton(m, sourceName(m, single) || 'Send')
   const line = row('inline-send', label, link, number(m, 'level'))

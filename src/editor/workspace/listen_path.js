@@ -2,6 +2,7 @@ import { $$ } from '../fabric/elements.js'
 import { audioTypes, clamp } from '../model/patch.js'
 import { get, hasBand } from './context.js'
 import { names, subjectAt } from './subjects.js'
+import { into } from './scroll.js'
 
 const labels = [
   names,
@@ -98,11 +99,39 @@ export function followPath(press, hear, cancel) {
     visit(press ? document.elementFromPoint(e.clientX, e.clientY) : e.target, e)
   }
 
+  function step(e) {
+    if (e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return
+    const direction = { ArrowLeft: -1, ArrowRight: 1 }[e.key]
+    if (!direction) return
+    const strip =
+      current?.label.closest('.desk-chain, .quick-flow, .path-chain') ||
+      current?.label.closest('.inline-send')
+    if (!strip) return
+
+    // Match the signal names under the pointer. Skip the knobs, gaps and menus
+    // between them, keeping the next audible stage in sight as the strip scrolls.
+    const steps = $$(labels, strip).filter(
+      (node) =>
+        node === current.label ||
+        (node.offsetWidth && !node.classList.contains('path-gap') && pointAt(node))
+    )
+    const start = steps.indexOf(current.label)
+    if (start < 0) return
+    e.preventDefault()
+    e.stopPropagation()
+    const next = steps[start + direction]
+    if (!next) return
+    visit(next)
+    into(next, strip, 36)
+    next.focus({ preventScroll: true })
+  }
+
   if (press) visit(press.currentTarget)
   else {
     const hover = $$('#instrument :hover').at(-1)
     if (!visit(hover)) visit(document.activeElement)
     window.addEventListener('focusin', (e) => visit(e.target), options)
+    window.addEventListener('keydown', step, options)
     window.addEventListener('blur', cancel, { signal: controller.signal })
     window.addEventListener(
       'keyup',
