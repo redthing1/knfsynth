@@ -11,6 +11,11 @@ namespace knf::dsp {
 class table_bands {
   struct selection {
     double wide, narrow, below, upper;
+
+    bool same_rows(const selection& other) const noexcept {
+      return bool(wide) == bool(other.wide) && bool(narrow) == bool(other.narrow) &&
+             bool(below) == bool(other.below) && bool(upper) == bool(other.upper);
+    }
   };
 
 public:

@@ -20,6 +20,7 @@ namespace knf::dsp {
 
 class table_scan {
   using projection = table_warp::projection;
+  enum class lookup { full, split, prepared };
 
   const wavetable& waves;
   table_bands& pitch;
@@ -394,17 +395,18 @@ public:
   // stream eligibility depends on the pitch sweep and routing. the rows
   // themselves can change at every frame of lookahead.
   bool can_stream(const companions& heads) const noexcept {
-    if (heads.home || heads.group_home || pull.active()) {
+    if (heads.home || heads.group_home || sweep || pull.active()) {
       return false;
     }
     if (const auto* group = heads.group) {
-      if (group->pull.active() || !shares_band(*group) || warp != group->warp) {
+      if (output != table_output::remainder || group->output != table_output::group ||
+          group->sweep || group->pull.active() || warp != group->warp) {
         return false;
       }
       if ((comb.shifted() || group->comb.shifted()) && comb != group->comb) {
         return false;
       }
-    } else if (output != table_output::all || sweep) {
+    } else if (output != table_output::all) {
       return false;
     }
 
@@ -421,8 +423,7 @@ public:
     if (limit.blend == base.blend) {
       return true;
     }
-    return base.blend &&
-           (!heads.group || (limit.group.upper == 1 && heads.group->isolated(limit)));
+    return base.blend && (!heads.group || base.group.same_rows(limit.group));
   }
 
   struct stream_plan {
@@ -454,6 +455,55 @@ public:
       return phase;
     }
 
+    // each tap keeps its own width mix. comb the two ranges separately,
+    // just as we would for two independent scans.
+    template <std::size_t n, bool shifted>
+    outputs taps(unsigned frame, auto read) const noexcept {
+      auto value = read(0);
+      if constexpr (shifted) {
+        value = scan.comb_mix(frame, value, read(n));
+      }
+      return value;
+    }
+
+    template <std::size_t n, std::size_t count>
+    outputs replace(
+        unsigned frame,
+        const projection& p,
+        double spread,
+        const std::array<double, count>& whole,
+        const std::array<double, count>& before,
+        const std::array<double, count>& after
+    ) const noexcept {
+      auto result = taps<n, (count > n)>(frame, [&](unsigned start) {
+        const auto total = mix<n>(p, spread, whole, start);
+        const auto removed = mix<n>(p, spread, before, start);
+        return outputs{total - removed, mix<n>(p, spread, after, start)};
+      });
+      result.full += result.selected;
+      return result;
+    }
+
+    bool clipped_group() const noexcept {
+      return group && !selected.length;
+    }
+
+    // where the pitch limit cuts into the group, the two scans may need
+    // different periods. gather each set once for both clocks and taps.
+    template <std::size_t n, bool shifted>
+    outputs clipped(unsigned frame, const projection& p, double spread) const noexcept {
+      const auto phase = read_phases<n, shifted>(frame, p);
+      const auto& pass = scan.pitch.nominal;
+      const auto read = [&](table_scan& head) {
+        return head.prepared() ? head.gather<lookup::prepared, shifted>(frame, phase, pass)
+                               : head.gather<lookup::split, shifted>(frame, phase, pass);
+      };
+
+      const auto main = read(scan);
+      const auto other = read(*group);
+      return replace<n>(frame, p, spread, main.full, main.detail, other.detail);
+    }
+
     bool live_group() const noexcept {
       return group && (!original.data || !moved.data);
     }
@@ -472,17 +522,8 @@ public:
     ) const noexcept {
       constexpr bool shifted = count > n;
 
-      // each tap keeps its own width mix. comb the two ranges separately,
-      // just as we would for two independent scans.
-      const auto read_taps = [&](auto tap) {
-        auto value = tap(0);
-        if constexpr (shifted) {
-          value = scan.comb_mix(frame, value, tap(n));
-        }
-        return value;
-      };
       if (!group) {
-        return read_taps([&](unsigned start) {
+        return taps<n, shifted>(frame, [&](unsigned start) {
           return outputs{mix<n>(p, spread, whole, start), 0};
         });
       }
@@ -506,13 +547,7 @@ public:
         after[i] = pair[1];
       }
 
-      auto result = read_taps([&](unsigned start) {
-        const auto total = mix<n>(p, spread, whole, start);
-        const auto removed = mix<n>(p, spread, before, start);
-        return outputs{total - removed, mix<n>(p, spread, after, start)};
-      });
-      result.full += result.selected;
-      return result;
+      return replace<n>(frame, p, spread, whole, before, after);
     }
 
     template <std::size_t n, bool shifted = false>
@@ -520,6 +555,9 @@ public:
     [[gnu::always_inline]]
 #endif
     outputs read_rows(unsigned frame, const projection& p, double spread) const noexcept {
+      if (clipped_group()) {
+        return clipped<n, shifted>(frame, p, spread);
+      }
       const auto phase = read_phases<n, shifted>(frame, p);
       const auto whole = full.data ? scan.sample<true>(band, phase, {}, full.at(frame))
                                    : scan.primary<shifted>(frame, phase);
@@ -539,6 +577,12 @@ public:
 
       const auto run = [&]<bool shifted>() {
         constexpr auto count = shifted ? 2 * n : n;
+        if (clipped_group()) {
+          for (unsigned i = 0; i < frames; ++i) {
+            write(i, clipped<n, shifted>(frame(i), projected[i], spread));
+          }
+          return;
+        }
 
         // keeping the full-band and selected windows in separate loops
         // leaves room for both channels of a comb tap in registers.
@@ -603,6 +647,9 @@ public:
   };
 
   stream_plan plan(table_scan* group) noexcept {
+    // only a complete group has a single masked period in each scan.
+    const auto& pass = pitch.nominal;
+    const bool complete = group && pass.group.upper == 1 && group->isolated(pass);
     auto full = single_period() ? direct : table_workspace::period{};
     const auto& band = *pitch.nominal.band;
     // shared rows start at their guard. locate it once in a held drawing too.
@@ -613,10 +660,10 @@ public:
         *this,
         group,
         full,
-        group ? detail() : table_workspace::period{},
-        group ? group->detail() : table_workspace::period{},
+        complete ? detail() : table_workspace::period{},
+        complete ? group->detail() : table_workspace::period{},
         band,
-        waves.storage().selected,
+        complete ? waves.storage().selected : wavetable::band{},
         warp
     };
   }
@@ -865,15 +912,6 @@ private:
     return {direct.data + (start - group_origin)};
   }
 
-  // a fully detached group subtracts one spectral range and puts it back
-  // at a different position. only pair reads entirely inside the pitch limit.
-  bool shares_band(const table_scan& group) const noexcept {
-    return output == table_output::remainder && !sweep && !group.sweep &&
-           pitch.nominal.group.upper == 1 && group.isolated(pitch.nominal);
-  }
-
-  enum class lookup { full, split, prepared };
-
   template <std::size_t n>
   projection delayed_phase(unsigned frame, const projection& p) const noexcept {
     // displace the read after projecting the clock. both copies hear the
@@ -1049,9 +1087,13 @@ private:
     const auto where = cached ? point{} : at<shifted>(frame);
 
     std::array<double, n> full{}, detail{};
-    const auto include = [&](const auto& extra, double scale) {
+    // a moving comb can change the weight of every row on the delayed tap.
+    // can_stream has already checked that both taps use the same periods.
+    const auto& delayed =
+        shifted && comb.fastest && blend ? pitch.for_comb(pass, comb.speed(frame)) : pass;
+    const auto include = [&](const auto& extra, double gain, double late) {
       for (unsigned i = 0; i < n; ++i) {
-        detail[i] += scale * extra[i];
+        detail[i] += (shifted && i >= n / 2 ? late : gain) * extra[i];
       }
     };
 
@@ -1073,10 +1115,8 @@ private:
         if (mode == lookup::full || needed(group.narrow)) {
           narrow = sample<held>(band[-1], phase, where);
         }
-        const double delayed =
-            shifted && comb.fastest ? pitch.for_comb(pass, comb.speed(frame)).blend : blend;
         for (unsigned i = 0; i < n; ++i) {
-          const auto weight = shifted && i >= n / 2 ? delayed : blend;
+          const auto weight = shifted && i >= n / 2 ? delayed.blend : blend;
           full[i] += weight * (narrow[i] - wide[i]);
         }
       }
@@ -1086,15 +1126,22 @@ private:
       }
 
       for (unsigned i = 0; i < n; ++i) {
-        detail[i] = group.wide * wide[i] + group.narrow * narrow[i];
+        const auto& range = shifted && i >= n / 2 ? delayed.group : group;
+        detail[i] = range.wide * wide[i] + range.narrow * narrow[i];
       }
       if (const auto gain = group.below) {
-        include(sample<held, true>(waves.storage().below, phase, where), gain);
+        include(
+            sample<held, true>(waves.storage().below, phase, where), gain, delayed.group.below
+        );
       }
     }
 
     if (const auto gain = group.upper) {
-      include(sample<held, true>(waves.storage().selected, phase, where, row), gain);
+      include(
+          sample<held, true>(waves.storage().selected, phase, where, row),
+          gain,
+          delayed.group.upper
+      );
     }
     return {full, detail};
   }

@@ -369,14 +369,16 @@ void shared_scan(const drawing_data& drawing) {
   }
 }
 
-void projected_rows(const drawing_data& drawing, control_values m, bool fixed) {
-  const double step = fixed ? .00375 : .001;
+void projected_rows(
+    const drawing_data& drawing, control_values m, double step, bool fixed = false
+) {
+  const auto warp = m.warp();
   const render_slice slice{48000, step * 48000, 0, 9, 0, 12};
   table_workspace workspace(table_workspace::width_for(drawing_as<wavetable>(drawing)));
   workspace.keys_left = 12;
 
   for (bool split : {false, true}) {
-    m[param::warp] = fixed || split ? 47 : 0;
+    m[param::warp] = fixed || split ? warp : 0;
     table_bands pitch({m, drawing}, step);
     CHECK(!fixed || pitch.nominal.blend);
     if (split && !fixed) {
@@ -536,8 +538,16 @@ void stacked_scan(double interval, bool shares_crossfade) {
   m[param::warp] = 47;
   m[param::warp_bends] = 3.7;
   m[param::comb_step] = interval;
-  projected_rows(drawing, m, false);
-  projected_rows(drawing, m, true);
+  projected_rows(drawing, m, .001);
+  projected_rows(drawing, m, .00375, true);
+  if (interval == 2.05) {
+    // a moving delay reweights the taps below, across and inside the group.
+    auto straight = m;
+    straight[param::warp] = 0;
+    for (double harmonics : {2.6, 3.2, 6.5, 12.9}) {
+      projected_rows(drawing, straight, .475 / harmonics);
+    }
+  }
   if (interval == 2) {
     projected_chord(drawing, m);
   }
