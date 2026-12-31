@@ -49,7 +49,7 @@ export function requires(s, m, key) {
     if (key === 'spacing' && !points.some((p) => p.at)) return 'Delayed contact'
   }
   if (m.kind === 'wire' && Object.hasOwn(syncControls, key) && !audioLinks[s.val(m, 'link')].clock)
-    return 'Hard sync'
+    return 'Sync'
   if (m.kind === 'echo' && key === 'tapAfter' && !m.fx.length) return 'Repeats FX'
   if (m.kind === 'bank') {
     const { points, group } = s.val(m, 'partials')
@@ -319,7 +319,7 @@ export function controlUse(s, m, key) {
     if (!connected(m, s.byId.get(m.from), target)) return { idle: true, label: 'Parked' }
     const mode = audioLinks[s.val(m, 'link')]
     if (Object.hasOwn(syncControls, key)) {
-      if (!available(s, m, key)) return { idle: true, label: 'Hard sync only' }
+      if (!available(s, m, key)) return { idle: true, label: 'Sync only' }
       if (!hasLevel(s, m, 'depth')) return { idle: true, label: 'Sync depth is zero' }
       return
     }
@@ -364,7 +364,7 @@ export function controlUse(s, m, key) {
   if (key !== 'unison' && voices === 1) return { idle: true, label: 'One voice' }
   if (key === 'weight' && voices < 3) return { idle: true, label: 'Needs 3+ voices' }
   if (key === 'spacing' && voices < 4) return { idle: true, label: 'Needs 4+ voices' }
-  const clock = outputs.every((w) => audioLinks[s.val(w, 'link')].id === 'sync')
+  const clock = outputs.every((w) => audioLinks[s.val(w, 'link')].clock)
   if (outputs.length && (clock || key === 'stereo')) {
     const audible = hasLevel(s, m)
     return {

@@ -244,8 +244,7 @@ export function sourceChoice(s, part, kind, target = null, mode = 0) {
 export function extensionChoice(s, part, pivot, kind, input, mode, selected) {
   const settings = inputSettings(kind, mode, input)
   return addingSource(s, part, pivot, 'Add ' + labels[kind], (p, owner, fixed) => {
-    const receiver = audioLinks[mode].clock ? { ratio: 1.5 } : {}
-    const start = input ? { ...settings.source, level: 0 } : receiver
+    const start = input ? { ...settings.source, level: 0 } : { ...settings.target }
     if (start.name) start.name = unique(owner.sources, start.name)
     const node = addSource(p, owner, kind, start)
     const [from, to] = input ? [node, fixed] : [fixed, node]

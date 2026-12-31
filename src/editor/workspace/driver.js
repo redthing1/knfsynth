@@ -12,7 +12,9 @@ export function linkMode(plug) {
   const mode = audioLinks[val(plug, 'link')]
   if (!mode.clock) return mode
   const turns = val(plug, 'every')
-  return turns > 1 ? { ...mode, short: 'Sync÷' + turns, name: mode.name + ' ÷ ' + turns } : mode
+  return turns > 1
+    ? { ...mode, short: mode.short + '÷' + turns, name: mode.name + ' ÷ ' + turns }
+    : mode
 }
 
 // A tab already names its own end of the connection.

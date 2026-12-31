@@ -23,12 +23,14 @@
   padding-bottom: 3px;
 }
 .knf .module .wire-body:has(> .audio-wire:only-child) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1 0 auto;
   min-height: min-content;
 }
 .knf .audio-wire:only-child {
-  flex: 1;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto minmax(48px, 1fr) auto;
   padding-bottom: 4px;
 }
 .knf .audio-wire + .audio-wire {
@@ -107,7 +109,6 @@
 .knf .wire-body .wire-scope {
   width: 100%;
   height: 100%;
-  min-height: 48px;
   flex: 1 1 0;
 }
 @container (max-width: 430px) {
@@ -122,6 +123,14 @@
   }
   .knf .wire-path .wire-node .kf-icon {
     width: 10px;
+  }
+}
+@container editors (height < 282px) {
+  .knf .audio-wire:only-child:has(.sync-settings) {
+    grid-template-columns: minmax(0, 3fr) minmax(178px, 2fr);
+  }
+  .knf .wire-amount {
+    gap: 4px;
   }
 }
 @media (pointer: coarse) {
@@ -165,11 +174,43 @@
   color: var(--knf-muted);
   font-variant-numeric: tabular-nums;
 }
-.knf .sync-interval::before {
+.knf .sync-clock:not(.pull) .sync-interval::before {
   content: ' · ';
 }
+.knf .sync-clock.pull {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+.knf .pull .sync-interval {
+  position: relative;
+  width: 52px;
+  text-align: center;
+  padding-bottom: 4px;
+  background: linear-gradient(
+      to right,
+      var(--knf-edge) calc(50% - var(--reach)),
+      var(--knf-signal) calc(50% - var(--reach)) calc(50% + var(--reach)),
+      var(--knf-edge) calc(50% + var(--reach))
+    )
+    bottom / 100% 2px no-repeat;
+}
+.knf .pull .sync-interval::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: clamp(1px, var(--position), 100% - 1px);
+  width: 2px;
+  height: 4px;
+  margin-left: -1px;
+  background: currentColor;
+}
+.knf .pull .sync-interval.inside {
+  color: var(--knf-curve);
+}
 @container (max-width: 474px) {
-  .knf .sync-interval {
+  .knf .sync-clock:not(.pull) .sync-interval,
+  .knf .sync-clock.pull > :first-child {
     display: none;
   }
   .knf .sync-settings {
@@ -181,7 +222,13 @@
   }
 }
 @container (max-width: 370px) {
-  .knf .sync-clock {
+  .knf .sync-clock:not(.pull),
+  .knf .sync-settings:has(.pull) .sync-label {
+    display: none;
+  }
+}
+@container (max-width: 310px) {
+  .knf .sync-clock.pull {
     display: none;
   }
 }

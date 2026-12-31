@@ -63,7 +63,7 @@ function chooseSource(anchor, part) {
     endAudition()
     const drive = index > 0
     target?.connect(drive)
-    const mode = index - 1
+    const mode = roles[index].index ?? -1
     const kinds = inputOptions(mode, drive ? undefined : synths)
     const reveal = (source) => {
       if (audioLinks[mode]?.clock) editInput(wireBetween(part, source, target.selected()).id)
@@ -79,10 +79,10 @@ function chooseSource(anchor, part) {
       )
     )
     const borrow = cmd('Borrow source…', () =>
-      browse('source', { part, target: drive ? target.selected() : null, mode: index - 1 })
+      browse('source', { part, target: drive ? target.selected() : null, mode })
     )
     entries(list, 'Source', [
-      ...pasteSources(part, drive ? target : null, index - 1),
+      ...pasteSources(part, drive ? target : null, mode),
       ...options,
       borrow
     ])

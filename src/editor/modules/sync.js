@@ -4,13 +4,19 @@ import { curve, plotPoint } from '../fabric/plot.js'
 import { clamp } from '../model/patch.js'
 import { dragAxis, number } from '../workspace/controls.js'
 import { param } from '../workspace/context.js'
+import { linkMode } from '../workspace/driver.js'
 
 // the number field steps through intervals. a sweep should pass continuously
 // between them without touching the clock or the strength of its reset.
-function sweep(key, control, start) {
+function sweep(key, control, start, relative) {
   if (key !== 'ratio') return
-  let at = control.fraction()
   const scale = start.w / Math.max(240, start.w)
+  // at soft sync's narrow lock, travel one harmonic to either side.
+  if (relative > 0) {
+    const step = (2 * scale * control.value) / relative
+    return (point) => control.set(control.value + step * point.travel('x').stepX)
+  }
+  let at = control.fraction()
   return (point) => {
     at = clamp(at + point.travel('x').stepX * scale)
     control.set(control.at(at))
@@ -40,12 +46,15 @@ function outline(window, span) {
 }
 
 export function syncEditor(plot, wire, target) {
+  const mode = linkMode(wire)
+  const soft = mode.id === 'pull'
   const frequency = span('')
   const relative = span('sync-interval')
   const reading = span('sync-clock', frequency, relative)
+  if (soft) reading.classList.add('pull')
   const controls = row(
     'sync-settings',
-    row('sync-count', span('', 'Clock ÷'), number(wire, 'every')),
+    row('sync-count', span('', span('sync-label', 'Clock '), '÷'), number(wire, 'every')),
     reading,
     row('sync-sweep', span('', 'Sweep ↔'), number(target, 'ratio')),
     row('sync-window', span('', 'Window ↕'), number(wire, 'window'))
@@ -54,7 +63,10 @@ export function syncEditor(plot, wire, target) {
   const edges = plot.trace('sync-edges')
 
   mark(plot, target.name + ' · Ratio ↔ · Window ↕ · Dashed without sync')
-  dragAxis(plot, wire, 'Hard sync', [target, 'ratio'], 'window', sweep)
+  let interval
+  dragAxis(plot, wire, mode.name, [target, 'ratio'], 'window', (key, control, start) =>
+    sweep(key, control, start, soft && interval)
+  )
   plot.fieldAt = ({ y }) => {
     const box = plot.getBoundingClientRect()
     const height = (y - box.top) / box.height
@@ -64,17 +76,28 @@ export function syncEditor(plot, wire, target) {
     const enabled = link.on && link.depth
     return {
       reading: fmt(wave.clockHz) + ' Hz',
-      relative: fmt(wave.hz / wave.clockHz, 3) + '×',
+      ratio: wave.hz / wave.clockHz,
+      reach: soft && enabled ? mode.range * link.depth * 0.01 : 0,
       resets: enabled ? marks(wave.crossings, wave.span) : '',
       edges: enabled && link.window ? outline(wave.window, wave.span) : ''
     }
   }
   function paint(state) {
     if (state.reading !== frequency.textContent) frequency.textContent = state.reading
-    if (state.relative !== relative.textContent) {
-      relative.textContent = state.relative
-      reading.title = target.name + ' · ' + state.relative + ' the clock rate'
-    }
+    interval = state.ratio
+    const text = fmt(interval, 3) + '×'
+    if (text !== relative.textContent) relative.textContent = text
+    if (soft) {
+      const nearest = Math.round(interval)
+      const offset = interval - nearest
+      const reach = nearest ? state.reach : 0
+      relative.style.setProperty('--reach', 100 * reach + '%')
+      relative.style.setProperty('--position', 100 * (0.5 + offset) + '%')
+      relative.classList.toggle('inside', !!reach && Math.abs(offset) <= reach)
+      reading.title = nearest
+        ? 'Pull towards ' + nearest + '× · ±' + fmt(reach, 3) + '×'
+        : target.name + ' · Below half the clock rate'
+    } else reading.title = target.name + ' · ' + text + ' the clock rate'
     resets(state.resets)
     edges(state.edges)
   }

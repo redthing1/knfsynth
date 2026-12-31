@@ -303,6 +303,31 @@ test('a sync clock opens two turns at its tuned rate and leaves the receiver alo
   assert.equal(tone.ratio, 2.38)
 })
 
+test('A soft sync target starts close enough to lock and can slip without retuning its clock', () => {
+  const p = build('Clock')
+  addPart(p, 'osc', 'Tone', '', { shape: 0, width: 0 })
+  const s = new Session(p)
+  const part = s.group[0]
+  const [clock] = part.sources
+  const link = audioLinks.findIndex((mode) => mode.id === 'pull')
+  const tone = extensionChoice(s, part, clock, 'osc', false, link).commit()
+  const [wire] = part.wires
+  const view = () => math.waveform(tone, 48000, [clock, wire], 69, 100, 2, clock.id)
+  const start = view()
+  const interval = start.hz / start.clockHz
+  assert.ok(interval > 2 && interval < 2 + audioLinks[link].range)
+  assert.equal(wire.link, link)
+  assert.equal(wire.depth, 100)
+
+  const held = start.samples.slice()
+  wire.depth = 0
+  const free = view()
+  assert.equal(free.clockHz, start.clockHz)
+  assert.notDeepEqual(free.samples, held)
+  wire.depth = 100
+  assert.deepEqual(view().samples, held)
+})
+
 test('one sync link can count three turns without retuning the driver or its other target', () => {
   const p = build('Clock')
   const part = addPart(p, 'osc', 'Tone', '', { shape: 1, ratio: 1.64 })

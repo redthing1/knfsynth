@@ -234,20 +234,23 @@ export function inputOptions(mode, kinds) {
 // new drivers follow the played key at a clean octave, without doubling.
 // the sync master runs below the key to leave room between resets.
 export function inputSettings(kind, mode, input = false) {
-  const role = audioLinks[mode]?.id
+  const role = audioLinks[mode]
   if (!canDrive({ kind }, mode) || !role) throw Error('Choose a compatible input')
-  if (isAudioDriver({ kind })) return { source: {}, wire: { link: mode } }
-  const sync = audioLinks[mode].clock
-  const source = { ratio: sync ? 0.5 : 2, width: 0 }
+  const wire = { link: mode }
+  if (isAudioDriver({ kind })) return { source: {}, wire }
+  const source = { ratio: role.clock ? 0.5 : 2, width: 0 }
   if (kind === 'osc') source.shape = 0
-  const wire = sync ? { link: mode, depth: 100 } : { link: mode }
-  if (sync && input) {
-    // at an exact octave the free and locked cycles coincide. open a window
-    // on the lower clock without retuning the receiver.
+  if (!role.clock) return { source, wire }
+
+  // the window makes a new clock audible at a pure octave. when adding
+  // a receiver, start a soft lock near its edge and a hard reset midway.
+  wire.depth = 100
+  if (input) {
     wire.window = 50
     source.name = newClock.name
   }
-  return { source, wire }
+  const target = { ratio: role.id === 'pull' ? 2.11 : 1.5 }
+  return { source, wire, target }
 }
 
 // follow a single stream through the focused oscillator. stop at a fork

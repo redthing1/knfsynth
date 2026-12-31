@@ -18,7 +18,10 @@ import { editInput, open, openField } from './navigation.js'
 import { say } from './messages.js'
 import { entries, pickerButton, showPicker } from './module_picker.js'
 
-export const modes = audioLinks.map(({ name, short }, index) => ({ name, text: short, index }))
+// keep the clock choices together without changing saved link numbers.
+const linksByMode = audioLinks.map(({ name, short }, index) => ({ name, text: short, index }))
+const clock = (m) => !!audioLinks[m.index].clock
+export const modes = [...linksByMode].sort((a, b) => clock(a) - clock(b))
 
 export const modesFor = (source) => modes.filter((m) => canDrive(source, m.index))
 
@@ -87,7 +90,7 @@ export function wirePicker(anchor, pivot, input, move) {
     return options
   }
 
-  const links = move ? [modes[val(move, 'link')]] : input ? modes : modesFor(pivot)
+  const links = move ? [linksByMode[val(move, 'link')]] : input ? modes : modesFor(pivot)
   const tabs = links.map((mode) => ({ ...mode, items: endpoints(mode.index) }))
   if (!input && !move && isImpactSource(pivot))
     tabs.push({ name: 'Hits', items: grainDestinations(pivot) })
