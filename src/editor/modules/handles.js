@@ -2,10 +2,13 @@ import { plotPoint } from '../fabric/plot.js'
 import { clamp } from '../model/patch.js'
 import { listenAcross } from '../workspace/listen_path.js'
 
-// A dot prefers its own column. A wider label can slide a few pixels
+// keep the centre of a grip inside the hit area even at an axis limit.
+const inset = (width) => (width ? width / 2 : 6)
+
+// a dot prefers its own column. a wider label can slide a few pixels
 // to the side if that keeps it closer to the value it describes.
 function grip(x, y, w, h, placed, previous, width) {
-  const radius = width ? width / 2 : 0
+  const radius = inset(width)
   const left = clamp(x, radius, w - radius)
   const xs = [left]
   for (const p of placed) xs.push(p.x + (width || 20), p.x - (width || 20))
@@ -59,18 +62,20 @@ export function plotHandles(plot, controls, positionOf = filterPosition) {
 
   function position(labelWidth) {
     const points = controls.map(positionOf)
+    const w = plot.clientWidth
+    const edge = w ? Math.min(0.5, inset(labelWidth) / w) : 0
     // keep the grabbed number under the pointer, even when it crosses another.
     if (offsets?.length !== controls.length || !plot.hasAttribute('data-active'))
-      offsets = handleOffsets(points, plot.clientWidth, plot.clientHeight, offsets, labelWidth)
+      offsets = handleOffsets(points, w, plot.clientHeight, offsets, labelWidth)
 
     let stems = ''
     for (const [i, c] of controls.entries()) {
       const p = points[i],
         d = offsets[i]
-      const x = clamp(p.x + d.x),
+      const x = clamp(p.x + d.x, edge, 1 - edge),
         y = clamp(p.y + d.y)
       c.grip = { x, y }
-      if (d.x || d.y) stems += plotPoint(p.x, p.y, true) + plotPoint(x, y, false)
+      if (p.x !== x || p.y !== y) stems += plotPoint(p.x, p.y, true) + plotPoint(x, y, false)
       c.handle(x, y)
     }
     pins(stems)

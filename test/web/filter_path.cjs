@@ -203,6 +203,14 @@ test('overlapping filter numbers stay independently reachable through a crossing
   assert.equal(b.point.x, 0.2)
   assert.equal(b.point.y, 0.91 - 0.82 * 0.52)
   assert.equal(a.point.x, 0.98)
+
+  // the edges still accept a pointer when several controls land on a limit.
+  a.cut.fraction = () => 0
+  b.cut.fraction = () => 1
+  handles.position()
+  assert.ok(a.point.x * plot.clientWidth >= 5)
+  assert.ok((1 - b.point.x) * plot.clientWidth >= 5)
+  assert.equal(handles.closest(a, b.point), b)
 })
 
 test('stacked resonances above +22 dB retain distinct heights on the same scale', () => {
