@@ -4,10 +4,11 @@ const assert = require('node:assert/strict')
 const { math } = require('./setup.cjs')
 const { error } = require('./support/partials.cjs')
 const { play } = require('./support/stereo.cjs')
-const { addPart } = require('../../src/editor/model/compose.js')
-const { build } = require('../../src/editor/model/create.js')
+const { ringPart } = require('../../src/editor/model/capture.js')
+const { addPart, addPad } = require('../../src/editor/model/compose.js')
+const { build, create } = require('../../src/editor/model/create.js')
 const { media, validate } = require('../../src/editor/model/material.js')
-const { cycleBank, tableBank } = require('../../src/editor/model/overtones.js')
+const { cycleBank, resonatorBank, tableBank } = require('../../src/editor/model/overtones.js')
 const { spaced } = require('../../src/editor/model/wavetable.js')
 const { defs, limits, orbitRead } = require('../../src/knf/patch/catalog.js')
 
@@ -182,4 +183,83 @@ test('The drawing fits the bank limits with one shared gain and no foldback', ()
   assert.equal(points[0].levels.at(-1), 0.15)
   assert.throws(() => cycleBank({ samples: wave([160, 0.5]) }), /No clear harmonics/)
   assert.throws(() => cycleBank({ samples: frames[0].samples, transpose: 60 }), /Transpose/)
+})
+
+test('Each mode becomes one bar with the played pitch, signed strike and damped ring', () => {
+  const shell = create('body', 'n1', 'Shell', {
+    mode: 2,
+    tune: 316,
+    key: 35,
+    strikeMap: 1,
+    position: 72,
+    mallet: 14,
+    press: 53,
+    partner: 4,
+    interval: 7,
+    felt: 52
+  })
+  shell.modes.cents = [3, 58, -75, 199, 54, -92, 101, -222]
+  shell.modes.lengths = [1.1, 0.25, 0.58, 2, 1.2, 1.5, 0.83, 2.7]
+  shell.modes.levels[3] = 0
+
+  for (const partner of [false, true]) {
+    const rows = math.resonances(shell, 52, partner)
+    const { p, m } = instrument('bank', resonatorBank(shell, { key: 52, partner }))
+    validate(p)
+    const { fundamental, ratios } = math.partials(m, 52)
+    const { points, offsets, rings } = m.partials
+    assert.equal(points.length, 1)
+    assert.equal(offsets.length, rows.length)
+    assert.ok(partner ? offsets[0] === 0 : offsets[0] > 0)
+    for (const [i, row] of rows.entries()) {
+      const hz = fundamental * ratios[i]
+      assert.ok(Math.abs(1200 * Math.log2(hz / row.frequency)) < 1e-6)
+      assert.equal(points[0].levels[i], row.level)
+      assert.equal(points[0].phases[i], row.strike < 0 ? 0.25 : -0.25)
+      assert.equal(rings[i], row.duration)
+    }
+  }
+})
+
+test('Opposite octave stops share a single anchor and out-of-range patterns fail', () => {
+  const m = create('body', 'n1', 'Shell', { tune: 103.1, key: 42 })
+  m.modes.cents[0] = 1200
+  m.modes.cents[1] = -1200
+  const { partials } = resonatorBank(m, { key: 42 })
+  assert.ok(Math.abs(partials.offsets[0] - 1200) < 1e-8)
+  assert.ok(Math.abs(partials.offsets[1] + 1200) < 1e-8)
+
+  m.stretch = -10
+  assert.throws(() => resonatorBank(m, { key: 42 }), /tuning range/)
+  m.stretch = 0
+  m.decay = 0.5
+  assert.throws(() => resonatorBank(m, { key: 42 }), /ring times/)
+  m.decay = 6400
+  m.modes.lengths[0] = 3
+  assert.throws(() => resonatorBank(m, { key: 42 }), /ring times/)
+  m.modes.levels.fill(0)
+  assert.throws(() => resonatorBank(m, { key: 42 }), /No clear modes/)
+})
+
+test('A copied body keeps its pitch on a retuned pad and is free to ring past the hit', () => {
+  const p = build('Drum', 'Drum')
+  const pad = addPad(p, 'Bell', 38)
+  pad.note = 51
+  p.main.tune = -3
+  const shell = create('body', 'shell', 'Bell', { tune: 365, key: 100, decay: 790 })
+  shell.modes.lengths[2] = 3
+  shell.modes.levels[2] = 0
+  const oldPitch = pad.note + p.main.tune + 7
+  const rows = math.resonances(shell, oldPitch)
+  const part = ringPart({ p, pad: pad.id }, shell, oldPitch)
+  validate(p)
+  const { fundamental } = math.partials(part.sources[0], pad.note + p.main.tune)
+  assert.ok(Math.abs(fundamental - rows[0].frequency) < 1e-5)
+  assert.equal(part.pad, pad.id)
+  assert.equal(part.amp.s, 100)
+  assert.equal(
+    part.amp.length,
+    Math.ceil(Math.max(...rows.filter((r) => r.level).map((r) => r.duration)))
+  )
+  assert.ok(part.amp.length > 450)
 })

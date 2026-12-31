@@ -172,12 +172,16 @@ function cycleSpectra(frames, source, aligned) {
   return { path, peak, count, floor }
 }
 
-function fromCycles(frames, source, transpose, grid = {}) {
+function bankTuning(transpose) {
   const pitch = clamp(Math.round(transpose), defs.bank.pitch.min, defs.bank.pitch.max)
   const cents = +(100 * (transpose - pitch)).toFixed(6)
   if (cents < defs.bank.cents.min || cents > defs.bank.cents.max)
     throw Error('Transpose closer to the keyboard before converting to Partials')
+  return { pitch, cents }
+}
 
+function fromCycles(frames, source, transpose, grid = {}) {
+  const { pitch, cents } = bankTuning(transpose)
   const { path, peak, count, floor } = cycleSpectra(frames, source, grid.blend === 'aligned')
   // keep the selected range editable even if its top harmonic is silent.
   const last = grid.group && grid.group[0] <= limits.partials ? grid.group[1] : 0
@@ -214,4 +218,32 @@ export function tableBank(m, row = 0, index, key = 60) {
   }
   const { motion, path } = rowPath(m, frames, grid.blend)
   return { ...fromCycles(path, m, transpose, grid), ...motion }
+}
+
+// keep each mode on its own numbered bar. intersect the eight tuning
+// ranges, then put the fundamental as close to the first ring as possible.
+export function resonatorBank(m, { key = 60, partner = false, root = key } = {}) {
+  const rows = math.resonances(m, key, partner)
+  const levels = rows.map((row) => row.level)
+  if (!levels.some((x) => x > silence)) throw Error('No clear modes at this strike')
+  const rings = rows.map((row) => row.duration)
+  if (rings.some((ms) => ms < 1 || ms > limits.partialRing))
+    throw Error('Partials need ring times from 1 ms to ' + limits.partialRing / 1000 + ' s')
+
+  const hz = math.hz(root)
+  const shifts = rows.map(({ frequency }, i) => 12 * Math.log2(frequency / (hz * (i + 1))))
+  const { pitch, cents } = defs.bank
+  const low = Math.max(pitch.min + cents.min / 100, Math.max(...shifts) - 12)
+  const high = Math.min(pitch.max + cents.max / 100, Math.min(...shifts) + 12)
+  // at opposite octave stops the common interval can be a single pitch.
+  if (low > high + 1e-9) throw Error('Rings outside the tuning range of Partials')
+  const anchor = clamp(shifts[0], low, high)
+  const offsets = shifts.map((x) => clamp(100 * (x - anchor), -1200, 1200))
+
+  // the strike can move either way across a node. start on the
+  // matching zero crossing and leave each height unsigned.
+  const phases = rows.map(({ strike }) => (strike < 0 ? 0.25 : -0.25))
+  const points = [{ at: 0, levels, phases }]
+  const partials = { offsets, rings, points, group: upperTones(points) }
+  return { partials, ...bankTuning(anchor) }
 }

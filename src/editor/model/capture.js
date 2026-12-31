@@ -8,7 +8,7 @@ import { addPad, addPart, insert } from './compose.js'
 import { build } from './create.js'
 import { contact } from './contact.js'
 import { extractTable } from './extract.js'
-import { cycleBank, extractBank } from './overtones.js'
+import { cycleBank, extractBank, resonatorBank } from './overtones.js'
 import { extractBody } from './ringing.js'
 import { extractField } from './texture.js'
 import { sampleCut } from './wavetable.js'
@@ -275,6 +275,22 @@ export function cyclePart(s, frame, kind = 'table') {
 
 export function bankPart(s, source, name = 'Partials', amp = {}) {
   return addPart(s.p, 'bank', name, s.pad, source, amp)
+}
+
+export function ringPart(s, body, key, partner = false) {
+  // the resonator hears the old part's pitch. the new part starts
+  // untransposed and may belong to a pad even for a shared resonator.
+  const pad = s.p.pads.find((d) => d.id === s.pad)
+  const root = (pad?.note ?? 60) + s.p.main.tune
+  const source = resonatorBank(body, { key, root, partner })
+  const amp = { a: 0.1, s: 100, r: 42 }
+  if (pad) {
+    const { rings, points } = source.partials
+    const tail = Math.ceil(Math.max(...rings.filter((_, i) => points[0].levels[i])))
+    amp.length = Math.min(defs.amp.length.max, tail)
+    amp.r = clamp(tail - amp.length, amp.r, defs.amp.r.max)
+  }
+  return bankPart(s, source, 'Partials', amp)
 }
 
 export function partialPart(s, take) {
