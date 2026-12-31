@@ -29,6 +29,7 @@ export function previewDepth(s, to, key, bend) {
 
 // Start with this hand, then its neighbours in the same part.
 function hitSelector(s, hands, to, change) {
+  if (hands.length === 1) return null
   const owner = s.owners.get(to)
   const near = hands.findIndex((m) => s.owners.get(m.id) === owner)
   const at = hands.findIndex((m) => m.id === to)
@@ -70,16 +71,16 @@ export function chooseMovement(anchor, { to, key }, select) {
     const source = hitSelector(s, hands, to, () => {
       if (hits.includes(loop.playing)) loop.playing.refresh({ sustain: true })
     })
-    if (hands.length > 1)
+    if (source)
       header.append(row('preview-hits', 'Hits', picker(source, { arrows: false, icon: 'down' })))
     for (const kind of Object.keys(hitClocks)) {
       const name = kind === 'hold' ? 'Hit strength' : 'Hit contour'
-      const make = () => hitResponse(s, hands[source.value], kind, to, key, depth.value)
+      const make = () => hitResponse(s, hands[source?.value ?? 0], kind, to, key, depth.value)
       const item = audibleItem(name, make, (link) => {
         select(link)
         editInput(link.id)
       })
-      if (hands.length === 1) item.hint = hands[0].name
+      if (!source) item.hint = hands[0].name
       hits.push(item.trial)
       items.push(item)
     }
