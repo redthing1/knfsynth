@@ -37,6 +37,11 @@ struct harmonic_frames {
 
 enum class articulation : std::uint8_t { hit, rest, tie };
 
+struct held_value {
+  node_id target;
+  double value;
+};
+
 struct repeat_step {
   int pitch{};
   unsigned gate{70};
@@ -46,6 +51,7 @@ struct repeat_step {
   // empty follows the running order. ranks count from the bottom (+) or top (−).
   std::variant<std::monostate, key_order, int> pick{};
   int offset{};
+  std::vector<held_value> holds{};
 
   static bool valid_rank(double) noexcept;
 };

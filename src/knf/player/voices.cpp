@@ -69,7 +69,7 @@ void voice_fade::begin(frame now, double rate, std::optional<touch> hit) noexcep
 
 // a strike owns its values. editing the next pass can discard the whole grid.
 void voice::hold(
-    std::span<const module_spec> mods, std::span<const step::hold> holds
+    std::span<const module_spec> mods, std::span<const held_value> holds
 ) noexcept {
   for (const auto& [target, value] : holds) {
     const auto it = std::ranges::find(mods, target, &module_spec::id);

@@ -88,7 +88,7 @@ struct audition_edits {
 
 struct holds {
   node_id target;
-  std::vector<step::hold> values;
+  std::vector<held_value> values;
 };
 
 enum class signal { finish, release_keys, end_audition, panic, close };

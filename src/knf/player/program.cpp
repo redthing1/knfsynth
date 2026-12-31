@@ -192,6 +192,13 @@ bool program::build() {
     }
   }
 
+  // a repeat can hold a value from a macro later in the list.
+  for (const auto& rule : repeats) {
+    if (!valid_repeat(rule.settings.drawing)) {
+      return false;
+    }
+  }
+
   // reserve first. the edit index stores the address of each destination.
   paths.reserve(sound.parts.size());
   for (auto& part : sound.parts) {
@@ -286,7 +293,15 @@ bool program::valid_phrase(const phrase& grid) const noexcept {
   return std::adjacent_find(keys.begin(), end) == end;
 }
 
-bool program::valid_holds(std::span<const step::hold> values) const noexcept {
+bool program::valid_repeat(const drawing_data& data) const noexcept {
+  const auto* steps = std::get_if<drawing_ptr<repeat_grid>>(&data);
+  return steps && steps->get() &&
+         std::ranges::all_of(*steps->get(), [&](const repeat_step& hit) {
+           return valid_holds(hit.holds);
+         });
+}
+
+bool program::valid_holds(std::span<const held_value> values) const noexcept {
   if (values.size() > sound.modulators.size()) {
     return false;
   }
@@ -332,7 +347,7 @@ const step* program::find_step(node_id id) const noexcept {
   return find_event(sequence.grid, id);
 }
 
-bool program::exchange_holds(node_id id, std::vector<step::hold>& values) noexcept {
+bool program::exchange_holds(node_id id, std::vector<held_value>& values) noexcept {
   auto* event = find_event(sequence.grid, id);
   if (!event || !valid_holds(values)) {
     return false;
@@ -432,6 +447,9 @@ bool program::replace_drawing(node_id id, stroke scope, drawing_data& data) noex
     return false;
   }
   auto& node = found->second;
+  if (node.module->kind() == module_kind::repeat && !valid_repeat(data)) {
+    return false;
+  }
   if (!node.module->exchange_drawing(scope, data)) {
     return false;
   }

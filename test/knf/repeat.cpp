@@ -579,6 +579,53 @@ void mixed_input() {
   CHECK(events.hits.size() == 4);
 }
 
+void held_controls() {
+  auto sound = split();
+  sound.modulators.emplace_back(module_kind::macro, 9);
+  auto& lfo = sound.modulators.emplace_back(module_kind::lfo, 10);
+  lfo.base[param::clock] = 2;
+
+  auto seq = performance();
+  auto& input = seq.grid.notes.emplace_back();
+  input.settings.id = 8;
+  input.settings.base[param::hold] = 4;
+  input.holds = {{9, .75}};
+
+  repeat_grid grid{};
+  grid[0].holds = {{9, .25}, {10, -.5}};
+  grid[1].action = articulation::tie;
+  auto& rule = sound.modulators.front();
+  rule.drawing = make_drawing(grid);
+
+  instrument player(rate);
+  player.install(program::prepare(sound, seq));
+  CHECK(player.current());
+  player.loop(true);
+  audio(player, 100);
+  const auto* note = player.inspect().current;
+  CHECK(note && note->playing.rule == rule.id);
+  CHECK(note->locks[1] == .25 && note->locks[2] == -.5);
+
+  // a live edit belongs to the next attack. a tie doesn't sample again.
+  grid[0].holds.clear();
+  grid[1].holds = {{9, 1}};
+  auto edit = make_drawing(grid);
+  CHECK(player.replace_drawing(rule.id, stroke::shared, edit));
+  edit = {};
+  audio(player, 6000);
+  CHECK(player.inspect().current == note && note->locks[1] == .25);
+  audio(player, 6000);
+  CHECK(player.inspect().current->locks[1] == .75);
+
+  // validate references even on parked steps and incremental updates.
+  grid.back().holds = {{9, -.25}};
+  edit = make_drawing(grid);
+  CHECK(!player.replace_drawing(rule.id, stroke::shared, edit));
+  grid.back().holds = {{7, .25}};
+  rule.drawing = make_drawing(grid);
+  CHECK(!program::validate(sound, seq));
+}
+
 void sustained_body() {
   trace events;
   instrument player(rate, &events), reference(rate);
@@ -1065,6 +1112,7 @@ void check_repeat() {
   cycle_edges();
   cycle_edits();
   mixed_input();
+  held_controls();
   sustained_body();
   recorded_gates();
   printed_notes();

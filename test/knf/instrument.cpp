@@ -544,7 +544,7 @@ void live_phrase() {
   const auto key = fixture::parameter(module_kind::event, "key");
   CHECK(!edited.set({5, key, stroke::shared, 70}));
   CHECK(edited.set({6, key, stroke::shared, 70}));
-  std::vector<step::hold> locks{{4, -.5}, {8, 0}};
+  std::vector<held_value> locks{{4, -.5}, {8, 0}};
   CHECK(edited.exchange_holds(6, locks));
   CHECK(locks.size() == 2 && locks[0].value == .75 && locks[1].value == 1);
 

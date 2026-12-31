@@ -11,12 +11,7 @@ struct step {
   node_id pad{};
   bool alternate{};
 
-  struct hold {
-    node_id target;
-    double value;
-  };
-
-  std::vector<hold> holds;
+  std::vector<held_value> holds;
 
   bool tied(unsigned steps) const noexcept {
     return !pad && settings.base.tie() && settings.base.hold() >= steps;

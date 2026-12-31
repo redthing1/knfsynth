@@ -24,6 +24,7 @@ struct assets {
   recording_ptr resolve(reader&, value);
 };
 
+std::vector<held_value> read_holds(reader&, value, node_id serial = limits::serial);
 drawing_data drawing(reader&, module_kind, value, assets&);
 wavetable::cycle read_cycle(reader&, value);
 wavetable::preparation cycles(

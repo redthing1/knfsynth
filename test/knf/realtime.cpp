@@ -115,7 +115,7 @@ int main() {
 
   auto other = pattern.grid;
   other.notes.back().settings.id = 90;
-  std::vector<step::hold> values;
+  std::vector<held_value> values;
 
   instrument player(48000);
   player.install(program::prepare(patch, pattern));

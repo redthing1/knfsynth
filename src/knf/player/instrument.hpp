@@ -92,7 +92,7 @@ class instrument {
   void fire(note, const step*, bool audition = false) noexcept;
   void initialize(voice*, const step*) noexcept;
   bool receive(note) noexcept;
-  void replay(const key_state&, repeat_position = {}) noexcept;
+  void replay(const key_state&, const repeat_rule* = nullptr) noexcept;
   bool direct(node_id pad, node_id except = 0) const noexcept;
   void resume_direct(const program* previous, node_id disabled = 0) noexcept;
   void release_rule(node_id, std::optional<pad_stroke> input = {}) noexcept;
@@ -145,7 +145,7 @@ public:
   bool set(const edit&) noexcept;
   // exchange leaves the previous storage with the caller for off-thread disposal.
   bool exchange_phrase(phrase&) noexcept;
-  bool exchange_holds(node_id, std::vector<step::hold>&) noexcept;
+  bool exchange_holds(node_id, std::vector<held_value>&) noexcept;
   // hand back the material safe to retire. a short transition may still own the last drawing.
   bool replace_drawing(node_id, stroke, drawing_data&) noexcept;
 

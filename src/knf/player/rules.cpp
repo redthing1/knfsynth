@@ -56,7 +56,7 @@ bool instrument::receive(note key) noexcept {
   return routed;
 }
 
-void instrument::replay(const key_state& key, repeat_position position) noexcept {
+void instrument::replay(const key_state& key, const repeat_rule* rule) noexcept {
   const auto& note = key.trigger;
   const auto* pad = note.pad ? loaded->find_pad(note.pad) : nullptr;
   if (note.pad && !pad) {
@@ -70,7 +70,13 @@ void instrument::replay(const key_state& key, repeat_position position) noexcept
 
   const auto [fresh, accepted] = notes.start(hit, loaded->sound.output.base, now, rate);
   initialize(fresh, event);
-  if (accepted && position.step >= 0) {
+  if (rule && accepted) {
+    const auto& position = rule->cycle.position();
+    if (fresh) {
+      // the generated attack can override a value on the incoming key.
+      const auto& grid = drawing_as<repeat_grid>(rule->settings.drawing);
+      fresh->hold(loaded->sound.modulators, grid[position.step].holds);
+    }
     played.start(key, now, position);
   }
 }
@@ -180,7 +186,7 @@ unsigned instrument::trigger_rules(unsigned frames) noexcept {
     if (change.hit) {
       const unsigned count = rule.select(notes.inputs(), selected);
       for (const auto& key : std::span(selected).first(count)) {
-        replay(key, rule.cycle.position());
+        replay(key, &rule);
       }
     }
   }

@@ -375,12 +375,7 @@ void side::notes(value data, phrase& preview) {
     event.alternate = yyjson_get_bool(alt);
     const auto key = event.pad ? event.pad : node_id(event.settings.base.key());
     check(strikes.emplace(event.position, key).second, "Invalid duplicate strike");
-
-    fields(get(item, "holds"), "Invalid strike modulation", [&](text name, value v) {
-      if (check(event.holds.size() < limits::modulators, "Too many held values")) {
-        event.holds.push_back({id(name), number(v, "Invalid held value")});
-      }
-    });
+    event.holds = read_holds(*this, get(item, "holds"), serial);
   });
 }
 

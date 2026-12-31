@@ -148,7 +148,7 @@ bool holds(node_id id) KNF_EXPORT(holds) {
   if (input.size() % 2 || input.size() > 2 * limits::modulators) {
     return false;
   }
-  std::vector<step::hold> values(input.size() / 2);
+  std::vector<held_value> values(input.size() / 2);
   for (unsigned i = 0; i < input.size(); i += 2) {
     const double key = input[i];
     if (!(key > 0 && key < ids::velocity)) {

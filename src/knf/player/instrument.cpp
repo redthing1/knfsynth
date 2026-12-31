@@ -375,7 +375,7 @@ bool instrument::set(const edit& change) noexcept {
   return true;
 }
 
-bool instrument::exchange_holds(node_id id, std::vector<step::hold>& values) noexcept {
+bool instrument::exchange_holds(node_id id, std::vector<held_value>& values) noexcept {
   return loaded && loaded->exchange_holds(id, values);
 }
 

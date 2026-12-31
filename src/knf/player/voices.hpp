@@ -129,7 +129,7 @@ struct voice {
     return playing.gate > now && (fade.target > 0 || fade.start > now);
   }
 
-  void hold(std::span<const module_spec>, std::span<const step::hold>) noexcept;
+  void hold(std::span<const module_spec>, std::span<const held_value>) noexcept;
   unsigned variation_step(const control_values&) const noexcept;
   double pitch(double time, double rate) const noexcept;
   played_pitch position(double time, double rate) const noexcept;

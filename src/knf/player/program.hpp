@@ -333,7 +333,8 @@ class program {
   bool order_paths();
   void reset_listeners(program* previous = nullptr) noexcept;
   bool valid_phrase(const phrase&) const noexcept;
-  bool valid_holds(std::span<const step::hold>) const noexcept;
+  bool valid_holds(std::span<const held_value>) const noexcept;
+  bool valid_repeat(const drawing_data&) const noexcept;
 
   const target& controls_for(const pad& drum) const noexcept {
     return pad_controls[&drum - sound.pads.data()];
@@ -375,7 +376,7 @@ public:
   const pad* find_pad(node_id) const noexcept;
   const step* find_step(node_id) const noexcept;
   edit_result set(const edit&) noexcept;
-  bool exchange_holds(node_id, std::vector<step::hold>&) noexcept;
+  bool exchange_holds(node_id, std::vector<held_value>&) noexcept;
   bool replace_drawing(node_id, stroke, drawing_data&) noexcept;
 };
 

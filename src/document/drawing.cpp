@@ -55,6 +55,9 @@ repeat_grid rhythm(reader& r, value data) {
     }
     step.gate = r.integer(get(entry, "gate"), 100, reason);
     step.accent = r.integer(get(entry, "accent"), 127, reason);
+    if (const auto holds = get(entry, "holds")) {
+      step.holds = read_holds(r, holds);
+    }
   });
   return grid;
 }

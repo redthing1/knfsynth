@@ -28,18 +28,32 @@ const char* reason(module_kind k) {
     return "Invalid module settings";
   }
 }
-} // namespace
 
-node_id side::id(text name) {
+node_id identity(reader& r, text name, node_id serial) {
   constexpr auto message = "Invalid identity";
-  if (!check(name.size() >= 2 && name[0] == 'n' && name[1] != '0', message)) {
+  if (!r.check(name.size() >= 2 && name[0] == 'n' && name[1] != '0', message)) {
     return 0;
   }
 
   node_id n{};
   const auto* last = name.data() + name.size();
   auto [end, ec] = std::from_chars(name.data() + 1, last, n);
-  return check(end == last && ec == std::errc{} && n <= serial, message) ? n : 0;
+  return r.check(end == last && ec == std::errc{} && n <= serial, message) ? n : 0;
+}
+} // namespace
+
+node_id side::id(text name) {
+  return identity(*this, name, serial);
+}
+
+std::vector<held_value> read_holds(reader& r, value data, node_id serial) {
+  std::vector<held_value> holds;
+  r.fields(data, "Invalid strike modulation", [&](text name, value v) {
+    if (r.check(holds.size() < limits::modulators, "Too many held values")) {
+      holds.push_back({identity(r, name, serial), r.number(v, "Invalid held value")});
+    }
+  });
+  return holds;
 }
 
 node_id side::reference(value v, bool optional) {
