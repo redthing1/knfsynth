@@ -103,6 +103,20 @@ test('Tuning the lowest selected note transposes the whole voicing from the orig
   assert.deepEqual(rows, original)
 })
 
+test('Spreading just the starts preserves each hit, including simultaneous attacks', () => {
+  const rows = [5, 8, 14, 10].map((t) => point(t))
+  const group = capture(rows, [0, 1, 2])
+  const timing = () => rows.map((p) => p.at)
+  assert.equal(group.spread, 9)
+  shape(rows, group, { spread: 30 })
+  assert.deepEqual(timing(), [5, 15, 35, 10])
+  shape(rows, group, { spread: 0 })
+  assert.deepEqual(timing(), [5, 5, 5, 10])
+  shape(rows, capture(rows, [0, 1, 2]), { spread: 20 })
+  assert.deepEqual(timing(), [5, 15, 25, 10])
+  assert.ok(rows.every((p) => p.decay === 6 && p.rise === 0.1))
+})
+
 test('a key arms Rake, movement strikes and stopping lets the last contact finish', () => {
   for (const direction of [0, 1, 2]) {
     const { p } = surface(direction)

@@ -77,22 +77,31 @@ export function groupFields(m, selection, { take, pitched, preview }) {
   function field(key, label, name, spec) {
     return row('pair', span('pair-name', label), gap(), control(key, name, spec))
   }
-  const start = raking(m)
+  const surface = raking(m)
+  const group = selected(m).length > 1
+  const start = surface
     ? field('place', 'Place', 'First ridge', place)
     : field('at', 'Start', 'First start', at)
-  const peak = field('level', selected(m).length > 1 ? 'Peak' : 'Gain', 'Peak gain', {
+  const peak = field('level', group ? 'Peak' : 'Gain', 'Peak gain', {
     ...level,
     min: 0
   })
+  const spacing =
+    group &&
+    (surface
+      ? field('spread', 'Span', 'Distance between outer ridges', { ...place, min: 0, max: 99 })
+      : take
+        ? field('spread', 'Span', 'Time between first and last hit', at)
+        : field('span', 'Span', 'Selection length', duration))
   if (take) {
     const above = pitched()
       ? noteKeys(
-          selected(m).length > 1 ? 'Lowest' : 'Pitch',
+          group ? 'Lowest' : 'Pitch',
           control('low', 'Contact pitch', noteField(hz)),
           preview
         )
       : [recording(take), div('contact-fields', pair(take, 'seek', 'Seek'), pair(take, 'size'))]
-    return [...above, div('contact-fields', start, peak)]
+    return [...above, div(group ? 'contact-fields hits' : 'contact-fields', start, spacing, peak)]
   }
   return [
     bands(m, selection),
@@ -100,9 +109,7 @@ export function groupFields(m, selection, { take, pitched, preview }) {
     div(
       'contact-fields',
       start,
-      raking(m)
-        ? field('spread', 'Span', 'Distance between outer ridges', { ...place, min: 0, max: 99 })
-        : field('span', 'Span', 'Selection length', duration),
+      spacing,
       field('rise', 'Rise', 'Longest rise', rise),
       field('decay', 'Tail', 'Longest tail', decay)
     )

@@ -317,6 +317,13 @@
   border-bottom: 1px solid var(--knf-edge);
   padding-bottom: 7px;
 }
+.contact-fields.hits {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.knf .contact-fields.hits .pair {
+  flex-direction: column;
+  gap: 1px;
+}
 .knf .contact-finish {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -466,6 +473,10 @@
   .contact-editor {
     min-height: 274px;
     grid-template-rows: minmax(206px, 1fr) 66px;
+  }
+  .contact-editor:has(.contact-finish .kf-group) {
+    min-height: 244px;
+    grid-template-rows: minmax(176px, 1fr) 64px;
   }
   .knf .contact-point {
     gap: 4px;

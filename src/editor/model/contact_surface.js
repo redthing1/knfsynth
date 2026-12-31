@@ -5,7 +5,6 @@ import { clamp } from './patch.js'
 // A timed drawing borrows its spacing until the player places a ridge.
 // Keep half a percent beyond each edge so the hand can cross it.
 export const place = { ...contactPoint.place, min: 0.5, home: 50 }
-const fit = (x) => clamp(x, place.min, place.max)
 
 export function positions(points) {
   const last = Math.max(...points.map((p) => p.at))
@@ -50,14 +49,15 @@ export function freePlace(points) {
 }
 
 // Move a whole set without piling up its outer contacts at the edges.
-export function placeGroup(rows, target, width, x = positions(rows)) {
+export function placeGroup(rows, target, { width, key = 'place', from: x = positions(rows) } = {}) {
+  const { min, max } = key === 'place' ? place : contactPoint.at
   const first = Math.min(...x)
   const span = Math.max(...x) - first
-  const size = Math.min(width ?? span, place.max - place.min)
-  const start = clamp(target ?? first, place.min, place.max - size)
+  const size = clamp(width ?? span, 0, max - min)
+  const start = clamp(target ?? first, min, max - size)
   rows.forEach((p, i) => {
     const u = span ? (x[i] - first) / span : i / Math.max(1, rows.length - 1)
-    p.place = fit(start + u * size)
+    p[key] = clamp(start + u * size, min, max)
   })
   return { start, shift: start - first }
 }

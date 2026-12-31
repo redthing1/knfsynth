@@ -16,11 +16,8 @@ export function capture(points, indices, rake = false) {
   const places = surface && indices.map((i) => surface[i])
   return {
     rows,
-    ...(places && {
-      places,
-      place: Math.min(...places),
-      spread: Math.max(...places) - Math.min(...places)
-    }),
+    ...(places && { places, place: Math.min(...places) }),
+    spread: places ? Math.max(...places) - Math.min(...places) : last('at') - at,
     at,
     latest: last('at'),
     span: contact.total(rows) - at,
@@ -41,8 +38,11 @@ export function shape(points, base, change) {
     placeGroup(
       base.rows.map((p) => points[p.i]),
       change.place,
-      change.spread,
-      base.places
+      {
+        key: base.places ? 'place' : 'at',
+        from: base.places || base.rows.map((p) => p.at),
+        width: change.spread
+      }
     )
   const shift = clamp((change.at ?? base.at) - base.at, -base.at, contactPoint.at.max - base.latest)
   const pitch = clamp(
