@@ -11,6 +11,7 @@ const { available, controlUse } = require('../../src/editor/model/assignment.js'
 const { groupName, mask, toggleRange } = require('../../src/editor/model/tone_group.js')
 const { copy, lookup } = require('../../src/editor/model/patch.js')
 const { notes } = require('../../src/editor/model/notes.js')
+const { noteSets } = require('../../src/editor/model/scales.js')
 const { Parameter } = require('../../src/editor/fabric/parameter.js')
 const {
   barTuning,
@@ -114,6 +115,57 @@ test('a rising tune draws a rising line and keeps its pitch scale as bars move',
   }
   assert.equal(moved.value(0, 0), -limits.modeCents)
   assert.equal(moved.value(1, 0), limits.modeCents)
+})
+
+test('a scale starts at the first bar, including fine tuning, on every geometry', () => {
+  const m = create('body', 'n1', 'Keys', { mode: 2, tune: 243, stretch: 0 })
+  const scale = () => barTuning(m.modes, math.resonances(m))
+  const minor = new Map(noteSets()).get('Minor')
+  const row = scale().run(minor)
+  assert.deepEqual(
+    row.keys.map((key) => Math.round(key - row.keys[0])),
+    [0, 2, 3, 5, 7, 8, 10, 12]
+  )
+  for (m.mode of [0, 1, 2, 3]) {
+    for (m.stretch of [0, 52, 100]) {
+      for (m.modes.cents[0] of [-1200, -35.2, 0, 47, 1200]) {
+        const root = notes.pitch(math.resonances(m)[0].frequency)
+        for (const [name, set] of noteSets()) {
+          const result = scale().run(set)
+          assert.ok(result, name)
+          assert.equal(result.cents[0], m.modes.cents[0])
+          assert.ok(result.cents.every((c) => Math.abs(c) <= limits.modeCents))
+          const keys = math
+            .resonances({ ...m, modes: { ...m.modes, cents: result.cents } })
+            .map((row) => notes.pitch(row.frequency))
+          for (const [i, key] of keys.entries()) {
+            assert.ok(!i || key > keys[i - 1])
+            assert.ok(Math.abs(key - result.keys[i]) < 1e-6)
+            const step = Math.round(key - root)
+            assert.ok(Math.abs(key - root - step) < 1e-6)
+            assert.ok(set.includes(step % 12))
+          }
+        }
+      }
+    }
+  }
+})
+
+test('Pattern takes the written pitches of just one instrument and avoids duplicate scales', () => {
+  const phrase = [67, 63, 60, 72, 70, 65, 63].map((key) => ({ key }))
+  const toms = [
+    { pad: 'p', key: 50, pitch: 2 },
+    { pad: 'p', key: 50, pitch: -2 },
+    { pad: 'q', key: 56, pitch: 0 }
+  ]
+  const sets = new Map(noteSets([...phrase, ...toms]))
+  assert.deepEqual(sets.get('Pattern'), [0, 3, 5, 7, 10])
+  assert.ok(!sets.has('Minor pentatonic'))
+  assert.deepEqual(new Map(noteSets(toms, 'p')).get('Pattern'), [0, 4])
+  assert.deepEqual(noteSets(toms, 'q'), noteSets())
+  const m = create('body', 'n1', 'Keys', { mode: 2 })
+  const { run } = barTuning(m.modes, math.resonances(m))
+  assert.equal(run([0, 4]), undefined)
 })
 
 test('Bars divides one strike across the modes under the mallet, including the edges', () => {

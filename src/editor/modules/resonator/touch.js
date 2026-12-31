@@ -13,7 +13,7 @@ import { activePlot, live } from '../../workspace/live.js'
 import { read } from '../../workspace/readout.js'
 import { modeBars } from './bars.js'
 import { modePicker } from './selection.js'
-import { measure } from './modes.js'
+import { measure } from './tuning.js'
 
 const caption = ['Along string', 'Along plate', 'Centre → Rim', 'Around rim']
 const up = (level) => 0.91 - 0.82 * level

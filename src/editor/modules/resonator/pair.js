@@ -11,7 +11,7 @@ import { choice, drag, fader, plotField } from '../../workspace/controls.js'
 import { tap } from '../../workspace/listening.js'
 import { activePlot, live, refresh } from '../../workspace/live.js'
 import { read } from '../../workspace/readout.js'
-import { measure } from './modes.js'
+import { measure } from './tuning.js'
 
 function surface(m, side, key) {
   const tuning = span('body-frequency')

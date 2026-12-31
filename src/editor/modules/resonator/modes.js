@@ -1,5 +1,5 @@
-import { math } from '../../../host/wasm/module.js'
-import { limits, fields, strikeMaps } from '../../../knf/patch/catalog.js'
+import { limits, strikeMaps } from '../../../knf/patch/catalog.js'
+import { menu } from '../../fabric/controls.js'
 import { cmd, row, span } from '../../fabric/elements.js'
 import { onContext, openCommands } from '../../fabric/menu.js'
 import { freq, ms } from '../../fabric/parameter.js'
@@ -16,7 +16,7 @@ import {
   strikeName
 } from '../../model/resonator.js'
 import { fromResonator } from '../../workspace/capture.js'
-import { editor, part, signal, val, soundingPitch } from '../../workspace/context.js'
+import { editor, val } from '../../workspace/context.js'
 import { choice, segments } from '../../workspace/controls.js'
 import { tap } from '../../workspace/listening.js'
 import { activePlot, live, refresh } from '../../workspace/live.js'
@@ -26,6 +26,7 @@ import { pitchRuler } from '../pitch.js'
 import { ringItems, ringLabel } from '../ring.js'
 import { barNames } from './bars.js'
 import { modePicker } from './selection.js'
+import { measure, tuneRow, tunings } from './tuning.js'
 
 const count = limits.modes
 const bottom = Math.log2(limits.modeShorten)
@@ -61,23 +62,19 @@ const values = {
   }
 }
 
-export function measure(m, info, pair = false, strikeMap) {
-  const model = { modes: val(m, 'modes') }
-  for (const k of fields.body) model[k] = signal(m, k, info?.controls)
-  if (strikeMap != null) model.strikeMap = strikeMap
-  const key = soundingPitch(part(m.id), info)
-  const rows = math.resonances(model, key)
-  const other = pair ? math.resonances(model, key, true) : null
-  return { rows, other, decay: model.decay, model }
-}
-
-function indicator() {
+function indicator(m) {
   const pitch = span('pitch')
   const length = span('length')
-  const meter = span('mode-detail', pitch, length)
+  const scale = menu('Tune row', () => tunings(m), 'Scale', 'key', 'down')
+  scale.hidden = true
+  const meter = span('mode-detail', pitch, length, scale)
   return {
     meter,
-    show(axis, ring) {
+    show(axis, ring, bars) {
+      if (scale.hidden === bars) {
+        scale.hidden = !bars
+        length.hidden = bars
+      }
       const hz = freq(ring.frequency)
       const time = ms(ring.duration)
       meter.classList.toggle('duration', axis !== 'Level')
@@ -146,6 +143,9 @@ function context(m, plot, v, choose) {
           place: (ring) => pasteRing(model.modes, rows, v.i, ring),
           choose
         }),
+        ...(v.mode === 'Tune' && strikeName(model) === strikeMaps.bars
+          ? [tuneRow(m, plot, point)]
+          : []),
         reset('Reset ' + label + ' · ' + v.mode, (x) => field.set(x, v.i, field.home)),
         reset('Reset all · ' + v.mode, (x) => {
           for (let i = 0; i < count; ++i) field.set(x, i, field.home)
@@ -162,7 +162,7 @@ export function resonator(m) {
   const data = () => val(m, 'modes')
   const plot = canvas('Drag to draw · Shift for one mode · M to listen', 'mode-bars')
   const { view: v, choose, index, listen } = modePicker(m, plot)
-  const legend = indicator()
+  const legend = indicator(m)
   const width = 360 / count
   const band = svg('rect', { width, height: 100, class: 'mode-focus' })
   plot.svg.append(band)
@@ -179,15 +179,13 @@ export function resonator(m) {
 
   function paint(info) {
     measured = measure(m, info)
-    legend.show(v.mode, measured.rows[v.i])
+    const pitched = v.mode === 'Tune' && strikeName(measured.model) === strikeMaps.bars
+    legend.show(v.mode, measured.rows[v.i], pitched)
     if (info && v.mode === 'Tune') return
     const shape = data()
     const field = values[v.mode]
     if (!info) {
-      tuning =
-        v.mode === 'Tune' && strikeName(measured.model) === strikeMaps.bars
-          ? barTuning(shape, measured.rows)
-          : null
+      tuning = pitched ? barTuning(shape, measured.rows) : null
       plot.classList.toggle('tuned', !!tuning)
       if (tuning) names(measured.rows, v.i)
       band.setAttribute('x', v.i * width)

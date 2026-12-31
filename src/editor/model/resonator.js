@@ -3,6 +3,7 @@ import { scaledUnit } from '../fabric/parameter.js'
 import { notes } from './notes.js'
 import { clamp, copy } from './patch.js'
 import { fitRing } from './ring.js'
+import { degrees } from './scales.js'
 
 export const strikeName = (model) => defs.body.strikeMap.options[model.strikeMap]
 export const axes = ['Level', 'Tune', 'Ring']
@@ -11,7 +12,7 @@ export function modeShape(levels = [1, 0.82, 0.63, 0.56, 0.47, 0.39, 0.3, 0.23])
   return { levels, cents: Array(limits.modes).fill(0), lengths: Array(limits.modes).fill(1) }
 }
 
-// Bars share a pitch axis. Its ends depend on the body, not the drawing,
+// Base the pitch axis on the instrument's full tuning range
 // so changing the highest note can't move the next one under the finger.
 export function barTuning(drawing, rows) {
   const base = rows.map((r, i) => notes.naturalKey(r.frequency, drawing.cents[i]))
@@ -24,7 +25,38 @@ export function barTuning(drawing, rows) {
     const at = clamp(key, ...notes.keyRange(base[i], limits.modeCents))
     return (at - base[i]) * 100
   }
-  return { position, value }
+  // Keep the first note exactly where the player put it. On a stretched
+  // body some bars can't reach consecutive notes. Find the shortest
+  // playable run, then distribute the skipped degrees across it.
+  function run(intervals) {
+    const root = base[0] + drawing.cents[0] / 100
+    const bounds = base.map((key) => notes.keyRange(key - root, limits.modeCents))
+    const keys = degrees(intervals, bounds.at(-1)[1])
+    const first = []
+    for (const [low, high] of bounds) {
+      const from = (first.at(-1) ?? -1) + 1
+      const degree = keys.findIndex((n, i) => i >= from && n >= low)
+      if (degree < 0 || keys[degree] > high) return
+      first.push(degree)
+    }
+    const last = first.at(-1)
+    let end = last
+    const steps = [0]
+    for (let i = first.length - 1; i > 0; i--) {
+      const even = Math.round((last * i) / (first.length - 1))
+      let degree = clamp(even, first[i], end)
+      while (keys[degree] > bounds[i][1]) --degree
+      steps[i] = keys[degree]
+      end = degree - 1
+    }
+    const cents = steps.map((step, i) =>
+      i
+        ? clamp((root + step - base[i]) * 100, -limits.modeCents, limits.modeCents)
+        : drawing.cents[0]
+    )
+    return { cents, keys: steps.map((step) => root + step) }
+  }
+  return { position, value, run }
 }
 
 export function modeUnits(axis, drawing, index, ring) {

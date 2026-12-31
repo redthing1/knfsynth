@@ -10,7 +10,7 @@ import { airPlot } from '../air.js'
 import { drawBars } from '../drawing.js'
 import { toneGroup } from '../tone_group.js'
 import { ringBars } from './bars.js'
-import { measure } from './modes.js'
+import { measure } from './tuning.js'
 import { modePicker, ringSide } from './selection.js'
 
 export function air(m) {

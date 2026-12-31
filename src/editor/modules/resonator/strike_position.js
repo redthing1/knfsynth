@@ -9,6 +9,7 @@ import { param } from '../../workspace/context.js'
 import { drag, plotField } from '../../workspace/controls.js'
 import { read } from '../../workspace/readout.js'
 import { barNames } from './bars.js'
+import { tuneRow } from './tuning.js'
 
 const rail = 0.09
 const x = (position) => (360 * across(position)).toFixed(2)
@@ -121,7 +122,7 @@ export function strikePosition(m, plot, picker) {
     if (!bank) return []
     const { left, width } = plot.getBoundingClientRect()
     const i = picker.at(clamp(along((point.x - left) / width)))
-    return [cmd('Tune bar ' + (i + 1), () => picker.edit(i, 'Tune'))]
+    return [cmd('Tune bar ' + (i + 1), () => picker.edit(i, 'Tune')), tuneRow(m, plot, point)]
   }
   drag(
     plot,
