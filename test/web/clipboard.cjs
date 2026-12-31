@@ -6,9 +6,10 @@ const { Session } = require('../../src/editor/model/session.js')
 const { read } = require('../../src/editor/model/patch.js')
 const { editor, clipboard } = require('../../src/editor/workspace/context.js')
 const { partActions, moduleActions, partMenu } = require('../../src/editor/workspace/actions.js')
+const { buttonDocument } = require('./support/buttons.cjs')
 
 // Copy commands post a notice in the workspace.
-globalThis.document = { querySelector: () => ({}) }
+globalThis.document = buttonDocument(() => ({}))
 
 function open(t, preset) {
   t.mock.method(globalThis, 'setTimeout', () => {})

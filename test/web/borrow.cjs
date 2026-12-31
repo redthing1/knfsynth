@@ -20,23 +20,9 @@ const {
 } = require('../../src/editor/workspace/audition.js')
 const { playback } = require('../../src/host/playback.js')
 const { createPad } = require('../../src/editor/workspace/build.js')
+const { buttonDocument } = require('./support/buttons.cjs')
 
-// exercise the same button handlers as the browser, without mounting the workspace.
-const element = () => ({
-  style: { setProperty() {} },
-  closest() {
-    return null
-  },
-  append() {},
-  setAttribute() {},
-  addEventListener() {},
-  setPointerCapture() {}
-})
-globalThis.document = {
-  createElement: element,
-  createElementNS: element,
-  querySelector: () => null
-}
+globalThis.document = buttonDocument()
 globalThis.window = new EventTarget()
 globalThis.requestAnimationFrame = () => 0
 
