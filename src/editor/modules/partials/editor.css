@@ -302,6 +302,9 @@
   display: inline;
   white-space: nowrap;
 }
+.bank-time .frame-index::before {
+  content: 'Frame ';
+}
 .bank-scan {
   display: flex;
   flex-direction: column;
@@ -316,6 +319,7 @@
 }
 .bank-tuning {
   display: flex;
+  flex: none;
   flex-direction: column;
   gap: 4px;
   --knf-number-width: 52px;
@@ -369,6 +373,19 @@
   --grid-y: 0;
   border-bottom: 1px solid var(--knf-grid);
 }
+.plot.partial-air {
+  --ink: var(--knf-green);
+  --grid-x: 12.5%;
+  cursor: move;
+}
+.plot.partial-air .air-tone {
+  stroke: var(--knf-label);
+  stroke-width: 2;
+}
+.plot.partial-air .shade {
+  opacity: 0.23;
+}
+.plot.partial-air .node.edge,
 .plot.partial-region .node.edge {
   border-radius: 1px;
 }
@@ -410,9 +427,28 @@
     padding-block: 5px;
   }
 }
-@container editors (800px <= width < 880px) {
-  .bank-base:has(.bank-scan) {
-    --knf-width: 48px;
+@container editors (780px <= width < 965px) {
+  .knf .bank-base:has(.bank-scan) .bank-time {
+    flex-basis: 154px;
+  }
+  .bank-base:has(.bank-scan) .frame-index::before {
+    content: none;
+  }
+  .knf .bank-base:has(.bank-scan) {
+    --knf-width: clamp(44px, calc((100cqw - 303px) / 11), 56px);
+    flex-wrap: nowrap;
+    padding-inline: 7px;
+  }
+  .knf .bank-base .bank-scan {
+    padding: 0;
+  }
+  .knf .bank-base .bank-sound {
+    gap: 2px;
+  }
+}
+@container editors (488px <= width < 620px) {
+  .knf .bank-base {
+    --knf-width: clamp(44px, calc((100cqw - 130px) / 8), 56px);
   }
 }
 @container editors (width < 620px) {
@@ -458,15 +494,20 @@
   .knf .bank-base .bank-scan {
     padding: 0;
   }
-  .knf .bank-sound .bank-tuning {
-    flex-direction: row;
-    justify-content: center;
-    width: 100%;
-    flex-wrap: wrap;
+  .knf .bank-base {
+    --knf-width: min(56px, calc((100cqw - 30px) / 6));
   }
   .knf .bank-base .bank-sound {
-    --knf-width: min(56px, 15cqw);
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    width: 100%;
+    justify-items: center;
+  }
+  .knf .bank-sound .bank-tuning {
+    grid-area: 1 / 2;
+  }
+  .knf .bank-sound .group-dials {
+    grid-area: 2 / 1 / 3 / -1;
   }
   .knf .bank-sound .pair {
     gap: 3px;

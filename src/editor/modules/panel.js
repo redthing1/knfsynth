@@ -286,7 +286,7 @@ function toneDials(m, big) {
       if (big && scan.length) scan.push('stagger')
       if (big) scan.push('stretch')
       else if (!scan.length) scan.push('pitch')
-      return [...scan, 'gain', 'tune']
+      return [...scan, 'gain', 'tune', 'air', ...(big ? ['airWidth'] : [])]
     }
     case 'take':
       return sampleDials(m, big)
@@ -447,7 +447,7 @@ function modulePanel(m, big = false, tree = false) {
   if (mid.showField) card.showField = mid.showField
   if (m.kind === 'bank')
     card.showField = (key) => {
-      if (key === 'firstPan' || key === 'lastPan') {
+      if (['firstPan', 'lastPan', 'air', 'airWidth'].includes(key)) {
         partialSelection(m, true).mode = 'Group'
         openDrawing(m)
       } else if (['window', 'centre', 'radius', 'tracking', 'life'].includes(key)) openDrawing(m)

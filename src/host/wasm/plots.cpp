@@ -26,6 +26,7 @@
 #include "knf/dsp/sources/field_surface.hpp"
 #include "knf/dsp/sources/formant.hpp"
 #include "knf/dsp/sources/orbit.hpp"
+#include "knf/dsp/sources/partial_air.hpp"
 #include "knf/dsp/sources/partial_region.hpp"
 #include "knf/dsp/sources/source.hpp"
 #include "knf/dsp/sources/source_peak.hpp"
@@ -1033,6 +1034,10 @@ std::uint8_t* partial_group() KNF_EXPORT(partial_group) {
 
 double retention(double age, double ring) KNF_EXPORT(partial_retention) {
   return dsp::retention(age, ring);
+}
+
+double air_power(double mix, double offset) KNF_EXPORT(partial_air_power) {
+  return dsp::partial_air::power(mix, offset);
 }
 
 double taper(double position) KNF_EXPORT(partial_taper) {

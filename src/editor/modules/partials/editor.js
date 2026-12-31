@@ -24,6 +24,7 @@ import { into } from '../../workspace/scroll.js'
 import { beatMenu } from '../beats.js'
 import { drawingNumber } from '../drawing.js'
 import { fieldIndex, selectFrame, fieldControls, fieldTime, scanDials } from '../field.js'
+import { airPlot } from './air.js'
 import { barGraph } from './bars.js'
 import { partialCurve } from './curve.js'
 import { group } from './group.js'
@@ -91,10 +92,7 @@ function count(m) {
 }
 function travel(m) {
   const n = data(m).points.length
-  const title = live(
-    span('frame-index'),
-    (el) => (el.textContent = 'Frame ' + (fieldIndex(m) + 1) + ' / ' + n)
-  )
+  const title = live(span('frame-index'), (el) => (el.textContent = fieldIndex(m) + 1 + ' / ' + n))
   const step = (d) => selectFrame(m, clamp(fieldIndex(m) + d, 0, n - 1))
   const footer = row(
     'field-foot',
@@ -104,8 +102,10 @@ function travel(m) {
     gap(),
     fieldControls(m)
   )
-  const image = state(m).mode === 'Ring' ? spectrumPlot(m, true) : n > 1 ? fieldTime(m) : preview(m)
-  if (n > 1 && state(m).mode !== 'Ring') staggerHandles(image, m)
+  const { mode } = state(m)
+  if (mode === 'Group') return div('bank-time', airPlot(m), footer)
+  const image = mode === 'Ring' ? spectrumPlot(m, true) : n > 1 ? fieldTime(m) : preview(m)
+  if (n > 1 && mode !== 'Ring') staggerHandles(image, m)
   return div('bank-time', image, footer)
 }
 
@@ -189,7 +189,9 @@ export function bankEditor(m) {
       knob(m, 'gain'),
       knob(m, 'tune'),
       n > 1 && knob(m, 'stagger'),
-      length
+      length,
+      knob(m, 'air'),
+      knob(m, 'airWidth')
     ),
     row('rotaries', knob(m, 'level'))
   )

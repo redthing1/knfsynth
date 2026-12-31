@@ -38,6 +38,15 @@ public:
     return signal::sine.quadrature(.0025 * mix);
   }
 
+  // nominal power profile for the editor, in multiples of the full width.
+  static double power(double mix, double offset) noexcept {
+    const double x = signal::pi * bandwidth * offset;
+    const double sinc = x == 0 ? 1. : std::sin(x) / x;
+    const double square = sinc * sinc;
+    const double level = blend(mix)[0] * square * square;
+    return level * level;
+  }
+
   partial_air(
       partial_source::air_clock& clock, ramp mix, double width, const render_slice& slice
   ) noexcept

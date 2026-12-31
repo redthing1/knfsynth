@@ -141,6 +141,16 @@ test('Changing Length advances both ring clocks from the energy already lost', (
   assert.equal(math.retention(350, 0), 1)
 })
 
+test('The Air plot marks the half-power width at every blend', () => {
+  for (const mix of [0, 25, 50, 82, 100]) {
+    const peak = math.partialAir(mix, 0)
+    assert.ok(Math.abs(peak - Math.sin((mix * Math.PI) / 200) ** 2) < 1e-6)
+    for (const edge of [-0.5, 0.5]) {
+      assert.ok(Math.abs(math.partialAir(mix, edge) - peak * 0.5) < 1e-6)
+    }
+  }
+})
+
 test('Air follows a moving group across frame changes and irregular host blocks', () => {
   const { p, m, x } = experiment(16, { time: 9, clock: 2, stagger: -89, air: 73, airWidth: 240 })
   bank.insert(x.points, 0)

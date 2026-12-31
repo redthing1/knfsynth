@@ -729,6 +729,7 @@ export function plots(api) {
       bind()
       return new Float32Array(buffer, api.field_relief(seed, ridges, time, rate), 360)
     },
+    partialAir: api.partial_air_power,
     partialTaper: api.partial_taper,
     retention: api.partial_retention,
     partials(m, key = 60, t) {
