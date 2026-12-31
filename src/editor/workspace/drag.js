@@ -97,10 +97,18 @@ export function dragNode(start) {
     if (drop) drop.element.dataset.drop = drop.side || 'into'
     const label = drop?.label || node.name
     if (tag.textContent !== label) tag.textContent = label
-    const top = y - tag.offsetHeight - 16
+    const height = tag.offsetHeight
+    let top = y - height - 16
+    if (top < 2) top = y + 16
+    if (mod && drop?.side) {
+      // leave both halves of the graph visible while choosing an axis.
+      const bounds = drop.element.getBoundingClientRect()
+      if (bounds.top > height + 8) top = bounds.top - height - 6
+      else if (bounds.bottom + height + 8 < innerHeight) top = bounds.bottom + 6
+    }
     const left = Math.min(innerWidth - tag.offsetWidth - 2, x + 13)
     tag.style.left = Math.max(2, left) + 'px'
-    tag.style.top = (top < 2 ? y + 16 : top) + 'px'
+    tag.style.top = top + 'px'
   }
 
   function scroll(now) {
