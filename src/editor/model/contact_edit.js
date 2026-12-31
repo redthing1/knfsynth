@@ -37,10 +37,14 @@ export function projectStrike(inputs, hand, player, drawing) {
 }
 
 export function strikeContacts(s, m, receiver, indices, playing = false) {
-  if (playing) return contactTrial(s, m, receiver, indices, () => {})
-
-  const hit = directStrike(s.val(m, 'contacts'), indices, s.val(m, 'clock'))
+  const alone = receiver !== m || (s.monitor === m.id && s.band === 'contact')
+  const rake = s.val(m, 'clock')
+  // Keep the original hand for timed playback. At rest, a stationary rake
+  // or an isolated sample needs a direct strike to make any sound.
+  const direct = !playing && (alone || rake)
   function strike(p, part) {
+    if (!direct) return
+    const hit = directStrike(s.val(m, 'contacts'), indices, rake)
     const hand = lookup(p, m.id)
     const player = lookup(p, receiver.id)
     const scopes = part.pad && !s.local ? [part.pad + 'A', part.pad + 'B'] : [s.local]
@@ -50,7 +54,12 @@ export function strikeContacts(s, m, receiver, indices, playing = false) {
         for (const [key, value] of Object.entries(hit.player)) write(p, player, key, value, scope)
     }
   }
-  const trial = contactTrial(s, m, receiver, null, strike)
+  const trial = contactTrial(s, m, receiver, direct ? null : indices, strike)
+  if (!alone) {
+    if (direct) trial.monitor = undefined
+    else trial.band = 'strike'
+    trial.solo = trial.pad?.id
+  }
   // Contact pitch is defined at middle C. A Drum pad owns its own key.
   if (!trial.pad) trial.key = 60
   return trial

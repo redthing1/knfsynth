@@ -373,7 +373,7 @@ test('Striking a stopped Rake uses the chosen pitches even before the reader tak
   assert.deepEqual(s.p, p)
 })
 
-test('An isolated timed strike keeps the gaps on just the chosen drum stroke', () => {
+test('Hear plays the chosen taps through their pad and headphones isolate the drawing', () => {
   const p = build('Rim', 'Drum')
   const pad = addPad(p, 'Edge', 42)
   const part = addPart(p, 'contact', 'Stick', pad.id)
@@ -389,6 +389,16 @@ test('An isolated timed strike keeps the gaps on just the chosen drum stroke', (
   const s = new Session(p)
   s.select(pad.id, 'B')
   const source = s.byId.get(hand.id)
+  for (const playing of [true, false]) {
+    const heard = strikeContacts(s, source, source, [1, 2], playing)
+    assert.equal(heard.solo, pad.id)
+    assert.equal(heard.monitor, hand.id)
+    assert.equal(heard.band, 'strike')
+    assert.deepEqual(heard.index, [1, 2])
+    assert.deepEqual(heard.patch, p)
+  }
+  s.monitor = source.id
+  s.band = 'contact'
   const hit = strikeContacts(s, source, source, [1, 2])
   const preview = hit.parts[0].sources[0]
   assert.equal(hit.pad.id, pad.id)

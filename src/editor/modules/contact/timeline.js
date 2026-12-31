@@ -30,7 +30,6 @@ import {
   selected,
   select,
   add,
-  rename,
   remove,
   measure,
   travel
@@ -129,7 +128,6 @@ function lane(m, i, axis, { receiver, preview, pitched, take }) {
   const value = span('contact-id', name(m, i))
   const detail = span('contact-detail')
   identify.append(value, detail)
-  identify.addEventListener('dblclick', () => rename(m))
   identify.addEventListener('keydown', (e) => {
     const d = { ArrowUp: -1, ArrowDown: 1 }[e.key]
     if (!d) return

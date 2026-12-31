@@ -17,9 +17,11 @@ import { inspectSettings } from '../../workspace/model_comparison.js'
 import { drawingNumber } from '../drawing.js'
 import {
   contactDials,
+  contactShapes,
   current,
   index,
   name,
+  performance,
   rename,
   raking,
   selected,
@@ -67,7 +69,7 @@ function outlet(m) {
     if (playing) listen(node.id, 'contact')
     editor.redraw.editors()
   }
-  const label = (node) => (node === m ? 'Dry' : node.name)
+  const label = (node) => (node === m ? 'Sound' : node.name)
   const items = [m, ...targets].map((node) => ({
     name: label(node),
     current: node === receiver,
@@ -88,7 +90,17 @@ function playback(m) {
   const take = receiver === m ? null : receiver
   const playing = () => editor.playing || input.held
   const trial = audition(
-    () => strikeContacts(editor.session, m, receiver, selected(m), playing()),
+    () => {
+      const hits = selected(m)
+      const active = playing()
+      const result = strikeContacts(editor.session, m, receiver, hits, active)
+      if (!active && result.band === 'strike') {
+        const rows = contactShapes(m, performance(m))
+        const last = Math.max(...hits.map((i) => rows[i].at))
+        if (last > 500) result.listenMs = last + 500
+      }
+      return result
+    },
     (error) => say(error.message)
   )
   return {
