@@ -408,6 +408,10 @@ const float* stack_waves() KNF_EXPORT(stack_waves) {
   return wave.buffer.data();
 }
 
+double unison_lean(double origin, double pan) KNF_EXPORT(unison_lean) {
+  return dsp::unison_layout::lean_for(origin, pan);
+}
+
 double unison_spacing(double distance, double tuning) KNF_EXPORT(unison_spacing) {
   return dsp::unison_layout::spacing_for(distance, tuning);
 }

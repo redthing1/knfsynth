@@ -1583,10 +1583,23 @@ export const sourceBands = {
   fmo: peakBand
 }
 export const hasPeakBand = (kind) => sourceBands[kind] === peakBand
-const stackTunes = Array.from({ length: stackControls.unison.max }, (_, i) => 'stackTune' + (i + 1))
-for (const [i, key] of stackTunes.entries()) {
-  const tune = transpose('Voice ' + (i + 1), 24)
-  for (const kind of oscillators) defs[kind][key] = tune
+// The root keeps the oscillator pitch. The same pair keeps its edits as
+// voices join on either side, even when the centre drops out.
+const stackVoices = Array.from({ length: stackControls.unison.max + 1 }, (_, slot) => ({
+  slot,
+  name: slot ? 'Voice ' + slot : 'Root',
+  tune: slot ? 'stackTune' + slot : null,
+  level: 'stackLevel' + slot,
+  lean: 'stackLean' + slot
+}))
+const stackTunes = stackVoices.slice(1).map((voice) => voice.tune)
+const stackFields = stackVoices.flatMap(({ tune, level, lean }) =>
+  tune ? [tune, level, lean] : [level, lean]
+)
+for (const { name, tune } of stackVoices) {
+  if (!tune) continue
+  const pitch = transpose(name, 24)
+  for (const kind of oscillators) defs[kind][tune] = pitch
 }
 
 Object.assign(defs.table, pullControls, {
@@ -1597,6 +1610,17 @@ Object.assign(defs.table, pullControls, {
     hint: 'Distance between comb teeth in harmonics'
   })
 })
+
+for (const { name, level, lean } of stackVoices) {
+  const mix = {
+    [level]: { ...range(name + ' level', 100), hint: 'Level within the stack' },
+    [lean]: {
+      ...percent(name + ' lean'),
+      hint: 'Move left or right within the stereo spread'
+    }
+  }
+  for (const kind of oscillators) Object.assign(defs[kind], mix)
+}
 
 const ladderKinds = Object.keys(defs).filter((kind) => defs[kind].poles === ladderPorts.poles)
 const bassFocus = { ...range('Boost range'), hint: 'Full range to lows only' }
@@ -1798,7 +1822,7 @@ const shapes = {
   body: { key: 'modes', name: 'Modes' }
 }
 
-for (const kind of oscillators) optionalPorts[kind].push('offsetHz', ...stackTunes)
+for (const kind of oscillators) optionalPorts[kind].push('offsetHz', ...stackFields)
 for (const kind of synths) optionalPorts[kind] = [...(optionalPorts[kind] ?? []), 'pan']
 const voiceEffects = [
   ...filterEngines, 'comb', 'mesh', 'body', 'string', 'snare', 'drive', 'eq', 'phaser', 'shifter'
@@ -1912,6 +1936,8 @@ export {
   oscillator,
   stackControls,
   stackTunes,
+  stackVoices,
+  stackFields,
   waveSpread,
   peakControls,
   warpControls,

@@ -57,6 +57,7 @@ import {
   chebyshevDrive,
   driveHarmonics,
   stackTunes,
+  stackVoices,
   eqBands,
   eqShapes,
   tableModes,
@@ -171,6 +172,10 @@ constexpr bool accepts_samples(double input) noexcept {
 enum class param : std::uint16_t { ${fields.map(snake).join(', ')}, count };
 inline constexpr param step_cells[] = {${stepCells.map((key) => 'param::' + snake(key)).join(', ')}};
 inline constexpr param stack_tunes[] = {${stackTunes.map((key) => 'param::' + snake(key)).join(', ')}};
+struct member_mix { param level, lean; };
+inline constexpr member_mix stack_mix[] = {
+${stackVoices.map(({level, lean}) => '  {param::' + snake(level) + ', param::' + snake(lean) + '}').join(',\n')}
+};
 inline constexpr int chebyshev_drive = ${chebyshevDrive};
 inline constexpr param drive_harmonics[] = {${driveHarmonics.map((key) => 'param::' + snake(key)).join(', ')}};
 enum class eq_shape { ${Object.keys(eqShapes).join(', ')} };

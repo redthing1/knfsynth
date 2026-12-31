@@ -8,7 +8,7 @@ import {
   oscillator,
   shapes,
   stackControls,
-  stackTunes,
+  stackFields,
   waveSpread
 } from '../../knf/patch/catalog.js'
 import { chain } from './chain.js'
@@ -116,7 +116,7 @@ function restoreSources(p, bundle, part, share = false) {
 const independent = new Set([
   ...Object.keys(oscillator),
   ...Object.keys(stackControls),
-  ...stackTunes,
+  ...stackFields,
   ...Object.keys(waveSpread),
   'spreadX',
   'spreadY',

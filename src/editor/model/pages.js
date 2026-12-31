@@ -2,7 +2,7 @@ import {
   isOscillator,
   isAudioDriver,
   stackControls,
-  stackTunes,
+  stackFields,
   waveSpread,
   tapFields,
   tableTravel,
@@ -24,7 +24,7 @@ const unison = {
     ['width', 'spreadX', 'spreadY'].includes(k) ||
     Object.hasOwn(stackControls, k) ||
     Object.hasOwn(waveSpread, k) ||
-    stackTunes.includes(k)
+    stackFields.includes(k)
 }
 const scan = {
   id: 'scan',

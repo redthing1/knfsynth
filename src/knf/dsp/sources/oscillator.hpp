@@ -186,6 +186,7 @@ struct unison_layout {
   position placement(unsigned slot) const noexcept;
   double offset_for(unsigned slot) const noexcept;
   static double spacing_for(double distance, double tuning) noexcept;
+  static double lean_for(double origin, double pan) noexcept;
 
   unsigned first() const noexcept {
     return 1 - count % 2;
@@ -200,6 +201,7 @@ struct unison_layout {
   double gain, detune, scatter, stereo, spacing, wander, position_in_walk;
 
 private:
+  position mixed(position, unsigned slot) const noexcept;
   const control_values& controls;
 };
 

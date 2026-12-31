@@ -758,6 +758,7 @@ export function plots(api) {
     partStack,
     stackWaves,
     unisonSpacing: api.unison_spacing,
+    unisonLean: api.unison_lean,
     clockTime: (seq, e, bpm = seq.bpm) => api.onset(bpm, seq.swing, e.step, e.offset),
 
     combTime: api.comb_time,

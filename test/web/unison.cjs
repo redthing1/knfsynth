@@ -87,6 +87,92 @@ test('Adding a centre on a held note leaves each tuned pair running in phase', (
   }
 })
 
+test('a mix follows each independent voice before stereo width, after weight', () => {
+  for (const kind of oscillators) {
+    const { p, src } = setup(kind, 3)
+    Object.assign(src, { detune: 0, scatter: 0, stereo: 100, stackTune1: 7, stackTune2: -12 })
+    const all = play(p, src)(2560)
+    src.stackLevel1 = 0
+    const two = play(p, src)(2560)
+    assert.ok(difference(two.samples, all.samples) < 1e-7, kind)
+    assert.ok(difference(two.right, all.right) > 0.01, kind)
+    src.stackLevel1 = 50
+    const half = play(p, src)(2560)
+    const midpoint = all.right.map((x, i) => (x + two.right[i]) / 2)
+    assert.ok(difference(half.right, midpoint) < 1e-6, kind)
+
+    Object.assign(src, { stackLean0: -100, stackLean1: -100 })
+    const left = play(p, src)(2560)
+    assert.ok(difference(left.samples, left.right) > 0.01, kind)
+    assert.ok(
+      left.right.every((x) => Math.abs(x) < 1e-7),
+      kind
+    )
+    src.stereo = 0
+    const mono = play(p, src)(2560)
+    assert.deepEqual(mono.samples, mono.right, kind)
+    assert.ok(
+      difference(
+        mono.samples,
+        left.samples.map((x) => x / 2)
+      ) < 1e-6,
+      kind
+    )
+  }
+})
+
+test('a horizontal drag reaches any position within the stereo spread', () => {
+  const { src } = setup()
+  src.stereo = 100
+  for (const n of [2, 3, 5, 16]) {
+    src.unison = n
+    for (const [i, voice] of math.unison(src).entries()) {
+      for (const pan of [-1, -0.47, 0, voice.pan, 0.68, 1]) {
+        const lean = math.unisonLean(voice.pan, pan)
+        if (pan === voice.pan) assert.equal(lean, 0)
+        const mix = { ...src, ['stackLean' + voice.slot]: lean, stereo: 65 }
+        assert.ok(Math.abs(math.unison(mix)[i].pan - pan * 0.65) < 1e-12)
+      }
+    }
+  }
+})
+
+test('the root can leave and return without changing a single oscillator', () => {
+  const { p, src } = setup('table', 1)
+  const one = play(p, src)(2048)
+  Object.assign(src, { stackLevel0: 0, stackLean0: -100 })
+  assert.deepEqual(play(p, src)(2048).samples, one.samples)
+  src.unison = 3
+  const voices = math.unison(src)
+  assert.equal(voices[0].weight, 0)
+  const live = play(p, src)
+  live(300).post({ type: 'panel', changes: [{ id: src.id, key: 'unison', value: 1 }] })
+  const held = live(1748)
+  assert.ok(difference(held.samples.subarray(-1024), one.samples.subarray(-1024)) < 1e-6)
+  assert.deepEqual(held.samples.subarray(-1024), held.right.subarray(-1024))
+})
+
+test('level and lean move with a held key, including voices that started silent', () => {
+  for (const kind of oscillators) {
+    const { p, src } = setup(kind, 3)
+    Object.assign(src, { stackLean0: 100, stackLevel1: 31, stackTune1: -5, stackTune2: 12 })
+    const reference = play(p, src)
+    const expected = reference(4195)
+    Object.assign(src, { stackLean0: -90, stackLevel1: 0 })
+    const changed = play(p, src)
+    changed(1025).post({
+      type: 'panel',
+      changes: [
+        { id: src.id, key: 'stackLevel1', value: 31 },
+        { id: src.id, key: 'stackLean0', value: 100 }
+      ]
+    })
+    const actual = changed(3170)
+    for (const key of ['samples', 'right'])
+      assert.ok(difference(actual[key].subarray(-1800), expected[key].subarray(-1800)) < 1e-6, kind)
+  }
+})
+
 test('An assignment to the last table member retunes just that speaker', () => {
   const { p, src } = setup('table', 16)
   Object.assign(src, { detune: 0, scatter: 0, weight: 100, stereo: 100 })

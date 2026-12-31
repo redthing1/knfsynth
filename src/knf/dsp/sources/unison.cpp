@@ -103,6 +103,16 @@ double unison_layout::offset_for(unsigned slot) const noexcept {
   return slot && slot <= std::size(stack_tunes) ? controls[stack_tunes[slot - 1]] : 0;
 }
 
+unison_layout::position unison_layout::mixed(position voice, unsigned slot) const noexcept {
+  // trim after normalizing the stack. silencing one member must not
+  // change the levels of its neighbours. stereo still closes to mono.
+  const auto& fields = stack_mix[slot];
+  voice.weight *= controls[fields.level] * .01;
+  const double lean = controls[fields.lean] * .01;
+  voice.pan = stereo * (lean + (1 - std::abs(lean)) * voice.pan);
+  return voice;
+}
+
 unison_layout::position unison_layout::placement(unsigned slot) const noexcept {
   if (slot >= end()) {
     // a retiring pair keeps its interval until its fade is over.
@@ -110,7 +120,8 @@ unison_layout::position unison_layout::placement(unsigned slot) const noexcept {
   }
   const double offset = wander ? wander * wander_at(slot, position_in_walk) : 0;
   if (!slot) {
-    return {offset, 0, 0, 0, weights[0]};
+    const position centre{offset, 0, 0, 0, weights[0]};
+    return count > 1 ? mixed(centre, slot) : centre;
   }
 
   // pairs grow out from the centre. alternate their handedness so a
@@ -123,14 +134,24 @@ unison_layout::position unison_layout::placement(unsigned slot) const noexcept {
   // the outside pair sets the pitch range. spacing only moves inner
   // pitches, leaving pan, phase and the pitch of the centre independent.
   const double tuning = signal::bend(distance, spacing);
-  return {
+  const position voice{
       detune * tuning * direction + offset,
       scatter * phase,
-      stereo * distance * pan,
+      distance * pan,
       direction * distance,
       weights[pair],
       offset_for(slot)
   };
+  return mixed(voice, slot);
+}
+
+double unison_layout::lean_for(double origin, double pan) noexcept {
+  const double travel = std::clamp(pan, -1., 1.) - origin;
+  if (travel == 0) {
+    return 0;
+  }
+  const double distance = travel < 0 ? 1 + origin : 1 - origin;
+  return 100 * travel / distance;
 }
 
 double unison_layout::spacing_for(double distance, double tuning) noexcept {
@@ -566,19 +587,23 @@ void oscillator_bank::play(
   }
   resumed = 0;
 
-  const double anchor = layout.gain * layout.weights[0];
+  const auto root = layout.placement(0);
+  const double anchor = layout.gain * root.weight;
+  const double anchor_side = -root.pan * anchor;
   if (fresh) {
     launch_first = layout.first();
     launch_count = layout.count;
     centre.level = anchor;
+    centre.balance = anchor_side;
   }
   const bool clock_only = anchor == 0 && centre.level == 0;
   const auto anchor_level = slice.ramp_to(centre.level, anchor);
+  const auto anchor_pan = slice.ramp_to(centre.balance, anchor_side);
   centre.oscillator.render(
       source,
       base,
       out,
-      {.travel = travel, .read = read, .level = anchor_level},
+      {.travel = travel, .read = read, .level = anchor_level, .pan = anchor_pan},
       clock_only ? member_mode::clock : member_mode::centre
   );
 
@@ -590,7 +615,8 @@ void oscillator_bank::play(
     }
   };
   if (!clock_only) {
-    add(out, anchor_level);
+    add(out, anchor_level, anchor_pan);
+    out.stereo = anchor_pan.start || anchor_pan.step;
   }
 
   source_output voice;
