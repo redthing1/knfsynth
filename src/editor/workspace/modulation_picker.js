@@ -42,7 +42,7 @@ export function chooseMovement(anchor, { to, key }, select) {
     }
     items.push(audibleItem(labels[kind], make, keep))
   }
-  depth.onValue(() => loop.current?.refresh())
+  depth.onValue(() => loop.playing?.refresh({ sustain: true }))
   const header = previewControl(depth)
   const list = div('')
   entries(list, 'New source', compareItems(items, loop), { columns: innerWidth >= 480 ? 2 : 1 })

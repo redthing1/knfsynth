@@ -80,9 +80,11 @@ export function auditionVoice(audio) {
 
 export function listening(select) {
   return {
-    select(trial) {
-      this.current = trial
-      select?.(trial)
+    // A tapped note can still respond to an edit. Only a loop stays latched.
+    select(trial, note) {
+      this.playing = trial
+      this.current = note ? undefined : trial
+      select?.(this.current)
     }
   }
 }
@@ -139,7 +141,7 @@ function audition(prepare, report, label) {
     pointed = null
     pressed(button, false)
     voice.release()
-    if (trial.loop?.current === trial) trial.loop.select()
+    if (trial.loop?.playing === trial) trial.loop.select()
   }
 
   function stop() {
@@ -170,7 +172,7 @@ function audition(prepare, report, label) {
         pressed(button, true)
         duration = candidate.duration ?? candidate.listenMs
         voice.play(candidate, !!press?.shiftKey)
-        if (!voice.note()) trial.loop?.select(trial)
+        trial.loop?.select(trial, voice.note())
       }
       previous = event && active
       pressedAt = press?.timeStamp
