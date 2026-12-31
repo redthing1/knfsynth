@@ -168,8 +168,10 @@ function audition(prepare, report, label) {
   function start(event) {
     if (button.disabled || editor.session !== s) return
     if (event && sounding && duration) return stop()
-    const active = trial.loop?.current
-    // a path change can rebuild the list while space is still down.
+    // carry a held key across destinations without releasing the patch
+    // in between. a one-shot note can still own the key.
+    const loop = trial.loop
+    const active = !event && loop?.playing?.held() ? loop.playing : loop?.current
     const press = event || active?.held()
     try {
       if (active !== trial) {

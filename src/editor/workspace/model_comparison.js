@@ -12,10 +12,13 @@ export function inspectModels(m, kinds, preview) {
 
 // The headphones and the names share one set of choices. Holding either
 // lets a finger travel down the list without committing an intermediate edit.
-export function compareItems(items, loop = listening()) {
+export function compareItems(items, loop = listening(), visit) {
   const inspect = inspectCandidates(
     items.map((_, i) => i),
-    (i) => items[i].trial.prepare()
+    (i) => {
+      visit?.(items[i])
+      return items[i].trial.prepare()
+    }
   )
   for (const item of items) {
     if (!item.trial || item.inspect) continue

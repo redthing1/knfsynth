@@ -16,6 +16,7 @@ import { modOutput } from './driver.js'
 import { segments } from './controls.js'
 import { editGroup } from './group_picker.js'
 import { groupSources } from './groups.js'
+import { compareItems } from './model_comparison.js'
 import { insertItem, moduleItem, pasteEffects } from './module_items.js'
 import { effectList, entries, showPicker } from './module_picker.js'
 import { open } from './navigation.js'
@@ -254,7 +255,7 @@ function movePosition(item, mark) {
     ]
       .filter(Boolean)
       .join(' · ')
-    key.title = item.name + ' · ' + label
+    key.title = item.name + ' · ' + label + ' · Hold or M to compare'
     key.setAttribute('aria-description', label)
     if (buttons) {
       const { earlier, later } = buttons
@@ -290,16 +291,22 @@ export function chooseMove(anchor, node, paths) {
   const items = paths.map((path) => {
     const choice = moveChoice(editor.session, node, path)
     const item = moduleItem(pathNames(path).join(' › '), choice, (m) => m && open(m.id))
-    item.trial.loop = loop
     return { ...item, choice }
   })
-  let clear
+  let clear, selected
   function mark(item) {
     clear?.()
+    selected?.classList.remove('move-target')
+    selected = item.tool.parentElement
+    selected.classList.add('move-target')
     clear = highlightGap(editor.session.p, item.choice.gap)
   }
+  function visit(item) {
+    if (loop.playing?.held() && loop.playing !== item.trial) item.trial.play()
+    mark(item)
+  }
   const focus = items.findIndex((item) => item.choice.current())
-  entries(list, name, items, { focus, visit: mark })
+  entries(list, name, compareItems(items, loop, mark), { focus, visit })
   for (const item of items) movePosition(item, mark)
   const popup = showPicker(anchor, name, null, list)
   popup.addEventListener('close', () => clear?.(), { once: true })

@@ -992,6 +992,15 @@ body {
   padding: 3px 8px;
   gap: 1px;
 }
+.knf .move-picker .menu-item:hover {
+  background: transparent;
+}
+.knf .move-picker .move-target .menu-item {
+  background: var(--knf-pressed);
+}
+#instrument .kf-popup .menu-item[data-heard] * {
+  color: inherit;
+}
 .move-picker :is(.move-path, .fx-route) {
   width: 100%;
   gap: 5px;
