@@ -58,6 +58,49 @@ export function pressLatch(e, start) {
   const finish = start(end)
 }
 
+export function onHold(button, start) {
+  let skip = false,
+    stop
+  // keep swipes free to scroll until the hold starts.
+  button.addEventListener(
+    'touchmove',
+    (e) => {
+      if (stop && e.cancelable) e.preventDefault()
+    },
+    { passive: false }
+  )
+  button.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary || button.disabled) return
+    skip = false
+    pressLatch(e, (cancel) => {
+      // a drag can move a module or assign a source.
+      const timer = setTimeout(() => {
+        if (button.isConnected && !button.disabled) stop = start(button, e, cancel)
+      }, holdTime)
+      function move(event) {
+        if (event.pointerId !== e.pointerId) return
+        if (stop) event.stopPropagation()
+        else if (dragged(e, event)) clearTimeout(timer)
+      }
+      button.addEventListener('pointermove', move)
+      return (tap) => {
+        button.removeEventListener('pointermove', move)
+        clearTimeout(timer)
+        skip = !tap || !!stop
+        stop?.()
+        stop = null
+      }
+    })
+  })
+  button.addEventListener(
+    'click',
+    (e) => {
+      if (skip && e.detail) e.stopImmediatePropagation()
+    },
+    true
+  )
+}
+
 // A browser can keep :focus-visible on a second click, or omit it when a
 // dialog hands focus back. Track the last input across those handoffs. Only
 // Fabric controls get a marker and the browser still owns focus and Tab.

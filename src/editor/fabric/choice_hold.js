@@ -1,5 +1,5 @@
 import { $$ } from './elements.js'
-import { dragged, holdTime, pressLatch } from './input.js'
+import { onHold } from './input.js'
 
 const target = (node) =>
   node?.closest?.('[data-model-choice]') ||
@@ -158,57 +158,14 @@ export function compareChoice(button, kind, group, tool) {
 
 export function holdChoice(button, kind, group, tool) {
   compareChoice(button, kind, group, tool)
-  hold(button)
+  onHold(button, compare)
 }
 
 export function holdSelect(button, open) {
   button.dataset.compareSelect = ''
   button.openChoices = open
   button.title += ' · Hold or M to compare · Shift for original'
-  hold(button)
-}
-
-function hold(button) {
-  let skip = false,
-    stop
-  // A swipe scrolls a long list. After a hold, it compares the rows.
-  button.addEventListener(
-    'touchmove',
-    (e) => {
-      if (stop && e.cancelable) e.preventDefault()
-    },
-    { passive: false }
-  )
-  button.addEventListener('pointerdown', (e) => {
-    if (!e.isPrimary || button.disabled) return
-    skip = false
-    pressLatch(e, () => {
-      // A drag can assign a source. Only a stationary press starts a comparison.
-      const timer = setTimeout(() => {
-        if (button.isConnected && !button.disabled) stop = compare(button, e)
-      }, holdTime)
-      function move(event) {
-        if (event.pointerId !== e.pointerId) return
-        if (stop) event.stopPropagation()
-        else if (dragged(e, event)) clearTimeout(timer)
-      }
-      button.addEventListener('pointermove', move)
-      return (tap) => {
-        button.removeEventListener('pointermove', move)
-        clearTimeout(timer)
-        skip = !tap || !!stop
-        stop?.()
-        stop = null
-      }
-    })
-  })
-  button.addEventListener(
-    'click',
-    (e) => {
-      if (skip && e.detail) e.stopImmediatePropagation()
-    },
-    true
-  )
+  onHold(button, compare)
 }
 
 export function neighbour(button, node) {
