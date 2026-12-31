@@ -369,18 +369,23 @@ void shared_scan(const drawing_data& drawing) {
   }
 }
 
-void projected_rows(const drawing_data& drawing, control_values m) {
-  constexpr double step = .001;
-  const render_slice slice{48000, 48, 0, 9, 0, 12};
+void projected_rows(const drawing_data& drawing, control_values m, bool fixed) {
+  const double step = fixed ? .00375 : .001;
+  const render_slice slice{48000, step * 48000, 0, 9, 0, 12};
   table_workspace workspace(table_workspace::width_for(drawing_as<wavetable>(drawing)));
   workspace.keys_left = 12;
 
   for (bool split : {false, true}) {
-    m[param::warp] = split ? 47 : 0;
+    m[param::warp] = fixed || split ? 47 : 0;
     table_bands pitch({m, drawing}, step);
+    CHECK(!fixed || pitch.nominal.blend);
     const member_shift shift{.read = split ? table_output::remainder : table_output::all};
-    const member_shift other{.read = table_output::group};
-    table_position a{.1, .26}, b{.89, .73};
+    const member_shift other{.lane = .4, .read = table_output::group};
+    table_position a, b;
+    if (!fixed) {
+      a = {.1, .26};
+      b = {.89, .73};
+    }
     auto x = a, y = b;
     table_scan main(m, slice, pitch, shift, a);
     table_scan moved(m, slice, pitch, other, b);
@@ -439,7 +444,8 @@ void stacked_scan(double interval, bool shares_crossfade) {
   m[param::warp] = 47;
   m[param::warp_bends] = 3.7;
   m[param::comb_step] = interval;
-  projected_rows(drawing, m);
+  projected_rows(drawing, m, false);
+  projected_rows(drawing, m, true);
   bool paired_fade = false;
 
   // detaching the group repartitions the same scratch. each member keeps

@@ -9,6 +9,7 @@
 #include "knf/patch/table/reconstruction.hpp"
 
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <optional>
 #include <span>
@@ -110,11 +111,20 @@ class table_scan {
   [[gnu::always_inline]]
 #endif
   cycle_windows<n> window(std::array<unsigned, n> offset, const point& p) const noexcept {
-    auto samples = read<selected>(lower, offset, p.a);
-    if (p.y) {
-      samples = samples.mix(read<selected>(upper, offset, p.b), float(p.y));
+    if constexpr (n > 2) {
+      // a stereo comb needs four windows. finish each pair before
+      // loading both spectral rows and their corrections for the next.
+      using halves = std::array<std::array<unsigned, n / 2>, 2>;
+      const auto [first, second] = std::bit_cast<halves>(offset);
+      const std::array parts{window<selected>(first, p), window<selected>(second, p)};
+      return std::bit_cast<cycle_windows<n>>(parts);
+    } else {
+      auto samples = read<selected>(lower, offset, p.a);
+      if (p.y) {
+        samples = samples.mix(read<selected>(upper, offset, p.b), float(p.y));
+      }
+      return samples;
     }
-    return samples;
   }
 
   template <std::size_t n> struct addresses {
@@ -344,12 +354,12 @@ public:
       if ((comb.shifted() || group->comb.shifted()) && comb != group->comb) {
         return false;
       }
-    } else if (output != table_output::all || !single_period()) {
+    } else if (output != table_output::all || sweep || !prepared()) {
       return false;
     }
 
     // check the worst delay speed once. a shifted tap can change the
-    // crossfade only when we already read both bands and the full group.
+    // crossfade only when both bands and any selected range stay available.
     if (!comb.fastest) {
       return true;
     }
@@ -361,7 +371,8 @@ public:
     if (limit.blend == base.blend) {
       return true;
     }
-    return base.blend && heads.group && limit.group.upper == 1 && heads.group->isolated(limit);
+    return base.blend &&
+           (!heads.group || (limit.group.upper == 1 && heads.group->isolated(limit)));
   }
 
   struct stream_plan {
@@ -713,8 +724,7 @@ private:
   // a fully detached group subtracts one spectral range and puts it back
   // at a different position. only pair reads entirely inside the pitch limit.
   bool shares_band(const table_scan& group) const noexcept {
-    const bool held_blend = direct.data && !direct.stride && pitch.nominal.blend;
-    return output == table_output::remainder && !sweep && !group.sweep && !held_blend &&
+    return output == table_output::remainder && !sweep && !group.sweep &&
            pitch.nominal.group.upper == 1 && group.isolated(pitch.nominal) && detail().data &&
            group.detail().data;
   }
@@ -951,6 +961,11 @@ private:
 
   template <bool shifted, std::size_t n>
   std::array<double, n> primary(unsigned frame, const std::array<double, n>& phase) noexcept {
+    // a fixed position keeps both bands, so a pitch crossfade can still
+    // read the pair of taps together without revisiting the drawing.
+    if (prepared()) {
+      return gather<lookup::prepared, shifted>(frame, phase, pitch.nominal).full;
+    }
     return gather<lookup::full, shifted>(frame, phase, pitch.nominal).full;
   }
 
