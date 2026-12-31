@@ -4,6 +4,11 @@
 
 namespace knf::dsp {
 
+struct air_clock {
+  double mix{-1}, position{};
+  std::uint32_t tick{};
+};
+
 struct coefficient {
   double real, imag;
 };

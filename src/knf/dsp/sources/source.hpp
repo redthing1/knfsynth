@@ -12,6 +12,7 @@
 #include "knf/dsp/sources/oscillator.hpp"
 #include "knf/dsp/sources/receive.hpp"
 #include "knf/dsp/sources/table_reader.hpp"
+#include "knf/dsp/spectrum.hpp"
 #include "knf/dsp/trigger.hpp"
 
 #include <variant>
@@ -188,10 +189,7 @@ struct partial_source {
   std::array<component, partial_bank::capacity> components{};
   double age{}, selected_age{}, seek{};
 
-  struct air_clock {
-    double mix{-1}, position{};
-    std::uint32_t tick{};
-  } air;
+  air_clock air;
 
   void reset(phase_mode, unsigned seed) noexcept {
     *this = {};

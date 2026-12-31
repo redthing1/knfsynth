@@ -1,7 +1,7 @@
-#include "knf/dsp/sources/partial_air.hpp"
+#include "knf/dsp/air.hpp"
 #include "knf/dsp/sources/partial_region.hpp"
 #include "knf/dsp/sources/source.hpp"
-#include "knf/dsp/sources/spectrum.hpp"
+#include "knf/dsp/spectrum.hpp"
 
 namespace knf::dsp {
 namespace {
@@ -174,7 +174,7 @@ struct partial_path {
 // interleave independent rotations. each addition still rounds to float in order.
 class partial_sum {
   source_output& output;
-  const partial_air& air;
+  const spectral_air& air;
   unsigned first, length;
   std::array<partial, 2> pair;
   unsigned count{};
@@ -212,7 +212,7 @@ class partial_sum {
   }
 
 public:
-  partial_sum(source_output& out, const partial_air& texture, unsigned from, unsigned n)
+  partial_sum(source_output& out, const spectral_air& texture, unsigned from, unsigned n)
       : output(out), air(texture), first(from), length(n) {}
 
   void add(
@@ -306,7 +306,9 @@ double partial_source::render(
   if (air.mix < 0) {
     air.mix = m.air();
   }
-  const partial_air texture(air, move(air.mix, m.air(), 100), m.air_width(), slice);
+  const spectral_air texture(
+      air, move(air.mix, m.air(), 100), m.air_width(), slice.rate, slice.frames
+  );
 
   out.stereo = false;
   std::array<component_step, partial_bank::capacity> steps;

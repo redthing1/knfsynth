@@ -1,6 +1,6 @@
 #include "knf/dsp/sources/harmonics.hpp"
 #include "knf/dsp/sources/source.hpp"
-#include "knf/dsp/sources/spectrum.hpp"
+#include "knf/dsp/spectrum.hpp"
 
 #include <algorithm>
 #include <cmath>

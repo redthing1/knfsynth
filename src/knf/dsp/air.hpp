@@ -1,13 +1,14 @@
 #pragma once
 
-#include "knf/dsp/sources/source.hpp"
-#include "knf/dsp/sources/spectrum.hpp"
+#include "knf/dsp/block.hpp"
+#include "knf/dsp/ramp.hpp"
+#include "knf/dsp/spectrum.hpp"
 
 namespace knf::dsp {
 
-// all partials use the same width and blend. each reads a different
+// all components use the same width and blend. each reads a different
 // sequence of random rotations, independent of selection and audibility.
-class partial_air {
+class spectral_air {
   struct frame {
     std::uint32_t tick;
     double tone;
@@ -47,20 +48,18 @@ public:
     return level * level;
   }
 
-  partial_air(
-      partial_source::air_clock& clock, ramp mix, double width, const render_slice& slice
-  ) noexcept
-      : enabled(mix.start || mix.step), relative_width(width / slice.rate) {
+  spectral_air(air_clock& clock, ramp mix, double width, double rate, unsigned count) noexcept
+      : enabled(mix.start || mix.step), relative_width(width / rate) {
     const double step = relative_width / bandwidth;
     if (enabled) {
-      for (unsigned i = 0; i < slice.frames; ++i) {
+      for (unsigned i = 0; i < count; ++i) {
         const double position = clock.position + step * i;
         const auto tick = std::uint32_t(position);
         frames[i] = window(clock.tick + tick, position - tick, mix(i));
       }
     }
 
-    clock.position += step * slice.frames;
+    clock.position += step * count;
     const auto ticks = std::uint32_t(clock.position);
     clock.position -= ticks;
     clock.tick += ticks;

@@ -1,6 +1,7 @@
 #include "document/document.hpp"
 #include "host/wasm/export.hpp"
 #include "host/wasm/waveform.hpp"
+#include "knf/dsp/air.hpp"
 #include "knf/dsp/contour.hpp"
 #include "knf/dsp/effects/chorus.hpp"
 #include "knf/dsp/effects/comb.hpp"
@@ -31,11 +32,10 @@
 #include "knf/dsp/sources/field_surface.hpp"
 #include "knf/dsp/sources/formant.hpp"
 #include "knf/dsp/sources/orbit.hpp"
-#include "knf/dsp/sources/partial_air.hpp"
 #include "knf/dsp/sources/partial_region.hpp"
 #include "knf/dsp/sources/source.hpp"
-#include "knf/dsp/sources/spectrum.hpp"
 #include "knf/dsp/sources/table.hpp"
+#include "knf/dsp/spectrum.hpp"
 #include "knf/patch/table/spectrum.hpp"
 #include "knf/player/modulation.hpp"
 #include "knf/player/timeline.hpp"
@@ -1147,7 +1147,7 @@ double retention(double age, double ring) KNF_EXPORT(partial_retention) {
 }
 
 double air_power(double mix, double offset) KNF_EXPORT(partial_air_power) {
-  return dsp::partial_air::power(mix, offset);
+  return dsp::spectral_air::power(mix, offset);
 }
 
 double taper(double position) KNF_EXPORT(partial_taper) {
