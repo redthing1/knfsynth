@@ -39,7 +39,7 @@ function splitInput(p, stage, moving) {
 }
 
 // name the two sides of the gap as the player hears them.
-function neighbours(place, part, moving) {
+export function neighbours(place, part, moving) {
   const { owner, index, band, source, pin } = place
   const p = editor.session.p
   if (owner?.kind === 'parallel') return [splitInput(p, owner), outputName(owner)]

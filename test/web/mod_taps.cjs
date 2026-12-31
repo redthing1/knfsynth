@@ -11,7 +11,8 @@ const {
   feedChoice,
   filterInputChoice,
   insertChoice,
-  modTapChoice
+  modTapChoice,
+  moveToGap
 } = require('../../src/editor/model/choices.js')
 const {
   addPad,
@@ -121,6 +122,26 @@ test('appending at the selected tap extends only that connection through the new
   assert.deepEqual(chain.orderAt(s.p, place), [lead, eq, sweep])
   assert.deepEqual(chain.modPrefix(s.p, source, filter), [lead, eq, sweep, last])
   validate(s.p)
+})
+
+test('Dropping into a pinned modulation path auditions the same receiver as the move', () => {
+  const s = new Session(inputs().p)
+  const [owner] = s.group
+  const source = owner.sources[1]
+  const [pin] = owner.wires
+  const [filter] = owner.fx
+  const [tail] = source.modFx
+  const moved = insertChoice(s, owner, 'eq').commit()
+  modTapChoice(s, pin, '').commit()
+  modTapChoice(s, filter, '').commit()
+  const drop = moveToGap(s, moved, { owner, source, pin, index: 0 })
+  const preview = drop.hear()
+  assert.equal(pin.modTap, '')
+  assert.equal(preview.patch.parts[0].wires[0].modTap, moved.id)
+  assert.equal(drop.commit(), moved)
+  assert.deepEqual(source.modFx, [moved, tail])
+  assert.equal(filter.modTap, '')
+  assert.deepEqual(s.p, preview.patch)
 })
 
 test('A tap follows a stage across an exchange and reorder, then falls back to its input', () => {

@@ -190,6 +190,7 @@ function branchTarget(p, node, stage, scope, from = locate(p, node)) {
 
 function movePaths(p, node, place = locate(p, node), scope = '') {
   const { part } = place
+  if (node.kind === 'amp') return [{ owner: part, index: place.index }]
   const owner = place.through.at(-1)?.lane || part
   const { paths: locations, splits } = insertPaths(p, part, { owner })
   const paths = locations.filter((path) => !contains(node, stagesAt(p, path)))

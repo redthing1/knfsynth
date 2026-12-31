@@ -732,6 +732,17 @@ function branchMove(s, node, path) {
   return { ...edit, node, path, target, gap: path, current: () => false }
 }
 
+// A drop points between two nodes still on screen. The picker and its
+// preview address the same gap with the moving node lifted out.
+export function moveToGap(s, node, place) {
+  if (place.newLane) return branchMove(s, node, place)
+  const order = chain.orderAt(s.p, place)
+  const original = order.indexOf(node)
+  const gap = place.index ?? order.length
+  const index = gap - Number(original >= 0 && original < gap)
+  return moveChoice(s, node, { ...place, index })
+}
+
 export function moveChoice(s, node, path) {
   if (path.newLane) return branchMove(s, node, path)
   const owner = s.owners.get(path.owner?.id)
@@ -739,14 +750,14 @@ export function moveChoice(s, node, path) {
   const original = order.indexOf(node)
   const current = () => original === path.index
 
-  // the picker shows gaps with the processor lifted out. a drop
-  // still addresses the original order, like dragging on the strip.
   const gap = () => (original >= 0 && original < path.index ? path.index + 1 : path.index)
   const apply = (p) => {
     if (current()) return
     const target = insertTarget(p, path.owner, path.source)
     const to = path.source ? target : target?.fx || p.bus
-    return chain.move(p, lookup(p, node.id), to, gap(), s.local)
+    const moved = chain.move(p, lookup(p, node.id), to, gap(), s.local)
+    if (path.pin) setTap(lookup(p, path.pin.id), moved.id)
+    return moved
   }
   const edit = choice(s, owner, 'Move ' + node.name, apply, destination(s, path.owner))
   return {

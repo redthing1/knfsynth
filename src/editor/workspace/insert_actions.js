@@ -3,14 +3,13 @@ import { cmd, short, span } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
 import { chain } from '../model/chain.js'
 import { moveChoice } from '../model/choices.js'
-import { setTap } from '../model/mod_path.js'
 import { groups } from '../model/groups.js'
 import { clean, remove } from '../model/compose.js'
-import { acceptChoice } from './audition.js'
+import { audibleItem } from './audition.js'
 import { captureBalance } from './strip.js'
 import { editGroup } from './group_picker.js'
 import { changeOrder, rename } from './commands.js'
-import { editor, get, part, strokeLabel, outputName } from './context.js'
+import { editor, part, strokeLabel, outputName } from './context.js'
 import { chooseFx, chooseMove, divisionOptions } from './insert_picker.js'
 import { pickerButton } from './module_picker.js'
 import { listen } from './listening.js'
@@ -114,12 +113,12 @@ function addPathButton(stage) {
   return insertButton(stage)
 }
 
-function moveInsert(node, target, at, pin) {
-  edit('Move ' + node.name, (p) => {
-    const moved = chain.move(p, node, target, at, editor.session.local)
-    if (pin) setTap(pin, node.id)
-    return moved
-  })
+function moveCommand(name, node, path) {
+  return audibleItem(
+    name,
+    () => moveChoice(editor.session, node, path),
+    (m) => m && open(m.id)
+  )
 }
 
 export function flatten(stage, keep = stage.lanes) {
@@ -214,13 +213,14 @@ function placementActions(node, place, room) {
   return add
 }
 
-function orderActions(node, { fx, index, order }) {
+function orderActions(node, { through, part, source, index, order }) {
+  const owner = through.at(-1)?.lane || part
+  const move = (name, delta) => moveCommand(name, node, { owner, source, index: index + delta })
   const list = []
   const previous = order[index - 1]
   const next = order[index + 1]
-  if (previous && previous.kind !== 'groups')
-    list.push(cmd('Move before ' + previous.name, () => moveInsert(node, fx, index - 1)))
-  if (next) list.push(cmd('Move after ' + next.name, () => moveInsert(node, fx, index + 2)))
+  if (previous && previous.kind !== 'groups') list.push(move('Move before ' + previous.name, -1))
+  if (next) list.push(move('Move after ' + next.name, 1))
   return list
 }
 
@@ -236,10 +236,10 @@ function insertActions(node) {
     return list
   }
   const list = orderActions(node, place)
+  const paths = chain.movePaths(s.p, node, place, s.local)
+  if (paths.length > 1 || list.length)
+    list.push(cmd('Move to…', (anchor) => chooseMove(anchor, node, paths)))
   if (node.kind !== 'amp') {
-    const paths = chain.movePaths(s.p, node, place, s.local)
-    if (paths.length > 1 || list.length)
-      list.push(cmd('Move to…', (anchor) => chooseMove(anchor, node, paths)))
     list.unshift(copyModule(node, place.part), ...pasteDrawing(node))
     if (node.kind === 'echo' && hasTapPatterns(s, node))
       list.push(cmd(tapTitle + '…', (anchor) => chooseTaps(anchor, node)))
@@ -258,111 +258,9 @@ function insertActions(node) {
   if (chain.fits(s.p, output, node)) {
     const source = s.local && !output ? ' · ' + strokeLabel(s) : ''
     const label = output ? 'Move to ' + output.name : 'Move to shared output' + source
-    list.push(cmd(label, () => moveInsert(node, output ? output.fx : s.p.bus)))
+    list.push(moveCommand(label, node, { owner: output || undefined }))
   }
   return list
 }
 
-function moveLabel(node, owner, fx, index, driver) {
-  const name = driver ? driver.name + ' · Mod FX' : owner?.name || 'Shared'
-  const before = fx[index],
-    after = fx[index - 1]
-  if (after?.kind === 'parallel') return node.name + ' → After ' + after.name + ' joins'
-  if (before?.kind === 'parallel') return node.name + ' → Before ' + before.name + ' splits'
-  const gap = before ? ' · Before ' + before.name : after ? ' · After ' + after.name : ''
-  return node.name + ' → ' + name + gap
-}
-
-function afterAnchor(spot, here, node, pointer) {
-  if (spot.dataset.join) return spot.dataset.side === 'after'
-  // on a neighbouring panel only a swap would change the order.
-  if (spot.dataset.module) {
-    if (here.order[here.index - 1] === node) return true
-    if (here.order[here.index + 1] === node) return false
-  }
-  const rect = spot.getBoundingClientRect()
-  return pointer.clientX >= rect.left + rect.width / 2
-}
-
-function insertDrop(node, target, pointer) {
-  const hit = target?.closest(
-    '[data-insert],[data-insert-gap],[data-lane],[data-new-lane],[data-join],[data-part],.module[data-module]'
-  )
-  if (!hit) return
-  // releasing on the row and on its add button uses the same gap.
-  const spot = hit.insertTarget || hit
-  const keys = spot.dataset
-  // a full chain can still move one of its processors into this gap.
-  if (spot.disabled && keys.insertGap == null) return
-  const { session: s } = editor
-  const p = s.p
-  const source = part(node.id)
-  if (keys.newLane) {
-    const stage = get(keys.newLane)
-    const path = chain.branchTarget(p, node, stage, s.local)
-    if (!path) return
-    const stroke = source?.pad && s.local && !part(stage.id) ? ' · ' + strokeLabel(s) : ''
-    const choice = moveChoice(s, node, path)
-    return {
-      element: spot,
-      label: node.name + ' → ' + choice.target + stroke,
-      commit: () =>
-        acceptChoice(
-          () => choice,
-          (m) => open(m.id)
-        )
-    }
-  }
-
-  let fx, index, side, label, targetPart, driver
-  if (keys.insertGap != null) {
-    const owner = get(keys.owner)
-    targetPart = owner && part(owner.id)
-    driver = get(keys.modSource)
-    fx = chain.stagesAt(p, { owner, source: driver })
-    index = +keys.insertGap
-    label = moveLabel(node, owner, chain.orderOf(p, fx), index, driver)
-  } else if (keys.insert || keys.join || keys.module) {
-    const anchor = get(keys.join || keys.insert || keys.module)
-    if (!anchor || node === anchor) return
-    if (keys.module && (!chain.reorderable(anchor) || chain.isMixer(anchor))) return
-    const here = chain.locate(p, anchor)
-    const after = afterAnchor(spot, here, node, pointer)
-    targetPart = here.part
-    driver = here.source
-    fx = here.fx
-    index = here.index + Number(after)
-    side = after ? 'after' : 'before'
-    label =
-      keys.join && anchor.kind === 'parallel'
-        ? node.name +
-          (after ? ' → After ' + anchor.name + ' joins' : ' → Before ' + anchor.name + ' splits')
-        : moveLabel(node, here.through.at(-1)?.lane || targetPart, here.order, index, driver)
-  } else {
-    const owner = get(keys.lane || keys.part)
-    targetPart = owner && part(owner.id)
-    fx = owner?.fx || p.bus
-    const order = chain.orderOf(p, fx)
-    index = order.length
-    label = moveLabel(node, owner, order, index)
-  }
-
-  if (node.kind === 'amp' && fx !== source.fx) return
-  if (fx[0]?.kind === 'groups' && !index) return
-  if (
-    !chain.fits(p, targetPart, node, { from: source, source: driver }) ||
-    chain.contains(node, fx)
-  )
-    return
-  if (source?.pad && s.local && !targetPart) label += ' · ' + strokeLabel(s)
-  const from = chain.orderOf(p, fx).indexOf(node)
-  if (from >= 0 && (index === from || index === from + 1)) return
-  return {
-    element: spot,
-    label,
-    side,
-    commit: () => moveInsert(node, driver || fx, index, get(keys.modPin))
-  }
-}
-
-export { insertDrop, insertButton, addPathButton, laneActions, insertActions }
+export { insertButton, addPathButton, laneActions, insertActions }

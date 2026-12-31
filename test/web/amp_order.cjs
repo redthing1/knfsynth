@@ -10,7 +10,12 @@ const { media, validate } = require('../../src/editor/model/material.js')
 const { copy, signalChain } = require('../../src/editor/model/patch.js')
 const { build } = require('../../src/editor/model/create.js')
 const { addPart, remove, route } = require('../../src/editor/model/compose.js')
-const { insertChoice, pasteChoice } = require('../../src/editor/model/choices.js')
+const {
+  insertChoice,
+  moveChoice,
+  moveToGap,
+  pasteChoice
+} = require('../../src/editor/model/choices.js')
 const { copyInsert, copyParts, paste } = require('../../src/editor/model/transfer.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { changes } = require('../../src/editor/model/changes.js')
@@ -162,6 +167,34 @@ test('A whole split moves as one stage, including modulation, with source groups
   assert.deepEqual(signalChain(b), [b.amp, d])
   assert.equal(b.preAmp, undefined)
   validate(p)
+})
+
+test('Amp can be heard on either side of drive by dragging or browsing the same path', () => {
+  const s = new Session(drivenNote().p)
+  const [part] = s.group
+  const { amp } = part
+  const [drive] = part.fx
+  const original = copy(s.p)
+  const paths = chain.movePaths(s.p, amp)
+  assert.deepEqual(paths, [{ owner: part, index: 0 }])
+  const move = (index) => moveToGap(s, amp, { owner: part, index })
+  for (const i of [0, 1]) {
+    assert.equal(move(i).current(), true)
+    assert.equal(move(i).commit(), undefined)
+  }
+
+  const drop = move(2)
+  const trial = drop.hear()
+  assert.deepEqual(moveChoice(s, amp, { ...paths[0], index: 1 }).hear().patch, trial.patch)
+  assert.deepEqual(s.p, original)
+  const strike = (patch) => renderNote(patch, { frames: 2048, keys: [45], velocity: 42 })
+  assert.ok(difference(strike(s.p), strike(trial.patch)) > 0.0001)
+  assert.equal(drop.commit(), amp)
+  assert.deepEqual(signalChain(part), [drive, amp])
+  assert.deepEqual(s.p, trial.patch)
+  assert.deepEqual(move(0).hear().patch, original)
+  s.undo()
+  assert.deepEqual(s.p, original)
 })
 
 test('A moving envelope separates two filter responses', () => {

@@ -4,7 +4,7 @@ import { address, motionSource, spec, targetTypes, title } from '../model/patch.
 import { captureDrag, dragged } from '../fabric/input.js'
 import { $ } from '../fabric/elements.js'
 import { editor, get, tint } from './context.js'
-import { insertDrop } from './insert_actions.js'
+import { insertDrop } from './insert_drop.js'
 
 function modulationDrop(source, target, point) {
   const lane = target?.closest('[data-source-drop]')
