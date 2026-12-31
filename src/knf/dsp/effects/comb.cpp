@@ -11,6 +11,17 @@ constexpr double attenuation_60db = 3 * std::numbers::ln10;
 constexpr double maximum_seconds = 8;
 using tap = delay_tap<comb_line::width>;
 
+double stretch_room(double delay) noexcept {
+  // each allpass keeps one sample at rest. leave a full interpolation window.
+  return std::max(0., delay - comb_dispersion::sections - .5 * comb_line::width);
+}
+
+void settle_sample(double& value) noexcept {
+  if (std::abs(value) < 1e-60) {
+    value = 0;
+  }
+}
+
 void locate(tap& point, double delay) noexcept {
   // even a one-sample tap may only read samples already written.
   point.place(std::max(0., delay - 1));
@@ -18,8 +29,8 @@ void locate(tap& point, double delay) noexcept {
 }
 
 // bound the read speed so that a long sweep never reverses a tap.
-double travel(double distance, double amount) noexcept {
-  return distance * amount > .45 ? .45 / distance : amount;
+double travel(double distance, double amount, double speed = .45) noexcept {
+  return distance * amount > speed ? speed / distance : amount;
 }
 
 } // namespace
@@ -65,6 +76,14 @@ comb_tuning::comb_tuning(const control_values& m, double key, double rate) noexc
   mix = m.mix() * .01;
 
   damp(retention);
+
+  if (m.stretch() > 0) {
+    // trade delay for allpass phase at the first resonance.
+    const double cycle = ring_period();
+    const auto extra = comb_dispersion::extra_phase(cycle, m.stretch() * .01);
+    stretch = std::clamp(cycle * extra, 0., stretch_room(loop));
+    loop -= stretch;
+  }
 }
 
 void loop_tuning::damp(double retention) noexcept {
@@ -96,6 +115,16 @@ void comb_path::follow(
   if (current == target) {
     return;
   }
+  const double delay = current.loop;
+  advance(current, target, amount);
+  if (current.loop != delay) {
+    locate(loop, current.loop);
+  }
+}
+
+double comb_path::advance(
+    loop_tuning& current, const loop_tuning& target, double amount
+) noexcept {
   // keep loss per trip in step with the delay, even when a pitch
   // jump is too large for the ordinary smoothing time.
   const double distance =
@@ -108,15 +137,62 @@ void comb_path::follow(
     limit = loop_limiter(current.ring_period());
   }
 
-  if (current.loop != target.loop) {
-    signal::smooth(current.loop, target.loop, amount);
-    locate(loop, current.loop);
-  }
+  signal::smooth(current.loop, target.loop, amount);
   signal::smooth(current.pole, target.pole, amount);
+  return amount;
+}
+
+void comb_filter::retune() noexcept {
+  if (!current.moving() && !current.stretch) {
+    scatter = {};
+    locate(path.loop, current.loop);
+    return;
+  }
+  const double cycle = current.ring_period();
+  const auto [h, k] = signal::sine.quadrature(.5 / cycle);
+  scatter = comb_dispersion((current.stretch - current.slew - current.lag) / cycle, 1, h, k);
+  locate(path.loop, current.loop + current.slew - comb_dispersion::sections);
+}
+
+void comb_filter::bend(const comb_tuning& target, double amount) noexcept {
+  if (!scatter.active()) {
+    // cross zero as a pure delay, seeding the cascade before moving the tap.
+    current.prime = true;
+    retune();
+    return;
+  }
+
+  current.prime = false;
+  const double old = current.stretch;
+  const double speed = travel(std::abs(target.stretch - old), amount, .2);
+  const double step = path.advance(current, target, speed);
+  signal::smooth(current.stretch, target.stretch, step);
+
+  // ease the read speed as well as the position on a hard change.
+  const double spare = stretch_room(current.loop);
+  current.slew += current.stretch - old;
+  const double distance = current.slew;
+  signal::smooth(current.slew, 0, 4 * amount);
+  current.slew = std::max(current.slew, -spare);
+  const double change = distance - current.slew;
+
+  // let the moving tap lead the phase by half the group delay.
+  // compensate for the read speed so the bend won't pump the loop.
+  current.lag += change;
+  signal::smooth(current.lag, 0, scatter.follow);
+  current.lag = std::max(current.lag, -spare - current.slew);
+  motion_gain = current.lag ? std::sqrt(1 + change) : 1.;
+  retune();
 }
 
 void comb_filter::follow(const comb_tuning& target, double amount) noexcept {
-  path.follow(current, target, amount);
+  const loop_tuning& loop = current;
+  if (!scatter.active() && !target.stretch) {
+    path.follow(current, target, amount);
+  } else if (current.moving() || current.stretch != target.stretch || loop != target) {
+    bend(target, amount);
+  }
+
   if (current.spacing != target.spacing) {
     const double distance = std::abs(current.spacing - target.spacing);
     signal::smooth(current.spacing, target.spacing, travel(distance, amount));
@@ -128,17 +204,20 @@ void comb_filter::follow(const comb_tuning& target, double amount) noexcept {
 }
 
 void comb_path::memory::settle() noexcept {
-  const auto zero = [](double& value) {
-    if (std::abs(value) < 1e-60) {
-      value = 0;
-    }
-  };
-  zero(low);
-  std::for_each(power.begin(), power.end(), zero);
+  settle_sample(low);
+  std::for_each(power.begin(), power.end(), settle_sample);
+}
+
+void comb_filter::channel::settle() noexcept {
+  comb_path::memory::settle();
+  std::for_each(waves.begin(), waves.end(), settle_sample);
 }
 
 comb_filter::comb_filter(const comb_tuning& t) noexcept : current(t) {
   path.set(t);
+  if (current.stretch) {
+    retune();
+  }
   locate(early, t.spacing);
 }
 
@@ -146,9 +225,22 @@ comb_sample comb_filter::process(
     memory& side, comb_line& line, unsigned channel, double input, unsigned
 ) const noexcept {
   const auto tape = line.channel(channel);
-  const auto [delayed, feedback] = path.read(current, side[0], tape);
-  const double wave = input + feedback;
-  const double copy = current.loop == current.spacing ? delayed : early.read(tape);
+  auto& state = side[0];
+  double delayed = path.loop.read(tape);
+  if (scatter.active()) {
+    if (current.prime) [[unlikely]] {
+      // each stage at zero stretch contains one earlier tap sample.
+      auto prior = path.loop;
+      for (auto& wave : state.waves) {
+        ++prior.first;
+        wave = prior.read(tape);
+      }
+    }
+    delayed = scatter.run(delayed * motion_gain, state.waves);
+  }
+  const double wave = input + path.feedback(current, state, delayed);
+  const double copy =
+      !scatter.active() && current.loop == current.spacing ? delayed : early.read(tape);
   tape.write(wave);
   return {(wave + current.tap * copy) / (1 + std::abs(current.tap))};
 }
@@ -166,9 +258,53 @@ std::complex<double> comb_filter::response(double cycles) const noexcept {
   const auto z = std::polar(1., angle);
   const auto delayed = std::polar(1., angle * early.first) * early.response(z).first;
   const auto forward = 1. + current.tap * delayed;
-  const auto feedback = 1. - path.response(current, angle, z).second;
+  auto back = path.response(current, angle, z).second;
+  if (scatter.active()) {
+    back *= std::exp(scatter.log_response(z));
+  }
+  const auto feedback = 1. - back;
   const auto wet = forward / ((1 + std::abs(current.tap)) * feedback);
   return 1. + current.mix * (wet - 1.);
+}
+
+double comb_filter::tooth(unsigned half_turn) const noexcept {
+  if (half_turn == 0) {
+    return 0;
+  }
+  if (half_turn >= current.loop) {
+    return .5;
+  }
+
+  // solve for phase rather than gain. a tap can cancel a perfectly
+  // tuned resonance, and the plot needs to visit that dip too.
+  const auto& point = path.loop;
+  const double delay = current.loop - (scatter.active() ? comb_dispersion::sections : 0);
+  const double phase = signal::pi * half_turn;
+  double angle = phase / current.period;
+  for (unsigned i = 0; i < 9; ++i) {
+    const auto z = std::polar(1., -angle);
+    const auto pole = current.pole * z;
+    const auto [fraction, moment] = point.response(z);
+    // unwrap the interpolator around its intended fractional delay.
+    const auto error = fraction * std::polar(1., angle * (delay - point.first));
+    double residual = angle * delay - phase + std::arg(1. - pole) - std::arg(error);
+    if (std::norm(fraction) < 1.e-24) {
+      return .5;
+    }
+    double slope = point.first + (moment / fraction + pole / (1. - pole)).real();
+    if (scatter.active()) {
+      residual -= scatter.log_response(z).imag();
+      slope += scatter.delay(z).real();
+    }
+    if (slope <= 0) {
+      return .5;
+    }
+    angle = std::clamp(angle - residual / slope, 0., signal::pi);
+    if (std::abs(residual) < 1.e-9) {
+      break;
+    }
+  }
+  return angle / signal::tau;
 }
 
 void comb_state::run(

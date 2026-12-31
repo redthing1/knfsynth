@@ -66,13 +66,14 @@ void compare(const auto& filter, const std::vector<float>& impulse, double rate,
   }
 }
 
-void response(double rate, double feedback) {
+void response(double rate, double feedback, double stretch = 0) {
   auto m = defaults(module_kind::comb);
   m[param::tune] = 293.66477;
   m[param::ratio] = 2.65;
   m[param::mix] = 71;
   m[param::tap] = -65;
   m[param::feedback] = feedback;
+  m[param::stretch] = stretch;
   m[param::damp] = 63;
 
   const comb_tuning t(m, 65, rate);
@@ -80,6 +81,82 @@ void response(double rate, double feedback) {
   const auto impulse = excite(m, 65, rate, unsigned(.4 * rate));
   const double pitch = rate / t.period;
   compare(filter, impulse, rate, pitch);
+}
+
+void stretched_teeth(double rate) {
+  auto m = defaults(module_kind::comb);
+  m[param::tap] = 0;
+  m[param::tune] = 250;
+  m[param::stretch] = 100;
+
+  for (double sign : {1., -1.}) {
+    m[param::feedback] = sign * 100;
+    const unsigned first = sign < 0 ? 1 : 2;
+    for (double key : {48., 60., 72., 120.}) {
+      for (double damp : {0., 100.}) {
+        m[param::damp] = damp;
+        const comb_tuning t(m, key, rate);
+        const comb_filter f(t);
+        const double root = f.tooth(first);
+        CHECK(std::abs(root * t.ring_period() - 1) < 1.e-6);
+        if (key == 60 && !damp) {
+          CHECK(f.tooth(3 * first) > 3.1 * root);
+        }
+
+        double previous = f.tooth(0);
+        CHECK(previous == 0);
+        for (unsigned i = 1; i <= unsigned(t.period) + 1; ++i) {
+          const double at = f.tooth(i);
+          CHECK(at > previous && at <= .5);
+          if (at == .5) {
+            break;
+          }
+          // a peak or dip falls wherever the return is purely real.
+          const auto loop = 1. - 1. / f.response(at);
+          CHECK(std::abs(loop.imag()) < 2.e-5);
+          previous = at;
+        }
+        CHECK(f.tooth(unsigned(t.period) + 1) == .5);
+      }
+    }
+  }
+}
+
+void bend_note() {
+  auto m = defaults(module_kind::comb);
+  m[param::tune] = 250;
+  m[param::tap] = m[param::damp] = 0;
+
+  for (double sign : {1., -1.}) {
+    m[param::feedback] = sign * 100;
+    comb_state steady, bent;
+    sample_block a, b;
+    std::array plain{&a}, moving{&b};
+    const double period = sign < 0 ? 384. : 192.;
+    double previous = 0, peak = 0, jump = 0;
+    // drive the fundamental into a long, undamped ring, then jump
+    // to full stretch and back. look for a step as the delay switches.
+    for (unsigned n = 0; n < 800; ++n) {
+      for (unsigned i = 0; i < quantum; ++i) {
+        a[i] = n < 180 ? float(.0002 * std::cos(signal::tau * (n * quantum + i) / period)) : 0;
+      }
+      b = a;
+      m[param::stretch] = 0;
+      steady.run(m, 60, 48000, {plain, {}, quantum, false});
+      m[param::stretch] = (n >= 240 && n < 512) ? 100 : 0;
+      bent.run(m, 60, 48000, {moving, {}, quantum, false});
+      for (unsigned i = 0; i < quantum; ++i) {
+        if (n < 240 || (n == 240 && !i)) {
+          CHECK(a[i] == b[i]);
+        }
+        const double difference = b[i] - a[i];
+        peak = std::max(peak, std::abs(double(a[i])));
+        jump = std::max(jump, std::abs(difference - previous));
+        previous = difference;
+      }
+    }
+    CHECK(peak > .001 && jump < .01 * peak);
+  }
 }
 
 void decay_across_keys() {
@@ -280,8 +357,12 @@ void check_comb() {
   for (double rate : {44100., 48000., 96000.}) {
     response(rate, 83);
     response(rate, -83);
+    response(rate, 83, 86);
+    response(rate, -83, 86);
+    stretched_teeth(rate);
     mesh_response(rate);
   }
+  bend_note();
   decay_across_keys();
   change_pitch();
 }

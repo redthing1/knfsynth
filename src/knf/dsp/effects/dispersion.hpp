@@ -8,7 +8,7 @@
 namespace knf::dsp {
 
 // identical first-order allpasses in a lossless scattering form.
-class dispersion_filter {
+template <unsigned Sections> class disperser {
   using complex = std::complex<double>;
   double a{}, b{};
 
@@ -18,7 +18,7 @@ class dispersion_filter {
   }
 
 public:
-  static constexpr unsigned sections = 4;
+  static constexpr unsigned sections = Sections;
   using memory = std::array<double, sections>;
   double follow{1 / (1 + .5 * sections)};
 
@@ -39,11 +39,11 @@ public:
     return sections * (std::atan(d * std::tan(angle)) - angle) / signal::pi;
   }
 
-  dispersion_filter() = default;
+  disperser() = default;
 
   // match the phase of (z^-1 - a) / (1 - a z^-1) at the decaying
   // fundamental. h and k are the half-angle sine and cosine.
-  dispersion_filter(double extra, double radius, double h, double k) noexcept {
+  disperser(double extra, double radius, double h, double k) noexcept {
     const auto [s, c] = signal::sine.quadrature(extra / sections);
     const double sum = s + 2 * h * (k * c - h * s);
     const double loss = .5 * (1 / radius - radius) * sum;
@@ -80,5 +80,7 @@ public:
     return input;
   }
 };
+
+using dispersion_filter = disperser<4>;
 
 } // namespace knf::dsp

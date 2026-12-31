@@ -1,5 +1,6 @@
 #pragma once
 
+#include "knf/dsp/effects/dispersion.hpp"
 #include "knf/dsp/effects/effect.hpp"
 #include "knf/dsp/effects/loop_limiter.hpp"
 #include "knf/dsp/effects/tuned_delay.hpp"
@@ -35,11 +36,10 @@ struct loop_tuning {
 };
 
 // the two reads are the pickup and the signal going back into the delays.
-class comb_path {
+struct comb_path {
   delay_tap<comb_line::width> loop;
   loop_limiter limit{8};
 
-public:
   struct memory {
     double low{};
     std::array<double, 4> power{};
@@ -49,13 +49,18 @@ public:
 
   void set(const loop_tuning&) noexcept;
   void follow(loop_tuning&, const loop_tuning& target, double amount) noexcept;
+  double advance(loop_tuning&, const loop_tuning& target, double amount) noexcept;
+
+  double feedback(const loop_tuning& t, memory& state, double wave) const noexcept {
+    state.low += (1 - t.pole) * (wave - state.low);
+    return t.feedback * limit.apply(state.low, state.power);
+  }
 
   std::pair<double, double> read(
       const loop_tuning& t, memory& state, delay_history tape
   ) const noexcept {
     const double delayed = loop.read(tape);
-    state.low += (1 - t.pole) * (delayed - state.low);
-    return {delayed, t.feedback * limit.apply(state.low, state.power)};
+    return {delayed, feedback(t, state, delayed)};
   }
 
   using complex = std::complex<double>;
@@ -66,12 +71,18 @@ public:
 
 struct comb_tuning : loop_tuning {
   double spacing{}, tap{}, mix{};
+  double stretch{}, slew{}, lag{};
+  bool prime{};
 
   comb_tuning() = default;
   comb_tuning(const control_values&, double key, double rate) noexcept;
 
   bool operator==(const comb_tuning&) const = default;
   double decay_ms(double rate) const noexcept;
+
+  bool moving() const noexcept {
+    return prime || slew || lag;
+  }
 };
 
 struct comb_sample {
@@ -79,13 +90,25 @@ struct comb_sample {
   double heard{wet};
 };
 
+using comb_dispersion = disperser<2>;
+
 class comb_filter {
   comb_path path;
+  comb_dispersion scatter;
+  double motion_gain{1};
   delay_tap<comb_line::width> early;
   comb_tuning current;
 
+  void retune() noexcept;
+  void bend(const comb_tuning& target, double amount) noexcept;
+
+  struct channel : comb_path::memory {
+    comb_dispersion::memory waves{};
+    void settle() noexcept;
+  };
+
 public:
-  using memory = std::array<comb_path::memory, 1>;
+  using memory = std::array<channel, 1>;
 
   const comb_tuning& tuning() const noexcept {
     return current;
@@ -97,6 +120,11 @@ public:
       memory&, comb_line&, unsigned side, double input, unsigned outlet
   ) const noexcept;
   std::complex<double> response(double cycles) const noexcept;
+
+  // feedback half-turns for the plot, in cycles/sample. the first
+  // resonance is 2 for a positive return and 1 for a negative one.
+  // zero is dc. return .5 for nyquist and all higher crossings.
+  double tooth(unsigned half_turn) const noexcept;
 };
 
 // a channel that widens mid-note reads the same shared past across

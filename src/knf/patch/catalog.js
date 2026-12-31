@@ -1397,6 +1397,7 @@ const defs = {
     },
     even: { ...option('Even decay'), noteOnly: true, hint: 'Keep the same ring time across keys' },
     damp: { ...range('Damp', 34), hint: 'Fade high frequencies with every repeat' },
+    stretch: { ...range('Stretch', 0), hint: 'Spread the overtones while keeping the first resonance in tune' },
     tap: { ...percent('Tap', 75), detents: [0], hint: 'Add or subtract a delayed copy' },
     ratio: pitchRatio('Spacing', 3, 'Notch spacing relative to pitch'),
     mix: range('Mix', 100)
@@ -1612,7 +1613,7 @@ const bandEdges = [
 // these ports were added within version 1. earlier documents use their catalog defaults.
 const envelopeBends = ['attackBend', 'ease', 'releaseBend']
 const optionalPorts = {
-  comb: ['even'],
+  comb: ['even', 'stretch'],
   mesh: meshLines.map(({ pickup }) => pickup),
   event: ['pitch', 'tie'],
   dust: ['sync'],
