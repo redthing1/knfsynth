@@ -9,6 +9,7 @@ import { signalControl } from '../../workspace/controls.js'
 import { editor, get, part } from '../../workspace/context.js'
 import { audibleItem } from '../../workspace/audition.js'
 import { moduleMenu } from '../../workspace/module_items.js'
+import { listenLabel } from '../../workspace/listen_path.js'
 import { editInput, open, openGroup } from '../../workspace/navigation.js'
 
 export function filterLink(source, fx, caption = 'FM →', style = 'flat audio-link') {
@@ -44,7 +45,8 @@ export function filterInput(fx) {
   const pick = moduleMenu(name, () => options(fx), source ? 'FM' : '+ FM', 'key fm-select')
   if (!source) return pick
   pick.append(symbol('down'))
-  return row('fm-input', pick, filterLink(source, fx, source.name, 'flat fm-source'))
+  const label = filterLink(source, fx, source.name, 'flat fm-source')
+  return row('fm-input', pick, listenLabel(label, source))
 }
 
 export function filterDestinations(source) {
@@ -69,7 +71,7 @@ export function filterTargets(m) {
   if (!targets.length) return
   if (targets.length === 1) {
     const fx = targets[0]
-    return filterLink(m, fx, 'FM → ' + fx.name, 'key feed')
+    return listenLabel(filterLink(m, fx, 'FM → ' + fx.name, 'key feed'), fx)
   }
   return menu(
     'Filters driven by ' + m.name,

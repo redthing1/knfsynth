@@ -80,6 +80,8 @@
 }
 .knf .wire-self {
   font-weight: 620;
+  align-self: stretch;
+  align-content: center;
 }
 .knf .audio-wire.idle :is(.wire-depth, .wire-curve, .wire-scope) {
   opacity: 0.55;

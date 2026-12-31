@@ -13,6 +13,7 @@ import { level, power } from '../workspace/controls.js'
 import { hasTaps, tapAction, tapPicker } from '../workspace/mod_tap.js'
 import { linkMode, linkName, modPath, modTargets } from '../workspace/driver.js'
 import { tap } from '../workspace/listening.js'
+import { listenLabel } from '../workspace/listen_path.js'
 import { live } from '../workspace/live.js'
 import { modInsert } from '../workspace/insert_actions.js'
 import { pickerButton } from '../workspace/module_picker.js'
@@ -73,21 +74,20 @@ function processing(source) {
   const last = effects.at(-1)
   const [target] = modTargets(source, last)
   const show = () => (target ? editInput(target.id) : open(last.id))
-  const button = short(source.name + ' › ' + path, path, show, 'key mod-slot')
-  button.dataset.listen = last.id
-  return button
+  return listenLabel(short(source.name + ' › ' + path, path, show, 'key mod-slot'), last)
 }
 
 function endpoint(m, wire, node, input) {
-  if (node === m) return span('wire-self', compactName(m))
+  if (node === m) return listenLabel(span('wire-self', compactName(m)), m)
   const text = node ? compactName(node) : '+ Target'
   const name = node ? (input ? 'Input · ' : 'Target · ') + node.name : 'Connect ' + m.name
-  return pickerButton(
+  const button = pickerButton(
     name,
     [span('', text), symbol('down')],
     (anchor) => wirePicker(anchor, m, input, wire),
     'key wire-node'
   )
+  return listenLabel(button, node)
 }
 
 function addLink(m) {
@@ -130,16 +130,19 @@ function connection(m, wire, multiple, add) {
     to = get(wire.to)
   const ready = connected(wire, from, to)
   const sound = ready && !linkMode(wire).clock
-  const effects =
-    sound && (hasTaps(from, wire) ? tapPicker(from, wire) : modInsert(from, { text: '+ FX' }))
   const monitor = modPath(from, wire).at(-1) || from
+  const effects =
+    sound &&
+    (hasTaps(from, wire)
+      ? listenLabel(tapPicker(from, wire), monitor)
+      : modInsert(from, { text: '+ FX' }))
   const name = 'Edit ' + linkName(wire)
   const options = () => commands(wire, from, to)
   const more = menu(name, options)
   const path = row(
     'wire-path',
     power(wire),
-    !ready && to ? resume(wire, from, to) : tap(monitor),
+    !ready && to ? resume(wire, from, to) : tap(monitor, ''),
     endpoint(m, wire, from, true),
     effects,
     symbol('right'),
@@ -173,7 +176,7 @@ function empty(m) {
     'wire-empty',
     input,
     symbol('right'),
-    span('wire-self', compactName(m)),
+    listenLabel(span('wire-self', compactName(m)), m),
     processed ? processing(m) : null,
     symbol('right'),
     target

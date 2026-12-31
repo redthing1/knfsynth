@@ -19,6 +19,11 @@ const labels = [
   '.pad-name'
 ].join(',')
 
+export function listenLabel(label, source) {
+  if (source) label.dataset.listen = source.id
+  return label
+}
+
 // use the editor's ordinary selection, so the last thing heard is
 // immediately ready to edit without writing into the drawing.
 export function listenAcross(el, m, band, pick) {
@@ -76,6 +81,28 @@ function pointAt(target, position) {
   }
 }
 
+function adjacent({ label, id }, direction) {
+  const wire = label.closest('.wire-path')
+  const strip =
+    wire ||
+    label.closest('.desk-chain, .quick-flow, .path-chain, .stack-lines, .wire-empty') ||
+    label.closest('.inline-send')
+  if (!strip) return
+
+  // The headphones and Raw can repeat a signal already named in the row.
+  // Follow the actual signal order, wherever the gesture started.
+  const steps = new Map()
+  for (const node of $$(wire ? '[data-listen]' : labels, strip)) {
+    if (!node.offsetWidth || node.classList.contains('path-gap')) continue
+    const point = pointAt(node)
+    if (!point) continue
+    const key = wire ? point.id : node
+    if (!steps.has(key)) steps.set(key, point)
+  }
+  const start = [...steps.keys()].indexOf(wire ? id : label)
+  if (start >= 0) return { strip, next: [...steps.values()][start + direction] }
+}
+
 // pointer capture stays with the original headphones. gaps between
 // labels keep the last signal so crossing a long path doesn't chatter.
 export function followPath(press, hear, cancel) {
@@ -122,27 +149,15 @@ export function followPath(press, hear, cancel) {
       return
     }
 
-    const strip =
-      current?.label.closest('.desk-chain, .quick-flow, .path-chain, .stack-lines') ||
-      current?.label.closest('.inline-send')
-    if (!strip) return
-
-    // Match the signal names under the pointer. Skip the knobs, gaps and menus
-    // between them, keeping the next audible stage in sight as the strip scrolls.
-    const steps = $$(labels, strip).filter(
-      (node) =>
-        node === current.label ||
-        (node.offsetWidth && !node.classList.contains('path-gap') && pointAt(node))
-    )
-    const start = steps.indexOf(current.label)
-    if (start < 0) return
+    const path = current && adjacent(current, direction)
+    if (!path) return
     e.preventDefault()
     e.stopPropagation()
-    const next = steps[start + direction]
+    const { next, strip } = path
     if (!next) return
-    visit(pointAt(next))
-    into(next, strip, 36)
-    next.focus({ preventScroll: true })
+    visit(next)
+    into(next.label, strip, 36)
+    next.label.focus({ preventScroll: true })
   }
 
   if (press) visit(pointAt(press.currentTarget))

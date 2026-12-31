@@ -13,6 +13,7 @@ import { grainPlayers } from '../model/patch.js'
 import { audibleItem } from '../workspace/audition.js'
 import { grainTargets, editor, get, param, part, playsHits } from '../workspace/context.js'
 import { choice } from '../workspace/controls.js'
+import { listenLabel } from '../workspace/listen_path.js'
 import { moduleMenu } from '../workspace/module_items.js'
 import { editInput } from '../workspace/navigation.js'
 import { contactRhythm } from './contact/rhythm.js'
@@ -96,6 +97,7 @@ export function grainInput(take) {
     link.append(span('pair-name', 'No trigger'))
     return link
   }
+  listenLabel(pick, source)
   const edit = short(
     'Edit ' + source.name + ' and ' + take.name + ' together',
     '↗',
@@ -111,13 +113,15 @@ export function grainOutput(source) {
   const targets = grainTargets(source)
   if (!targets.length) return
   const first = targets[0]
-  if (targets.length === 1)
-    return short(
+  if (targets.length === 1) {
+    const button = short(
       'Edit ' + source.name + ' and ' + first.name + ' together',
       'Grains → ' + first.name,
       () => editInput(first.id),
       'key grain-output'
     )
+    return listenLabel(button, first)
+  }
   return moduleMenu(
     'Trigger grains',
     () => grainDestinations(source),
