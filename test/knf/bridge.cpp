@@ -1,6 +1,7 @@
 #include "check.hpp"
 #include "knf/dsp/effects/resonator.hpp"
 
+#include <initializer_list>
 #include <tuple>
 #include <vector>
 
@@ -222,32 +223,46 @@ void air_pickup(double rate) {
   rig.m[param::position] = 29;
   rig.m[param::air_width] = 129;
 
-  const auto strike = [&](double mix, unsigned outlet, unsigned chunk) {
-    rig.m[param::air] = mix;
+  const auto strike = [&](std::initializer_list<double> path, unsigned outlet, unsigned chunk) {
     resonator_state z;
-    std::vector<float> sound(unsigned(.07 * rate)), tap(sound.size());
+    const unsigned span = unsigned(.0173 * rate);
+    std::vector<float> sound(span * path.size()), tap(sound.size());
     sound[0] = .1f;
-    for (unsigned i = 0; i < sound.size(); i += chunk) {
-      const auto n = std::min(chunk, unsigned(sound.size()) - i);
-      z.run(
-          {rig.m, rig.drawing},
-          60,
-          rate,
-          std::span(sound).subspan(i, n),
-          outlet,
-          std::span(tap).subspan(i, n)
-      );
+    unsigned start = 0;
+    for (const double mix : path) {
+      rig.m[param::air] = mix;
+      const unsigned end = start + span;
+      for (unsigned i = start; i < end; i += chunk) {
+        const auto n = std::min(chunk, end - i);
+        z.run(
+            {rig.m, rig.drawing},
+            60,
+            rate,
+            std::span(sound).subspan(i, n),
+            outlet,
+            std::span(tap).subspan(i, n)
+        );
+      }
+      start = end;
     }
     return std::tuple{z, sound, tap};
   };
-  auto [plain, dry, low] = strike(0, 1, 67);
-  auto [air, wet, kept] = strike(87, 1, 41);
+  auto [plain, dry, low] = strike({0}, 1, 67);
+  auto [air, wet, kept] = strike({87}, 1, 41);
   CHECK(kept == low);
   CHECK(wet != dry);
-  const auto [split, same, high] = strike(87, 2, 109);
-  CHECK(high != std::get<2>(strike(0, 2, 109)));
+  const auto [split, same, high] = strike({87}, 2, 109);
+  CHECK(high != std::get<2>(strike({0}, 2, 109)));
   for (std::size_t i = 0; i < wet.size(); ++i) {
     CHECK(std::abs(same[i] - wet[i]) < 1e-7);
+  }
+
+  // A swell that passes through silence must stay on the same clock.
+  const auto path = {0., 83., 14., 0., 77.};
+  const auto movement = std::get<1>(strike(path, 0, 129));
+  const auto small = std::get<1>(strike(path, 0, 13));
+  for (std::size_t i = 0; i < movement.size(); ++i) {
+    CHECK(std::abs(movement[i] - small[i]) < 1e-7);
   }
 
   // The moving pickup leaves the actual exchange between A and B alone.

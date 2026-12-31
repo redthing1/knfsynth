@@ -53,7 +53,7 @@ struct resonator_state {
 
 private:
   struct body {
-    mode_values real{}, imaginary{}, input{}, rolloff{}, frequency{};
+    mode_values real{}, imaginary{}, input{}, rolloff{}, steps{};
     modal_motion motion;
     modal_joint joint;
 

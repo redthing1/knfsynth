@@ -127,14 +127,14 @@ double resonator_state::body::tune(
   double longest = 0;
   for (unsigned i = 0; i < limits::modes; ++i) {
     const auto mode = tuning.mode(drawing, i);
-    const double hz = mode.frequency / rate;
-    frequency[i] = hz;
-    rolloff[i] = signal::unit((.49 - hz) * 16);
+    const double step = mode.frequency / rate;
+    steps[i] = step;
+    rolloff[i] = signal::unit((.49 - step) * 16);
     const double exponent = -fade / (.001 * rate * mode.decay);
     if (calibrated) {
       // a tiny radial interpolation error shortens long energy exchanges.
       // settle modes that slide beyond the playable band before they fold.
-      const double angle = signal::tau * std::min(.49, hz);
+      const double angle = signal::tau * std::min(.49, step);
       const double settle = 3000 * (1 - rolloff[i]);
       const double radius = std::exp(exponent - (mode.loss + settle) / rate);
       real[i] = radius * std::cos(angle);
@@ -142,8 +142,8 @@ double resonator_state::body::tune(
       joint.add(i, drawing.levels[i] * rolloff[i], mode.frequency);
     } else {
       const double radius = std::exp(exponent - mode.loss / rate);
-      real[i] = radius * signal::sine(hz + .25);
-      imaginary[i] = radius * signal::sine(hz);
+      real[i] = radius * signal::sine(step + .25);
+      imaginary[i] = radius * signal::sine(step);
     }
     longest = std::max(longest, mode.decay);
   }
@@ -228,7 +228,7 @@ void resonator_state::run(
     aim = strike;
     pickup = balance;
   }
-  const double step = 500 / rate;
+  const double step = signal::switch_step(rate);
   const bool isolate = outlet && outlet <= last_outlet && monitor.size() >= audio.size();
   // a and b share one monitor. an unexcited second body stays silent.
   mode_values modes{};
@@ -267,29 +267,31 @@ void resonator_state::run(
     }
   };
 
-  const unsigned size = unsigned(audio.size());
   if (air.mix < 0) {
     air.mix = m.air();
     group = shape.group;
   }
-  if (air.mix == 0 && m.air() == 0) {
-    group = shape.group;
-    return play(0, size, nullptr);
-  }
+  const unsigned size = unsigned(audio.size());
   for (unsigned i = 0; i < size;) {
-    const unsigned count = std::min(quantum, size - i);
-    const double reach = 100 * step * count;
-    const double next = std::clamp(m.air(), air.mix - reach, air.mix + reach);
-    const auto fade = ramp::to(air.mix, next, count, 0);
-    const spectral_air texture(air, fade, m.air_width(), rate, count);
-    if (!texture.active()) {
-      play(i, count, nullptr);
-    } else {
+    unsigned count = std::min(quantum, size - i);
+    ramp amount{air.mix};
+    if (air.mix != m.air()) {
+      // End the sweep on the same sample even if a host splits the block.
+      const auto distance = std::abs(m.air() - air.mix);
+      const auto travel = std::max(1u, unsigned(std::round(distance / (100 * step))));
+      count = std::min(count, travel);
+      amount = ramp::to(air.mix, m.air(), count, travel - count);
+    }
+    const spectral_air texture(air, amount, m.air_width(), rate, count);
+    if (texture.active()) {
       pickups colour;
       colour.prepare(
-          texture, a.frequency, paired ? &b.frequency : nullptr, group, shape.group, step, count
+          texture, a.steps, paired ? &b.steps : nullptr, group, shape.group, step, count
       );
       play(i, count, &colour);
+    } else {
+      group = shape.group;
+      play(i, count, nullptr);
     }
     i += count;
   }
