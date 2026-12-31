@@ -1,7 +1,7 @@
 import { stepSources } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { div, span, row, head, panel, gap, icon, short, $, $$ } from '../fabric/elements.js'
-import { clamp, paths, spec, title } from '../model/patch.js'
+import { clamp, paths, title } from '../model/patch.js'
 import {
   editor,
   get,
@@ -27,6 +27,7 @@ import {
   separateSource
 } from './connection.js'
 import { controlHistory } from './control_trace.js'
+import { destination } from './route_target.js'
 import { stepRow } from './step_row.js'
 
 // the dock remains playable. remember a control address so a structural
@@ -183,19 +184,9 @@ function render() {
     )
   const target = get(to)
   const scope = s.applies(target) && strokeLabel(s)
-  const path = title(s.p, target)
-  const where =
-    name === path
-      ? span('where', name)
-      : row(
-          'where destination',
-          span('route-path', path),
-          span('route-field', ' · ' + spec(s.p, target, key).name)
-        )
-  where.title = name
   const header = head(
     'link-header',
-    where,
+    destination(origin.target, { header: true, close }),
     gap(),
     scope && span('route-scope', scope),
     paste,

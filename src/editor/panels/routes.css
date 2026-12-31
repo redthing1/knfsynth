@@ -357,10 +357,6 @@
 .route-detail .link-header {
   padding-inline: 8px 5px;
 }
-.route-detail .where {
-  font-size: var(--knf-type);
-  color: var(--knf-ink);
-}
 .route-detail .route-scope {
   flex: none;
   color: var(--knf-muted);

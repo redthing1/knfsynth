@@ -21,25 +21,15 @@ import { available, offered, requires } from '../model/assignment.js'
 import { upstream, blockedSources } from '../model/movements.js'
 import {
   destinations as patchDestinations,
-  dockedTargets,
   title as patchTitle,
   isSource,
   spec
 } from '../model/patch.js'
-import {
-  get,
-  getSource,
-  part,
-  targetPad,
-  val,
-  tint,
-  editor,
-  clipboard
-} from '../workspace/context.js'
+import { get, getSource, targetPad, val, tint, editor, clipboard } from '../workspace/context.js'
 import { power, segments } from '../workspace/controls.js'
-import { linkName } from '../workspace/driver.js'
+import { destination, targetPath } from './route_target.js'
 import { live } from '../workspace/live.js'
-import { openField, openGroup, follow, allRoutes, returnDock } from '../workspace/navigation.js'
+import { follow, allRoutes, returnDock } from '../workspace/navigation.js'
 import { into } from '../workspace/scroll.js'
 import { routeControls, pasteResponse, connect, quickSources, sourceChoices } from './connection.js'
 import { dampingEditor } from './damping.js'
@@ -88,12 +78,6 @@ function connectFrom(from, to) {
     .map((key) => cmd(fields[key].name, () => showLink(connect(from, to.id, key))))
 }
 
-function targetPath(m) {
-  const pad = get(part(m.id)?.pad)
-  const path = patchTitle(editor.session.p, m)
-  return pad ? pad.name + ' · ' + path : path
-}
-
 function destinations(from) {
   const { session: s } = editor
   const blocked = upstream(s.p, [from])
@@ -108,41 +92,6 @@ function destinations(from) {
     items.push(cmd(name, (anchor) => openCommands(anchor, 'Destination on ' + name, fields)))
   }
   return [...nearby, ...rest]
-}
-
-function destination(l, { caption, header } = {}) {
-  const target = get(l.to)
-  const b = part(l.to)
-  const field = spec(editor.session.p, target, l.key).name
-  const path = targetPath(target)
-  const name = path + ' · ' + field
-  const showWire = header && target.kind === 'wire' && l.key === 'depth'
-  const label = span('route-path')
-  const go = short(
-    'Reveal ' + name,
-    showWire ? label : [label, span('route-field', ' · ' + field)],
-    () => {
-      // a modulation destination normally opens in this same dock.
-      // give it a full editor above so the source remains in reach.
-      if (dockedTargets.has(target.kind) && !editor.view.together?.ids.includes(l.to))
-        openGroup(name, [l.to + '.' + l.key])
-      openField(l.to, l.key)
-      const box = $('#editors [data-knob="' + l.to + '.' + l.key + '"]')
-      if (box) {
-        into(box, $('#editors'))
-        box.animate([{ opacity: 0.32 }, { opacity: 1 }], { duration: 360 })
-      }
-    },
-    'key destination'
-  )
-  if (!b && target.kind !== 'pad')
-    go.title += modulators.includes(target.kind) ? ' · motion' : ' · shared'
-  return live(go, () => {
-    const needs = requires(editor.session, target, l.key)
-    const where = showWire ? linkName(target) : caption || path
-    const text = needs ? needs + ' only · ' + where : where
-    if (label.textContent !== text) label.textContent = text
-  })
 }
 
 function linkRow(l, columns, focus) {
