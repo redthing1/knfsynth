@@ -76,6 +76,49 @@ test('The cutoff follows a signed audio input. Placement, amp delay and source p
   }
 })
 
+test('SVF keeps a dry return in phase during FM edits on a held key', () => {
+  const { p, s, part, fx } = start('filter')
+  const op = filterInputChoice(s, fx, 'new').commit()
+  fx.fm = 0
+  fx.cut = 4200
+  const split = chain.split(p, fx)
+  for (const lane of split.lanes) lane.level = 50
+  const inline = () => ({ ...p, parts: [{ ...part, fx: [{ ...fx, mix: 50 }] }] })
+  const direct = play(inline())
+  const parallel = play(p)
+  const compare = (frames) => {
+    const a = direct(frames)
+    const b = parallel(frames)
+    assert.ok(difference(a.samples, b.samples) < 1e-7)
+    return [a.post, b.post]
+  }
+
+  const outputs = compare(1537)
+  const depth = () => math.filterStage(fx, [4000], 60, 48000).depth
+  assert.equal(depth(), 0)
+  for (const [amount, frames] of [
+    [24, 213],
+    [0, 71],
+    [-12, 419]
+  ]) {
+    fx.fm = amount
+    const changes = [{ id: fx.id, key: 'fm', value: amount }]
+    for (const post of outputs) post({ type: 'panel', changes })
+    assert.equal(depth(), Number(amount !== 0))
+    compare(frames)
+  }
+
+  // unplug and reconnect the input without restarting the voice.
+  for (const driver of [undefined, op.id]) {
+    if (driver) fx.driver = driver
+    else delete fx.driver
+    outputs[0]({ type: 'program', patch: inline() })
+    outputs[1]({ type: 'program', patch: p })
+    assert.equal(depth(), Number(!!driver))
+    compare(401)
+  }
+})
+
 test('Rise meters the played cutoff after both the input and driver have moved it', () => {
   const { p, s, fx } = start('rise')
   fx.lift = 24

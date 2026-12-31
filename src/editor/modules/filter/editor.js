@@ -169,7 +169,7 @@ export function filterBody(m, big) {
   let saved
   function paint(controls, key = soundingPitch(part(m.id)), played) {
     const rate = editor.audio?.sampleRate || 48000
-    const model = { kind: m.kind }
+    const model = { kind: m.kind, driver: m.driver }
     for (const k of fields[m.kind]) {
       model[k] = k === 'on' ? 1 : signal(m, k, controls)
     }

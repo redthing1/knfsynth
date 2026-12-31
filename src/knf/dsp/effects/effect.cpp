@@ -145,6 +145,15 @@ std::optional<std::array<unsigned, 2>> effect::held_loop(
 
 void effect::inherit(unsigned slot, effect& prior) noexcept {
   states.inherit(slot, prior.states);
+  states.visit(
+      slot,
+      [](filter_slot& stage) {
+        if (auto* svf = std::get_if<svf_state>(&stage.current.circuit)) {
+          svf->conversion.inherit();
+        }
+      },
+      [](auto&) {}
+  );
 }
 
 void effect::prepare(module_kind kind, unsigned count) {

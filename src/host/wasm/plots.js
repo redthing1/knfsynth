@@ -419,7 +419,7 @@ export function plots(api) {
     const high = played?.high || 0
     const damping = played?.damping || 0
     for (let i = 0; i < frequencies.length; i++) {
-      const at = api.transfer(type, frequencies[i], key, rate, high, damping) / 8
+      const at = api.transfer(type, frequencies[i], key, rate, high, damping, !!m.driver) / 8
       curve[i * 2] = values[at]
       curve[i * 2 + 1] = values[at + 1]
       depth = values[at + 2]

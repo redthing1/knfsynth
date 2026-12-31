@@ -39,20 +39,6 @@ struct filter_audio {
       }
     });
   }
-
-  void process(
-      auto& sides, cutoff_motion pitch, auto&& tune, auto&& step, bool moving = false
-  ) const noexcept {
-    const auto advance = [&](unsigned) {
-      const bool moved = pitch.advance();
-      if (pitch.connected()) {
-        tune(pitch.tune(pitch.next()));
-      } else if (moved || moving) {
-        tune(pitch.base);
-      }
-    };
-    apply(sides, advance, step);
-  }
 };
 
 // peak inverse power gain minus unity. no logarithms in the signal path.

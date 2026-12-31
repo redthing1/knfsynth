@@ -225,7 +225,7 @@ private:
       }
       const auto model = read(node.controls);
       const double target = model.values.on();
-      const bool converted = dsp::needs_alignment(model.values);
+      const bool converted = dsp::needs_alignment(model.values, !block.driver.empty());
       auto& gain = node.switches[io.slot].gain;
       if (gain < 0) {
         gain = target;

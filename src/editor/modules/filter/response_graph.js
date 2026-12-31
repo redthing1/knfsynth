@@ -160,7 +160,7 @@ export function responseGraph(path) {
       else points.push({ cutoff: model.cut })
     }
     for (const { m, band, sample } of controls) {
-      const model = { kind: m.kind }
+      const model = { kind: m.kind, driver: m.driver }
       for (const key of fields[m.kind]) model[key] = read(m, key)
       models.set(m, model)
       if (sample) {

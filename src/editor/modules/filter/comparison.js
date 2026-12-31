@@ -8,7 +8,7 @@ function exchanged(m, kind, candidate) {
   const p = candidate || copy(editor.session.p)
   const next = lookup(p, m.id)
   if (!candidate) replace(p, next, kind)
-  const other = { kind }
+  const other = { kind, driver: next.driver }
   for (const k of fields[kind]) other[k] = read(p, next, k, editor.session.scopeFor(m))
   return other
 }
@@ -33,7 +33,7 @@ export function comparison(g, m, cut) {
     }
     if (!info || !alternative || alternative.kind !== kind || field !== port) {
       field = port
-      alternative = port ? { kind, [port]: value } : exchanged(m, kind, patch)
+      alternative = port ? { kind, driver: m.driver, [port]: value } : exchanged(m, kind, patch)
       draw()
     }
     if (!info) return

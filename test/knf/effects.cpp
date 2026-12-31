@@ -14,7 +14,7 @@ using namespace knf::dsp;
 
 namespace {
 
-void check_complex_gain(control_values m) {
+void check_complex_gain(control_values m, bool driven = false) {
   constexpr double rate = 48000;
   // a parallel dry path makes this sensitive to resampler phase.
   m[param::mix] = 57;
@@ -23,7 +23,11 @@ void check_complex_gain(control_values m) {
   std::array<float, 8192> wave{};
   constexpr float impulse = 1e-6f;
   wave[0] = impulse;
-  state.run(m, 60, rate, {wave});
+  static constexpr std::array<float, 8192> silence{};
+  if (driven) {
+    m[param::fm] = 24;
+  }
+  state.run(m, 60, rate, {wave}, true, driven ? std::span(silence) : std::span<const float>{});
   for (double frequency : {113., 2200., 5911., 9733., 21239.}) {
     std::complex<double> measured{};
     const auto step = std::polar(1., -signal::tau * frequency / rate);
@@ -32,7 +36,7 @@ void check_complex_gain(control_values m) {
       measured += double(sample) * phase;
       phase *= step;
     }
-    const auto expected = filter_response(m, frequency, 60, rate);
+    const auto expected = filter_response(m, frequency, 60, rate, {}, driven);
     CHECK(std::abs(measured / double(impulse) - expected) < 2e-5);
   }
 }
@@ -466,6 +470,16 @@ void check_clipped_fm(control_values m) {
   m[param::q] = 78;
   m[param::fm] = 48;
   check_fm_images(m, 379, 739, .04, {11}, 1e-5);
+}
+
+void check_svf() {
+  auto m = defaults(module_kind::filter);
+  check_clipped_fm(m);
+  m[param::cut] = 5200;
+  for (int type = 0; type <= catalog::vowel_type; ++type) {
+    m[param::type] = type;
+    check_complex_gain(m, true);
+  }
 }
 
 void check_rise() {
@@ -1039,15 +1053,18 @@ void check_filter_fm(module_kind kind) {
     m[param::fm] = amount;
     auto manual = m;
     manual[param::cut] *= std::exp2(amount / 12);
-    sample_block audio, other, driver;
+    sample_block audio, other, driver, silence{};
     driver.fill(1.f);
+    // compare the two pitches at the same converter phase.
+    const auto reference_input =
+        kind == module_kind::filter && amount != 0 ? std::span(silence) : std::span<float>{};
     for (unsigned n = 0; n < 160; ++n) {
       for (unsigned i = 0; i < quantum; ++i) {
         audio[i] = float(.11 * signal::sine((i + n * quantum) * 997. / 48000));
       }
       other = audio;
       driven.run(m, 60, 48000, {audio}, true, driver);
-      reference.run(manual, 60, 48000, {other});
+      reference.run(manual, 60, 48000, {other}, true, reference_input);
       if (amount == 0 || n >= 144) {
         for (unsigned i = 0; i < quantum; ++i) {
           CHECK(std::abs(audio[i] - other[i]) < 2e-5);
@@ -1063,6 +1080,9 @@ void check_filter_fm(module_kind kind) {
     for (unsigned n = 0; n < 120; ++n) {
       sample_block audio, right, driver;
       m[param::fm] = n % 5 ? -48 : 48;
+      if (kind == module_kind::filter && n % 7 == 4) {
+        m[param::fm] = 0;
+      }
       if (kind == module_kind::filter && n >= 60) {
         m[param::type] = catalog::vowel_type;
         m[param::ratio] = n % 3 ? .25 : 8;
@@ -1127,7 +1147,13 @@ void check_filter_reconnect(module_kind kind) {
     auto reconnected = filter;
     sample_block a{}, b{};
     driver.fill(0);
-    filter.run(m, 60, rate, {a});
+    if (kind == module_kind::filter) {
+      // a connected SVF crosses back to 4x, even with a quiet input.
+      std::get<svf_state>(filter.circuit).modulator = {};
+      filter.run(m, 60, rate, {a}, true, driver);
+    } else {
+      filter.run(m, 60, rate, {a});
+    }
     reconnected.run(m, 60, rate, {b}, true, driver);
     CHECK(a == b);
   }
@@ -1365,6 +1391,7 @@ void check_effects() {
 
   check_modes();
   check_shared_cutoff();
+  check_svf();
   check_sweep();
   check_clipped_fm(defaults(module_kind::sweep));
   for (const auto kind :

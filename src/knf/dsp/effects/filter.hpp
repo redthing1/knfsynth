@@ -31,7 +31,12 @@ filter_tuning filter_pitches(const control_values&, double key, double rate) noe
 double ladder_tap_at(const control_values&, double key, double rate, double hz) noexcept;
 
 std::complex<double> filter_response(
-    const control_values& m, double frequency, double key, double rate, cutoff_range played = {}
+    const control_values& m,
+    double frequency,
+    double key,
+    double rate,
+    cutoff_range played = {},
+    bool driven = false
 ) noexcept;
 
 struct filter_state {

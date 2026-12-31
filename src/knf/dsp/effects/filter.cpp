@@ -91,7 +91,12 @@ filter_tuning filter_pitches(const control_values& m, double key, double rate) n
 
 // the trace is the small-signal response. drive compression depends on the played level.
 std::complex<double> filter_response(
-    const control_values& m, double frequency, double key, double rate, cutoff_range played
+    const control_values& m,
+    double frequency,
+    double key,
+    double rate,
+    cutoff_range played,
+    bool driven
 ) noexcept {
   if (!m.on() || m.mix() == 0) {
     return 1.;
@@ -116,12 +121,12 @@ std::complex<double> filter_response(
   } else if (m.kind() == module_kind::ladder) {
     wet = ladder_response(m, x, at);
   } else {
-    wet = signal::gain(m.trim()) * svf_response(m, x, at);
+    wet = signal::gain(m.trim()) * svf_response(m, x, at, uses_converter(m, driven));
   }
   if (m.mix() == 100) {
     return wet;
   }
-  const auto dry = needs_alignment(m) ? oversampler_4x::reference(x) : 1.;
+  const auto dry = needs_alignment(m, driven) ? oversampler_4x::reference(x) : 1.;
   return dry + m.mix() * .01 * (wet - dry);
 }
 
@@ -143,6 +148,9 @@ void filter_state::run(
   const bool measured =
       settings.kind() == module_kind::rise || settings.kind() == module_kind::junction;
   auto* range = measured ? nullptr : &peaks.range;
+  if (settings.kind() == module_kind::filter && !uses_converter(settings, !driver.empty())) {
+    driver = {};
+  }
   cutoff_motion frequency(base, rate, settings.fm(), tuning, driver, range);
   if (settings.kind() == module_kind::filter) {
     select<svf_state>(circuit, previous).run(settings, frequency, audio, rate);
@@ -213,8 +221,9 @@ void filter_slot::process(
     before = {copy(left, audio.left), copy(right, audio.right)};
   }
 
-  const bool follow = fading && !fading->elapsed && needs_alignment(fading->settings) &&
-                      needs_alignment(model.values);
+  const bool driven = !driver.empty();
+  const bool follow = fading && !fading->elapsed && needs_alignment(fading->settings, driven) &&
+                      needs_alignment(model.values, driven);
   current.run(
       model.values, key, rate, audio, before_amp, driver, follow ? &fading->old : nullptr
   );

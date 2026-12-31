@@ -312,7 +312,13 @@ double ladder_tap_at(unsigned kind, double key, double rate, double hz) KNF_EXPO
 }
 
 const double* transfer(
-    unsigned kind, double freq, double key, double rate, double high, double damping
+    unsigned kind,
+    double freq,
+    double key,
+    double rate,
+    double high,
+    double damping,
+    bool driven
 ) KNF_EXPORT(transfer) {
   const auto k = module_kind(kind);
   if (k == module_kind::parallel) {
@@ -324,8 +330,8 @@ const double* transfer(
     return nullptr;
   }
   const auto settings = read(k);
-  const auto z = dsp::filter_response(settings, freq, key, rate, {0, high, damping});
-  result = {z.real(), z.imag(), double(dsp::needs_alignment(settings))};
+  const auto z = dsp::filter_response(settings, freq, key, rate, {0, high, damping}, driven);
+  result = {z.real(), z.imag(), double(dsp::needs_alignment(settings, driven))};
   return result.data();
 }
 

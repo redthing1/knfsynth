@@ -239,7 +239,13 @@ public:
     // at f cycles per host sample. compensate near the top of the passband.
     const double step = .5 * (17. / 16) * p.slope;
     const double bend = .25 * p.curvature;
+    // bound all three triangle supports before evaluating either stop.
+    const double radius = 2 * std::abs(step) + 4 * std::abs(bend);
+    const bool inside = p.value - radius > lower && p.value + radius < upper;
     const auto hz = [&](double value, double slope) {
+      if (inside) {
+        return base * std::exp2(value);
+      }
       const signal::sample_curve point{value, slope, bend};
       const double shift = point.clamped(lower, upper);
       if (shift <= lower) {
@@ -257,11 +263,6 @@ public:
     const double mid = hz(p.value, step);
     const double right = hz(p.value + step - bend, step - 2 * bend);
     return record(.25 * (left + 2 * mid + right));
-  }
-
-  double tune(double octaves) const noexcept {
-    const double hz = base * std::exp2(std::clamp(octaves, -16., 16.));
-    return record(std::clamp(hz, minimum, frequency_limit));
   }
 
 private:

@@ -1,5 +1,4 @@
 #include "knf/dsp/effects/phase_match.hpp"
-#include "knf/dsp/effects/halfband.hpp"
 
 #include <algorithm>
 #include <array>
@@ -8,40 +7,28 @@ namespace knf::dsp {
 
 struct phase_match::stage {
   std::array<oversampler_4x, 2> sides;
-  converter_blend fade;
-  bool exchanging{};
+  converter_fade fade;
 
   void run(
       bool active, std::span<sample_block* const> audio, unsigned frames, double rate
   ) noexcept {
-    if (!active && fade.amount <= 0) {
-      fade.amount = 0;
-      exchanging = false;
+    if (!fade.begin(active)) {
       return;
     }
 
-    // a model exchange starts on the old sample. a power ramp starts
-    // one step towards the target, just like the return fader.
-    const double step =
-        exchanging ? 1 / (filter_exchange_seconds * rate) : signal::switch_step(rate);
     unsigned i = 0;
     for (; i < frames && fade.amount != active; ++i) {
-      const double old = fade.amount;
-      const double next = fade.approach(active, step);
-      const double weight = exchanging ? old : next;
+      const double weight = fade.next(active, rate);
       for (unsigned ch = 0; ch < audio.size(); ++ch) {
         auto& x = (*audio[ch])[i];
         x = float(x + weight * (sides[ch].through(x) - x));
       }
-      if (!next) {
+      if (!fade.amount) {
         // retire on the last faded sample, independent of host block size.
         *this = {};
         fade.amount = 0;
         return;
       }
-    }
-    if (fade.amount == active) {
-      exchanging = false;
     }
 
     for (unsigned ch = 0; ch < audio.size(); ++ch) {
@@ -94,9 +81,7 @@ void phase_match::inherit(unsigned slot, const phase_match& old) noexcept {
     extra.fade.amount = 0;
   }
   for (auto& item : path) {
-    if (item.fade.amount == 0 || item.fade.amount == 1) {
-      item.exchanging = true;
-    }
+    item.fade.inherit();
   }
 }
 
