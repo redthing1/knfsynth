@@ -8,12 +8,26 @@ namespace knf::dsp {
 struct phase_match::stage {
   std::array<oversampler_4x, 2> sides;
   converter_fade fade;
+  bool started{};
 
   void run(
       bool active, std::span<sample_block* const> audio, unsigned frames, double rate
   ) noexcept {
     if (!fade.begin(active)) {
       return;
+    }
+
+    // an unused path can stay silent for a whole chord. once a fade or
+    // signal starts, keep advancing the converter through every tail.
+    if (!started) {
+      const auto silent = [frames](const sample_block* channel) {
+        const auto block = std::span(*channel).first(frames);
+        return std::ranges::all_of(block, [](float x) { return x == 0; });
+      };
+      if (fade.amount == active && std::ranges::all_of(audio, silent)) {
+        return;
+      }
+      started = true;
     }
 
     unsigned i = 0;

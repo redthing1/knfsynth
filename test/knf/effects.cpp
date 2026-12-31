@@ -3,6 +3,7 @@
 #include "knf/dsp/effects/drive.hpp"
 #include "knf/dsp/effects/effect.hpp"
 #include "knf/dsp/effects/filter.hpp"
+#include "knf/dsp/effects/phase_match.hpp"
 #include "knf/dsp/effects/resonator.hpp"
 #include "knf/dsp/signal.hpp"
 
@@ -13,6 +14,32 @@ using namespace knf;
 using namespace knf::dsp;
 
 namespace {
+
+void check_silent_alignment() {
+  const auto tail = [](unsigned depth, bool split) {
+    phase_match match;
+    match.prepare(1, 1);
+    sample_block left{}, right{};
+    std::array audio{&left, &right};
+    match.apply(0, 1, audio, 8, 48000);
+
+    // the first signal can arrive on the right while the path fades out.
+    if (split) {
+      match.apply(0, depth, audio, 11, 48000);
+    }
+    const unsigned onset = split ? 0 : 11;
+    right[onset] = 1;
+    match.apply(0, depth, audio, onset + 1, 48000);
+
+    right = {};
+    match.apply(0, depth, audio, quantum, 48000);
+    CHECK(std::ranges::any_of(right, [](float x) { return x != 0; }));
+    return right;
+  };
+  for (unsigned depth : {0u, 1u}) {
+    CHECK(tail(depth, true) == tail(depth, false));
+  }
+}
 
 void check_complex_gain(control_values m, bool driven = false) {
   constexpr double rate = 48000;
@@ -1473,6 +1500,7 @@ void check_chorus() {
 } // namespace
 
 void check_effects() {
+  check_silent_alignment();
   for (int type = 0; type <= port(module_kind::drive, "type")->maximum; ++type) {
     check_drive(type);
   }
