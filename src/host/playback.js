@@ -208,10 +208,13 @@ function playback(port, { update, error }) {
     audition,
     value,
     hit,
-    focus(pad, insert) {
-      if (focus.pad !== pad || focus.insert !== insert) {
+    focus(pad, range) {
+      if (focus.pad !== pad || focus.first !== range?.first || focus.last !== range?.last) {
         focus = { type: 'focus', pad }
-        if (insert) focus.insert = insert
+        if (range) {
+          focus.first = range.first
+          focus.last = range.last
+        }
         post(focus)
       }
     },

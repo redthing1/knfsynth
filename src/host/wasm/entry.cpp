@@ -242,8 +242,8 @@ void listen(node_id id, unsigned outlet) KNF_EXPORT(listen) {
   audio->synth.listen(id, outlet);
 }
 
-void observe(node_id id) KNF_EXPORT(observe) {
-  audio->synth.trace().select(id);
+void observe(node_id first, node_id last) KNF_EXPORT(observe) {
+  audio->synth.trace().select({first, last});
 }
 
 float* trace_data(unsigned count) KNF_EXPORT(trace_data) {

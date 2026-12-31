@@ -11,14 +11,15 @@ struct frame {
   std::span<const double> status;
   std::span<const double> strikes;
   std::span<const float> scope;
-  node_id observed{};
+  player::insert_range observed;
   std::span<const float> signals;
 };
 
 // one completed frame can wait for the window. a slow window never blocks
 // the player or builds up a backlog of old positions.
 class feedback {
-  std::atomic<node_id> focus{}, observed{};
+  std::atomic<node_id> focus{};
+  std::atomic<player::insert_range> observed{};
   std::atomic<bool> watching{}, ready{};
   monitor meters;
   strike_packet hits{};
@@ -36,8 +37,8 @@ public:
     watching.store(visible, std::memory_order_release);
   }
 
-  void select(node_id pad, node_id insert = 0) noexcept {
-    observed.store(insert, std::memory_order_relaxed);
+  void select(node_id pad, player::insert_range range = {}) noexcept {
+    observed.store(range, std::memory_order_relaxed);
     focus.store(pad, std::memory_order_relaxed);
   }
 

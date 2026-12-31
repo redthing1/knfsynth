@@ -21,7 +21,7 @@ unsigned peak(const spectrum::trace& trace, double hz, double amplitude) {
 
 void capture_slices() {
   player::insert_history history(8);
-  history.select(4);
+  history.select({4, 4});
   std::array<float, 32> data;
   dsp::sample_block l{1, 2, 3, 4, 5, 6}, r{-1, -2};
   history.begin(6);
@@ -43,7 +43,7 @@ void capture_slices() {
   history.begin(8);
   CHECK(!history.copy_to(data));
   history.capture(true, std::array{&l}, 0, 6);
-  history.select(7);
+  history.select({4, 7});
   CHECK(!history.copy_to(data));
 }
 

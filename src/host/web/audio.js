@@ -19,8 +19,8 @@ function workletPort(port, receive, tables) {
       if (data.seconds) status.captured = data.seconds
       const transfer = [data.frame.buffer]
       if (data.samples) {
-        status.spectrum = math.liveSpectrum(data.samples.subarray(0, data.count), data.rate)
-        status.spectrum.id = meters.name(data.observed)
+        const levels = math.liveSpectrum(data.samples.subarray(0, data.count), data.rate)
+        status.spectrum = meters.spectrum(data, levels)
         transfer.push(data.samples.buffer)
       }
       port.postMessage(data, transfer)

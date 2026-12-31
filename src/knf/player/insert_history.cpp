@@ -6,9 +6,9 @@
 
 namespace knf::player {
 
-void insert_history::select(node_id id) noexcept {
-  if (target != id) {
-    target = id;
+void insert_history::select(insert_range range) noexcept {
+  if (target != range) {
+    target = range;
     clear();
   }
 }

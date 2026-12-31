@@ -901,16 +901,19 @@ void observed_insert() {
     window->capture(synth, 48000, l, r);
     in_audio_callback = false;
   };
-  CHECK(window->receive(R"({"type":"focus","insert":4})") == result::ignored);
+  CHECK(window->receive(R"({"type":"focus","first":4,"last":4})") == result::ignored);
   render();
-  CHECK(synth.trace().id() == 4);
+  CHECK(synth.trace().range().first == 4);
   window->display(48000);
   render();
-  CHECK(window->display(48000).find(R"("spectrum":{"id":4,"input":[)") != std::string::npos);
+  CHECK(
+      window->display(48000).find(R"("spectrum":{"first":4,"last":4,"input":[)") !=
+      std::string::npos
+  );
 
   window->show(false);
   render();
-  CHECK(!synth.trace().id());
+  CHECK(!synth.trace().range().first);
 }
 
 void record_output() {

@@ -311,7 +311,7 @@ result connection::receive(std::string_view packet) {
   }
 
   if (type == "focus") {
-    meters.select(number(data, "pad"), number(data, "insert"));
+    meters.select(number(data, "pad"), {number(data, "first"), number(data, "last")});
     return result::ignored;
   }
   if (!preview_enabled) {

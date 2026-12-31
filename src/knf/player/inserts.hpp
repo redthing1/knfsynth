@@ -263,10 +263,9 @@ private:
       while (!steps.empty()) {
         auto [node, paths] = next_stage(steps);
         const auto& spec = node.controls.spec();
-        const bool observe =
-            listen.observed && listen.observed->id() == spec.id && listen.measure;
-        if (observe) {
-          listen.observed->capture(true, audio, offset, io.frames);
+        auto* trace = listen.measure ? listen.observed : nullptr;
+        if (trace && trace->range().first == spec.id) {
+          trace->capture(true, audio, offset, io.frames);
         }
 
         const bool here = listen.probe == spec.id;
@@ -298,8 +297,8 @@ private:
             depth = mix(node, paths, audio, depth);
           }
         }
-        if (observe) {
-          listen.observed->capture(false, audio, offset, io.frames);
+        if (trace && trace->range().last == spec.id) {
+          trace->capture(false, audio, offset, io.frames);
         }
         if (here && !before && !probe.outlet) {
           capture(audio);

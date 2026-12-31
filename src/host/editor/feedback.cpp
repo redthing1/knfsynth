@@ -11,7 +11,7 @@ void feedback::capture(
 ) noexcept {
   auto& trace = synth.trace();
   if (!watching.load(std::memory_order_acquire)) {
-    trace.select(0);
+    trace.select({});
     meters.take_hits();
     return;
   }
@@ -35,7 +35,7 @@ void feedback::capture(
   }
   std::rotate_copy(recent.begin(), recent.begin() + position, recent.end(), scope.begin());
   display.scope = scope;
-  display.observed = trace.id();
+  display.observed = trace.range();
   display.signals = std::span(signals).first(trace.copy_to(signals));
   ready.store(true, std::memory_order_release);
 }

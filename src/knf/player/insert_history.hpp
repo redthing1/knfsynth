@@ -11,7 +11,13 @@
 
 namespace knf::player {
 
-// one history for the watched insert, independent of the listening tap.
+struct insert_range {
+  node_id first{}, last{};
+
+  bool operator==(const insert_range&) const = default;
+};
+
+// one history for the watched path, independent of the listening tap.
 // input and output always advance together, including on silent paths.
 class insert_history {
   struct frame {
@@ -19,17 +25,17 @@ class insert_history {
   };
 
   std::vector<frame> data;
-  node_id target{};
+  insert_range target;
   unsigned first{}, end{}, valid{}, audible{};
 
 public:
   explicit insert_history(unsigned capacity) : data(capacity) {}
 
-  node_id id() const noexcept {
+  insert_range range() const noexcept {
     return target;
   }
 
-  void select(node_id) noexcept;
+  void select(insert_range) noexcept;
   void clear() noexcept;
   void begin(unsigned frames) noexcept;
 

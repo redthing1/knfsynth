@@ -213,7 +213,7 @@ function client(ui, send) {
     if (data.scope) audio.scope.set(data.scope)
     if (data.status) {
       const tick = meters.status(data.status, 0, revision)
-      if (data.spectrum) tick.spectrum = { ...data.spectrum, id: meters.name(data.spectrum.id) }
+      if (data.spectrum) tick.spectrum = meters.spectrum(data.spectrum)
       audio.receive(tick)
     }
   }

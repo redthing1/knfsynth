@@ -28,6 +28,7 @@ import { selectedBand } from '../eq.js'
 import { phaserPoints } from '../phaser.js'
 import { combPoints } from './comb.js'
 import { meshPoints } from './mesh.js'
+import { spectrumButton } from './spectrum.js'
 import { recordingFor } from '../recording.js'
 
 function topology({ stages, splits }) {
@@ -112,7 +113,7 @@ function graph(path) {
   const reference = plot.trace('base-line')
   const drawResult = responsePlot(plot)
   const tick = plot.trace('filter-tick')
-  const inspect = probe(plot)
+  const inspect = probe(plot, path.stages)
   let index = 0
   const controls = path.filters.map((m) => {
     const c = makeControl(m, plot, index)
@@ -325,6 +326,7 @@ export function responsePanel(path) {
     span('response-name', topology(path)),
     gap(),
     span('response-label', 'Small signal'),
+    spectrumButton(path.stages),
     tap(result)
   )
   const { plot, strip } = graph(path)

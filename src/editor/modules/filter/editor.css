@@ -65,6 +65,15 @@
 .knf .kf-btn.spectrum-button[aria-pressed='true'] {
   color: var(--knf-gold);
 }
+.plot.measuring .main-line {
+  stroke: var(--knf-blue);
+}
+.plot.measuring :is(.shade, .response-range) {
+  fill: var(--knf-blue);
+}
+.combined-response:has(.measuring) .response-label {
+  color: var(--knf-blue);
+}
 .plot .signal-before {
   stroke: var(--knf-label);
   stroke-width: 1;

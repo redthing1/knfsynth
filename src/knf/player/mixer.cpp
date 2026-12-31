@@ -127,7 +127,7 @@ void mixer::listen(const module_spec* point, unsigned outlet, bool immediate) no
 }
 
 void mixer::begin(unsigned frames, unsigned inputs) noexcept {
-  audition.observed = observed.id() ? &observed : nullptr;
+  audition.observed = observed.range().first ? &observed : nullptr;
   if (audition.observed) {
     observed.begin(frames);
   }

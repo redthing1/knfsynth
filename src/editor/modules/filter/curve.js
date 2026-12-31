@@ -157,13 +157,13 @@ export function filterDrag({ m, cut, q, axis = cut }, start) {
   }
 }
 
-export function probe(plot, m, handle, height = responseHeight) {
+export function probe(plot, target, handle, height = responseHeight) {
   const mark = plot.trace('reading')
   const value = span('plot-reading')
   plot.append(value)
   let grid, levels, delays, x, over
-  const spectrum = m && spectrumOverlay(plot, m, paint)
-  if (m) live(value, paint)
+  const spectrum = target && spectrumOverlay(plot, target, paint)
+  if (target) live(value, paint)
   function paint() {
     if (over) {
       value.hidden = false

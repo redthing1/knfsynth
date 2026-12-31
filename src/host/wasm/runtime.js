@@ -9,7 +9,7 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
 
   const meters = monitor(nodeIds, announce)
   let focus = 0,
-    observed = 0,
+    observed,
     signals,
     revision = 0,
     buffer,
@@ -169,8 +169,8 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
         break
       case 'focus':
         focus = m.pad
-        observed = m.insert || 0
-        api.observe(observed)
+        observed = m.first ? m : undefined
+        api.observe(m.first, m.last)
         break
       case 'forget':
         api.forget_recording(write(m.key), m.key.length)
@@ -278,7 +278,8 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
     for (let i = 0; i < count; i++) samples[i] = signals[i]
     packet.samples = samples
     packet.count = count
-    packet.observed = observed
+    packet.first = observed.first
+    packet.last = observed.last
     packet.rate = rate
   }
 

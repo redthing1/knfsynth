@@ -271,6 +271,7 @@ test('one watched filter sends its played input and output without changing the 
   const reference = engine(48000)
   const patch = library.get('soot').open().patch
   const [edge] = patch.parts[0].fx
+  const low = insert(patch, patch.parts[0], 'filter', { cut: 45, q: 0, key: 0 })
   for (const message of [
     { type: 'program', patch, restart: true },
     { type: 'on', id: 'held', key: 45, v: 115 },
@@ -291,14 +292,24 @@ test('one watched filter sends its played input and output without changing the 
     return heard.at(-1).spectrum
   }
   assert.equal(play(), undefined)
-  send({ type: 'focus', insert: edge.id })
-  const { input, output, id } = play()
-  assert.equal(id, edge.id)
+  send({ type: 'focus', first: edge.id, last: edge.id })
+  const { input, output, first, last } = play()
+  assert.equal(first, edge.id)
+  assert.equal(last, edge.id)
   const at = (hz) => Math.round((Math.log(hz / 20) / Math.log(1000)) * (input.length - 1))
   const octave = (values) => values[at(220)] / values[at(110)]
   assert.ok(input[at(110)] > 0.1)
   assert.ok(octave(input) < 0.01)
   assert.ok(octave(output) > 0.1)
+
+  send({ type: 'focus', first: edge.id, last: low.id })
+  const series = play()
+  assert.equal(series.first, edge.id)
+  assert.equal(series.last, low.id)
+  assert.ok(series.input[at(110)] > 0.1)
+  assert.ok(octave(series.input) < 0.01)
+  assert.ok(series.output[at(110)] < 0.4 * output[at(110)])
+  assert.ok(series.output[at(110)] > 0.001)
   send({ type: 'focus' })
   assert.equal(play(), undefined)
 })

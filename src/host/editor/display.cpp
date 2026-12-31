@@ -72,7 +72,8 @@ std::string connection::display(double rate) {
       }
       const auto levels = analyzer->measure(view->signals, rate);
       auto* plot = yyjson_mut_obj_add_obj(doc, out, "spectrum");
-      yyjson_mut_obj_add_uint(doc, plot, "id", view->observed);
+      yyjson_mut_obj_add_uint(doc, plot, "first", view->observed.first);
+      yyjson_mut_obj_add_uint(doc, plot, "last", view->observed.last);
       auto trace = [=](const char* key, const spectrum::trace& data) {
         yyjson_mut_obj_add_val(
             doc, plot, key, yyjson_mut_arr_with_float(doc, data.data(), data.size())
