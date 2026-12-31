@@ -8,9 +8,6 @@
 .knf :is(.motions, .route-focus) .motion-panel:has(.step-input) {
   flex-basis: min(100%, 322px);
 }
-.motion-panel.module:has(> .step-editor) > :is(.rotaries, .motion-header) {
-  flex: none;
-}
 .knf .motion-header:has(.step-units) {
   gap: 2px;
 }

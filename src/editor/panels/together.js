@@ -213,8 +213,10 @@ function board() {
     const width = n.parentNode.clientWidth
     const compact = Math.floor(width / 346)
     const columns = count <= 3 || group.links ? Math.max(cols, compact) : cols
-    // Keep the last movement beside the control it plays.
-    const lead = group.links && count > columns && count % columns === 1 ? columns : 1
+    // At two across, stack the player and its movement beside the destination.
+    const tall = !!group.links && count === 3 && columns === 2 && n.parentNode.clientHeight >= 380
+    n.classList.toggle('tall-target', tall)
+    const lead = !tall && group.links && count > columns && count % columns === 1 ? columns : 1
     n.firstElementChild.style.gridColumn = 'span ' + lead
     sizeBoard(n, Math.min(columns, count), count + lead - 1)
     if (count === 3 && columns >= 3) n.style.maxHeight = '510px'
