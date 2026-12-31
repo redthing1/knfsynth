@@ -18,7 +18,9 @@ const {
 } = require('../../src/editor/model/compose.js')
 const { addWire } = require('../../src/editor/model/oscillators.js')
 const { groups } = require('../../src/editor/model/groups.js')
-const { receiveInputs } = require('../../src/editor/model/receive.js')
+const { ranges } = require('../../src/editor/model/ranges.js')
+const { Session } = require('../../src/editor/model/session.js')
+const { inputPath, receiveInputs, receivePaths } = require('../../src/editor/model/receive.js')
 const { copyParts, paste } = require('../../src/editor/model/transfer.js')
 const { amplitude } = require('./support/overlap.cjs')
 const { media, validate } = require('../../src/editor/model/material.js')
@@ -197,6 +199,59 @@ test('the sender meter stops while the receiving string is still ringing', () =>
   assert.deepEqual(meter(), { input: 0, output: 0 })
 })
 
+test('a listening path opens both sides of a split and shares a key when they overlap', () => {
+  const { p, input, receiver } = setup()
+  const path = receivePaths(p.parts, input).get(receiver.id)
+  assert.deepEqual(path, [input, receiver])
+  assert.deepEqual(inputPath(new Session(p), receiver.sources[0]), path)
+  const notes = ranges.along(p, path, 62, 109, false)
+  assert.deepEqual(notes.map((n) => n.key), [47, 62])
+
+  const play = (notes) => {
+    const h = player(p)
+    h.post({ type: 'listen', id: receiver.id })
+    notes.forEach((n, i) => h.on(n.key, 'test' + i, n.v, { whenIdle: true }))
+    return max(h.run(80))
+  }
+  assert.equal(play(notes.slice(1)), 0)
+  assert.ok(play(notes) > 0.01)
+
+  // a held cut needs history, never an extra simultaneous key.
+  receiver.sources[0].clock = 1
+  assert.deepEqual(inputPath(new Session(p), receiver), [receiver])
+  assert.equal(receivePaths(p.parts, input).has(receiver.id), false)
+  assert.ok(!receiveInputs(p.parts, input).includes(receiver))
+
+  input.keyHigh = 53
+  receiver.velLow = 104
+  assert.deepEqual(ranges.along(p, path, 62, 44, false), [{ key: 53, v: 104, pad: '' }])
+})
+
+test('a picked ridge can ring a second pad through a whole pad input', () => {
+  const p = build('Drum', 'Drum')
+  const stick = addPad(p, 'Stick', 42)
+  const body = addPad(p, 'Body', 47)
+  const hand = addPart(p, 'contact', 'Wood', stick.id, { clock: 1 }, flat)
+  const bell = addPart(p, 'receive', 'Bell', body.id, { listen: stick.id }, flat)
+  insert(p, bell, 'string', { decay: 320, mix: 100 })
+  const path = receivePaths(p.parts, hand).get(bell.id)
+  const direct = inputPath(new Session(p), bell.sources[0])
+  assert.deepEqual(direct, [stick, bell])
+  const notes = ranges.along(p, path, 60, 100, false)
+  assert.deepEqual(ranges.along(p, direct, 60, 100, false), notes)
+  assert.deepEqual(notes.map((n) => n.pad), [stick.id, body.id])
+
+  const h = player(p)
+  const strike = { id: hand.sources[0].id, index: 0 }
+  h.post({ type: 'listen', id: bell.id, strike })
+  for (const n of notes) h.on(n.key, n.pad, n.v, { pad: n.pad, whenIdle: true })
+  assert.ok(max(h.run(120)) > 0.001)
+  assert.equal(h.info().count, 2)
+  h.on(42, 'key', 97)
+  h.run(80)
+  assert.equal(h.info().count, 1)
+})
+
 test('switching models preserves the sender until it disappears and never invites a cycle', () => {
   const { p, input, receiver } = setup()
   const m = receiver.sources[0]
@@ -207,6 +262,7 @@ test('switching models preserves the sender until it disappears and never invite
   replace(p, m, 'noise')
   assert.deepEqual(available(input), [])
   assert.equal(m.variants.receive.listen, input.id)
+  assert.equal(receivePaths(p.parts, input).has(other.id), false)
   const q = media.open(media.pack(p)).patch,
     n = q.parts[1].sources[0]
   replace(q, n, 'receive')

@@ -159,7 +159,7 @@ void instrument::note_on(note key, bool when_idle, unsigned repeat_step) noexcep
   // arrangement. a release tail alone still permits a fresh test note.
   if (when_idle) {
     const auto held = [this](const key_state& input) {
-      return !input.from_pattern() && input.gate > now;
+      return input.owner == key_owner::player && input.gate > now;
     };
     if (clock.running || project.playing() || std::ranges::any_of(notes.inputs(), held)) {
       return;

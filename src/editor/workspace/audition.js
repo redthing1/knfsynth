@@ -1,6 +1,7 @@
 import { pressed, textButton as viewButton } from '../fabric/elements.js'
 import { captureDrag, holdTime } from '../fabric/input.js'
 import { symbol } from '../fabric/symbols.js'
+import { inputPath } from '../model/receive.js'
 import { ranges } from '../model/ranges.js'
 import { say } from './messages.js'
 import { editor, get, part, referenceKey } from './context.js'
@@ -27,9 +28,13 @@ function ownAudition(stop, draw, { tapped, live } = {}) {
   }
 }
 
+function auditionVelocity(pad, alt) {
+  return pad ? (alt ? 62 : 112) : alt ? 52 : editor.view.rangeVel
+}
+
 function previewNote(candidate, alt) {
   const { pad, key = pad?.key ?? editor.view.note } = candidate
-  const v = pad ? (alt ? 62 : 112) : alt ? 52 : editor.view.rangeVel
+  const v = auditionVelocity(pad, alt)
   const point = ranges.nearest(candidate, key, v, alt)
   return { id: 'audition', ...point, pad: pad?.id || '', alt, whenIdle: true }
 }
@@ -64,16 +69,22 @@ export function auditionHit(chord) {
   return testNotes(notes)
 }
 
-export function auditionKey(m, key) {
+export function auditionKey(m, { key = editor.view.note, path } = {}) {
   const s = editor.session
   const owner = part(m.id)
   const pad = m.kind === 'pad' ? m : get(owner?.pad || s.pad)
+  const alt = s.scope === 'B'
+  path ??= inputPath(s, m)
+  if (path.length > 1) {
+    const notes = ranges.along(s.p, path, key, auditionVelocity(pad, alt), alt)
+    return testNotes(notes.map((n) => ({ ...n, alt, whenIdle: true })))
+  }
   const target = { patch: s.p, pad, key: pad?.key ?? key, parts: owner ? [owner] : [] }
-  return testNotes([previewNote(target, s.scope === 'B')])
+  return testNotes([previewNote(target, alt)])
 }
 
 export function hearPitch(m) {
-  const key = auditionKey(m, referenceKey)
+  const key = auditionKey(m, { key: referenceKey })
   if (key) setTimeout(() => key.release(), key.pad ? 172 : 420)
 }
 

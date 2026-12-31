@@ -1,44 +1,64 @@
 import { defs } from '../../knf/patch/catalog.js'
 import { read, clamp, address, partEnabled } from './patch.js'
 
-// Prefer pitch over touch, but keep both inside the same sounding part.
-// A silent player in another part also needs to receive the note.
-function nearest({ patch, pad, parts, player }, key, v, alt) {
-  const scope = pad ? pad.id + (alt ? 'B' : 'A') : ''
-  const enabled = (b) => partEnabled(b, patch.local[scope])
-  function zone(b) {
-    return {
-      left: pad ? key : b.keyLow,
-      right: pad ? key : b.keyHigh,
-      bottom: read(patch, b, 'velLow', scope),
-      top: read(patch, b, 'velHigh', scope)
-    }
+function zone(patch, b, alt, key) {
+  const scope = b.pad ? b.pad + (alt ? 'B' : 'A') : ''
+  if (!partEnabled(b, patch.local[scope])) return
+  return {
+    left: b.pad ? key : b.keyLow,
+    right: b.pad ? key : b.keyHigh,
+    bottom: read(patch, b, 'velLow', scope),
+    top: read(patch, b, 'velHigh', scope)
   }
-  function point(limit) {
-    let best = Infinity,
-      result
-    for (const b of parts) {
-      if (!enabled(b)) continue
-      const z = zone(b)
-      if (limit) {
-        z.left = Math.max(z.left, limit.left)
-        z.right = Math.min(z.right, limit.right)
-        z.bottom = Math.max(z.bottom, limit.bottom)
-        z.top = Math.min(z.top, limit.top)
-        if (z.left > z.right || z.bottom > z.top) continue
-      }
-      const pitch = clamp(key, z.left, z.right)
-      const velocity = clamp(v, z.bottom, z.top)
-      const distance = 128 * Math.abs(pitch - key) + Math.abs(velocity - v)
-      if (distance >= best) continue
-      result = { key: pitch, v: velocity }
+}
+
+function overlap(a, b) {
+  const left = Math.max(a.left, b.left)
+  const right = Math.min(a.right, b.right)
+  const bottom = Math.max(a.bottom, b.bottom)
+  const top = Math.min(a.top, b.top)
+  if (left <= right && bottom <= top) return { left, right, bottom, top }
+}
+
+const closest = (z, key, v) => ({
+  key: clamp(key, z.left, z.right),
+  v: clamp(v, z.bottom, z.top)
+})
+
+// prefer pitch over touch, keeping both inside one sounding part.
+function nearest({ patch, parts, player }, key, v, alt) {
+  const zones = parts.map((b) => zone(patch, b, alt, key)).filter(Boolean)
+  const needs = player && zone(patch, player, alt, key)
+  const shared = needs && zones.map((z) => overlap(z, needs)).filter(Boolean)
+  let best = Infinity
+  let result = { key, v }
+  for (const z of shared?.length ? shared : zones) {
+    const note = closest(z, key, v)
+    const distance = 128 * Math.abs(note.key - key) + Math.abs(note.v - v)
+    if (distance < best) {
+      result = note
       best = distance
-      if (!distance) break
     }
-    return result
   }
-  const required = player && enabled(player) ? zone(player) : undefined
-  return (required && point(required)) ?? point() ?? { key, v }
+  return result
+}
+
+// one key can play several linked parts. add a key only when a split
+// or a different pad prevents the previous ones from opening the path.
+function along(patch, path, key, v, alt) {
+  const notes = []
+  for (const part of path) {
+    const pad = part.kind === 'pad' ? part : patch.pads.find((d) => d.id === part.pad)
+    const bounds =
+      part === pad
+        ? { left: pad.key, right: pad.key, bottom: 1, top: 127 }
+        : zone(patch, part, alt, pad?.key ?? key)
+    if (!bounds) continue
+    const shared = notes.find((n) => n.pad === pad && overlap(n.bounds, bounds))
+    if (shared) shared.bounds = overlap(shared.bounds, bounds)
+    else notes.push({ pad, bounds })
+  }
+  return notes.map((n) => ({ pad: n.pad?.id ?? '', ...closest(n.bounds, key, v) }))
 }
 
 // Ranges apply to every part. The same constraints govern the plot, dials,
@@ -187,4 +207,4 @@ function restore(p, b, k, scope) {
   if (k.endsWith('High') ? v > b[k] : v < b[k]) delete map[address(b, other)]
 }
 
-export const ranges = { bind, edges, axis, limits, restore, thresholds, pitched, nearest }
+export const ranges = { bind, edges, axis, limits, restore, thresholds, pitched, nearest, along }
