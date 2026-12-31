@@ -2,8 +2,21 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { build } = require('../../src/editor/model/create.js')
-const { addPad, addPart, addMod, remove, replace, route } = require('../../src/editor/model/compose.js')
-const { hitChoice, hitSources, hitResponse } = require('../../src/editor/model/hit_choices.js')
+const {
+  addPad,
+  addPart,
+  addMod,
+  remove,
+  replace,
+  route
+} = require('../../src/editor/model/compose.js')
+const { scalingChoice } = require('../../src/editor/model/choices.js')
+const {
+  hitChoice,
+  hitSources,
+  hitResponse,
+  hitStrength
+} = require('../../src/editor/model/hit_choices.js')
 const { available, sourceRange } = require('../../src/editor/model/assignment.js')
 const { exchangePlan } = require('../../src/editor/model/exchange.js')
 const { copyMovement, pasteMovement, separate } = require('../../src/editor/model/movements.js')
@@ -237,10 +250,16 @@ test('Starting at the dial hears a silent hand across parts, on this pad and str
   assert.throws(() => make('contour', s.byId.get(foot.sources[0].id)))
   for (const kind of ['contour', 'hold']) {
     const hands = hitSources(s, to)
-    assert.deepEqual(hands.map((m) => m.id), [stick.sources[0].id])
+    assert.deepEqual(
+      hands.map((m) => m.id),
+      [stick.sources[0].id]
+    )
     const trial = make(kind, hands[0])
     const heard = trial.hear()
-    assert.deepEqual(heard.parts.map((b) => b.id), [shell.id, stick.id])
+    assert.deepEqual(
+      heard.parts.map((b) => b.id),
+      [shell.id, stick.id]
+    )
     assert.equal(heard.scope, 'B')
     assert.deepEqual(s.p, before)
     const link = trial.commit()
@@ -257,6 +276,30 @@ test('Starting at the dial hears a silent hand across parts, on this pad and str
     assert.deepEqual(s.p, before)
     s.select(rim.id, 'B')
   }
+})
+
+test('Use just the strikes that launch the contour for depth and reuse a matching reader', () => {
+  const { p, hand, snap } = instrument([0, 5, 10, 15])
+  snap.first = snap.every = 2
+  hand.contacts.forEach((t, i) => (t.level = [92, -37, 80, 69][i]))
+  const s = new Session(p)
+  const link = s.p.links.find((l) => l.from === snap.id)
+  const factor = hitStrength(s, link)
+  const trial = scalingChoice(s, link, factor.create)
+  const heard = trial.hear()
+  assert.equal(s.p.mods.length, 2)
+  const result = trial.commit()
+  assert.deepEqual(heard.patch, s.p)
+  const force = s.byId.get(result.via)
+  assert.equal(force.triggerFrom, hand.id)
+  assert.equal(hitStrength(s, result).existing, force)
+  const run = play(s.p)
+  const read = (n) => run(n).info().x[force.id]
+  assert.equal(read(170), 0)
+  assert.ok(Math.abs(read(370) - 0.37) < 1e-5)
+  assert.ok(Math.abs(read(355) - 0.69) < 1e-5)
+  s.undo()
+  assert.deepEqual(s.p, p)
 })
 
 test('Choosing either end of a hit connection previews one reversible edit', () => {

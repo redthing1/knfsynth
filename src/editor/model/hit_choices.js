@@ -1,12 +1,15 @@
 import {
   hitLaunch,
   hitClocks,
+  hitFields,
+  holdsStrength,
   isImpactSource,
   impactSources,
   limits,
   defs,
   grainRead,
-  labels
+  labels,
+  readsHits
 } from '../../knf/patch/catalog.js'
 import { choice, destination } from './choices.js'
 import { addMod, addSource } from './compose.js'
@@ -20,8 +23,8 @@ export function hitSources(s, to) {
 }
 
 // Starting at either end makes the same one-shot curve or strength reader.
-function hitMovement(p, kind) {
-  const m = addMod(p, kind)
+function hitMovement(p, kind, name) {
+  const m = addMod(p, kind, name)
   if (kind === 'hold') m.input = 1
   if (kind === 'contour') {
     m.time = 180
@@ -38,6 +41,30 @@ function playHits(m, hand) {
   const clock = hitClocks[m.kind]
   m.triggerFrom = hand.id
   if (clock) m[clock.key] = clock.value
+}
+
+// Use the force of the hit that started the movement, even on alternate strokes.
+export function hitStrength(s, link) {
+  const source = s.byId.get(link.from)
+  const hand = s.byId.get(source?.triggerFrom)
+  if (!readsHits(source) || holdsStrength(source) || !isImpactSource(hand)) return
+  const existing = s.p.mods.find(
+    (m) =>
+      m.triggerFrom === hand.id &&
+      holdsStrength(m) &&
+      m.on &&
+      hitFields.every((key) => m[key] === source[key])
+  )
+  if (existing) return { existing }
+  return {
+    hand,
+    create(p) {
+      const reader = hitMovement(p, 'hold', 'Strength')
+      playHits(reader, hand)
+      for (const key of hitFields) reader[key] = source[key]
+      return reader
+    }
+  }
 }
 
 // Audition the whole key. The hand can be a silent player in a different part.

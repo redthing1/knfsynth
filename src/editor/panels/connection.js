@@ -5,6 +5,7 @@ import { span, row, marker, $, short, cmd } from '../fabric/elements.js'
 import { canvas, curve } from '../fabric/plot.js'
 import { copyResponse as patchCopyResponse, processResponse, remove } from '../model/compose.js'
 import { connectionChoice, scalingChoice } from '../model/choices.js'
+import { hitStrength } from '../model/hit_choices.js'
 import { transfer, offered, available } from '../model/assignment.js'
 import { blockedSources, separate, upstream } from '../model/movements.js'
 import {
@@ -262,14 +263,23 @@ function plotRoute(m, track = false) {
 function viaChoices(l, visit) {
   const via = getSource(l.via)
   const sources = availableSources(l.to)
-  const choose = (id, multiply) => scalingChoice(editor.session, l, id, multiply)
+  const strength = hitStrength(editor.session, l)
+  const choose = (factor, multiply) => scalingChoice(editor.session, l, factor, multiply)
   const followProduct = (product) => visit(product.id)
-  function item({ name, id }, multiply = false) {
-    return audibleItem(name, () => choose(id, multiply), multiply ? followProduct : undefined)
+  function item({ name, id, create }, multiply = false) {
+    const option = audibleItem(
+      name,
+      () => choose(create ?? id, multiply),
+      multiply ? followProduct : undefined
+    )
+    if (create) option.hint = strength.hand.name
+    else if (id === strength?.existing?.id) option.hint = 'Hit strength'
+    return option
   }
 
+  if (strength?.create) sources.unshift({ name: 'Hit strength', create: strength.create })
   const off = item({ name: 'No scaling', id: '' })
-  const others = sources.filter((m) => m.id !== l.via).map((m) => item(m))
+  const others = sources.filter((m) => !m.id || m.id !== l.via).map((m) => item(m))
   if (!via) return compareItems(scoped([{ ...off, current: true }, ...others], false))
 
   const more = cmd('Multiply by…', (anchor) =>
@@ -332,9 +342,10 @@ function responseControls(l, visit, plot = plotRoute) {
 
 function routeControls(l, visit, { visitVia = visit, focused = false, compact = false } = {}) {
   const src = getSource(l.from)
+  const showScale = l.via || editor.session.targets.get(l.to + '.' + l.key)?.length === 1
   return {
     ...(compact
-      ? { multiplier: l.via && scaling(l, visitVia), curve: plotRoute(l, true) }
+      ? { multiplier: showScale && scaling(l, visitVia), curve: plotRoute(l, true) }
       : responseControls(l, visitVia)),
     input: source(src, 'source', src.name, () => visit(src.id)),
     depth: number(l, 'amount', { format: signedDepth(l) }),

@@ -234,13 +234,14 @@ export function inputChoice(s, listener, id) {
   )
 }
 
-export function scalingChoice(s, link, id, multiply = false) {
+export function scalingChoice(s, link, factor, multiply = false) {
   return choice(
     s,
     s.owners.get(link.to),
     'Scale modulation',
     (p) => {
       const route = lookup(p, link.id)
+      const id = typeof factor === 'function' ? factor(p).id : factor
       if (multiply) return multiplyVia(p, route, id)
       route.via = id
       return route
