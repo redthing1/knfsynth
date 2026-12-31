@@ -7,6 +7,7 @@ import { hitResponse, hitSources } from '../model/hit_choices.js'
 import { routeStart } from '../model/compose.js'
 import { acceptChoice, audibleItem, listening } from './audition.js'
 import { editor } from './context.js'
+import { chooseInput } from './listen_input.js'
 import { compareItems } from './model_comparison.js'
 import { entries, showPicker } from './module_picker.js'
 import { editInput } from './navigation.js'
@@ -82,12 +83,31 @@ export function chooseMovement(anchor, { to, key }, select) {
     return depth.value
   }
   const keep = (link) => select(link, { created: true })
+  const together = (link) => {
+    select(link)
+    if (!editor.view.together) editInput(link.id)
+  }
   const items = []
   for (const kind of modulators) {
     // Repeat gets its accents from a playing part. Processors with no
     // input yet have nothing to hear until connected.
     if (kind === 'repeat') continue
-    const make = () => modulationChoice(s, kind, to, key, amountFor(kind))
+    const make = (id) => modulationChoice(s, kind, to, key, amountFor(kind), s.byId.get(id))
+    if (kind === 'follower') {
+      items.push(
+        cmd(labels[kind] + '…', (button) => {
+          amountFor(kind)
+          chooseInput(button, {
+            title: 'Follow',
+            make,
+            keep: together,
+            depth: previewControl(depth),
+            loop
+          })
+        })
+      )
+      continue
+    }
     if (kind === 'combine' || motionProcessors.includes(kind)) {
       items.push(cmd(labels[kind], () => acceptChoice(make, keep)))
       continue
@@ -106,10 +126,7 @@ export function chooseMovement(anchor, { to, key }, select) {
     for (const kind of Object.keys(hitClocks)) {
       const name = 'Hit ' + (kind === 'hold' ? 'strength' : labels[kind].toLowerCase())
       const make = () => hitResponse(s, hands[source?.value ?? 0], kind, to, key, amountFor(kind))
-      const item = audibleItem(name, make, (link) => {
-        select(link)
-        editInput(link.id)
-      })
+      const item = audibleItem(name, make, together)
       if (!source) item.hint = hands[0].name
       hits.push(item.trial)
       items.push(item)

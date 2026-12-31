@@ -31,13 +31,14 @@ function headphones(input) {
   return control
 }
 
-function choose(anchor, m, title, self) {
+export function chooseInput(anchor, { title, listener, make, keep, depth, loop }) {
   const s = editor.session
   const { monitor, band, p } = s
   const list = div('')
-  const streaming = liveSources.includes(m.kind)
-  let layers = !s.kit || get(m.listen)?.kind === 'part'
-  let mix = editor.playing
+  const self = detectorEffects.includes(listener?.kind)
+  const streaming = liveSources.includes(listener?.kind)
+  let layers = !s.kit || get(listener?.listen)?.kind === 'part'
+  let mix = !listener || editor.playing
 
   function restore() {
     if (editor.session !== s) return
@@ -46,9 +47,11 @@ function choose(anchor, m, title, self) {
   }
 
   function item(id, name) {
-    const make = () => inputChoice(s, m, id)
-    const option = mix ? audibleItem(name, make) : cmd(name, () => acceptChoice(make))
-    option.current = id === m.listen
+    const create = () => make(id)
+    const option = mix
+      ? audibleItem(name, create, keep)
+      : cmd(name, () => acceptChoice(create, keep))
+    option.current = listener && id === listener.listen
     if (option.current) option.action = () => {}
     if (!mix && id) {
       option.tool = headphones(get(id))
@@ -66,10 +69,12 @@ function choose(anchor, m, title, self) {
     }
     const inputs = layers ? p.parts : p.pads
     const options = self ? [item(undefined, 'Self'), item('', 'Silence')] : []
-    const candidates = streaming ? receiveInputs(p.parts, part(m.id), inputs) : [p.main, ...inputs]
+    const candidates = streaming
+      ? receiveInputs(p.parts, part(listener.id), inputs)
+      : [p.main, ...inputs]
     if (streaming) options.push(item(undefined, 'Disconnected'))
     for (const input of candidates) options.push(item(input.id, inputName(input)))
-    if (mix) compareItems(options)
+    if (mix) compareItems(options, loop)
     const focus = Math.max(
       0,
       options.findIndex((o) => o.current)
@@ -91,7 +96,8 @@ function choose(anchor, m, title, self) {
     })
   )
   show()
-  showPicker(anchor, title, header, list).addEventListener('close', restore)
+  const tools = depth ? div('fx-header', depth, header) : header
+  showPicker(anchor, title, tools, list).addEventListener('close', restore)
 }
 
 export function listenInput(m) {
@@ -108,7 +114,12 @@ export function listenInput(m) {
   const pick = pickerButton(
     title + ' · ' + name,
     [span('', name), symbol('down')],
-    (anchor) => choose(anchor, m, title, self),
+    (anchor) =>
+      chooseInput(anchor, {
+        title,
+        listener: m,
+        make: (id) => inputChoice(editor.session, m, id)
+      }),
     'select'
   )
   if (!selected) return pick
