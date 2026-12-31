@@ -574,7 +574,7 @@ export function listenSetting(s, target, key, value) {
   )
 }
 
-function pin(p, node, key, value, scope) {
+export function pin(p, node, key, value, scope) {
   if (scope) return write(p, node, key, value, scope)
   node[key] = value
   for (const fields of Object.values(p.local)) delete fields[address(node, key)]

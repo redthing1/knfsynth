@@ -102,6 +102,14 @@ function candidates(entries, eligible) {
   })
 }
 
+export function drawingCandidates(entries, kind) {
+  const same = (m) => m.kind === kind
+  return candidates(entries, ({ sources, inserts }) => [
+    ...sources.filter(same).map(sourceRow),
+    ...inserts.filter(same).map(processorRow)
+  ])
+}
+
 export function effectCandidates(entries, patch, part, reserved = 0, source) {
   const room = chain.freeSlots(patch, part) - reserved
   return candidates(entries, ({ inserts }) =>

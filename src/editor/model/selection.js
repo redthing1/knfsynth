@@ -2,7 +2,8 @@ import { mapOutputs } from './outlets.js'
 import { collect, localInputs, install, remap } from './movements.js'
 import { chainNodes, constituents, copy, flattenStroke, modulationNodes, uid } from './patch.js'
 
-function contents({ parts, processor, sources, drivers = [], wires = [], sends = [] }) {
+function contents({ parts, processor, sources, drawing, drivers = [], wires = [], sends = [] }) {
+  if (drawing) return [drawing]
   if (sources) return [...sources, ...modulationNodes(sources), ...wires, ...sends]
   if (processor)
     return [...chainNodes([processor]), ...drivers, ...modulationNodes(drivers), ...wires]
@@ -19,8 +20,28 @@ function forStroke({ sourcePad, strokeNames, pad, strokes, ...selection }, scope
   if (!['shared', 'A', 'B'].includes(scope)) throw Error('Choose a stroke')
   const data = copy({ ...selection, strokes: {} })
   const id = scope === 'shared' ? '' : sourcePad + scope
-  flattenStroke([...contents(data), ...data.links], id, strokes[scope])
+  flattenStroke([...contents(data), ...(data.links || [])], id, strokes[scope])
   return data
+}
+
+function strokeSettings(p, pad, includes, split = false) {
+  const strokes = {}
+  if (pad) {
+    for (const suffix of ['A', 'B']) {
+      const locals = p.local[pad + suffix] || {}
+      for (const [field, value] of Object.entries(locals)) {
+        const [id, key] = field.split('.')
+        if (includes(id, key)) (strokes[suffix] ||= {})[field] = value
+      }
+    }
+  }
+
+  const settings = { sourcePad: pad, strokes }
+  if (pad && (strokes.A || strokes.B || split)) {
+    const d = p.pads.find((d) => d.id === pad)
+    settings.strokeNames = [d.main, d.alt]
+  }
+  return settings
 }
 
 // take only the movements required by this selection. overlapping paths
@@ -38,34 +59,16 @@ function capture(p, selection, pad, scope, fields) {
   const uses = new Set([...links, ...parked].flatMap((l) => [l.from, l.via]))
   for (const part of selection.parts || []) if (part.rule) uses.add(part.rule)
 
-  const strokes = {}
-  if (pad) {
-    for (const suffix of ['A', 'B']) {
-      const locals = p.local[pad + suffix] || {}
-      for (const [field, value] of Object.entries(locals)) {
-        const [id, key] = field.split('.')
-        if (routes.has(id) || includes(id, key)) (strokes[suffix] ||= {})[field] = value
-      }
-    }
-  }
-
+  const split = saved.some((v) => Object.keys(v.locals).length)
+  const settings = strokeSettings(p, pad, (id, key) => routes.has(id) || includes(id, key), split)
   const network = collect(p, uses)
   const data = {
     ...selection,
-    sourcePad: pad,
-    strokes,
+    ...settings,
     links: [...links, ...network.links],
     mods: network.mods
   }
-  if (scope !== 'both') return forStroke(data, scope)
-
-  // a shared copy can outlive its source patch. keep the names only when
-  // choosing a stroke could change the result, including a parked engine.
-  if (pad && (strokes.A || strokes.B || saved.some((v) => Object.keys(v.locals).length))) {
-    const d = p.pads.find((d) => d.id === pad)
-    data.strokeNames = [d.main, d.alt]
-  }
-  return copy(data)
+  return scope === 'both' ? copy(data) : forStroke(data, scope)
 }
 
 function restoreSelection(p, bundle, pad, share = false) {
@@ -127,4 +130,4 @@ function restoreSelection(p, bundle, pad, share = false) {
   return data
 }
 
-export { capture, contents, forStroke, internalWires, restoreSelection }
+export { capture, contents, forStroke, internalWires, restoreSelection, strokeSettings }
