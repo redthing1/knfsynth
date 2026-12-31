@@ -66,7 +66,9 @@ function pointAt(target, position) {
   if (!tap && label.closest('dialog')) return
   const m = tap || listen ? get(tap || listen) : subjectAt(label).node
   if (!m || m.kind === 'wire') return
-  if (!audioTypes.has(m.kind) && m.kind !== 'part' && m.kind !== 'pad') return
+  if (m.kind === 'repeat') {
+    if (!listen || label.disabled) return
+  } else if (!audioTypes.has(m.kind) && m.kind !== 'part' && m.kind !== 'pad') return
 
   // a name follows the signal to the next stage. an explicit tap
   // can still pick a wet return or one component of a source.
@@ -107,7 +109,7 @@ function adjacent({ label, id }, direction) {
   const strip =
     wire ||
     label.closest(
-      '.desk-chain, .quick-flow, .return-strip, .repeat-targets, .port-select, .stack-lines, .wire-empty'
+      '.desk-chain, .quick-flow, .return-strip, .repeat-targets, .repeat-output, .port-select, .stack-lines, .wire-empty'
     ) ||
     label.closest('.inline-send')
   if (!strip) return
@@ -192,7 +194,8 @@ export function followPath(press, hear, cancel, shift = press?.shiftKey) {
       visit({ ...focus, detail: { ...detail, value } })
       return
     }
-    if (e.shiftKey && !focus?.label.closest('.return-strip, .parallel, .groups')) return
+    if (e.shiftKey && !focus?.label.closest('.return-strip, .parallel, .groups, .repeat-output'))
+      return
     // a graph can expose several signals at one pointer location. step
     // through the ones it shows, in display order, before leaving the graph.
     const order = detail?.order?.() ?? detail?.outlets?.keys()
@@ -222,7 +225,9 @@ export function followPath(press, hear, cancel, shift = press?.shiftKey) {
       const row = label.closest('.return-strip')
       into(row && row.offsetHeight <= paths.clientHeight ? row : label, paths)
     }
-    if (across || paths) into(label, editorRegion(label))
+    if (strip?.matches('.repeat-output'))
+      label.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    else if (across || paths) into(label, editorRegion(label))
     else into(label, strip, 36)
     label.focus({ preventScroll: true })
   }

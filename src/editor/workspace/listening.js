@@ -78,6 +78,7 @@ function monitor(id, band = '', index = 0) {
     const { v, samples, aligned } = harmonicSelection(get(id))
     cycle = isolate(samples, v.i, v.last, aligned)
   }
+  s.monitorIndex = index
   editor.audio.listen(s.monitor, s.band, index, cycle)
   editor.redraw.monitor()
   refresh()
@@ -124,6 +125,10 @@ function compare({ press, cancel, shift, strike = false }) {
       if (s.monitor === id && s.band === band) return editor.audio.listen(id, band, detail.value)
       return monitor(id, band, detail.value)
     }
+    if (band === 'step' && detail) {
+      detail.select()
+      return monitor(id, band, detail.value)
+    }
     if (detail?.select) {
       // keep an existing multi-selection together and return a pinned
       // listen to the exact voice it had before the gesture.
@@ -143,11 +148,11 @@ function compare({ press, cancel, shift, strike = false }) {
   let key
   function visit(id, band, detail) {
     if (editor.session !== s) return
-    const attack = strike && (!key || id !== s.monitor || band !== s.band)
+    const attack = strike && (!key || id !== s.monitor || band !== s.band || detail?.play)
     hear(id, band, detail)
     if (attack && id) {
       key?.release(true)
-      key = auditionKey(get(id))
+      key = detail?.play ? detail.play() : auditionKey(get(id))
     }
   }
   const stop = followPath(press, visit, endTap, shift)
@@ -239,6 +244,7 @@ export function monitorName() {
   const m = get(s.monitor)
   if (!m) return soloName(get(s.solo))
   const labelFor = (m) => {
+    if (s.band === 'step') return m.name + ' · Step ' + (s.monitorIndex + 1)
     if (s.band === 'frame') {
       const { row, i } = cycleSelection(m)
       return (

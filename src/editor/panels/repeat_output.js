@@ -4,7 +4,10 @@ import { onContext } from '../fabric/menu.js'
 import { midi } from '../fabric/parameter.js'
 import { partEnabled } from '../model/patch.js'
 import { repeat } from '../model/repeat.js'
+import { auditionHit } from '../workspace/audition.js'
 import { get, editor } from '../workspace/context.js'
+import { listenOnHold } from '../workspace/listening.js'
+import { listenLabel } from '../workspace/listen_path.js'
 import { live, motion } from '../workspace/live.js'
 import { say } from '../workspace/messages.js'
 import { cells, startHere } from './repeat_lanes.js'
@@ -23,15 +26,20 @@ function showAttack(cell, chord, accents) {
   cell.chord = chord
   cell.disabled = !first || !accents[first.accent]
   if (!first) {
-    cell.firstChild.textContent = ''
+    cell.firstChild.textContent = cell.lastChild.textContent = ''
     return mark(cell, '')
   }
 
-  const note = get(first.pad)?.name || midi(first.key)
-  cell.firstChild.textContent = chord.length > 1 ? note + ' +' + (chord.length - 1) : note
+  const drum = get(first.pad)
+  const from = first.root === first.key ? '' : midi(first.root) + ' →'
+  const note = drum ? (first.alt ? drum.alt : drum.main) : midi(first.key)
+  cell.firstChild.textContent = drum ? drum.name + ' ·' : from
+  cell.lastChild.textContent = chord.length > 1 ? note + ' +' + (chord.length - 1) : note
   const velocity = Math.max(...chord.map((n) => n.v))
   cell.style.setProperty('--velocity', velocity / 127)
-  const hint = cell.disabled ? '' : ' · Edit accent ' + (first.accent + 1)
+  const hint = cell.disabled
+    ? ''
+    : ' · Edit accent ' + (first.accent + 1) + ' · Hold to hear · Shift for all'
   mark(cell, chord.map(describe).join(' · ') + hint)
 }
 
@@ -53,8 +61,8 @@ function played(m, targets) {
 
   // inspect the actual attack, even as the next pass reaches the same note
   // with a different accent. use the existing accent control for the edit.
-  function inspect(cell) {
-    if (inspecting === cell) return
+  function inspect(cell, update = false) {
+    if (cell?.disabled || (inspecting === cell && !update)) return
     inspecting?.classList.remove('traced')
     inspecting = cell
     inspecting?.classList.add('traced')
@@ -72,15 +80,32 @@ function played(m, targets) {
     }
   }
 
-  function makeCell() {
+  function makeCell(step) {
     const index = () => cell.chord[0].accent
-    const cell = short('', span(''), () => entry(cell, accents.params[index()]), 'flat')
+    const edit = () => entry(cell, accents.params[index()])
+    const cell = short('', [span('repeat-from'), span('')], edit, 'flat')
+    listenOnHold(listenLabel(cell, m))
+    cell.dataset.band = 'step'
+    cell.listenAt = () => {
+      const play = () => auditionHit(cell.chord)
+      const select = () => inspect(cell)
+      return {
+        value: step,
+        play,
+        select,
+        accept: edit,
+        before: { band: '', detail: { play, select } }
+      }
+    }
     cell.setAttribute('aria-haspopup', 'dialog')
     onContext(cell, (_, point) => {
       const i = index()
       return valueMenu(cell, startHere(m, 'accents', i), point, accents.params[i])
     })
-    cell.onfocus = cell.onpointermove = cell.onpointerdown = () => inspect(cell)
+    cell.onfocus = cell.onpointerdown = () => inspect(cell)
+    cell.onpointerenter = cell.onpointermove = (e) => {
+      if (!e.buttons) inspect(cell)
+    }
     cell.onblur = cell.onpointerleave = () => {
       if (inspecting !== cell) return
       inspect()
@@ -123,14 +148,17 @@ function played(m, targets) {
     notes.classList.toggle('preview', !!preview)
 
     for (const cell of notes.children) {
-      if (cell === inspecting) continue
+      // a held listen follows the next attack and its actual accent. ordinary
+      // hover keeps the last one still long enough to edit it.
+      if (cell === inspecting && !cell.hasAttribute('data-heard')) continue
       const i = Number(cell.dataset.cell)
       cell.classList.toggle('earlier', !preview && !heard?.live?.[i])
       if (preview) {
         const offset = take.offsets[i]
         cell.disabled = true
         cell.chord = null
-        cell.firstChild.textContent = offset === null ? '' : midi(take.root + offset)
+        cell.firstChild.textContent = ''
+        cell.lastChild.textContent = offset === null ? '' : midi(take.root + offset)
         mark(cell, cell.textContent)
         continue
       }
@@ -138,6 +166,7 @@ function played(m, targets) {
       const chord = m.grid[i].action === 'hit' ? recent : null
       if (moving && chord && chord === cell.chord && latest?.step !== i) continue
       showAttack(cell, chord, accents.params)
+      if (cell === inspecting) inspect(cell.disabled ? null : cell, true)
     }
   }
 

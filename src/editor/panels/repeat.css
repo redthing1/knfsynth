@@ -409,6 +409,8 @@
   opacity: 0.65;
 }
 .knf .repeat-output .kf-btn {
+  container-type: inline-size;
+  gap: 3px;
   height: auto;
   padding: 0;
   border-radius: 0;
@@ -416,6 +418,15 @@
 .repeat-output span {
   text-overflow: ellipsis;
   overflow: hidden;
+}
+.repeat-output .repeat-from {
+  display: none;
+  flex: 0 2 auto;
+}
+@container (min-width: 78px) {
+  .repeat-output .kf-btn:is(.traced, [data-heard]) .repeat-from:not(:empty) {
+    display: block;
+  }
 }
 .repeat-output .kf-btn:enabled::before {
   content: '';
@@ -440,7 +451,15 @@
 }
 .repeat-targets .kf-btn.traced,
 .knf .repeat-accents .accent-bar.traced .kf-number {
-  box-shadow: inset 0 -2px var(--ink);
+  box-shadow: inset 0 -2px var(--knf-gold);
+  color: var(--knf-gold);
+}
+.repeat-accents .accent-bar.traced .accent-fill {
+  background: color-mix(in srgb, var(--knf-gold) 24%, var(--knf-row));
+  border-color: var(--knf-gold);
+}
+.repeat-output .kf-btn[data-heard]::before {
+  background: currentColor;
 }
 .repeat-result {
   overflow: hidden;

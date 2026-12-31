@@ -36,16 +36,40 @@ function previewNote(candidate, alt) {
 
 // keep preview keys out of recording and let live input take precedence.
 let testKey = 0
-export function auditionKey(m, key) {
-  const { session: s, audio } = editor
+function testNotes(notes) {
+  const { audio } = editor
   if (editor.playing || audio.info?.playing) return
+  for (const note of notes) {
+    note.id = 'tune' + ++testKey
+    audio.hit(note)
+  }
+  return {
+    pad: notes[0]?.pad,
+    release(cut) {
+      for (const note of notes) audio.off(note.id, cut)
+    }
+  }
+}
+
+export function auditionHit(chord) {
+  const notes = chord.map(({ key, v, pad, alt, rule, step }) => ({
+    key,
+    v,
+    pad,
+    alt,
+    preview: rule,
+    repeatStep: step + 1,
+    whenIdle: true
+  }))
+  return testNotes(notes)
+}
+
+export function auditionKey(m, key) {
+  const s = editor.session
   const owner = part(m.id)
   const pad = m.kind === 'pad' ? m : get(owner?.pad || s.pad)
   const target = { patch: s.p, pad, key: pad?.key ?? key, parts: owner ? [owner] : [] }
-  const note = previewNote(target, s.scope === 'B')
-  note.id = 'tune' + ++testKey
-  audio.hit(note)
-  return { pad, release: (cut) => audio.off(note.id, cut) }
+  return testNotes([previewNote(target, s.scope === 'B')])
 }
 
 export function hearPitch(m) {
