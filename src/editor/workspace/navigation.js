@@ -363,14 +363,17 @@ function open(target, detail = false) {
   reveal(id)
 }
 
-function openField(id, key, detail = true, panel = editor.session.panelId(id)) {
+function openField(id, key, detail = true, panel) {
   // a connection can be edited on either oscillator. keep that oscillator focused.
-  open(get(id)?.kind === 'wire' ? panel : id, detail)
+  const node = get(id)
+  const wire = node?.kind === 'wire'
+  panel ??= wire && node.to && node.to === editor.view.focus ? node.to : editor.session.panelId(id)
+  open(wire ? panel : id, detail)
   const card = $(':is(#editors, .motions) [data-module="' + panel + '"]')
   if (!card) return
   card.showField?.(key, id)
   const area = card.querySelector('[data-wire="' + id + '"]') || card
-  const field = area.querySelector('[data-control="' + address(get(id), key) + '"]')
+  const field = area.querySelector('[data-control="' + address(node, key) + '"]')
   const control = field?.matches('.kf-edit') ? field : field?.querySelector('.kf-edit')
   control?.focus({ preventScroll: true })
 }

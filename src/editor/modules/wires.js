@@ -1,7 +1,9 @@
 import { audioLinks, canDrive } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
-import { cmd, div, row, short, span } from '../fabric/elements.js'
+import { cmd, div, gap, row, short, span } from '../fabric/elements.js'
 import { onContext, openCommands } from '../fabric/menu.js'
+import { symbol } from '../fabric/symbols.js'
+import { incoming } from '../model/patch.js'
 import { feedChoice } from '../model/choices.js'
 import { remove } from '../model/compose.js'
 import { inputUnits, wiresAt } from '../model/oscillators.js'
@@ -9,16 +11,17 @@ import { audibleItem } from '../workspace/audition.js'
 import { editor, compactName, get, part, val } from '../workspace/context.js'
 import { level, power } from '../workspace/controls.js'
 import { hasTaps, tapAction, tapPicker } from '../workspace/mod_tap.js'
-import { linkMode, modTargets } from '../workspace/driver.js'
+import { linkMode, linkName, modPath, modTargets } from '../workspace/driver.js'
+import { tap } from '../workspace/listening.js'
 import { live } from '../workspace/live.js'
 import { modInsert } from '../workspace/insert_actions.js'
 import { pickerButton } from '../workspace/module_picker.js'
-import { editInput, open } from '../workspace/navigation.js'
+import { editInput, follow, open } from '../workspace/navigation.js'
 import { wirePicker } from '../workspace/wire_picker.js'
 import { pair } from './operators.js'
 import { wireDisplay } from './waveform.js'
 
-function type(wire, from, to, inline) {
+function type(wire, from, to) {
   const s = editor.session
   const list = () => {
     const amount = s.param(wire, 'depth')
@@ -35,14 +38,12 @@ function type(wire, from, to, inline) {
     return items
   }
   const name = 'Connection · ' + compactName(wire)
-  const button = menu(name, list, '→', 'key wire-type')
+  const button = menu(name, list, '…', 'key wire-type')
   button.disabled = !canDrive(from) || !canDrive(to)
   return live(button, (n) => {
-    const mode = inline ? linkMode(wire) : audioLinks[val(wire, 'link')]
-    const label = mode.short + ' →'
-    n.classList.toggle('divided', inline && !!mode.clock && val(wire, 'every') > 1)
-    if (n.textContent === label) return
-    n.textContent = label
+    const mode = linkMode(wire)
+    if (n.textContent === mode.short) return
+    n.textContent = mode.short
     n.title = name + ' · ' + mode.name
   })
 }
@@ -54,6 +55,7 @@ function commands(wire, from, to) {
     list.push(cmd('Edit together', () => pair(wire)))
     const tap = tapAction(wire)
     if (tap) list.push(tap)
+    for (const fx of from.modFx || []) list.push(cmd('Edit ' + fx.name, () => open(fx.id)))
   }
   if (canDrive(to)) list.push(cmd('Change input…', (anchor) => wirePicker(anchor, to, true, wire)))
   if (canDrive(from))
@@ -75,59 +77,80 @@ function processing(source) {
   return button
 }
 
-function tap(m, wire, from, to) {
-  if (!canDrive(from) || !canDrive(to) || linkMode(wire).clock) return
-  if (hasTaps(from, wire)) return tapPicker(from, wire)
-  if (m === to) return modInsert(from, { text: '+ FX' })
+function endpoint(m, wire, node, input) {
+  if (node === m) return span('wire-self', compactName(m))
+  const text = node ? compactName(node) : '+ Target'
+  const name = node ? (input ? 'Input · ' : 'Target · ') + node.name : 'Connect ' + m.name
+  return pickerButton(
+    name,
+    [span('', text), symbol('down')],
+    (anchor) => wirePicker(anchor, m, input, wire),
+    'key wire-node'
+  )
 }
 
-function connection(m, wire, inline) {
+function addLink(m) {
+  return menu(
+    'Add connection',
+    () => [
+      cmd('Input to ' + m.name, (anchor) => wirePicker(anchor, m, true)),
+      cmd('Target of ' + m.name, (anchor) => wirePicker(anchor, m, false))
+    ],
+    '+ Link',
+    'key wire-add'
+  )
+}
+
+function assignments(wire) {
+  const count = incoming(editor.session.p, wire.id, 'depth').length
+  const text = count ? count + (count === 1 ? ' route' : ' routes') : '+ Mod'
+  return short(
+    'Modulate ' + compactName(wire),
+    text,
+    () => follow({ to: wire.id, key: 'depth' }),
+    'key wire-routes'
+  )
+}
+
+function connection(m, wire, multiple, add) {
   const from = get(wire.from),
     to = get(wire.to)
-  const endpoint = (node) => {
-    if (node === m) return span('wire-self', compactName(m))
-    if (!node)
-      return pickerButton(
-        'Connect ' + from.name,
-        '+ Target',
-        (anchor) => wirePicker(anchor, from, false, wire),
-        'key wire-node'
-      )
-    return short('Open ' + node.name, compactName(node), () => open(node.id), 'flat wire-node')
-  }
-  const name = 'Edit ' + compactName(wire)
+  const ready = canDrive(from) && canDrive(to)
+  const sound = ready && !linkMode(wire).clock
+  const effects =
+    sound && (hasTaps(from, wire) ? tapPicker(from, wire) : modInsert(from, { text: '+ FX' }))
+  const monitor = modPath(from, wire).at(-1) || from
+  const name = 'Edit ' + linkName(wire)
   const options = () => commands(wire, from, to)
   const more = menu(name, options)
-  const preview = inline && canDrive(from) && canDrive(to) && wireDisplay(to, wire, true)
-  const strip = div(
-    'audio-wire',
+  const path = row(
+    'wire-path',
     power(wire),
-    endpoint(from),
-    tap(m, wire, from, to),
-    type(wire, from, to, inline),
-    endpoint(to),
-    inline && (preview?.plot || span('')),
-    level(wire, 'depth', 'wire-depth'),
-    more,
-    preview?.controls
+    tap(monitor),
+    endpoint(m, wire, from, true),
+    effects,
+    symbol('right'),
+    type(wire, from, to),
+    symbol('right'),
+    endpoint(m, wire, to, false),
+    gap(),
+    add,
+    more
   )
+
+  const preview = ready && wireDisplay(to, wire, multiple)
+  const amount = row('wire-amount', level(wire, 'depth', 'wire-depth'), assignments(wire))
+  const strip = div('audio-wire', path, preview?.plot, amount, preview?.controls)
   strip.dataset.wire = wire.id
   onContext(strip, (target, point) => {
-    if (target.closest('[data-control],.setting,.plot')) return false
+    if (target.closest('[data-control],.setting,.plot,button')) return false
     openCommands(more, name, options(), point)
     return true
   })
-  return live(strip, (n) =>
-    n.classList.toggle('idle', !val(wire, 'on') || !canDrive(to) || !canDrive(from))
-  )
+  return live(strip, (n) => n.classList.toggle('idle', !val(wire, 'on') || !ready))
 }
 
-export function wires(m) {
-  const connections = wiresAt(part(m.id), m)
-  const pair = connections.find((wire) => wire.id === editor.view.together?.receiver)
-  const links = pair
-    ? [pair]
-    : connections.sort((a, b) => Number(b.to === m.id) - Number(a.to === m.id))
+function empty(m) {
   const input = pickerButton('Add input to ' + m.name, '+ Input', (anchor) =>
     wirePicker(anchor, m, true)
   )
@@ -136,33 +159,31 @@ export function wires(m) {
   )
   const processed = m.modFx?.length || modTargets(m).length
   const heading = row(
-    'wire-add',
+    'wire-empty',
     input,
-    span('connector', '→'),
-    span('wire-owner', compactName(m)),
+    symbol('right'),
+    span('wire-self', compactName(m)),
     processed ? processing(m) : null,
-    span('connector', '→'),
+    symbol('right'),
     target
   )
-  const routes = div(
-    'wire-list',
-    links.map((w) => connection(m, w, links.length > 1))
-  )
-  const wire = links.length === 1 ? links[0] : null
-  const targetTone = wire && canDrive(get(wire.from)) && get(wire.to)
-  const display = links.length
-    ? canDrive(targetTone) && wireDisplay(targetTone, wire)
-    : wireDisplay(m)
+  return div('module-content wire-body', heading, wireDisplay(m).plot)
+}
+
+export function wires(m) {
+  const connections = wiresAt(part(m.id), m)
+  if (!connections.length) return empty(m)
+  const pair = connections.find((wire) => wire.id === editor.view.together?.receiver)
+  const links = pair
+    ? [pair]
+    : connections.sort((a, b) => Number(b.to === m.id) - Number(a.to === m.id))
   const body = div(
     'module-content wire-body',
-    heading,
-    links.length > 0 && routes,
-    display?.plot,
-    display?.controls
+    links.map((wire, i) => connection(m, wire, links.length > 1, i === 0 && addLink(m)))
   )
   body.reveal = (id) => {
-    const item = routes.querySelector('[data-wire="' + id + '"]')
-    if (item) routes.scrollTop = item.offsetTop - (routes.clientHeight - item.offsetHeight) / 2
+    const item = body.querySelector('[data-wire="' + id + '"]')
+    if (item) body.scrollTop = item.offsetTop - (body.clientHeight - item.offsetHeight) / 2
   }
   return body
 }

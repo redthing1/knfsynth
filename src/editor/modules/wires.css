@@ -1,137 +1,141 @@
+.wire-label {
+  max-width: clamp(68px, 26cqi, 172px);
+}
+.module-pages .bypassed .wire-label {
+  text-decoration: line-through;
+}
 .knf .module .wire-body {
   display: flex;
   flex-direction: column;
+  flex: 1 1 0;
+  justify-content: flex-start;
+  overflow: auto;
+  scrollbar-width: thin;
   gap: 4px;
-  --knf-button: 18px;
+  --knf-button: 20px;
   font-size: var(--knf-compact);
 }
-.knf .wire-add {
-  flex: none;
-  gap: 8px;
+.knf .audio-wire {
+  display: grid;
+  grid-template-columns: minmax(44px, 1fr) minmax(0, 2fr);
+  align-items: center;
+  gap: 3px 8px;
+  padding-bottom: 3px;
+}
+.knf .audio-wire:only-child {
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  padding-bottom: 4px;
+}
+.knf .audio-wire + .audio-wire {
+  border-top: 1px solid var(--knf-edge);
+  padding-top: 4px;
+}
+.knf .wire-empty,
+.knf .wire-path {
+  grid-column: 1 / -1;
+  gap: 5px;
+}
+.knf .wire-empty {
   justify-content: center;
 }
-.knf .wire-add .kf-btn {
-  flex: none;
-  min-width: 65px;
-}
-.knf .wire-add .mod-slot {
-  display: block;
-  max-width: 32%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.knf .wire-owner {
-  text-align: center;
-  font-weight: 650;
-}
 .knf .wire-body .kf-btn {
+  flex: none;
   font-size: inherit;
   padding-inline: 4px;
   min-width: 0;
 }
 .knf .wire-body .kf-btn.icon {
   padding: 0;
+  width: var(--knf-button);
 }
-.knf .wire-list {
-  flex: 1 1 0;
-  min-height: 29px;
-  overflow: auto;
-  position: relative;
-  scrollbar-width: thin;
+.knf .wire-body .wire-type {
+  min-width: 34px;
 }
-.knf .audio-wire {
-  display: grid;
-  gap: 4px;
-  align-items: center;
-  grid-template-columns: auto minmax(0, 1fr) var(--mod-slot,) var(--wire-mode, 52px) minmax(0, 1fr) var(
-      --wire-display,
-    ) minmax(78px, 1.4fr) auto;
-  min-height: 26px;
-  padding: 2px 0 5px;
-  --knf-number-width: 43px;
+.knf .wire-body :is(.mod-slot, .wire-node) {
+  flex: 0 1 auto;
+  gap: 2px;
 }
-.knf .wire-list:has(.wire-type.divided) {
-  --wire-mode: 61px;
+.knf .wire-path > .kf-icon {
+  width: 10px;
+  flex: none;
 }
-.knf .audio-wire:has(.mod-slot, .add-insert) {
-  --mod-slot: auto;
-}
-.knf .audio-wire .mod-slot {
-  max-width: 75px;
-}
-.knf .audio-wire:not(:only-child) {
-  --wire-display: minmax(44px, 0.95fr);
-  padding-block: 2px;
-}
-.knf .audio-wire .wire-curve {
-  width: calc(100% - 3px);
-  min-height: 21px;
-  background: none;
-}
-.knf .wire-curve .main-line {
-  stroke-width: 1.25;
-}
-.knf .audio-wire + .audio-wire {
-  border-top: 1px solid var(--knf-edge);
+.knf .wire-body :is(.mod-slot, .wire-node) svg {
+  flex: none;
 }
 .knf .tap-name,
-.knf .wire-node,
-.knf .wire-self,
-.knf .wire-owner {
+.knf .wire-label,
+.knf .wire-node span,
+.knf .wire-self {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.knf .wire-node {
-  display: block;
-  cursor: pointer;
-}
 .knf .wire-self {
-  text-align: center;
   font-weight: 620;
-  color: var(--knf-muted);
 }
-.knf .audio-wire.idle :is(.wire-self, .wire-depth, .wire-node, .wire-type, .wire-curve) {
+.knf .audio-wire.idle :is(.wire-depth, .wire-curve, .wire-scope) {
   opacity: 0.55;
 }
+.knf .wire-amount {
+  gap: 8px;
+  min-width: 0;
+}
 .knf .wire-depth {
-  gap: 4px;
+  gap: 6px;
+  flex: 1;
+  --knf-number-width: 56px;
 }
 .knf .wire-depth .kf-number {
   width: var(--knf-number-width);
 }
-@container (max-width: 430px) {
-  .knf .module .wire-body {
-    padding-inline: 8px;
-  }
-  .knf .wire-add {
-    gap: 4px;
-  }
-  .knf .wire-body .wire-node {
-    padding-inline: 1px;
-  }
-  .knf .audio-wire {
-    grid-template-columns: auto minmax(0, 1fr) var(--mod-slot,) var(--wire-mode, 46px) minmax(0, 1fr) var(
-        --wire-display,
-      ) minmax(65px, 1.38fr) auto;
-    gap: 2px;
-  }
-  .knf .audio-wire:not(:only-child) {
-    --wire-display: minmax(36px, 0.88fr);
-  }
+.knf .wire-path + .wire-amount {
+  grid-column: 1 / -1;
 }
-
-.knf .wire-body:has(.wire-scope) .wire-list {
-  flex: none;
+.knf .audio-wire .wire-curve {
+  min-height: 25px;
+  background: none;
+}
+.knf .wire-curve .main-line {
+  stroke-width: 1.25;
 }
 .knf .wire-body .wire-scope {
-  flex: 1 1 0;
-  min-height: 25px;
-  margin-bottom: 2px;
   width: 100%;
+  height: 100%;
+  min-height: 21px;
+  flex: 1 1 0;
 }
-
+@container (max-width: 430px) {
+  .knf .module .wire-body {
+    padding-inline: 7px;
+  }
+  .knf .wire-path {
+    gap: 3px;
+  }
+  .knf .wire-path .kf-btn {
+    padding-inline: 2px;
+  }
+  .knf .wire-path .wire-node .kf-icon {
+    width: 10px;
+  }
+}
+@media (pointer: coarse) {
+  .knf .module .wire-body {
+    --knf-button: 28px;
+    gap: 2px;
+  }
+  .knf .audio-wire {
+    row-gap: 2px;
+  }
+  .knf .audio-wire:only-child:has(.sync-settings) {
+    grid-template-columns: minmax(44px, 1fr) minmax(0, 2fr);
+  }
+  .knf .wire-depth :is(.kf-fader, .kf-number) {
+    min-height: 28px;
+  }
+}
 .knf .module[data-page='wires'] > .rotaries [data-knob$='.depth'] {
   display: none;
 }

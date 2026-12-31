@@ -37,6 +37,7 @@ import {
   clipboard
 } from '../workspace/context.js'
 import { power, segments } from '../workspace/controls.js'
+import { linkName } from '../workspace/driver.js'
 import { live } from '../workspace/live.js'
 import { openField, openGroup, follow, allRoutes, returnDock } from '../workspace/navigation.js'
 import { into } from '../workspace/scroll.js'
@@ -109,17 +110,17 @@ function destinations(from) {
   return [...nearby, ...rest]
 }
 
-function destination(l, caption) {
+function destination(l, { caption, header } = {}) {
   const target = get(l.to)
   const b = part(l.to)
   const field = spec(editor.session.p, target, l.key).name
   const path = targetPath(target)
   const name = path + ' · ' + field
-  const where = caption || path
-  const label = span('route-path', where)
+  const showWire = header && target.kind === 'wire' && l.key === 'depth'
+  const label = span('route-path')
   const go = short(
     'Reveal ' + name,
-    [label, span('route-field', ' · ' + field)],
+    showWire ? label : [label, span('route-field', ' · ' + field)],
     () => {
       // a modulation destination normally opens in this same dock.
       // give it a full editor above so the source remains in reach.
@@ -138,6 +139,7 @@ function destination(l, caption) {
     go.title += modulators.includes(target.kind) ? ' · motion' : ' · shared'
   return live(go, () => {
     const needs = requires(editor.session, target, l.key)
+    const where = showWire ? linkName(target) : caption || path
     const text = needs ? needs + ' only · ' + where : where
     if (label.textContent !== text) label.textContent = text
   })
@@ -145,7 +147,7 @@ function destination(l, caption) {
 
 function linkRow(l, columns, focus) {
   const target = get(l.to)
-  const go = !focus && destination(l, columns && columns.caption(l))
+  const go = !focus && destination(l, { caption: columns && columns.caption(l) })
   const r = columns ? columns.column(l, target, go) : inputRow(l, go, focus)
   tint(r, getSource(l.from))
   r.dataset.route = l.id
@@ -229,7 +231,7 @@ function routeTable() {
   const links = voices ? aligned : own
   const columns =
     source && links.length && mode !== 'Curves' && depths(source, links, mode === 'Travel', voices)
-  top.append(f.to ? destination(f) : voices?.title || span('where', title))
+  top.append(f.to ? destination(f, { header: true }) : voices?.title || span('where', title))
   if (columns?.factor) top.append(columns.factor)
   if (links.length && !voices && !f.to) top.append(span('route-count', String(links.length)))
   top.append(gap())

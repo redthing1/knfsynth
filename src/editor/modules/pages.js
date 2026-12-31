@@ -2,6 +2,7 @@ import { tableTravel, groupPath, followScan, defs } from '../../knf/patch/catalo
 import { span, short, pressed } from '../fabric/elements.js'
 import { pagesFor, pageForField } from '../model/pages.js'
 import { wiresAt } from '../model/oscillators.js'
+import { linkName } from '../workspace/driver.js'
 import { wires } from './wires.js'
 import { editor, val, part } from '../workspace/context.js'
 import { knob, segments } from '../workspace/controls.js'
@@ -33,7 +34,24 @@ function badge(button, m, id) {
   }
   if (id === 'wires') {
     const connected = wiresAt(part(m.id), m)
-    if (connected.length) button.append(span('stack-count', connected.length))
+    if (!connected.length) button.textContent = '+ Link'
+    else if (connected.length > 1) {
+      const inputs = connected.filter((w) => w.to === m.id).length
+      const all = connected.length
+      button.textContent = all + (inputs === all ? ' inputs' : inputs ? ' links' : ' targets')
+    } else {
+      const [wire] = connected
+      const label = span('wire-label')
+      button.replaceChildren(label)
+      live(button, () => {
+        const text = linkName(wire, m)
+        button.classList.toggle('bypassed', !val(wire, 'on'))
+        if (text === label.textContent) return
+        label.textContent = text
+        button.title = linkName(wire)
+        button.setAttribute('aria-label', button.title + ' · ' + m.name)
+      })
+    }
   }
   if (id === 'scan') {
     const arrow = span('scan-status')

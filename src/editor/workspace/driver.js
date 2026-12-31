@@ -15,6 +15,16 @@ export function linkMode(plug) {
   return turns > 1 ? { ...mode, short: 'Sync÷' + turns, name: mode.name + ' ÷ ' + turns } : mode
 }
 
+// A tab already names its own end of the connection.
+export function linkName(wire, here) {
+  const from = get(wire.from),
+    to = get(wire.to)
+  const path = [linkMode(wire).short]
+  if (from !== here) path.unshift(compactName(from))
+  if (!to || to !== here) path.push(to ? compactName(to) : '…')
+  return path.join(' → ')
+}
+
 export function modPath(source, plug) {
   const s = editor.session
   return chain.modPrefix(s.p, source, plug, s.local)
