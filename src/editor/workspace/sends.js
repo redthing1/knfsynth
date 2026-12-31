@@ -9,11 +9,17 @@ import { pickerButton } from './module_picker.js'
 import { listen } from './listening.js'
 import { openPort } from './ports.js'
 import { live } from './live.js'
-import { open } from './navigation.js'
+import { beginVisit, open } from './navigation.js'
 
 export function openSender(send) {
-  const source = groups.origin(part(send.id), send)
-  openPort(source, send.outlet === 'band')
+  const owner = part(send.id)
+  beginVisit(get(send.to), owner, send)
+  openPort(groups.origin(owner, send), send.outlet === 'band')
+}
+
+function openReturn(send) {
+  beginVisit(part(send.id), get(send.to), send)
+  open(send.id)
 }
 
 export function sendAction(parts, origin = {}) {
@@ -62,7 +68,7 @@ export function sendActions(m) {
     cmd((mute ? 'Mute' : 'Enable') + ' send' + scope, () => s.update(m, 'on', mute ? 0 : 1)),
     cmd('Input · ' + (sourceName(m) || 'Part out') + both, (anchor) => editSend(anchor, m)),
     cmd('Open ' + who, () => openSender(m)),
-    cmd('Open ' + lane.name, () => open(m.id))
+    cmd('Open ' + lane.name, () => openReturn(m))
   ]
   if (canMove) items.push(cmd('Move send to…' + both, (anchor) => editSend(anchor, m, 'to')))
   items.push(cmd('Remove send' + both, () => s.edit('Remove send', (p) => remove(p, m))))
@@ -75,7 +81,7 @@ export function sendLink(m, back = false) {
   const link = short(
     back ? 'Open ' + name : name + ' · Send to ' + lane.name,
     back ? name : lane.name,
-    () => (back ? openSender(m) : open(m.id)),
+    () => (back ? openSender(m) : openReturn(m)),
     'node-button send-link'
   )
   link.dataset.feed = m.id

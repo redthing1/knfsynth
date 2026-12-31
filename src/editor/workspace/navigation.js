@@ -22,7 +22,7 @@ function setView(view, keepVisit = false) {
     editor.view.scroll[editor.layout] = $('#editors').scrollTop
   editor.view.drawingId = null
   editor.view.together = null
-  if (view !== editor.layout && !keepVisit) editor.view.listenerBack = null
+  if (view !== editor.layout && !keepVisit) editor.view.visit = null
   editor.layout = view
   editor.redraw.toolbar()
   editor.redraw.editors()
@@ -227,17 +227,23 @@ function openPart(b) {
   } else open(s.editorFor(b))
 }
 
-// Follow live ids through renames and undo. Removing either end or
-// changing the detector's input ends the visit.
-function listenerOrigin() {
+// remember the actual connection through renames and undo. discard a
+// shortcut if the relationship no longer exists on this side.
+function visitOrigin() {
   const { view: v, session: s } = editor
-  const back = v.listenerBack
+  const back = v.visit
   if (!back) return
   const from = get(back.from)
   const to = get(back.to)
-  if (back.side === s.active && from && to && (from.listen === to.id || to.listen === from.id))
-    return from
-  v.listenerBack = null
+  if (back.side === s.active && from && to) {
+    if (back.send) {
+      const send = get(back.send)
+      const lane = from.kind === 'lane' ? from : to
+      const owner = from.kind === 'part' ? from : to
+      if (send?.to === lane.id && part(send.id) === owner) return from
+    } else if (from.listen === to.id || to.listen === from.id) return from
+  }
+  v.visit = null
 }
 
 function showEndpoint(m, focus) {
@@ -252,15 +258,21 @@ function showEndpoint(m, focus) {
   if (m.kind === 'follower') selected()
 }
 
-function traceListener(from, to) {
-  const { view: v, session: s, layout } = editor
-  if (listenerOrigin() === to && v.listenerBack.to === from.id) return returnListener()
-
-  const back = { ...editorPosition(), layout, from: from.id, to: to.id }
-  // Comparing another listener on the same part keeps the first one in reach.
-  if (v.listenerBack?.to === from.id) back.previous = v.listenerBack
+export function beginVisit(from, to, send) {
+  const { view: v, layout } = editor
+  const back = { ...editorPosition(), layout, from: from.id, to: to.id, send: send?.id }
+  // keep the way back when crossing a return to another part.
+  if (v.visit?.to === from.id && v.visit.from !== to.id) back.previous = v.visit
   if (to.kind === 'follower') back.dock = dockPosition()
-  v.listenerBack = back
+  v.visit = back
+  if (send && layout !== 'Desk') editor.redraw.context()
+  return back
+}
+
+function traceListener(from, to) {
+  const { view: v, session: s } = editor
+  if (visitOrigin() === to && v.visit.to === from.id) return returnFromVisit()
+  const back = beginVisit(from, to)
   if (from.kind === 'part' && part(v.focus) !== from) {
     back.focus = s.editorFor(from)
     if (back.dock) openPart(from)
@@ -268,18 +280,24 @@ function traceListener(from, to) {
   showEndpoint(to)
 }
 
-function returnListener() {
-  const from = listenerOrigin()
+function returnFromVisit() {
+  const from = visitOrigin()
   if (!from) return
   const v = editor.view
-  const back = v.listenerBack
+  const back = v.visit
   restorePad(back)
-  v.listenerBack = back.previous
+  v.visit = back.previous
   if (back.dock) {
     Object.assign(v, back.dock)
     editor.redraw.dock()
   }
-  if (back.layout !== editor.layout) setView(back.layout)
+  if (back.layout !== editor.layout) setView(back.layout, true)
+  if (back.send) {
+    if (editor.layout !== 'Desk') editor.redraw.context()
+    return open(
+      get(back.focus)?.id || (from.kind === 'part' ? editor.session.editorFor(from) : from.id)
+    )
+  }
   showEndpoint(from, back.focus)
 }
 
@@ -403,14 +421,14 @@ function selectPad(pad, scope = '', previous) {
   }
   s.select(pad, scope)
   if (changed) {
-    if (!v.listenerBack) listen('')
+    if (!v.visit) listen('')
     v.focus = previous?.focus ?? s.editorFor()
     v.together = null
     if (v.drawingId) v.drawingId = shapes[get(v.focus)?.kind]?.editor ? v.focus : null
-    const home = previous ?? (v.listenerBack?.pad === pad ? v.listenerBack : null)
+    const home = previous ?? (v.visit?.pad === pad ? v.visit : null)
     // Restore the pad's pins, but honour changes to shared pins during a visit.
     const pins = home?.kept ?? []
-    v.kept = v.listenerBack ? [...pins.filter(part), ...v.kept.filter((id) => !part(id))] : pins
+    v.kept = v.visit ? [...pins.filter(part), ...v.kept.filter((id) => !part(id))] : pins
     v.slots = home?.slots ?? []
     v.event = s.eventFor(previous?.event ?? v.event)?.id
     // only a destination on the previous pad goes out of scope.
@@ -463,8 +481,8 @@ export {
   setDock,
   openPart,
   traceListener,
-  listenerOrigin,
-  returnListener,
+  visitOrigin,
+  returnFromVisit,
   open,
   openField,
   highlight,

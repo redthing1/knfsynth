@@ -41,11 +41,11 @@ import { listen, tap as viewTap, solo, followSelection } from './listening.js'
 import { live, paintControls, refresh } from './live.js'
 import {
   closeDrawing,
-  listenerOrigin,
+  visitOrigin,
   open as viewOpen,
   openField,
   openPart,
-  returnListener,
+  returnFromVisit,
   selectPad,
   selectStroke
 } from './navigation.js'
@@ -322,7 +322,7 @@ function scopes() {
 function context() {
   const { session: s, view: v, layout } = editor
   const region = $('#context')
-  const origin = listenerOrigin()
+  const origin = visitOrigin()
   region.replaceChildren()
   if (v.drawingId) {
     const m = get(v.drawingId)
@@ -347,7 +347,7 @@ function context() {
   if (origin) {
     const name = origin.kind === 'part' ? partName(origin) : origin.name
     const label = span('short-name', '‹ ' + origin.name)
-    region.append(short('Back to ' + name, label, returnListener, 'key listener-back'))
+    region.append(short('Back to ' + name, label, returnFromVisit, 'key visit-back'))
   }
   if (s.kit) region.append(scopes())
   if (layout === 'Rack' && !s.kit && !origin) {

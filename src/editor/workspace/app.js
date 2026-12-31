@@ -46,7 +46,7 @@ import {
 import { levels } from './level_match.js'
 import { refresh, animate, advanceCursors, controllersChanged } from './live.js'
 import { say } from './messages.js'
-import { closeDrawing, open, highlight, returnListener, setView } from './navigation.js'
+import { closeDrawing, open, highlight, returnFromVisit, setView } from './navigation.js'
 import { interruptTakes, dismissPreview as resetPreview } from './preview.js'
 import { showParam } from './readout.js'
 import { recall } from './recall.js'
@@ -329,7 +329,7 @@ function listen() {
         if (routeDetail.escape()) return
         if (editor.view.drawingId) return closeDrawing()
         if (editor.view.together) return together.back()
-        if (editor.view.listenerBack) return returnListener()
+        if (editor.view.visit) return returnFromVisit()
         viewListen('')
         stop()
       }
@@ -377,7 +377,7 @@ function dismissPreview() {
 }
 function leaveSound() {
   cancelCapture()
-  editor.view.listenerBack = null
+  editor.view.visit = null
   routeDetail.close()
   endAudition()
   for (const dialog of $$('dialog[open]')) dialog.close()

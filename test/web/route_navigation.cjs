@@ -6,9 +6,10 @@ const { Session } = require('../../src/editor/model/session.js')
 const { editor } = require('../../src/editor/workspace/context.js')
 const { partActions, moduleActions } = require('../../src/editor/workspace/actions.js')
 const {
+  beginVisit,
   follow,
   returnDock,
-  listenerOrigin,
+  visitOrigin,
   setDock
 } = require('../../src/editor/workspace/navigation.js')
 const { addMod, insert, remove } = require('../../src/editor/model/compose.js')
@@ -120,14 +121,35 @@ test('part and Amp menus find nested detectors and ignore parked ones', () => {
 
 test('a return follows the same detector through undo and expires on removal', () => {
   const { s, b, comp } = sidechain()
-  editor.view.listenerBack = { from: comp.id, to: b.id, side: s.active }
+  editor.view.visit = { from: comp.id, to: b.id, side: s.active }
   s.edit('Rename', () => (comp.name = 'Room'))
-  assert.equal(listenerOrigin().name, 'Room')
+  assert.equal(visitOrigin().name, 'Room')
   s.undo()
-  const current = listenerOrigin()
+  const current = visitOrigin()
   assert.equal(current.name, 'Compressor')
   s.edit('Remove', (p) => remove(p, current))
-  assert.equal(listenerOrigin(), undefined)
+  assert.equal(visitOrigin(), undefined)
   s.undo()
-  assert.equal(listenerOrigin(), undefined)
+  assert.equal(visitOrigin(), undefined)
+})
+
+test('a send visit keeps the selected branch through edits and expires when the send goes', () => {
+  const s = new Session(library.get('kiln').open().patch)
+  const b = s.p.parts[0]
+  const send = b.sends[0]
+  const lane = s.laneFor(send.id)
+  const lip = b.fx.find((m) => m.kind === 'parallel').lanes[1].fx[0]
+  editor.current = { s, v: { focus: lip.id, kept: [] } }
+  editor.redraw = { context() {} }
+
+  const visit = beginVisit(b, lane, send)
+  assert.equal(visit.focus, lip.id)
+  s.edit('Rename', () => (b.name = 'Felt'))
+  assert.equal(visitOrigin().name, 'Felt')
+  s.undo()
+  assert.equal(visitOrigin().id, b.id)
+  s.edit('Remove send', (p) => remove(p, s.byId.get(send.id)))
+  assert.equal(visitOrigin(), undefined)
+  s.undo()
+  assert.equal(visitOrigin(), undefined)
 })
