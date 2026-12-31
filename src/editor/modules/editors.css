@@ -630,7 +630,7 @@
 .plot.eq-curve .shade {
   opacity: 0.18;
 }
-.plot:is(.eq-curve, .delay-taps) .node.played {
+.plot:is(.eq-curve, .delay-taps, .comb-filter) .node.played {
   background: var(--knf-blue);
 }
 .plot:is(.eq-curve, .delay-taps) .filter-point {

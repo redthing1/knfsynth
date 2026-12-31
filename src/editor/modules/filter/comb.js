@@ -1,11 +1,13 @@
 import { math } from '../../../host/wasm/module.js'
 import { defs, fields } from '../../../knf/patch/catalog.js'
 import { plotAxis } from '../../fabric/adjustment.js'
+import { resetGesture } from '../../fabric/input.js'
 import { Parameter } from '../../fabric/parameter.js'
-import { canvas } from '../../fabric/plot.js'
-import { editor, param, part, soundingPitch } from '../../workspace/context.js'
+import { canvas, plotPoint } from '../../fabric/plot.js'
+import { param, part, soundingPitch } from '../../workspace/context.js'
 import { drag, plotField } from '../../workspace/controls.js'
 import { live, activePlot, plotChanges } from '../../workspace/live.js'
+import { showParam } from '../../workspace/readout.js'
 import { plotHandles } from '../handles.js'
 import { filterDrag, frequencyGrid, probe, responsePlot, ringing } from './curve.js'
 
@@ -36,17 +38,26 @@ export function comb(m) {
   const axis = new Parameter(defs.filter.cut)
   const label = ringing(plot)
   const draw = responsePlot(plot)
-  const pitch = param(m, 'tune')
-  const feedback = param(m, 'feedback')
-  const spacing = param(m, 'ratio')
-  const tap = param(m, 'tap')
-  const loop = { handle: plot.handle(), cut: pitch, q: feedback, axis, m }
-  const copy = { handle: plot.handle('Tap', 'node comb-tap') }
-  const handles = plotHandles(plot, [loop, copy], (c) => {
-    const main = c === loop
-    const hz = pitch.value * (main ? 1 : spacing.value)
-    return { x: axis.fraction(hz), y: 0.91 - 0.82 * (main ? feedback : tap).fraction() }
-  })
+  const motion = plot.trace('control-travel')
+  const owner = part(m.id)
+
+  function grip(x, y, style) {
+    return {
+      handle: plot.handle('', style),
+      actual: plot.handle('', style + ' played'),
+      across: param(m, x),
+      up: param(m, y)
+    }
+  }
+  const loop = grip('tune', 'feedback', 'node')
+  const tap = grip('ratio', 'tap', 'node comb-tap')
+  const controls = [loop, tap]
+  const height = (control, level) => 0.91 - 0.82 * control.up.fraction(level)
+  const baseHz = (control) => loop.across.value * (control === loop ? 1 : tap.across.value)
+  const handles = plotHandles(plot, controls, (control) => ({
+    x: axis.fraction(baseHz(control)),
+    y: height(control)
+  }))
 
   function hit(p) {
     const point = handles.closest(loop, p)
@@ -55,10 +66,8 @@ export function comb(m) {
   }
   const inspect = probe(plot, {
     hit,
-    text: (point) =>
-      point === copy
-        ? 'Tap · ' + spacing.format() + ' · ' + tap.format()
-        : 'Pitch · ' + pitch.format() + ' · ' + feedback.format()
+    text: ({ across, up }) =>
+      across.name + ' ↔ ' + across.format() + ' · ' + up.name + ' ↕ ' + up.format()
   })
   const paint = plotChanges(m, fields.comb, (model, rate, key) => {
     const tuning = math.filterPitches(model, key, rate)
@@ -67,30 +76,49 @@ export function comb(m) {
     draw(grid, curve)
     inspect(grid, curve)
     plot.text(label(axis, tuning))
+
+    // leave each grip at its editable value while the note and modulation move.
+    let trails = ''
+    for (const control of controls) {
+      const x = axis.fraction(control === loop ? tuning.cutoff : tuning.second)
+      const y = height(control, model[control.up.key])
+      const base = axis.fraction(baseHz(control))
+      control.actual(x, y)
+      const still = Math.abs(x - base) < 0.009 && Math.abs(y - height(control)) < 0.04
+      control.actual.element.hidden = still
+      if (!still) trails += plotPoint(base, height(control), true) + plotPoint(x, y, false)
+    }
+    motion(trails)
   })
 
-  const owner = part(m.id)
+  let playing
   live(plot, () => {
     handles.position()
-    paint(null, soundingPitch(owner))
+    paint(playing, soundingPitch(owner, playing))
   })
-  activePlot(plot, m, (info) => paint(info, soundingPitch(owner, info)))
-  plotField(plot, m, (p) => (hit(p) === copy ? 'ratio' : 'tune'))
+  activePlot(plot, m, (info) => {
+    playing = info
+    paint(info, soundingPitch(owner, info))
+  })
+  plotField(plot, m, (p) => (hit(p) || loop).across.key)
+  resetGesture(plot, (e) => plot.fieldAt({ x: e.clientX, y: e.clientY }))
   return drag(
     plot,
     'Shape comb',
     (p) => {
-      const point = hit(p)
-      if (!point) return filterDrag(loop, p)
-      const horizontal = point === loop ? pitch : spacing
-      const span = Math.log(horizontal.max / horizontal.min) / Math.log(axis.max / axis.min)
-      const move = plotAxis(horizontal, p.w, span * p.w)
-      const level = plotAxis(point === loop ? feedback : tap, p.h, 0.82 * p.h)
+      const target = hit(p)
+      if (!target) return filterDrag({ m, cut: loop.across, q: loop.up, axis }, p)
+      const { across, up } = target
+      const span = Math.log(across.max / across.min) / Math.log(axis.max / axis.min)
+      const move = plotAxis(across, p.w, span * p.w)
+      const level = plotAxis(up, p.h, 0.82 * p.h)
       return ({ dx, dy, ev }) => {
         move(dx, ev.shiftKey)
         level(-dy, ev.shiftKey)
+        showParam(Math.abs(dx * p.w) > Math.abs(dy * p.h) ? across : up)
       }
     },
-    (p, move) => move(p)
+    (p, move) => move(p),
+    () => handles.position()
   )
 }

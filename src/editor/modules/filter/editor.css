@@ -247,6 +247,11 @@
 .plot .filter-point.off {
   opacity: 0.5;
 }
+.plot .control-travel {
+  stroke: var(--knf-blue);
+  stroke-width: 1px;
+  opacity: 0.65;
+}
 .plot .filter-pins {
   stroke: var(--knf-subtle);
   stroke-width: 1;
