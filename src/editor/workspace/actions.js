@@ -1,5 +1,6 @@
 import { matchLevel } from './level_match.js'
 import { hitAction } from '../modules/hit_input.js'
+import { dustAction } from '../modules/dust_taps.js'
 import { portName } from './ports.js'
 import { bandName, separated } from '../model/outlets.js'
 import {
@@ -188,6 +189,7 @@ function moduleActions(m) {
   if (m.kind === 'table') list.push(fromTable(m))
   if (m.kind === 'body') list.push(...fromResonator(m))
   if (m.kind === 'take') list.push(hitAction(m))
+  if (m.kind === 'dust') list.push(dustAction(m))
   if (synths.includes(m.kind)) {
     const dest = sourceOutputs(m, b)
     list.push(

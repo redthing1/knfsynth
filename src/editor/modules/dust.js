@@ -1,10 +1,10 @@
-import { referenceBpm } from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
 import { span } from '../fabric/elements.js'
 import { canvas } from '../fabric/plot.js'
-import { clamp } from '../model/patch.js'
+import { dustFields, dustRate, dustPeriods } from '../model/dust.js'
 import { dragAxis, pair, plotAxes } from '../workspace/controls.js'
 import { timed, activePlot, plotChanges } from '../workspace/live.js'
+import { dustAction } from './dust_taps.js'
 
 export function dustStrip(m, { time, take } = {}) {
   const g = canvas('Rate ↔ · Scatter ↕', 'dust')
@@ -17,11 +17,11 @@ export function dustStrip(m, { time, take } = {}) {
 
   // Position is the impact number plus progress to the next hit. Keep
   // enough of the past to see the one that just sounded.
-  const fields = ['rate', 'scatter', 'seed', 'size', 'sync']
+  const fields = [...dustFields]
   if (take) fields.push([take, 'first'], [take, 'every'])
   const trace = plotChanges(m, fields, (model, _, position, bpm) => {
-    const rate = bpm ? (model.rate * bpm) / referenceBpm : model.rate
-    const periods = clamp(rate * 0.75, 4, 36)
+    const rate = dustRate(model, bpm)
+    const periods = dustPeriods(rate)
     if (time) {
       const ms = (1000 * periods) / rate
       const label = ms >= 1000 ? +(ms / 1000).toFixed(2) + ' s' : Math.round(ms) + ' ms'
@@ -38,6 +38,7 @@ export function dustStrip(m, { time, take } = {}) {
     const scale = 344 / periods
     const x = 8 + Math.min(78, elapsed * scale)
     let left = x - elapsed * scale
+    const marks = []
     let beats = ''
     if (model.sync) {
       for (let at = left - offset * scale; at < 356; at += scale) {
@@ -51,6 +52,7 @@ export function dustStrip(m, { time, take } = {}) {
       active = ''
     for (let i = 0; i < impacts.length && left < 356; i += 2) {
       if (left >= 4) {
+        marks.push({ x: left, i: first + i / 2 })
         const point = 'M' + left.toFixed(1) + ' ' + (91 - 78 * impacts[i]).toFixed(1)
         if (take && !math.playsHit(first + i / 2 + 1, model)) quiet += point + 'V91'
         else {
@@ -67,6 +69,13 @@ export function dustStrip(m, { time, take } = {}) {
     tips(dots)
     heard(active)
     cursor(position >= 0 ? 'M' + x + ' 3V97' : '')
+    g.plotActions = (_, point) => {
+      if (!marks.length) return []
+      const box = g.getBoundingClientRect()
+      const x = (360 * (point.x - box.left)) / box.width
+      const nearest = marks.reduce((a, b) => (Math.abs(a.x - x) <= Math.abs(b.x - x) ? a : b))
+      return [dustAction(m, nearest.i, model)]
+    }
   })
   timed(g, () => trace(null, -1))
   activePlot(g, m, (info) => trace(info, info?.cursor?.[m.id] ?? -1))

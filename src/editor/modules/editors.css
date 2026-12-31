@@ -2340,6 +2340,23 @@
   stroke: var(--knf-lit);
   stroke-width: 3px;
 }
+.dust-taps {
+  width: min(332px, 86vw);
+}
+.dust-taps .tap-range {
+  height: 65px;
+  cursor: ew-resize;
+}
+.dust-taps .tap-range .main-line {
+  stroke-width: 3px;
+}
+.knf .dust-taps .preview-depth {
+  --knf-number-width: 43px;
+  padding-block: 7px;
+}
+.dust-taps .axis-reading {
+  display: block;
+}
 .string-modes.plot {
   --grid-x: calc(100% / 6);
   --ink: var(--knf-signal);

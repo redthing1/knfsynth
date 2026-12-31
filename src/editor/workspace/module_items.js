@@ -219,10 +219,14 @@ export function exchangeItems(m, types) {
   return options
 }
 
+export function exchangeNotice(m, choice) {
+  return hint(changes(m, choice))
+}
+
 export function switchType(m, kind) {
   if (m.kind === kind) return
   const choice = exchangeChoice(editor.session, m, kind)
-  const notice = hint(changes(m, choice))
+  const notice = exchangeNotice(m, choice)
   choice.commit()
   if (notice) say(notice)
 }
