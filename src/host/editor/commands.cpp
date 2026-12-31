@@ -147,7 +147,7 @@ void commands::apply(
     synth.loop(loop->play);
   } else if (auto* probe = std::get_if<listen>(&command)) {
     if (std::holds_alternative<std::monostate>(probe->cycle)) {
-      synth.listen(probe->id, probe->outlet);
+      synth.listen(probe->id, probe->outlet, probe->frequency);
     } else {
       synth.listen_cycle(probe->id, probe->cycle);
     }

@@ -77,6 +77,7 @@ add_library(knf STATIC
   player/insert_history.cpp
   player/instrument.cpp
   player/keyboard.cpp
+  player/listen_band.cpp
   player/mixer.cpp
   player/motion.cpp
   player/inputs.cpp

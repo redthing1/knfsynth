@@ -241,8 +241,8 @@ void freeze(node_id id, bool down) KNF_EXPORT(freeze) {
   audio->synth.freeze(id, down);
 }
 
-void listen(node_id id, unsigned outlet) KNF_EXPORT(listen) {
-  audio->synth.listen(id, outlet);
+void listen(node_id id, unsigned outlet, double frequency) KNF_EXPORT(listen) {
+  audio->synth.listen(id, outlet, frequency);
 }
 
 void observe(node_id first, node_id last) KNF_EXPORT(observe) {

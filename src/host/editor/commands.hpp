@@ -43,6 +43,7 @@ struct listen {
   node_id id;
   unsigned outlet;
   drawing_data cycle{};
+  double frequency{};
 };
 
 struct solo {

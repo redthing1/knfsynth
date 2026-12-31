@@ -67,6 +67,7 @@ void mixer::reset(std::span<insert> bus) noexcept {
   solo_gain = selected ? 1 : 0;
   probe_gain = pressed ? 1 : 0;
   tap_change = {};
+  cursor.reset();
   solo_change = {};
   heard = 0;
   volume = peak = 0;
@@ -95,7 +96,9 @@ void mixer::solo(node_id id, std::span<insert> bus) noexcept {
   }
 }
 
-void mixer::listen(const module_spec* point, unsigned outlet, bool immediate) noexcept {
+void mixer::listen(
+    const module_spec* point, unsigned outlet, bool immediate, double hz
+) noexcept {
   heard = 0;
   pressed = point != nullptr;
   if (pressed || immediate) {
@@ -113,10 +116,17 @@ void mixer::listen(const module_spec* point, unsigned outlet, bool immediate) no
       const auto band = dsp::source_voices::band_outlet;
       return !band(point->kind(), audition.outlet) || !band(point->kind(), outlet);
     };
+    const bool narrow = pressed && std::isfinite(hz) && hz > 0;
+    const bool change = audition.probe != id || changes_tap() || narrow != cursor.active();
     if (immediate) {
       tap_change = {};
-    } else if (probe_gain > 0 && (audition.probe != id || changes_tap())) {
+    } else if (probe_gain > 0 && change) {
       tap_change.start();
+    }
+    if (narrow) {
+      cursor.tune(hz, rate, change || immediate);
+    } else {
+      cursor = {};
     }
     audition.probe = id;
     audition.outlet = outlet;
@@ -325,6 +335,9 @@ void mixer::finish(
     solo_change.apply(isolated.dry, frames, rate);
   }
   if (audition.probe || probe_gain > 0) {
+    if (cursor.active()) {
+      cursor.apply(tap, frames);
+    }
     tap_change.apply(tap, frames, rate);
   }
   const auto& output = main.read(current, controls).values;
@@ -361,8 +374,9 @@ void mixer::finish(
     peak = std::max({peak, std::abs(x), std::abs(y)});
   }
 
-  if (!pressed && !probe_gain) {
+  if (audition.probe && !pressed && !probe_gain) {
     audition.probe = 0;
+    cursor = {};
   }
   if (!audition.solo && !solo_gain) {
     selected = 0;

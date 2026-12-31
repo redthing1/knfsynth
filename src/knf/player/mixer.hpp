@@ -1,5 +1,6 @@
 #pragma once
 
+#include "knf/player/listen_band.hpp"
 #include "knf/player/render.hpp"
 
 namespace knf::player {
@@ -37,6 +38,7 @@ class mixer {
   unsigned heard{};
   monitor audition;
   handover solo_change, tap_change;
+  listen_band cursor;
 
   std::span<const group_level> prepare_outputs(const part_audio&, unsigned frames) noexcept;
   void process_bus(
@@ -52,7 +54,7 @@ public:
 
   void reset(std::span<insert>) noexcept;
   void solo(node_id, std::span<insert>) noexcept;
-  void listen(const module_spec*, unsigned outlet, bool immediate) noexcept;
+  void listen(const module_spec*, unsigned outlet, bool immediate, double hz = 0) noexcept;
 
   const monitor& listening() const noexcept {
     return audition;

@@ -196,7 +196,7 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
         panel(m.changes)
         break
       case 'listen':
-        api.listen(m.id, m.outlet)
+        api.listen(m.id, m.outlet, m.frequency ?? 0)
         break
       case 'solo':
         api.solo(m.id)

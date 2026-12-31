@@ -257,6 +257,42 @@ test('the shipped worklet plays its first quantum and a later live edit with the
   )
 })
 
+test('sweeping a band compares the filter input and output without disturbing the running mix', () => {
+  const patch = build('Sweep')
+  const part = addPart(patch, 'osc', 'Sine', '', { shape: 0, level: 50 }, { a: 0.1, s: 100 })
+  const stage = insert(patch, part, 'filter', { cut: 70, key: 0, q: 0 })
+  const source = engine(48000),
+    reference = engine(48000)
+  for (const audio of [source, reference]) {
+    audio.message({ type: 'program', patch, restart: true })
+    audio.message({ type: 'on', id: 'held', key: 69, v: 110 })
+  }
+  const play = (band, hz) => {
+    source.message({ type: 'listen', id: band ? stage.id : '', band, index: hz })
+    function render(engine) {
+      const left = new Float32Array(6400),
+        right = new Float32Array(left.length)
+      engine.render(left, right)
+      return left.slice(-2400)
+    }
+    const heard = render(source),
+      control = render(reference)
+    if (!band) assert.deepEqual(heard, control)
+    return Math.hypot(...heard) / Math.sqrt(heard.length)
+  }
+
+  const dry = play('input')
+  const octave = play('frequencyIn', 880)
+  const centre = play('frequencyIn', 440)
+  const filtered = play('frequency', 440)
+  const original = play('')
+  assert.ok(dry > 0.01)
+  assert.ok(octave < dry / 50)
+  assert.ok(Math.abs(centre / dry - 1) < 0.05)
+  assert.ok(filtered < centre / 25)
+  assert.ok(Math.abs(filtered / original - 1) < 0.05)
+})
+
 test('one watched filter sends its played input and output without changing the mix', () => {
   const heard = []
   const node = processor((packet, transfer) => {

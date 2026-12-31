@@ -68,6 +68,13 @@ function commands() {
         return { type: m.type, pad: id(m.pad), first: id(m.first), last: id(m.last) }
       case 'listen':
         if (m.cycle) return { type: m.type, id: id(m.id), cycle: m.cycle }
+        if (m.band === 'frequency' || m.band === 'frequencyIn')
+          return {
+            type: m.type,
+            id: id(m.id),
+            outlet: m.band === 'frequencyIn' ? limits.inputTap : 0,
+            frequency: m.index
+          }
         if (m.band === 'input') return { type: m.type, id: id(m.id), outlet: limits.inputTap }
         if (effectTaps[types.get(m.id)])
           return {

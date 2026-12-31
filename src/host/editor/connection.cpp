@@ -344,6 +344,7 @@ result connection::receive(std::string_view packet) {
     message = freeze{number(data, "id"), flag(data, "down")};
   } else if (type == "listen") {
     listen probe{number(data, "id"), number(data, "outlet")};
+    probe.frequency = yyjson_get_num(get(data, "frequency"));
     if (const auto wave = get(data, "cycle")) {
       reader decoder;
       auto prep = cycles(decoder, wave, nullptr);
