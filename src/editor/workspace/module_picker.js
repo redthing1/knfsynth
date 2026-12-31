@@ -15,7 +15,7 @@ export function entries(list, name, options, layout) {
     layout
   )
   list.replaceChildren(items)
-  list.fitMenu = layout?.columns > 1 ? items.fitMenu : undefined
+  list.fitMenu = items.fitMenu
   // A different bar or destination can grow the list below its anchor.
   const dialog = list.closest('dialog[open]')
   if (dialog) {
@@ -66,7 +66,7 @@ export function effectList(name, describe) {
 
 export function showPicker(anchor, name, header, list) {
   const picker = div('module-picker', header, list)
-  picker.fitMenu = list.fitMenu
+  picker.fitMenu = (dialog) => list.fitMenu?.(dialog)
   const initial = list.querySelector('[tabindex="0"]')
   const dialog = popup(anchor, name, picker)
   initial.focus()
