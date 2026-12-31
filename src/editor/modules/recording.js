@@ -1,29 +1,30 @@
-import { menu } from '../fabric/controls.js'
 import { span, cmd } from '../fabric/elements.js'
 import { wavePath } from '../fabric/plot.js'
 import { symbol } from '../fabric/symbols.js'
+import { drawingChoice } from '../model/choices.js'
 import { media } from '../model/material.js'
+import { audioDrop, openAudio } from '../workspace/audio_file.js'
+import { acceptChoice } from '../workspace/audition.js'
 import { val, editor } from '../workspace/context.js'
 import { live } from '../workspace/live.js'
-import { audioDrop, openAudio } from '../workspace/audio_file.js'
-import { say } from '../workspace/messages.js'
+import { moduleItem, moduleMenu } from '../workspace/module_items.js'
 
 const { frames, rows } = media
 const current = (m) => val(m, 'asset').id
 export const recordingFor = (m) => frames.get(current(m))
-export const dropRecording = (node, m) => audioDrop(node, (file) => read(m, file))
+export const dropRecording = (node, m) => audioDrop(node, (file) => read(m, replace(m), null, file))
 
-function change(m, id) {
-  if (id === current(m)) return
-  const s = editor.session
-  try {
-    s.edit('Change recording', () => s.reshape(m, (asset) => (asset.id = id)))
-  } catch (e) {
-    say(e.message)
+function replace(m) {
+  return (id) => {
+    const changes = current(m) === id ? {} : { asset: { id } }
+    return drawingChoice(editor.session, m, 'Change recording', changes).choice
   }
 }
-function read(m, file) {
-  return openAudio(m, file, ({ data, title }) => change(m, media.fromBuffer(data, title)))
+
+function read(m, choose, accepted, file) {
+  return openAudio(m, file, ({ data, title }) =>
+    acceptChoice(() => choose(media.fromBuffer(data, title)), accepted)
+  )
 }
 
 const outlines = new WeakMap()
@@ -34,22 +35,23 @@ export function outline(frame) {
   return path
 }
 
+export function recordingItems(m, choose, accepted, selected) {
+  const counts = new Map()
+  for (const { name } of rows.values()) counts.set(name, (counts.get(name) ?? 0) + 1)
+  const items = [cmd('Open audio…', () => read(m, choose, accepted), 'folder')]
+  for (const { id, name } of rows.values()) {
+    const label = counts.get(name) > 1 ? name + ' · ' + id : name
+    const item = moduleItem(label, choose(id), accepted)
+    if (id === selected) item.current = true
+    items.push(item)
+  }
+  return items
+}
+
 export function recordingMenu(m) {
-  const chooseFile = cmd('Open audio…', () => read(m), 'folder')
-  const select = menu(
+  const select = moduleMenu(
     'Replace recording',
-    () => {
-      const recordings = Array.from(rows.values())
-      const counts = new Map()
-      for (const { name } of recordings) counts.set(name, (counts.get(name) ?? 0) + 1)
-      return [
-        chooseFile,
-        ...recordings.map(({ id, name }) => {
-          const label = counts.get(name) > 1 ? name + ' · ' + id : name
-          return cmd(label, () => change(m, id), current(m) === id ? 'check' : '')
-        })
-      ]
-    },
+    () => recordingItems(m, replace(m), null, current(m)),
     '…',
     'key recording-select'
   )
