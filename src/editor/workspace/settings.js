@@ -79,7 +79,7 @@ function shortcuts() {
     ['Enter', 'Type value'],
     [touch ? 'Double-tap' : 'Double-click', 'Reset'],
     ['Q', 'Keep control on Strip'],
-    ['Hold M', 'Listen across names or bars · ← →'],
+    ['Hold M', 'Listen · ← → step · Shift for input'],
     ['Hold V', 'Show modulation at pointer'],
     ['⌘ / Ctrl Z', 'Undo · add Shift to redo'],
     ['⌘ / Ctrl S', 'Save · add Shift for A + B']

@@ -1,4 +1,5 @@
 import { $$ } from '../fabric/elements.js'
+import { chain } from '../model/chain.js'
 import { audioTypes, clamp } from '../model/patch.js'
 import { get, hasBand } from './context.js'
 import { names, subjectAt } from './subjects.js'
@@ -75,11 +76,13 @@ function pointAt(target, position) {
   const input = label.matches('.split-in > .signal-label')
   const output = outlet && hasBand(m) ? outlet : ''
   const detail = label.listenAt?.(position)
+  const insert = chain.isInsert(m) || m.kind === 'lane'
   return {
     label,
     id: m.id,
     band: input ? 'input' : detail?.outlets?.[detail.value] || band || output,
-    detail
+    detail,
+    before: detail?.before ?? (insert ? { band: 'input', detail: undefined } : null)
   }
 }
 
@@ -116,7 +119,10 @@ export function followPath(press, hear, cancel, shift = press?.shiftKey) {
   function visit(point) {
     if (!point) return false
     focus = point
-    if (shift && point.detail?.before) point = { ...point, ...point.detail.before }
+    if (shift && point.before) {
+      point = { ...point, ...point.before }
+      moved = true
+    }
     if (
       current?.label === point.label &&
       current.band === point.band &&
@@ -140,7 +146,7 @@ export function followPath(press, hear, cancel, shift = press?.shiftKey) {
   function side(e) {
     if (e.key !== 'Shift') return
     shift = e.type === 'keydown'
-    if (focus?.detail?.before) visit(focus)
+    if (focus?.before) visit(focus)
   }
 
   function step(e) {
