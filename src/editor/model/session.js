@@ -85,6 +85,7 @@ class Session {
     this.scope = ''
     this.pad = this.p.pads[0]?.id || ''
     this.solo = ''
+    this.setMonitor()
     this.linkRanges = true
     this.params = new Map()
     this.index()
@@ -319,6 +320,13 @@ class Session {
     for (const [key, p] of this.params) if (p.node.kind === 'event') this.params.delete(key)
     this.notify('structure', { edits, pattern: true })
   }
+  setMonitor(id = '', band = '', index = 0, strike) {
+    this.monitor = id
+    this.band = band
+    this.monitorIndex = index
+    this.monitorStrike = strike
+  }
+
   // unrelated sounds can have the same module IDs. keep their selections,
   // finished MIDI takes and bindings with their own side through undo.
   exchange({ selection, ...sound }) {
@@ -328,7 +336,7 @@ class Session {
     this.bank[this.active] = { ...sound, past, future }
     this.select(selection?.pad || sound.p.pads[0]?.id || '', selection?.scope)
     this.solo = selection?.solo || ''
-    this.monitor = this.band = ''
+    this.setMonitor()
     return previous
   }
   useSound(patch) {

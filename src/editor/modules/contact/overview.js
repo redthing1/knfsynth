@@ -20,7 +20,8 @@ function strokes(m) {
   const timed = available(editor.session, m, 'spacing')
   const across = timed ? 'spacing' : 'stretch'
   const g = canvas(
-    'Drag for ' + (timed ? 'spacing' : 'stretch') + ' and pitch · Click to edit · M to hear one',
+    (timed ? 'Spacing' : 'Stretch') +
+      ' ↔ · Pitch ↕ · M for one hit · Shift through part · Enter to edit',
     'contact-summary'
   )
   const paths = points(m).map(() => contactTrace(g, timed))
@@ -66,7 +67,11 @@ function strokes(m) {
     return nearest((e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height)
   }
 
-  listenContacts(g, m, m, nearest)
+  function edit(i) {
+    select(m, i)
+    openDrawing(m)
+  }
+  listenContacts(g, m, m, nearest, edit)
   plotField(g, m, ({ y }) => (y < 0.24 ? across : 'pitch'))
   markMenu(g, m, nearest)
   g.addEventListener('pointerdown', () => (moved = false))
@@ -113,8 +118,7 @@ function strokes(m) {
   })
   g.addEventListener('click', (e) => {
     if (e.detail && moved) return
-    select(m, pick(e))
-    openDrawing(m)
+    edit(pick(e))
   })
   activePlot(g, m, draw)
   return live(g, () => draw())

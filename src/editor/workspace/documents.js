@@ -100,7 +100,7 @@ export function createDocuments(editor, { change, leave, draw, reveal }) {
       slots.set(key, next)
     }
     editor.current = next
-    editor.session.monitor = ''
+    editor.session.setMonitor()
     const saved = document?.view && recall.apply(editor.session, editor.view, document.view)
     editor.layout = layout || saved || editor.layout
     last[editor.session.p.device] = key

@@ -1,7 +1,7 @@
 import { $$ } from '../fabric/elements.js'
 import { chain } from '../model/chain.js'
 import { audioTypes, clamp } from '../model/patch.js'
-import { get, hasBand } from './context.js'
+import { get, hasBand, part } from './context.js'
 import { names, subjectAt } from './subjects.js'
 import { editorRegion, into } from './scroll.js'
 
@@ -133,19 +133,41 @@ function adjacent({ label, id }, direction) {
 export function followPath(press, hear, cancel, shift = press?.shiftKey) {
   const controller = new AbortController()
   const options = { capture: true, signal: controller.signal }
-  let current, focus
+  let current, focus, source
   let moved = false
+
+  function clearSource() {
+    source?.label.removeAttribute('data-heard')
+    source = undefined
+  }
+
+  // hold the same excitation while moving the headphones down this part.
+  function target(point) {
+    const { hand, value } = point.detail || {}
+    if (!shift || (source && part(point.id) !== source.owner)) clearSource()
+    if (shift && hand) {
+      if (source?.label !== point.label || source.hit.index !== value) {
+        clearSource()
+        source = { label: point.label, owner: part(hand), hit: { id: hand, index: value } }
+      }
+      return { ...point, id: source.owner.id, band: '', strike: source.hit }
+    }
+    if (source) return { ...point, strike: source.hit }
+    if (shift && point.before) {
+      moved = true
+      return { ...point, ...point.before }
+    }
+    return point
+  }
 
   function visit(point) {
     if (!point) return false
     focus = point
-    if (shift && point.before) {
-      point = { ...point, ...point.before }
-      moved = true
-    }
+    point = target(point)
     if (
       current?.label === point.label &&
       current.band === point.band &&
+      current.strike === point.strike &&
       current.detail?.value === point.detail?.value
     )
       return true
@@ -155,7 +177,8 @@ export function followPath(press, hear, cancel, shift = press?.shiftKey) {
     }
     current = point
     current.label.dataset.heard = point.band
-    hear(current.id, current.band, current.detail)
+    if (source) source.label.dataset.heard = 'strike'
+    hear(current.id, current.band, current.detail, current.strike)
     return true
   }
   function move(e) {
@@ -166,7 +189,7 @@ export function followPath(press, hear, cancel, shift = press?.shiftKey) {
   function side(e) {
     if (e.key !== 'Shift') return
     shift = e.type === 'keydown'
-    if (focus?.before) visit(focus)
+    if (source || focus?.before || focus?.detail?.hand) visit(focus)
   }
 
   function step(e) {
@@ -194,7 +217,11 @@ export function followPath(press, hear, cancel, shift = press?.shiftKey) {
       visit({ ...focus, detail: { ...detail, value } })
       return
     }
-    if (e.shiftKey && !focus?.label.closest('.return-strip, .parallel, .groups, .repeat-output'))
+    if (
+      e.shiftKey &&
+      !source &&
+      !focus?.label.closest('.return-strip, .parallel, .groups, .repeat-output')
+    )
       return
     // a graph can expose several signals at one pointer location. step
     // through the ones it shows, in display order, before leaving the graph.
@@ -206,8 +233,8 @@ export function followPath(press, hear, cancel, shift = press?.shiftKey) {
       const i = items.indexOf(detail.value)
       const value = items[i + direction]
       if (i < 0 || value === undefined) return
-      const band = detail.outlets?.[value] ?? current.band
-      visit({ ...current, band, detail: { ...detail, value } })
+      const band = detail.outlets?.[value] ?? focus.band
+      visit({ ...focus, band, detail: { ...detail, value } })
       detail.reveal?.(value)
       return
     }
@@ -253,6 +280,7 @@ export function followPath(press, hear, cancel, shift = press?.shiftKey) {
 
   return () => {
     controller.abort()
+    clearSource()
     current?.label.removeAttribute('data-heard')
     return moved
   }

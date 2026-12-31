@@ -106,6 +106,7 @@ test('A comparison restores intent and the prior selection without window coordi
   v.aux = 'Strip'
   v.strips.set('0--', { paths, chosen: [paths[1]], record: { start: 20 }, scroll: 501 })
   v.together = { title: 'Distance', paths, previous: { focus: old, width: 2436, height: 1357 } }
+  s.setMonitor(old, 'input', 2, { id: v.focus, index: 1 })
   const snap = capture(s, v, 'Rack')
   const data = comparison(s, snap)
   a.ok(!JSON.stringify(data.view).match(/"width"|"height"|"scroll"|"record"|"chosen"/))
@@ -117,7 +118,9 @@ test('A comparison restores intent and the prior selection without window coordi
   a.deepEqual(w.together.paths, paths)
   a.deepEqual(w.slots, v.slots)
   a.equal(w.aux, 'Strip')
-  a.equal(opened.monitor, undefined)
+  a.equal(opened.monitor, '')
+  a.equal(opened.band, '')
+  a.equal(opened.monitorStrike, undefined)
   a.equal(opened.solo, '')
   a.equal(opened.pending, null)
   a.deepEqual(opened.p, s.p)

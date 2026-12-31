@@ -66,12 +66,16 @@ export function grainLights(plot, take) {
   }
 }
 
-export function listenContacts(node, m, receiver, at) {
+export function listenContacts(node, m, receiver, at, accept) {
   listenAcross(node, receiver, 'contact', {
+    hand: m.id,
+    accept,
     at,
     order: () => points(m).keys(),
     current: () => index(m),
-    select: (k) => select(m, k),
+    select: (k) => {
+      if (k !== index(m) || selected(m).length > 1) select(m, k)
+    },
     keepGroup() {
       if (selected(m).length === 1) return
       const saved = { ...contactSelection(m) }

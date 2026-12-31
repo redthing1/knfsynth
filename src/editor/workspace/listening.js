@@ -63,23 +63,25 @@ export function validateMonitor() {
   if (s.monitor && !available(get(s.monitor), s.band)) listen('')
 }
 
-function monitor(id, band = '', index = 0) {
+function monitor(id, band = '', index = 0, strike) {
   const s = editor.session
-  s.monitor = id && available(get(id), band) ? id : ''
-  s.band = s.monitor ? band : ''
-  if (s.band === 'frame') index = cycleSelection(get(id)).index
-  if (s.band === 'member') index = stackSelection(get(id)).i
-  if (s.band === 'stack') index = partSelection(get(id)).i
-  if (ringBands.includes(s.band)) index = modeSelection(get(id)).i
-  if (s.band === 'contact') index = contactSelection(contactOwner(get(id))).indices
-  if (s.band === 'partial') index = partialSelection(get(id)).i
+  const m = get(id)
   let cycle
-  if (s.band === 'harmonics') {
-    const { v, samples, aligned } = harmonicSelection(get(id))
-    cycle = isolate(samples, v.i, v.last, aligned)
+  if (!available(m, band)) s.setMonitor()
+  else {
+    if (band === 'frame') index = cycleSelection(m).index
+    if (band === 'member') index = stackSelection(m).i
+    if (band === 'stack') index = partSelection(m).i
+    if (ringBands.includes(band)) index = modeSelection(m).i
+    if (band === 'contact') index = contactSelection(contactOwner(m)).indices
+    if (band === 'partial') index = partialSelection(m).i
+    if (band === 'harmonics') {
+      const { v, samples, aligned } = harmonicSelection(m)
+      cycle = isolate(samples, v.i, v.last, aligned)
+    }
+    s.setMonitor(id, band, index, strike)
   }
-  s.monitorIndex = index
-  editor.audio.listen(s.monitor, s.band, index, cycle)
+  editor.audio.listen(s.monitor, s.band, s.monitorIndex, cycle, s.monitorStrike)
   editor.redraw.monitor()
   refresh()
 }
@@ -88,7 +90,7 @@ export function followSelection(m, band, index) {
   const s = editor.session
   if (!s.monitor || s.band !== band) return
   const through = band === 'contact' && contactOwner(get(s.monitor)) === m
-  if (s.monitor === m.id || through) monitor(s.monitor, band, index)
+  if (s.monitor === m.id || through) monitor(s.monitor, band, index, s.monitorStrike)
 }
 
 function listen(id, band = '') {
@@ -117,13 +119,14 @@ function compare({ press, cancel, shift, strike = false }) {
   const s = editor.session
   const { monitor: old, band: oldBand } = s
   let restore
-  const hear = (id, band, detail) => {
+  const hear = (id, band, detail, input) => {
     if (editor.session !== s) return
     // a moving cursor has no patch selection to restore.
     if (detail && cursors.includes(band)) {
       detail.select(detail.value)
-      if (s.monitor === id && s.band === band) return editor.audio.listen(id, band, detail.value)
-      return monitor(id, band, detail.value)
+      if (s.monitor === id && s.band === band && input === s.monitorStrike)
+        return editor.audio.listen(id, band, detail.value, undefined, input)
+      return monitor(id, band, detail.value, input)
     }
     if (band === 'step' && detail) {
       detail.select()
@@ -139,18 +142,19 @@ function compare({ press, cancel, shift, strike = false }) {
       }
       detail.select(detail.value)
     }
-    if (s.monitor !== id || s.band !== band) monitor(id, band)
+    if (s.monitor !== id || s.band !== band || s.monitorStrike !== input)
+      monitor(id, band, 0, input)
   }
   endTap = cancel ?? (() => finish(false))
 
   // strike again at the next stage or picked drum component. a continuous
   // sweep through a spectrum keeps the same key under the cursor.
   let key
-  function visit(id, band, detail) {
+  function visit(id, band, detail, input) {
     if (editor.session !== s) return
-    const picked = key?.pad && detail && !cursors.includes(band)
+    const picked = input !== s.monitorStrike || (key?.pad && detail && !cursors.includes(band))
     const attack = strike && (!key || id !== s.monitor || band !== s.band || detail?.play || picked)
-    hear(id, band, detail)
+    hear(id, band, detail, input)
     if (attack) {
       key?.release(true)
       key = detail?.play ? detail.play() : auditionKey(get(id) || s.p.main)
@@ -280,6 +284,14 @@ export function monitorName() {
       return m === source ? name : name + ' → ' + m.name
     }
     return tapName(m, s.band)
+  }
+  if (s.monitorStrike) {
+    const { id, index } = s.monitorStrike
+    const hand = get(id)
+    if (hand) {
+      const hit = contact.name(val(hand, 'contacts')[index], index)
+      return hit + ' → ' + (m.kind === 'part' ? m.name : labelFor(m))
+    }
   }
   const owner = m.kind !== 'part' && m.id !== editor.view.drawingId && part(m.id)
   return [owner?.name, labelFor(m)].filter(Boolean).join(' · ')
