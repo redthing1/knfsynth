@@ -59,27 +59,39 @@ function gesture(s, p) {
   const fit = fitPath(d, values, d.name, times)
   if (!fit) return
   const held = simplify(fit.line, 'level', { limit: limits.frames, error: 0.012 })
-  const release = [{ at: 1, level: fit.scale ? 0.5 : 0 }]
+  const release = [{ at: 1, level: held[0].level }]
   const line = { held, release, loop: 0 }
   const curve = { time: move.time, mode: 0, line }
   return { curve, edit: { ...fit, m, key, inherited }, name: d.name }
 }
 
-export function handChoice(s, p) {
-  const take = gesture(s, p)
-  if (!take) return
-  const { curve, edit, name } = take
-  const { m } = edit
+export function handChoice(s, p, plot = false) {
+  const first = gesture(s, p)
+  if (!first) return
+  const moves = [first]
+  if (plot) {
+    // A plot may move several axes. Dials always keep just their own.
+    for (const control of s.lastMove.traces.keys()) {
+      if (control === p || control.node !== p.node) continue
+      const other = gesture(s, control)
+      if (other) moves.push(other)
+    }
+  }
+
+  const title =
+    moves.length > 2 ? moves.length + ' curves' : moves.map(({ name }) => name).join(' + ')
+  const { node } = p
   const plan = choice(
     s,
-    s.owners.get(m.id),
-    'Keep ' + name + ' movement',
-    (patch) => {
-      const mod = addMod(patch, 'contour', name, copy(curve))
-      connectPath(s, patch, mod, edit)
-      return mod
-    },
-    destination(s, m)
+    s.owners.get(node.id),
+    'Keep ' + title + ' movement',
+    (patch) =>
+      moves.map(({ curve, edit, name }) => {
+        const mod = addMod(patch, 'contour', name, copy(curve))
+        connectPath(s, patch, mod, edit)
+        return mod
+      }),
+    destination(s, node)
   )
-  return { ...plan, curve }
+  return { ...plan, moves, title }
 }

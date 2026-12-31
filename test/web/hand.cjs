@@ -36,7 +36,7 @@ test('keep a played cutoff sweep in pitch space with a pause and a change of dir
   const before = copy(s.p)
   const trial = plan.hear()
   assert.deepEqual(s.p, before)
-  const mod = plan.commit()
+  const [mod] = plan.commit()
   assert.deepEqual(s.p, trial.patch)
   assert.equal(filter.cut, 1600)
   assert.equal(mod.time, 640)
@@ -72,7 +72,7 @@ test('a stationary finger holds a value until the motion resumes, even on a roun
     [440, -14],
     [491, start]
   ])
-  const contour = plan.commit()
+  const [contour] = plan.commit()
   const { value } = contourTarget(s, contour)
   const held = contour.line.held
   const steady = held.filter((n) => Math.abs(value(n.level) + 18) < 1e-6)
@@ -116,4 +116,46 @@ test('a typed value or a cancelled drag never becomes a new movement', () => {
   control.end(true)
   assert.equal(control.value, -12)
   assert.equal(s.lastMove, undefined)
+})
+
+test('one plot keeps both curves together while the dial can take its own axis', () => {
+  const patch = library.get('init').open().patch
+  insert(patch, patch.parts[0], 'filter')
+  const s = new Session(patch)
+  const node = s.p.parts[0].fx[0]
+  const cut = { node, key: 'cut' }
+  const q = { node, key: 'q' }
+  const original = copy(node)
+  const move = new HandMove(0)
+  function turn(p, at, value) {
+    p.value = value
+    move.sample(s, p, at)
+    node[p.key] = value
+  }
+  turn(cut, 11, 1700)
+  turn(q, 12, 44)
+  turn(cut, 48, 920)
+  turn(q, 53, 86)
+  turn(cut, 75, 1850)
+  turn(q, 105, 56)
+  s.lastMove = move.end(169)
+
+  const before = copy(s.p)
+  const single = handChoice(s, q).hear().patch
+  assert.equal(single.links.length, before.links.length + 1)
+  assert.equal(single.links.at(-1).key, 'q')
+  assert.equal(single.parts[0].fx[0].cut, 1850)
+
+  const plan = handChoice(s, cut, true)
+  const preview = plan.hear()
+  const [pitch, peak] = plan.commit()
+  assert.deepEqual(s.p, preview.patch)
+  assert.deepEqual(node, original)
+  assert.equal(pitch.time, 169)
+  assert.equal(pitch.time, peak.time)
+  assert.equal(contourTarget(s, pitch).param.key, 'cut')
+  assert.equal(contourTarget(s, peak).param.key, 'q')
+  assert.notDeepEqual(pitch.line.held, peak.line.held)
+  s.undo()
+  assert.deepEqual(s.p, before)
 })

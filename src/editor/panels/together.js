@@ -84,7 +84,8 @@ function refreshGroup() {
   const focused = editor.session.panelId(v.focus)
   if (pair && (!get(v.focus) || (a.ids?.includes(focused) && !current.ids.includes(focused))))
     v.focus = pair.target.id
-  if (!current.ids.includes(editor.session.panelId(v.focus))) {
+  const reduced = !a.response && a.ids?.length > 1 && current.ids.length === 1
+  if (reduced || !current.ids.includes(editor.session.panelId(v.focus))) {
     v.together = null
     return
   }
@@ -204,6 +205,10 @@ function board() {
   for (const setting of $$('[data-knob]', n)) {
     if (group.fields.has(setting.dataset.knob)) setting.classList.add('gathered')
   }
+  const twoInputs =
+    group.ids.length === 3 &&
+    group.ids.slice(0, 2).every((id) => modulators.includes(get(id).kind)) &&
+    !modulators.includes(get(group.ids[2]).kind)
   n.fit = () => {
     const { cols } = deskSpace(n.parentNode)
     if (group.response) {
@@ -218,7 +223,8 @@ function board() {
     const compact = Math.floor(width / 346)
     const columns = count <= 3 || group.links ? Math.max(cols, compact) : cols
     // At two across, stack the player and its movement beside the destination.
-    const tall = !!group.links && count === 3 && columns === 2 && n.parentNode.clientHeight >= 360
+    const tall =
+      (twoInputs || !!group.links) && count === 3 && columns === 2 && n.parentNode.clientHeight >= 360
     n.classList.toggle('tall-target', tall)
     const lead = !tall && group.links && count > columns && count % columns === 1 ? columns : 1
     n.firstElementChild.style.gridColumn = 'span ' + lead

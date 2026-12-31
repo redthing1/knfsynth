@@ -20,7 +20,7 @@ import { keepWave } from './cycle_picker.js'
 import { shapeFromTake } from './capture.js'
 import { keepMove } from './hand.js'
 
-function parameterActions(p) {
+function parameterActions(p, plot = false) {
   const { node: m, key } = p
   if (!m) return []
   const { id } = m
@@ -32,7 +32,7 @@ function parameterActions(p) {
     if (match) actions.push(match)
   }
   if (targetTypes.has(m.kind) && spec(s.p, m, key)?.span) {
-    const move = keepMove(p)
+    const move = keepMove(p, plot)
     if (move) actions.push(move)
     const count = incoming(s.p, id, key).length
     actions.push({
@@ -89,7 +89,7 @@ export function contextMenus(root) {
     const plot = point && target.closest('.plot,.plot-field')
     const plotted = plot?.fieldAt?.(point)
     if (plotted) {
-      const actions = parameterActions(plotted)
+      const actions = parameterActions(plotted, true)
       if (plot.plotActions) actions.unshift(...plot.plotActions(plotted, point))
       if (isOscillator(plotted.node)) actions.push(keepWave(plotted.node))
       return valueMenu(plot, actions, point, plotted)

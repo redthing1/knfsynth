@@ -178,6 +178,7 @@ function updateMove() {
   if (active.move === s.lastMove) return
   active.move = s.lastMove
   active.releaseMove?.()
+  active.releaseMove = undefined
   $('.keep-move', box)?.remove()
   const item = s.lastMove && keepMove(s.param(get(to), key))
   if (item) {
