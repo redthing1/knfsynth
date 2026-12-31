@@ -5,10 +5,13 @@ import { canvas } from '../../fabric/plot.js'
 import { contact } from '../../model/contact.js'
 import { shape } from '../../model/contact_group.js'
 import { place } from '../../model/contact_surface.js'
+import { noteField } from '../../model/notes.js'
 import { editor } from '../../workspace/context.js'
-import { drag } from '../../workspace/controls.js'
+import { drag, pair } from '../../workspace/controls.js'
 import { live } from '../../workspace/live.js'
 import { drawingNumber } from '../drawing.js'
+import { noteKeys } from '../note_keys.js'
+import { recording } from '../take.js'
 import { points, raking, selected, travel } from './state.js'
 
 const { at, rise, decay, level, hz } = contactPoint
@@ -61,35 +64,45 @@ function bands(m, selection) {
   )
 }
 
-export function groupFields(m, selection) {
-  function field(key, label, name, spec) {
-    const widget = drawingNumber(
+export function groupFields(m, selection, { take, pitched, preview }) {
+  function control(key, name, spec) {
+    return drawingNumber(
       m,
       { ...spec, name },
       () => selection()[key],
       (drawing, value, base) => shape(drawing, base, { [key]: value }),
       selection
     )
-    return row('pair', span('pair-name', label), gap(), widget)
+  }
+  function field(key, label, name, spec) {
+    return row('pair', span('pair-name', label), gap(), control(key, name, spec))
+  }
+  const start = raking(m)
+    ? field('place', 'Place', 'First ridge', place)
+    : field('at', 'Start', 'First start', at)
+  const peak = field('level', selected(m).length > 1 ? 'Peak' : 'Gain', 'Peak gain', {
+    ...level,
+    min: 0
+  })
+  if (take) {
+    const above = pitched()
+      ? noteKeys(
+          selected(m).length > 1 ? 'Lowest' : 'Pitch',
+          control('low', 'Contact pitch', noteField(hz)),
+          preview
+        )
+      : [recording(take), div('contact-fields', pair(take, 'seek', 'Seek'), pair(take, 'size'))]
+    return [...above, div('contact-fields', start, peak)]
   }
   return [
     bands(m, selection),
+    div('contact-fields', field('hz', 'Centre', 'Pitch centre', hz), peak),
     div(
       'contact-fields',
-      field('hz', 'Centre', 'Pitch centre', hz),
-      field('level', 'Peak', 'Peak gain', { ...level, min: 0 })
-    ),
-    div(
-      'contact-fields',
-      ...(raking(m)
-        ? [
-            field('place', 'Place', 'First ridge', place),
-            field('spread', 'Span', 'Distance between outer ridges', { ...place, min: 0, max: 99 })
-          ]
-        : [
-            field('at', 'Start', 'First start', at),
-            field('span', 'Span', 'Selection length', duration)
-          ]),
+      start,
+      raking(m)
+        ? field('spread', 'Span', 'Distance between outer ridges', { ...place, min: 0, max: 99 })
+        : field('span', 'Span', 'Selection length', duration),
       field('rise', 'Rise', 'Longest rise', rise),
       field('decay', 'Tail', 'Longest tail', decay)
     )

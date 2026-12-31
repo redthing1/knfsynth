@@ -1,16 +1,19 @@
 import { contactPoint } from '../../../knf/patch/catalog.js'
 import { available } from '../../model/assignment.js'
+import { strikeContacts } from '../../model/contact_edit.js'
 import { capture } from '../../model/contact_group.js'
 import { place, positions } from '../../model/contact_surface.js'
-import { noteField } from '../../model/notes.js'
-import { div, row, span, panel, short, gap, icon, pressed } from '../../fabric/elements.js'
+import { div, row, span, panel, short, gap, pressed } from '../../fabric/elements.js'
 import { menu } from '../../fabric/controls.js'
 import { symbol } from '../../fabric/symbols.js'
-import { poke } from '../../panels/play.js'
+import { input } from '../../panels/play.js'
 import { contactSelection, grainTargets, editor, val } from '../../workspace/context.js'
-import { pair, knob } from '../../workspace/controls.js'
+import { audition } from '../../workspace/audition.js'
+import { say } from '../../workspace/messages.js'
+import { choice, pair, knob } from '../../workspace/controls.js'
 import { listen, tap } from '../../workspace/listening.js'
 import { live, refresh } from '../../workspace/live.js'
+import { inspectSettings } from '../../workspace/model_comparison.js'
 import { drawingNumber } from '../drawing.js'
 import {
   contactDials,
@@ -29,7 +32,8 @@ import { timeline } from './timeline.js'
 import { overview } from './wave.js'
 import { pitchGraph } from './pitch.js'
 
-function field(m, key, spec = key === 'place' ? place : contactPoint[key]) {
+function field(m, key) {
+  const spec = key === 'place' ? place : contactPoint[key]
   const widget = drawingNumber(
     m,
     { ...spec, name: 'Contact ' + spec.name, home: spec.home ?? spec.initial },
@@ -39,12 +43,8 @@ function field(m, key, spec = key === 'place' ? place : contactPoint[key]) {
   return row('pair', span('pair-name', spec.name), gap(), widget)
 }
 
-function singleFields(m, tuned) {
-  const fields = (...keys) =>
-    div(
-      'contact-fields',
-      keys.map((k) => field(m, k, tuned && k === 'hz' ? noteField(contactPoint.hz) : undefined))
-    )
+function singleFields(m) {
+  const fields = (...keys) => div('contact-fields', ...keys.map((k) => field(m, k)))
   return [
     pitchGraph(m),
     fields('hz', 'width', 'bend', 'sweep'),
@@ -74,7 +74,7 @@ function outlet(m) {
     action: () => choose(node)
   }))
   const picker = menu(
-    'Hear selected contacts through',
+    'Edit and hear contacts through',
     items,
     span('source-name', label(receiver)),
     'key contact-audio'
@@ -83,13 +83,47 @@ function outlet(m) {
   return { receiver, picker }
 }
 
-function detail(m, { receiver, picker }) {
+function playback(m) {
+  const { receiver, picker } = outlet(m)
+  const take = receiver === m ? null : receiver
+  const playing = () => editor.playing || input.held
+  const trial = audition(
+    () => strikeContacts(editor.session, m, receiver, selected(m), playing()),
+    (error) => say(error.message)
+  )
+  return {
+    receiver,
+    picker,
+    take,
+    button: trial.button,
+    pitched: () => !!take && !!val(take, 'pitchSource'),
+    preview() {
+      if (!playing() && !editor.session.pending) trial.play()
+    }
+  }
+}
+
+function finish(m, take) {
+  if (take)
+    return row(
+      'contact-finish',
+      choice(take, 'pitchSource', { group: true, inspect: inspectSettings(take, 'pitchSource') }),
+      pair(take, 'track')
+    )
+  const flip = short('Flip polarity', 'Invert', () => invert(m))
+  const grain = field(m, 'seed')
+  return live(row('contact-finish', flip, grain), () => {
+    const group = selected(m).length > 1
+    if (group) flip.removeAttribute('aria-pressed')
+    else pressed(flip, current(m).level < 0)
+    grain.hidden = group || !current(m).width
+  })
+}
+
+function detail(m, sound) {
+  const { receiver, picker, take, button } = sound
   const title = short('Rename contact', '', () => rename(m), 'flat contact-title')
   const count = span('contact-title')
-  const hear = () => {
-    const { session: s, view } = editor
-    if (!s.kit) poke(view.note ?? 60)
-  }
   const tools = row(
     'contact-actions',
     title,
@@ -97,53 +131,52 @@ function detail(m, { receiver, picker }) {
     tap(receiver, 'contact'),
     picker,
     gap(),
-    !editor.session.kit && icon('Play stroke', 'right', hear, 'key')
+    button
   )
-  const flip = short('Flip polarity', 'Invert', () => invert(m))
-  const grain = field(m, 'seed')
   const body = div('contact-inspect')
-  const box = panel('contact-point', tools, body, row('contact-finish', flip, grain))
-  let previous, selection, named
+  const box = panel('contact-point', tools, body, finish(m, take))
+  let previous, selection, pitched
   return live(box, () => {
     const indices = selected(m)
     const group = indices.length > 1
-    const tuned = receiver !== m && val(receiver, 'pitchSource')
-    if (group) selection = capture(points(m), indices, raking(m))
-    if (previous !== indices || named !== tuned) {
-      previous = indices
-      named = tuned
-      title.hidden = group
-      count.hidden = !group
-      title.textContent = name(m)
-      count.textContent = indices.length + ' contacts'
-      body.replaceChildren(...(group ? groupFields(m, () => selection) : singleFields(m, tuned)))
-      refresh()
-    }
-    if (group) flip.removeAttribute('aria-pressed')
-    else pressed(flip, current(m).level < 0)
-    grain.hidden = group || !current(m).width
+    if (group || take) selection = capture(points(m), indices, raking(m))
+    if (previous === indices && pitched === sound.pitched()) return
+    previous = indices
+    pitched = sound.pitched()
+    title.hidden = group
+    count.hidden = !group
+    title.textContent = name(m)
+    count.textContent = indices.length + ' contacts'
+    const fields = group || take ? groupFields(m, () => selection, sound) : singleFields(m)
+    body.replaceChildren(...fields)
+    refresh()
   })
 }
 
 export function contactEditor(m) {
-  const hearing = outlet(m)
-  const { track, axis } = timeline(m, hearing.receiver)
+  const sound = playback(m)
+  const { take, picker } = sound
+  const { track, axis } = timeline(m, sound)
   const dials = contactDials(true).map((key) => [key, knob(m, key)])
   const controls = row(
     'rotaries',
     dials.map(([, dial]) => dial),
-    knob(m, 'level', hearing.picker ? 'Direct' : undefined)
+    knob(m, 'level', picker ? 'Direct' : undefined)
   )
   const texture = div('contact-grain', pair(m, 'texture'), pair(m, 'seed'))
-  const surface = raking(m)
-    ? rakeStrip(m, hearing.receiver === m ? null : hearing.receiver)
-    : overview(m, axis)
+  const surface = raking(m) ? rakeStrip(m, take) : overview(m, axis)
   surface.classList.add('contact-wave')
   const base = panel('contact-base', surface, texture, controls)
 
   live(base, () => {
-    for (const [key, dial] of dials) dial.hidden = !available(editor.session, m, key)
-    texture.hidden = !available(editor.session, m, 'texture')
+    for (const [key, dial] of dials) {
+      const dry =
+        take &&
+        ((key === 'stretch' && raking(m)) ||
+          ((key === 'pitch' || key === 'track') && !sound.pitched()))
+      dial.hidden = dry || !available(editor.session, m, key)
+    }
+    texture.hidden = !!take || !available(editor.session, m, 'texture')
   })
-  return div('contact-editor', panel('contact-taps', track), detail(m, hearing), base)
+  return div('contact-editor', panel('contact-taps', track), detail(m, sound), base)
 }

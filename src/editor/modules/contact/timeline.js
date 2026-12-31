@@ -9,7 +9,7 @@ import { capture, dragGroup, shape } from '../../model/contact_group.js'
 import { positions } from '../../model/contact_surface.js'
 import { notes } from '../../model/notes.js'
 import { clamp } from '../../model/patch.js'
-import { editor, contactSelection, val } from '../../workspace/context.js'
+import { editor, contactSelection } from '../../workspace/context.js'
 import { choice, drag } from '../../workspace/controls.js'
 import { refresh, live, activePlot } from '../../workspace/live.js'
 import { read } from '../../workspace/readout.js'
@@ -104,7 +104,7 @@ function gesture(m, g, i, axis, geometry) {
   )
 }
 
-function lane(m, i, axis, receiver) {
+function lane(m, i, axis, { receiver, preview, pitched, take }) {
   const toggle = icon(
     'Include ' + name(m, i),
     'check',
@@ -115,11 +115,13 @@ function lane(m, i, axis, receiver) {
     'Select ' + name(m, i),
     '',
     (e) => {
-      select(m, i, e.shiftKey ? 'range' : e.metaKey || e.ctrlKey ? 'toggle' : 'one')
+      const mode = e.shiftKey ? 'range' : e.metaKey || e.ctrlKey ? 'toggle' : 'one'
+      select(m, i, mode)
+      if (mode === 'one') preview()
     },
     'contact-name'
   )
-  identify.title = 'Shift-click for range · M to listen'
+  identify.title = 'Tap to hear · Shift for range'
   const value = span('contact-id', name(m, i))
   const detail = span('contact-detail')
   identify.append(value, detail)
@@ -130,6 +132,7 @@ function lane(m, i, axis, receiver) {
     e.preventDefault()
     const next = clamp(i + d, 0, points(m).length - 1)
     select(m, next, e.shiftKey ? 'range' : 'one')
+    if (!e.shiftKey && next !== i) preview()
     const scroll = identify.closest('.contact-lanes')
     const target = scroll.children[next + 1]
     $('.contact-name', target).focus({ preventScroll: true })
@@ -166,8 +169,14 @@ function lane(m, i, axis, receiver) {
       identify.setAttribute('aria-label', 'Select ' + title)
       toggle.setAttribute('aria-label', 'Include ' + title)
     }
-    const pitch = receiver !== m && val(receiver, 'pitchSource') ? notes.format(p.hz) : freq(p.hz)
-    if (detail.textContent !== pitch) detail.textContent = pitch
+    const caption = !take
+      ? freq(p.hz)
+      : pitched()
+        ? notes.format(p.hz)
+        : axis.rake
+          ? +axis.places[i].toFixed(1) + '%'
+          : ms(p.at)
+    if (detail.textContent !== caption) detail.textContent = caption
     const x = (t) => (t - axis.left) / axis.span
     const mark = x(axis.guide) * 360
     guide(axis.guide == null ? '' : 'M' + mark + ' 0V100')
@@ -300,7 +309,7 @@ function surfaceAxis(m) {
   }
 }
 
-export function timeline(m, receiver) {
+export function timeline(m, sound) {
   const { axis, frame, tools } = raking(m) ? surfaceAxis(m) : timeAxis(m)
   frame()
   const n = points(m).length
@@ -317,6 +326,7 @@ export function timeline(m, receiver) {
     tools
   )
   const [tap, band, copy, repeat, erase] = controls.children
+  band.hidden = !!sound.take
   tap.disabled = band.disabled = n >= limits.contacts
   live(controls, () => {
     copy.disabled = n + selected(m).length > limits.contacts
@@ -332,7 +342,7 @@ export function timeline(m, receiver) {
   const lanes = div(
     'contact-lanes',
     ruler(m, axis),
-    ...points(m).map((_, i) => lane(m, i, axis, receiver))
+    ...points(m).map((_, i) => lane(m, i, axis, sound))
   )
   lanes.classList.toggle('single', n === 1)
   if (axis.rake) {

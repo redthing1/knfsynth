@@ -791,7 +791,8 @@
 .knf .note:hover {
   filter: brightness(1.16);
 }
-.knf .note.lit {
+.knf .note.lit,
+.knf .note[aria-pressed='true'] {
   background: var(--knf-note-on);
   color: var(--knf-canvas);
 }
