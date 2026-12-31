@@ -33,12 +33,14 @@
   fill-opacity: 0.24;
   stroke-width: 1;
 }
-.contact-rhythm .heard-grain {
+.contact-rhythm .heard-grain,
+.rake-strip .heard-grain {
   display: none;
   fill: var(--knf-gold);
   stroke: var(--knf-gold);
 }
-.contact-rhythm[data-heard] .heard-grain {
+.contact-rhythm[data-heard] .heard-grain,
+.rake-strip[data-heard] .heard-grain {
   display: block;
 }
 .contact-rhythm .contact-times {
@@ -543,6 +545,9 @@
   stroke: var(--knf-blue);
   stroke-width: 3;
   opacity: 0.78;
+}
+.rake-strip .heard-grain {
+  stroke-width: 5;
 }
 .rake-strip .contact-hand {
   stroke: var(--knf-signal);

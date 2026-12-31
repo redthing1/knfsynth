@@ -152,7 +152,8 @@ function compare({ press, cancel, shift, strike = false }) {
   let key
   function visit(id, band, detail, input) {
     if (editor.session !== s) return
-    const picked = input !== s.monitorStrike || (key?.pad && detail && !cursors.includes(band))
+    const picked =
+      input !== s.monitorStrike || detail?.hand || (key?.pad && detail && !cursors.includes(band))
     const attack = strike && (!key || id !== s.monitor || band !== s.band || detail?.play || picked)
     hear(id, band, detail, input)
     if (attack) {

@@ -5,12 +5,12 @@ import { canvas } from '../../fabric/plot.js'
 import { contact } from '../../model/contact.js'
 import { drag } from '../../workspace/controls.js'
 import { read } from '../../workspace/readout.js'
-import { contactSelection, editor, val } from '../../workspace/context.js'
+import { editor, val } from '../../workspace/context.js'
 import { activePlot, live, plotChanges, refresh } from '../../workspace/live.js'
-import { openDrawing } from '../../workspace/navigation.js'
 import { grainSequence, grainTraces, windowControls } from './windows.js'
 import { contactMenu } from './menu.js'
 import {
+  editContact,
   index,
   listenContacts,
   name,
@@ -42,14 +42,11 @@ export function contactRhythm(source, take) {
   const nearest = (x) => nearestHit(grains, x)
   function visit(e) {
     if (e.detail && skipClick) return
-    if (e.detail) {
-      const box = plot.getBoundingClientRect()
-      select(source, nearest((e.clientX - box.left) / box.width))
-    }
-    contactSelection(source).through = take.id
-    openDrawing(source)
+    const box = plot.getBoundingClientRect()
+    const i = e.detail ? nearest((e.clientX - box.left) / box.width) : index(source)
+    editContact(source, i, take)
   }
-  listenContacts(plot, source, take, nearest)
+  listenContacts(plot, source, take, nearest, (i) => grains[i].start)
   const duration = () => length / (width * shapes[0].time)
 
   onContext(plot, (_, pos) => {

@@ -14,6 +14,7 @@ import {
 import { listenAcross } from '../../workspace/listen_path.js'
 import { followSelection } from '../../workspace/listening.js'
 import { refresh } from '../../workspace/live.js'
+import { openDrawing } from '../../workspace/navigation.js'
 import { ask } from '../../workspace/messages.js'
 
 const points = (m) => val(m, 'contacts')
@@ -66,12 +67,21 @@ export function grainLights(plot, take) {
   }
 }
 
-export function listenContacts(node, m, receiver, at, accept) {
+export function editContact(m, i, through) {
+  select(m, i)
+  if (through) contactSelection(m).through = through.id
+  openDrawing(m)
+}
+
+export function listenContacts(node, m, receiver, at, position) {
   listenAcross(node, receiver, 'contact', {
     hand: m.id,
-    accept,
+    accept: editor.view.drawingId === m.id ? undefined : (i) => editContact(m, i, receiver),
     at,
-    order: () => points(m).keys(),
+    order() {
+      const rows = [...points(m).keys()]
+      return position ? rows.sort((a, b) => position(a) - position(b)) : rows
+    },
     current: () => index(m),
     select: (k) => {
       if (k !== index(m) || selected(m).length > 1) select(m, k)

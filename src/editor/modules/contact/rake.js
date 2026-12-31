@@ -5,7 +5,7 @@ import { param, signal, val } from '../../workspace/context.js'
 import { drag, plotField } from '../../workspace/controls.js'
 import { live, activePlot } from '../../workspace/live.js'
 import { showParam } from '../../workspace/readout.js'
-import { grainLights, listenContacts, nearestHit, points } from './state.js'
+import { grainLights, index, listenContacts, nearestHit, points } from './state.js'
 import { markMenu } from './steps.js'
 
 export const handPosition = (m, info) =>
@@ -15,12 +15,13 @@ export const handPosition = (m, info) =>
 // the duration and pitch of a hit already in flight.
 export function rakeStrip(m, take) {
   const plot = canvas(
-    'Drag across to strike · M to hear one ' + (take ? 'grain' : 'contact'),
+    'Drag to strike · M for one ' + (take ? 'grain' : 'ridge') + ' · Shift through part',
     'rake-strip'
   )
   const stems = plot.trace('teeth')
   const tips = plot.trace('main-line')
   const light = take && grainLights(plot, take)
+  const current = plot.trace('heard-grain')
   const hand = plot.trace('contact-hand')
   const base = plot.trace('base-line')
   const position = param(m, 'seek')
@@ -49,11 +50,12 @@ export function rakeStrip(m, take) {
     const x = handPosition(m, info)
     base(Math.abs(x - start) < 0.008 ? '' : plotPoint(start, 0.9, true) + 'V12')
     hand(plotPoint(x, 1, true) + 'V0m-4 0h8l-4 10Z')
+    current(marks[index(m)]?.mark || '')
     light?.(info, marks)
   }
 
   const nearest = (x) => nearestHit(marks, x)
-  listenContacts(plot, m, take || m, nearest)
+  listenContacts(plot, m, take || m, nearest, (i) => marks[i].start)
   plotField(plot, m, () => 'seek')
   markMenu(plot, m, nearest)
   drag(

@@ -12,7 +12,7 @@ import { clamp } from '../../model/patch.js'
 import { dragAxis, pair, plotField, choice } from '../../workspace/controls.js'
 import { openDrawing } from '../../workspace/navigation.js'
 import { activePlot, live } from '../../workspace/live.js'
-import { select, points, performedContacts, name, index, listenContacts } from './state.js'
+import { editContact, points, performedContacts, name, index, listenContacts } from './state.js'
 import { contactTrace } from './trace.js'
 import { markMenu } from './steps.js'
 
@@ -67,11 +67,7 @@ function strokes(m) {
     return nearest((e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height)
   }
 
-  function edit(i) {
-    select(m, i)
-    openDrawing(m)
-  }
-  listenContacts(g, m, m, nearest, edit)
+  listenContacts(g, m, m, nearest, (i) => hits[i].at)
   plotField(g, m, ({ y }) => (y < 0.24 ? across : 'pitch'))
   markMenu(g, m, nearest)
   g.addEventListener('pointerdown', () => (moved = false))
@@ -118,7 +114,7 @@ function strokes(m) {
   })
   g.addEventListener('click', (e) => {
     if (e.detail && moved) return
-    edit(pick(e))
+    editContact(m, pick(e))
   })
   activePlot(g, m, draw)
   return live(g, () => draw())
