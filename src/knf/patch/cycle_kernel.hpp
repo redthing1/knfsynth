@@ -110,19 +110,28 @@ public:
   }
 
   std::array<double, 2> dot_pair(
-      const cycle_windows& other, const cycle_windows<1>& kernel, unsigned k
+      const cycle_windows<1>& first,
+      unsigned i,
+      const cycle_windows& other,
+      const cycle_windows<1>& second,
+      unsigned j
   ) const noexcept {
 #if defined(__clang__) || defined(__GNUC__)
     // interleave the two rows so one vector adds both sets of even and odd taps.
     // keep the final addition in double, in the same order as a single window.
-    const auto a = fold(kernel, k)[0];
-    const auto b = other.fold(kernel, k)[0];
+    const auto a = fold(first, i)[0];
+    const auto b = other.fold(second, j)[0];
     const group low{a[0], b[0], a[1], b[1]};
     const group high{a[2], b[2], a[3], b[3]};
     const auto sum = low + high;
-    return {double(sum[0]) + sum[2], double(sum[1]) + sum[3]};
+
+    using pair = float __attribute__((vector_size(8)));
+    using wide = double __attribute__((vector_size(16)));
+    const auto [lo, hi] = std::bit_cast<std::array<pair, 2>>(sum);
+    const auto values = __builtin_convertvector(lo, wide) + __builtin_convertvector(hi, wide);
+    return std::bit_cast<std::array<double, 2>>(values);
 #else
-    return {dot(kernel, k), other.dot(kernel, k)};
+    return {dot(first, i), other.dot(second, j)};
 #endif
   }
 };
@@ -180,7 +189,14 @@ public:
   std::array<double, 2> operator()(
       const cycle_windows<n>& first, const cycle_windows<n>& second, unsigned k
   ) const noexcept {
-    return first.dot_pair(second, weights, k);
+    return first.dot_pair(weights, k, second, weights, k);
+  }
+
+  template <std::size_t n>
+  std::array<double, 2> pair(
+      const cycle_windows<n>& samples, unsigned k, const cycle_kernel& next
+  ) const noexcept {
+    return samples.dot_pair(weights, k, samples, next.weights, k + 1);
   }
 
   // the reverse operation places a sample at a fractional index. the grid

@@ -126,7 +126,9 @@ class table_scan {
     ) noexcept {
       for (unsigned i = 0; i < n; ++i) {
         location[i] = phase[i] * level.length;
-        const auto index = unsigned(location[i]);
+        // the tap and its fractional delay use the same power-of-two subgrid.
+        const auto substep = unsigned(location[i] * cycle_kernel::steps);
+        const auto index = substep / cycle_kernel::steps;
         const auto wrapped = index < level.length ? index : 0;
         offset[i] = start + wrapped;
       }
@@ -171,7 +173,15 @@ class table_scan {
     }
 
     std::array<double, n> result;
-    for (unsigned i = 0; i < n; ++i) {
+    unsigned i = 0;
+    for (; i + 1 < n; i += 2) {
+      const cycle_kernel a(location[i], table::reconstruction);
+      const cycle_kernel b(location[i + 1], table::reconstruction);
+      const auto [first, second] = a.pair(samples, i, b);
+      result[i] = first;
+      result[i + 1] = second;
+    }
+    if (i < n) {
       const cycle_kernel kernel(location[i], table::reconstruction);
       result[i] = kernel(samples, i);
     }
@@ -338,14 +348,20 @@ public:
       return false;
     }
 
-    // both comb reads can use the same rows only if the fastest delay
-    // change leaves the band and its crossfade intact.
+    // check the worst delay speed once. a shifted tap can change the
+    // crossfade only when we already read both bands and the full group.
     if (!comb.fastest) {
       return true;
     }
     const auto& base = pitch.nominal;
     const auto limit = pitch.for_comb(base, -comb.fastest);
-    return limit.band == base.band && limit.blend == base.blend;
+    if (limit.band != base.band) {
+      return false;
+    }
+    if (limit.blend == base.blend) {
+      return true;
+    }
+    return base.blend && heads.group && limit.group.upper == 1 && heads.group->isolated(limit);
   }
 
   struct stream_plan {
@@ -362,7 +378,7 @@ public:
       return motion(i).project<n>(main, n == 2 ? signal::fraction(side) : 0.);
     }
 
-    template <std::size_t n>
+    template <std::size_t n, bool shifted = false>
 #if defined(NDEBUG) && defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
     // keep the row descriptors in the calling loop.
     [[gnu::always_inline]]
@@ -370,30 +386,52 @@ public:
     outputs read_rows(
         unsigned frame, const table_warp::projection& p, double spread
     ) const noexcept {
-      const auto whole =
-          full.data ? mix(p, spread, scan.sample<true>(band, phases<n>(p), {}, full.at(frame)))
-                    : scan.evaluate<n, lookup::full>(frame, p, spread).full;
-      if (!original.data) {
-        return {whole, 0};
+      // both taps see the same point. gather their windows together
+      // so even a direct read only walks the drawing once.
+      constexpr auto count = shifted ? 2 * n : n;
+      std::array<double, count> phase;
+      std::copy_n(phases<n>(p).begin(), n, phase.begin());
+      if constexpr (shifted) {
+        const auto delay = scan.delayed_phase<n>(frame, p);
+        std::copy_n(phases<n>(delay).begin(), n, phase.begin() + n);
       }
 
-      // both rows share phase and interpolation weights. mix each position
-      // separately so the split and the original keep the same rounding.
-      const auto phase = phases<n>(p);
-      const auto [offset, location] = addresses<n>(selected, phase, 1);
-      const auto first = cycle_windows<n>::load(original.at(frame), offset);
-      const auto next = cycle_windows<n>::load(moved.at(frame), offset);
+      const auto whole = full.data ? scan.sample<true>(band, phase, {}, full.at(frame))
+                                   : scan.primary<shifted>(frame, phase);
 
-      std::array<double, n> before, after;
-      for (unsigned i = 0; i < n; ++i) {
+      // each tap keeps its own width mix. comb the two ranges separately,
+      // just as we would for two independent scans.
+      const auto read_taps = [&](auto tap) {
+        auto value = tap(0);
+        if constexpr (shifted) {
+          value = scan.comb_mix(frame, value, tap(n));
+        }
+        return value;
+      };
+      if (!original.data) {
+        return read_taps([&](unsigned start) {
+          return outputs{mix<n>(p, spread, whole, start), 0};
+        });
+      }
+
+      const auto [offset, location] = addresses<count>(selected, phase, 1);
+      const auto first = cycle_windows<count>::load(original.at(frame), offset);
+      const auto next = cycle_windows<count>::load(moved.at(frame), offset);
+      std::array<double, count> before, after;
+      for (unsigned i = 0; i < count; ++i) {
         const cycle_kernel kernel(location[i], table::reconstruction);
         const auto pair = kernel(first, next, i);
         before[i] = pair[0];
         after[i] = pair[1];
       }
-      // comb the remainder and the moved group separately, in the same
-      // order as two independent scans.
-      return {whole - mix(p, spread, before), mix(p, spread, after)};
+
+      auto result = read_taps([&](unsigned start) {
+        const auto total = mix<n>(p, spread, whole, start);
+        const auto removed = mix<n>(p, spread, before, start);
+        return outputs{total - removed, mix<n>(p, spread, after, start)};
+      });
+      result.full += result.selected;
+      return result;
     }
 
     template <std::size_t n>
@@ -403,13 +441,10 @@ public:
     outputs read(
         unsigned frame, const table_warp::projection& p, double spread
     ) const noexcept {
-      auto value = read_rows<n>(frame, p, spread);
       if (scan.comb.shifted()) {
-        const auto moved = scan.delayed_phase<n>(frame, p);
-        const auto second = read_rows<n>(frame, moved, spread);
-        value = scan.comb_mix(frame, value, second);
+        return read_rows<n, true>(frame, p, spread);
       }
-      return {value.full + value.selected, value.selected};
+      return read_rows<n>(frame, p, spread);
     }
 
     outputs sample(unsigned frame, double main, double side, double spread) const noexcept {
@@ -603,6 +638,7 @@ private:
     direct = {samples.data()};
   }
 
+  template <bool shifted = false>
 #if defined(NDEBUG) && defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
   // keep the scan coordinates local to each read.
   [[gnu::always_inline]]
@@ -619,7 +655,8 @@ private:
     const double a = follow(lower, rows.first, x);
     const double t = rows.first == rows.second ? 0 : (y - rows.start) / (rows.end - rows.start);
     const double b = t ? follow(upper, rows.second, x) : 0;
-    return {a, b, t, odd(i)};
+    // a shifted tap reads its own phase instead of the half-turn balance.
+    return {a, b, t, shifted ? 0 : odd(i)};
   }
 
   unsigned bandwidth() const noexcept {
@@ -644,15 +681,18 @@ private:
     }
   }
 
-  template <std::size_t n>
+  template <std::size_t n, std::size_t count>
   static double mix(
-      const table_warp::projection& p, double spread, const std::array<double, n>& audio
+      const table_warp::projection& p,
+      double spread,
+      const std::array<double, count>& audio,
+      unsigned start = 0
   ) noexcept {
-    const double main = p.gain * audio[0];
+    const double main = p.gain * audio[start];
     if constexpr (n == 1) {
       return main;
     } else {
-      return main + spread * .5 * (p.side_gain * audio[1] - main);
+      return main + spread * .5 * (p.side_gain * audio[start + 1] - main);
     }
   }
 
@@ -831,14 +871,22 @@ private:
     return result;
   }
 
-  template <std::size_t n, lookup mode>
-  outputs evaluate(
-      unsigned frame, projection p, double spread, const table_bands::pass* limited = nullptr
+  template <std::size_t n> struct band_samples {
+    std::array<double, n> full, detail;
+  };
+
+  template <lookup mode, bool shifted = false, std::size_t n>
+  // keep the channel sums in the reader for the width mix or paired taps.
+#if defined(NDEBUG) && defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
+  [[gnu::always_inline]]
+#endif
+  band_samples<n> gather(
+      unsigned frame,
+      const std::array<double, n>& phase,
+      const table_bands::pass& pass,
+      bool limited = false
   ) noexcept {
     constexpr bool held = mode == lookup::prepared;
-    const auto& pass = limited ? *limited
-                       : sweep ? pitch.active(frame, std::max(p.gain, p.side_gain))
-                               : pitch.nominal;
     const auto& [band, blend, group] = pass;
     const bool selection_only = mode != lookup::full && isolated(pass);
     if (selection_only && !group.upper) {
@@ -848,8 +896,7 @@ private:
     const auto* ready = !limited && direct.stride ? direct.at(frame) : nullptr;
     const auto* row = mode != lookup::full && periods.data ? periods.at(frame) : nullptr;
     const bool cached = held || (ready && !blend) || (row && selection_only);
-    const auto where = cached ? point{} : at(frame);
-    const auto phase = phases<n>(p);
+    const auto where = cached ? point{} : at<shifted>(frame);
 
     std::array<double, n> full{}, detail{};
     const auto include = [&](const auto& extra, double scale) {
@@ -858,7 +905,7 @@ private:
       }
     };
 
-    if (mode == lookup::full || !selection_only) {
+    if (!selection_only) {
       // a fully detached group replaces the original at its own position.
       // each scan can skip periods that cancel when the two recombine.
       const auto needed = [&](double included) {
@@ -876,13 +923,16 @@ private:
         if (mode == lookup::full || needed(group.narrow)) {
           narrow = sample<held>(band[-1], phase, where);
         }
+        const double delayed =
+            shifted && comb.fastest ? pitch.for_comb(pass, comb.speed(frame)).blend : blend;
         for (unsigned i = 0; i < n; ++i) {
-          full[i] += blend * (narrow[i] - wide[i]);
+          const auto weight = shifted && i >= n / 2 ? delayed : blend;
+          full[i] += weight * (narrow[i] - wide[i]);
         }
       }
 
       if (mode == lookup::full || (held && output == table_output::all)) {
-        return {mix(p, spread, full), 0};
+        return {full, {}};
       }
 
       for (unsigned i = 0; i < n; ++i) {
@@ -896,10 +946,33 @@ private:
     if (const auto gain = group.upper) {
       include(sample<held, true>(waves.storage().selected, phase, where, row), gain);
     }
-    if (output == table_output::remainder) {
-      return {mix(p, spread, full) - mix(p, spread, detail), 0};
+    return {full, detail};
+  }
+
+  template <bool shifted, std::size_t n>
+  std::array<double, n> primary(unsigned frame, const std::array<double, n>& phase) noexcept {
+    return gather<lookup::full, shifted>(frame, phase, pitch.nominal).full;
+  }
+
+  template <std::size_t n, lookup mode>
+  outputs evaluate(
+      unsigned frame, projection p, double spread, const table_bands::pass* limited = nullptr
+  ) noexcept {
+    constexpr bool held = mode == lookup::prepared;
+    const auto& pass = limited ? *limited
+                       : sweep ? pitch.active(frame, std::max(p.gain, p.side_gain))
+                               : pitch.nominal;
+    const auto values = gather<mode>(frame, phases<n>(p), pass, limited != nullptr);
+    const double total = mix<n>(p, spread, values.full);
+    if (mode == lookup::full || (held && output == table_output::all)) {
+      return {total, 0};
     }
-    return {mix(p, spread, full), mix(p, spread, detail)};
+
+    const double range = mix<n>(p, spread, values.detail);
+    if (output == table_output::remainder) {
+      return {total - range, 0};
+    }
+    return {total, range};
   }
 };
 
