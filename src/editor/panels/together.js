@@ -1,4 +1,4 @@
-import { motionTargets } from '../../knf/patch/catalog.js'
+import { modulators } from '../../knf/patch/catalog.js'
 import { sourceEditor } from './motion.js'
 import { kitStrip } from './performance.js'
 import { cmd, span, row, div, pressed, $, $$, short } from '../fabric/elements.js'
@@ -13,7 +13,7 @@ import { modPath, modTargets, targetName } from '../workspace/driver.js'
 import { edge } from '../modules/operators.js'
 import { filterLink } from '../modules/filter/input.js'
 import { deskSpace, sizeBoard } from '../workspace/board.js'
-import { part, get, editor, val } from '../workspace/context.js'
+import { compactName, part, get, editor, val } from '../workspace/context.js'
 import { reveal, revealPart } from '../workspace/focus.js'
 import { live } from '../workspace/live.js'
 import { browseChain } from '../workspace/scroll.js'
@@ -64,6 +64,7 @@ function refreshGroup() {
     }
     a.paths = pair.paths
     a.title = pair.title
+    a.links = pair.links
   }
   if (a.response) {
     // undoing a split removes its mixer, but leaves the filters in reach.
@@ -91,9 +92,9 @@ function refreshGroup() {
 function back() {
   const { view: v } = editor
   if (!v.together) return
-  const { focus, part, width, height, pad } = v.together.previous
+  const { focus, part, drawingId, width, height, pad } = v.together.previous
   v.together = null
-  v.drawingId = null
+  v.drawingId = drawingId ?? null
   v.focus = focus
   v.part = part
   const s = editor.session
@@ -155,11 +156,14 @@ function header(region) {
     const owner =
       m.kind === 'pad'
         ? 'Kit'
-        : motionTargets.includes(m.kind)
+        : modulators.includes(m.kind)
           ? 'Motion'
           : pad?.name || part(id)?.name || 'Shared'
     const name = owner + ' · ' + m.name
-    const b = short('Show ' + name, name, () => open(id), 'node-button')
+    if (input?.links && !input.branched && strip.childElementCount)
+      strip.append(span('connector', '›'))
+    const label = input?.links && !group.multi ? compactName(m) : name
+    const b = short('Show ' + name, label, () => open(id), 'node-button')
     b.dataset.jump = id
     strip.append(b)
   }
@@ -168,7 +172,7 @@ function header(region) {
 
 function groupEditor(m) {
   if (m.kind === 'pad') return kitStrip(m)
-  return motionTargets.includes(m.kind) ? sourceEditor(m, true) : fullEditor(m)
+  return modulators.includes(m.kind) ? sourceEditor(m, true) : fullEditor(m)
 }
 
 function board() {
@@ -206,7 +210,7 @@ function board() {
     const count = group.ids.length
     const width = n.parentNode.clientWidth
     const compact = Math.floor(width / 346)
-    const columns = count <= 3 ? Math.max(cols, compact) : cols
+    const columns = count <= 3 || group.links ? Math.max(cols, compact) : cols
     sizeBoard(n, Math.min(columns, count), count)
     if (count === 3 && columns >= 3) n.style.maxHeight = '510px'
   }

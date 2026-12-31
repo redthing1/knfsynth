@@ -1,4 +1,10 @@
-import { shapes, defs, isOscillator, eqBands, limits as patchLimits } from '../../knf/patch/catalog.js'
+import {
+  shapes,
+  defs,
+  isOscillator,
+  eqBands,
+  limits as patchLimits
+} from '../../knf/patch/catalog.js'
 import { performanceLanes } from '../model/pattern_lane.js'
 import { axes } from '../model/resonator.js'
 import { bendFields } from '../model/envelope_shape.js'
@@ -213,7 +219,7 @@ function apply(s, v, r) {
   if (r.group && typeof r.group.title === 'string') {
     const id = focus(r.group.back)
     if (
-      dockedTargets.has(s.byId.get(r.focus)?.kind) &&
+      (dockedTargets.has(s.byId.get(r.focus)?.kind) || isSource(s.byId.get(r.focus))) &&
       paths(r.group.paths).some((path) => path.startsWith(r.focus + '.'))
     )
       v.focus = r.focus

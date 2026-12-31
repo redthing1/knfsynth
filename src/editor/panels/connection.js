@@ -18,6 +18,7 @@ import { scoped } from '../workspace/commands.js'
 import { acceptChoice, audibleItem } from '../workspace/audition.js'
 import { compareItems, inspectCandidates } from '../workspace/model_comparison.js'
 import {
+  compactName,
   get,
   getSource,
   targetPad,
@@ -30,7 +31,7 @@ import {
 } from '../workspace/context.js'
 import { knob, number, fader, choice, source, drag } from '../workspace/controls.js'
 import { live, motion } from '../workspace/live.js'
-import { follow } from '../workspace/navigation.js'
+import { editInput, follow, groupTargets, inputPair } from '../workspace/navigation.js'
 import { chooseMovement } from '../workspace/modulation_picker.js'
 import { pickerButton } from '../workspace/module_picker.js'
 import { say } from '../workspace/messages.js'
@@ -83,6 +84,15 @@ export function responseAction(l, visit, kind = 'contour', curve) {
 
 function routeActions(l, visit) {
   const from = getSource(l.from)
+  const path = inputPair(l.id)
+  const nodes = path && groupTargets(path.paths).ids
+  const actions = []
+  if (nodes?.length > 1) {
+    const edit = cmd('Edit together', () => editInput(l.id))
+    const sequence = nodes.map((id) => compactName(get(id))).join(' → ')
+    edit.hint = path.branched || sequence.length > 32 ? nodes.length + ' editors' : sequence
+    actions.push(edit)
+  }
   const curve = clipboard.motion?.source
   const list = [
     responseAction(l, visit),
@@ -94,7 +104,7 @@ function routeActions(l, visit) {
   list.push(
     cmd('Remove assignment', () => editor.session.edit('Remove assignment', (p) => remove(p, l)))
   )
-  return [cmd('Copy response', () => copyResponse(l)), ...scoped(list, false)]
+  return [...actions, cmd('Copy response', () => copyResponse(l)), ...scoped(list, false)]
 }
 
 function connected({ link, state }) {
@@ -165,7 +175,9 @@ function availableSources(to) {
 }
 
 function sourceChoices(target, select) {
-  const existing = availableSources(target.to).map((m) => connectionItem(m.name, m.id, target, select))
+  const existing = availableSources(target.to).map((m) =>
+    connectionItem(m.name, m.id, target, select)
+  )
   const create = cmd('New source…', (anchor) => chooseMovement(anchor, target, select))
   return compareItems([create, ...existing])
 }
@@ -198,8 +210,20 @@ function plotRoute(m, track = false) {
   const trace = g.trace()
   const y = (x, bipolar) => (bipolar ? 0.5 - x * 0.42 : 0.92 - x * 0.84)
   let response
-  if (track) {
-    const point = g.handle('', 'response-point')
+  const point = track && g.handle('', 'response-point')
+  const hand = track && getSource(m.from)
+  function rest() {
+    if (
+      hand.kind !== 'macro' ||
+      !val(m, 'on') ||
+      !response ||
+      response.minimum !== response.maximum
+    )
+      return point(-1, 0)
+    const x = val(hand, 'value') / 100
+    point(x, y(response.at(x, response.maximum), response.bipolar))
+  }
+  if (point) {
     point(-1, 0)
     const scope = editor.session.scopeFor(m)
     motion(g, (info) => {
@@ -214,7 +238,7 @@ function plotRoute(m, track = false) {
         !val(m, 'on') ||
         (scope && scope !== info.scope)
       )
-        return point(-1, 0)
+        return rest()
       point(response.signed ? (input + 1) / 2 : input, y(value / amount, response.bipolar))
     })
   }
@@ -224,6 +248,7 @@ function plotRoute(m, track = false) {
     const line = (level) => curve(75, (t) => y(at(signed ? 2 * t - 1 : t, level), bipolar))
     trace(line(maximum))
     if (via) faint(minimum === maximum ? '' : line(minimum))
+    if (point) rest()
   })
   drag(
     g,
@@ -325,6 +350,7 @@ export {
   pasteResponse,
   sourceChoices,
   quickSources,
+  plotRoute,
   responseControls,
   routeControls,
   routeOptions,

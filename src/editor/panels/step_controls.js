@@ -8,11 +8,11 @@ import { editor, get, getSource, param } from '../workspace/context.js'
 import { choice, number } from '../workspace/controls.js'
 
 // choosing units edits the same row through one of its destinations.
-export function stepDestination(m) {
+export function stepDestination(m, path) {
   const { session, view } = editor
   const links = paths(session.p, m.id).filter((l) => l.from === m.id)
   if (!links.length) return {}
-  const selected = view.stepUnits.get(m.id)
+  const selected = view.stepUnits.get(m.id) ?? links.find((l) => path?.has(l.id))?.id
   const link =
     selected === undefined && links.length === 1 ? links[0] : links.find((l) => l.id === selected)
 

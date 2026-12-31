@@ -17,6 +17,45 @@ const { media } = require('../../src/editor/model/material.js')
 const { copy, read } = require('../../src/editor/model/patch.js')
 const { wireBetween } = require('../../src/editor/model/oscillators.js')
 const { Session } = require('../../src/editor/model/session.js')
+const { controlPath } = require('../../src/editor/model/control_path.js')
+
+test('Edit a hit through Strength and Steps from either connection', () => {
+  const p = build('Hit')
+  const [hand] = addPart(p, 'contact', 'Stick').sources
+  const [ring] = addPart(p, 'osc', 'Bell').sources
+  const force = addMod(p, 'hold', 'Force', { clock: 3, input: 1, triggerFrom: hand.id })
+  const steps = addMod(p, 'steps')
+  const input = route(p, force, steps, 'level', 100, 'velocity')
+  const tune = route(p, steps, ring, 'pitch', 12)
+  route(p, force, ring, 'level', 90)
+  const s = new Session(p)
+  const path = controlPath(s, tune)
+  assert.deepEqual(controlPath(s, input), path)
+  assert.equal(path.source.id, hand.id)
+  assert.equal(path.target.id, ring.id)
+  assert.deepEqual(path.links, new Set([input.id, tune.id]))
+  assert.equal(path.branched, false)
+  assert.ok(path.paths.includes(hand.id + '.stretch'))
+  assert.ok(path.paths.includes(ring.id + '.pitch'))
+})
+
+test('Stop at a fork and keep a second movement on a depth control', () => {
+  const p = build('Depth')
+  const [tone] = addPart(p, 'osc', 'Tone').sources
+  const input = addMod(p, 'macro')
+  const scale = addMod(p, 'lfo')
+  const steps = addMod(p, 'steps')
+  const feed = route(p, input, steps, 'level', 100)
+  route(p, steps, tone, 'level', 80)
+  const tune = route(p, steps, tone, 'pitch', 12, scale)
+  const s = new Session(p)
+  assert.equal(controlPath(s, feed).target.id, steps.id)
+  const path = controlPath(s, tune)
+  assert.equal(path.branched, true)
+  assert.ok(path.paths.includes(input.id + '.value'))
+  assert.ok(path.paths.includes(scale.id + '.on'))
+  assert.deepEqual(path.links, new Set([feed.id, tune.id]))
+})
 
 test('adding movement at a destination creates one undoable, stroke-specific assignment', () => {
   const s = new Session(library.get('emptyKit').open().patch)

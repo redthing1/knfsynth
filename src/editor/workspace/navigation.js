@@ -9,6 +9,7 @@ import {
 } from '../../knf/patch/catalog.js'
 import { $ } from '../fabric/elements.js'
 import { chain } from '../model/chain.js'
+import { controlPath, hitTiming } from '../model/control_path.js'
 import { address, paths, targetTypes } from '../model/patch.js'
 import { get, grainTargets, part, targetPad, editor, playsHits } from './context.js'
 import { toggleMap, revealPart, reveal, selected } from './focus.js'
@@ -49,7 +50,8 @@ function groupTargets(paths) {
     const [id, key] = path.split('.')
     const m = get(id),
       pad = targetPad(id)
-    if (!m || !targetTypes.has(m.kind) || !defs[m.kind][key]) continue
+    if (!m || !(targetTypes.has(m.kind) || modulators.includes(m.kind)) || !defs[m.kind][key])
+      continue
     if (s.local && pad && pad !== s.pad) continue
     if (pad) pads.add(pad)
     fields.add(path)
@@ -63,12 +65,13 @@ function groupTargets(paths) {
 export function inputPair(receiver) {
   const plug = get(receiver)
   if (!plug) return
+  if (plug.kind === 'route') return controlPath(editor.session, plug)
   const target = receiving(plug)
   const source = get(plug.triggerFrom ?? plug.driver ?? plug.from)
   if (!source || !target) return
   if (plug.triggerFrom) {
     if (!isImpactSource(source)) return
-    const timing = source.kind === 'contact' ? (source.clock ? 'seek' : 'stretch') : 'rate'
+    const timing = hitTiming(source)
     if (modulators.includes(target.kind) && !readsHits(target)) return
     if (readsHits(target))
       return {
@@ -125,6 +128,7 @@ function openGroup(title, paths, { response = false, receiver } = {}) {
   const previous = v.together?.previous || {
     focus: v.focus,
     part: v.part,
+    drawingId: v.drawingId,
     pad: editor.session.pad,
     width: editors.clientWidth,
     height: editors.clientHeight
@@ -361,11 +365,11 @@ function open(target, detail = false) {
   const m = get(id)
   if (!m) return
   const b = part(id)
-  if (m.kind === 'macro' || m.kind === 'input') {
+  if (m.kind === 'input' || (m.kind === 'macro' && !v.together?.ids.includes(id))) {
     follow({ from: id })
     return
   }
-  if (m.kind === 'repeat') {
+  if (m.kind === 'repeat' && !v.together?.ids.includes(id)) {
     v.rule = id
     setDock('Repeat')
     return

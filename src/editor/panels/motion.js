@@ -20,7 +20,7 @@ import { live } from '../workspace/live.js'
 import { inspectRoutes } from '../workspace/model_comparison.js'
 import { follow } from '../workspace/navigation.js'
 import { scopeMark } from '../workspace/readout.js'
-import { targetMenu } from './connection.js'
+import { plotRoute, targetMenu } from './connection.js'
 import { combination } from './combine.js'
 import { responsePanel } from './response.js'
 import { repeatPreview } from './repeat.js'
@@ -43,22 +43,22 @@ function modHead(m, units) {
     m.kind === 'hold' ? launchControl(m) : null,
     units,
     n,
-    power(m),
+    m.kind !== 'macro' && power(m),
     menu(m.name + ' actions', () => modActions(m), '', 'plain')
   )
 }
 
-function outputs(m) {
+function outputs(m, links) {
   const s = editor.session
   const rail = row('motion-outputs')
-  const links = paths(s.p, m.id)
   const listen = inspectRoutes(links, { from: m.id })
   links.forEach((link, i) => {
     const owner = part(link.to)
     if (owner && owner.pad !== s.pad) return
     const via = link.from !== m.id
     const label = title(s.p, get(link.to), link.key)
-    const name = (via ? '× ' + getSource(link.from).name + ' → ' : '→ ') + label
+    const other = via ? link.from : link.via
+    const name = (other ? '× ' + getSource(other).name + ' ' : '') + '→ ' + label
     const button = short(
       'Show assignment · ' + name,
       name,
@@ -68,6 +68,7 @@ function outputs(m) {
     listen(button, i)
     const amount = knob(link, via ? 'viaAmount' : 'amount', '', { accent: 'var(--ink)' })
     const output = row('motion-output', amount, button)
+    output.dataset.route = link.id
     live(output, (n) => n.classList.toggle('muted', !s.val(link, 'on')))
     rail.append(output)
   })
@@ -75,12 +76,23 @@ function outputs(m) {
 }
 
 function modPanel(m, large = false) {
-  const steps = stepSources.includes(m.kind) && stepDestination(m)
+  const path = large ? editor.view.together?.links : undefined
+  const links = large && paths(editor.session.p, m.id).filter((l) => !path || path.has(l.id))
+  const steps = stepSources.includes(m.kind) && stepDestination(m, path)
   const h = modHead(m, steps?.picker),
     section = panel('motion-panel inset', h)
   tint(section, m)
   section.dataset.module = m.id
-  if (m.kind === 'repeat') {
+  if (m.kind === 'macro') {
+    const link = links.find((l) => l.from === m.id)
+    section.append(
+      row(
+        'mod-mid',
+        link && div('display', plotRoute(link, true)),
+        div('mini-fields', knob(m, 'value', ''), number(m, 'value'))
+      )
+    )
+  } else if (m.kind === 'repeat') {
     section.append(repeatPreview(m))
   } else if (steps) {
     section.append(stepRow(m, steps.link))
@@ -133,9 +145,9 @@ function modPanel(m, large = false) {
     )
   }
   if (large) {
-    section.classList.add('module', 'large', m.kind)
-    const links = outputs(m)
-    if (links) section.append(links)
+    section.classList.add('module', 'large', m.kind === 'macro' ? 'macro-panel' : m.kind)
+    const rail = outputs(m, links)
+    if (rail) section.append(rail)
   }
   return section
 }
@@ -186,7 +198,7 @@ function quickAdd() {
 }
 
 function sourceEditor(m, large = false) {
-  return m.kind === 'macro' ? macros([m]) : modPanel(m, large)
+  return m.kind === 'macro' && !large ? macros([m]) : modPanel(m, large)
 }
 
 export { modHead, sourceEditor, motions }
