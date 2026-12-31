@@ -246,6 +246,7 @@
     "monster": { "category": "Breakbeats", "style": "Funk", "pad": "n5", "dock": "Pattern", "velocity": 112 },
     "retroChirp": { "category": "Breakbeats", "style": "Jungle", "pad": "n172", "dock": "Pattern", "velocity": 112 },
     "footfall": { "category": "Breakbeats", "style": "Big Beat", "pad": "n5", "dock": "Pattern", "velocity": 112 },
+    "trestle": { "category": "Breakbeats", "style": "Garage", "pad": "n1", "dock": "Motion", "hold": 710, "velocity": 110 },
     "slink": { "category": "Breakbeats", "style": "Two-step", "pad": "n1", "dock": "Motion", "zoom": 1000, "hold": 1100, "velocity": 110 },
     "pip": { "category": "Breakbeats", "style": "Downtempo", "pad": "n60", "dock": "Pattern", "velocity": 112 },
     "sidecar": { "category": "Breakbeats", "style": "Funk", "pad": "n11", "dock": "Pattern", "velocity": 112 },
