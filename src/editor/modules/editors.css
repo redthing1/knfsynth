@@ -2252,6 +2252,76 @@
   flex: 1;
   min-width: 0;
 }
+.board:has(> .tuning-mix:not(.mix-cell)) {
+  grid-template-rows: repeat(var(--mix-rows), minmax(min-content, 1fr)) clamp(78px, 23%, 118px);
+}
+.knf .tuning-mix {
+  grid-column: 1 / -1;
+  min-width: 0;
+  gap: 10px;
+  padding: 6px 12px;
+  align-items: stretch;
+}
+.tuning-mix .mix-tools {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  width: 140px;
+  min-width: 0;
+}
+.knf .tuning-mix.mix-cell {
+  flex-direction: column;
+  gap: 4px;
+  padding-block: 11px;
+}
+.tuning-mix.mix-cell .mix-tools {
+  width: 100%;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+.tuning-mix.mix-cell .phase-stops {
+  flex: 0 0 140px;
+}
+.knf .tuning-mix.mix-cell .plot-axes {
+  width: auto;
+}
+.tuning-mix .mix-label {
+  font-size: var(--knf-compact);
+  font-weight: 620;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.knf .tuning-mix .plot-axes {
+  justify-content: space-between;
+}
+.knf .phase-stops {
+  --knf-button: 19px;
+  gap: 2px;
+}
+.knf .phase-stops .kf-btn {
+  padding-inline: 0;
+  flex: 1;
+  font-size: var(--knf-compact);
+}
+.knf .phase-stops .kf-btn[aria-pressed='true'] {
+  background: var(--knf-pressed);
+}
+.voice-sum .mix-source {
+  stroke: var(--knf-label);
+  stroke-width: 1px;
+  stroke-dasharray: 3 3;
+  opacity: 0;
+}
+.voice-sum:is(:hover, [data-active]) .mix-source {
+  opacity: 0.54;
+}
+.voice-sum .mix-right {
+  stroke: var(--knf-pointer);
+  stroke-width: 1.25;
+}
 .knf .companion {
   --knf-button: 18px;
   font-size: var(--knf-compact);

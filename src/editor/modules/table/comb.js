@@ -4,11 +4,11 @@ import { div, span } from '../../fabric/elements.js'
 import { fmt } from '../../fabric/parameter.js'
 import { plotPoint } from '../../fabric/plot.js'
 import { clamp } from '../../model/patch.js'
+import { sourcePitch } from '../../workspace/oscillator.js'
 import { param } from '../../workspace/context.js'
 import { pair } from '../../workspace/controls.js'
 import { read } from '../../workspace/readout.js'
 import { sourceTrace } from '../source_trace.js'
-import { tablePitch } from './warp.js'
 
 const last = defs.table.combStep.max
 // leave room to grab the low harmonics on a narrow panel.
@@ -23,7 +23,7 @@ function harmonics(frame) {
   const { rate, tone } = frame
   // the centre voice before phase bends. keep frequencies above the
   // drawing's Nyquist limit from reappearing among the first harmonics.
-  const hz = Math.max(tablePitch(frame), rate / (math.waveSamples - 1))
+  const hz = Math.max(sourcePitch(frame), rate / (math.waveSamples - 1))
   const { after } = math.warpCycle(tone, hz, rate)
   const bins = math.cycleSpectrum(after.slice(0, -1))
   return Array.from({ length: last }, (_, i) => 2 * Math.hypot(bins[2 * i + 2], bins[2 * i + 3]))

@@ -1,21 +1,16 @@
 import { math } from '../../../host/wasm/module.js'
 import { div } from '../../fabric/elements.js'
 import { fmt, freq } from '../../fabric/parameter.js'
+import { sourcePitch } from '../../workspace/oscillator.js'
 import { param } from '../../workspace/context.js'
 import { pair } from '../../workspace/controls.js'
 import { read } from '../../workspace/readout.js'
 import { fit, sourceTrace, waveLine } from '../source_trace.js'
 import { pullGesture, pullPosition } from './pull.js'
 
-export function tablePitch({ tone, key, inputs }) {
-  let hz = math.hz(key)
-  for (let i = inputs.length - 1; i >= 0; --i) hz = math.tuned(inputs[i], hz)
-  return math.tuned(tone, hz)
-}
-
 export function warpProjection(frame, mode) {
   const { tone, rate } = frame
-  const hz = tablePitch(frame)
+  const hz = sourcePitch(frame)
   const wave = math.warpCycle(tone, hz, rate, mode)
   const { before, after, depth } = wave
   const scale = fit(fit(0.4, before), after)

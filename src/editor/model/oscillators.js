@@ -232,6 +232,8 @@ export function inputDepth(mode) {
   return role.clock || role.id === 'ring' ? 100 : defs.wire.depth.initial
 }
 
+export const cyclePhase = (percent) => percent - 100 * Math.floor(percent / 100)
+
 export const companionTone = { width: 0, level: 40 }
 
 const newClock = { kind: 'osc', name: 'Clock' }

@@ -142,8 +142,6 @@ export function drawSource(g, m, { axes, wire, cycles = 2, sync, divide, strike 
   function frame(info, edited) {
     if (scope?.shaping()) return view.frame(info, true)
     const f = view.frame(info)
-    if (receivers.size)
-      for (const node of f.inputs) if (node.kind === 'wire' && receivers.has(node.from)) node.on = 0
     attack?.project(f, info, edited)
     if (g.preview) f.tone = { ...f.tone, ...g.preview }
     if (divide && editor.session.monitor === m.id && editor.session.band === 'divided') {

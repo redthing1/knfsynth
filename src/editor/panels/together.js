@@ -2,6 +2,7 @@ import { modulators } from '../../knf/patch/catalog.js'
 import { sourceEditor } from './motion.js'
 import { kitStrip } from './performance.js'
 import { cmd, span, row, div, pressed, $, $$, short } from '../fabric/elements.js'
+import { tuningMix } from '../modules/tuning_mix.js'
 import { fullEditor } from '../modules/panel.js'
 import { filterPath } from '../model/filter_path.js'
 import { controlJoins } from '../model/control_path.js'
@@ -197,6 +198,9 @@ function board() {
     }
     n.append(panel)
   }
+  const mix =
+    group.ids.every((id) => group.fields.has(id + '.pitch')) && tuningMix(group.ids.map(get))
+  if (mix) n.append(mix)
   for (const setting of $$('[data-knob]', n)) {
     if (group.fields.has(setting.dataset.knob)) setting.classList.add('gathered')
   }
@@ -219,6 +223,13 @@ function board() {
     const lead = !tall && group.links && count > columns && count % columns === 1 ? columns : 1
     n.firstElementChild.style.gridColumn = 'span ' + lead
     sizeBoard(n, Math.min(columns, count), count + lead - 1)
+    if (mix) {
+      const last = count % columns
+      const cell = count > columns && last > 0
+      mix.classList.toggle('mix-cell', cell)
+      mix.style.gridColumn = cell ? 'span ' + (columns - last) : ''
+      n.style.setProperty('--mix-rows', Math.ceil(count / columns))
+    }
     if (count === 3 && columns >= 3) n.style.maxHeight = '510px'
   }
   return n

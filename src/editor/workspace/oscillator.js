@@ -1,7 +1,19 @@
 import { liveSources } from '../../knf/patch/catalog.js'
+import { math } from '../../host/wasm/module.js'
 import { media } from '../model/material.js'
 import { hitSource, oscillatorInputs } from '../model/oscillators.js'
 import { editor, signal, soundingPitch, tempo, waveSettings } from './context.js'
+
+// follow only the tuning references. other inputs may be playing at
+// unrelated pitches, even when they share the same oscillator graph.
+export function sourcePitch({ tone, inputs, key }) {
+  const base = math.hz(key)
+  const pitch = (node) => {
+    const parent = node.follows && inputs.find((m) => m.id === node.follows)
+    return math.tuned(node, parent ? pitch(parent) : base)
+  }
+  return pitch(tone)
+}
 
 export function oscillatorView(owner, m) {
   const { coupled, driven, dry, inputs } = oscillatorInputs(owner, m)
@@ -19,9 +31,12 @@ export function oscillatorView(owner, m) {
   }
 
   function frame(info, raw = false) {
+    const nodes = read(raw ? dry : inputs, info)
+    if (receivers.size)
+      for (const node of nodes) if (node.kind === 'wire' && receivers.has(node.from)) node.on = 0
     return {
       tone: waveSettings(m, info),
-      inputs: read(raw ? dry : inputs, info),
+      inputs: nodes,
       rate: editor.audio?.sampleRate || 48000,
       key: soundingPitch(owner, info),
       bpm: tempo(),

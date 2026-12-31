@@ -18,6 +18,7 @@ import { addPad } from './compose.js'
 import { create } from './create.js'
 import {
   addWire,
+  cyclePhase,
   freeOutput,
   inputDepth,
   inputTree,
@@ -133,7 +134,7 @@ const independent = new Set([
 const pitchFields = new Set(Object.keys(tuning))
 
 function oppose(tone, strokes) {
-  const turn = (value) => (value + 25) % 100
+  const turn = (value) => cyclePhase(value + 25)
   tone.phase = turn(tone.phase)
   tone.invert = 1 - tone.invert
   const phase = address(tone, 'phase')

@@ -61,11 +61,15 @@ Drag the waveform to set depth. The dashed line shows the receiver without that 
 
 ## Tune a stack
 
+Use **+ Pair** or the **Tune** menu to add a sub, a detuned voice or an inverted copy. Drag the combined wave sideways for phase or vertically for level. The angle buttons set the phase relative to the first oscillator.
+
 In **Unison → Tune**, drag a voice by semitones. Hold Shift for fine tuning or right-click a value to enter a ratio such as `3:2`. Click the headphones and use ← → to hear one voice at a time.
 
 ## Route effects
 
 Use **+ FX** to process a source before the amp. **Series** adds the next effect. **Split here** starts parallel paths and **+ Branch** adds another. **Join** mixes the paths back together.
+
+On a split source, select an outlet beside its destination. **+ FX** follows that path. Hold **M** and step with ← → to compare.
 
 Use **Shared** to process all playing notes together.
 
