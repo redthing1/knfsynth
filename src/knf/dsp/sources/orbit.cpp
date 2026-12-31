@@ -1,6 +1,7 @@
 #include "knf/dsp/sources/orbit.hpp"
 
 #include "knf/dsp/signal.hpp"
+#include "knf/dsp/sources/playback.hpp"
 #include "knf/math/fft.hpp"
 
 #include <algorithm>
@@ -165,7 +166,7 @@ struct segment {
 };
 
 void reconstruct(
-    segment motion, double& phase, ramp advance, ramp speed, std::span<float> out
+    segment motion, double& phase, auto advance, std::span<float> out, double preview = 0
 ) noexcept {
   const auto& [start, path, time, curve] = motion;
 
@@ -176,13 +177,16 @@ void reconstruct(
   using row = std::array<double, width>;
   for (unsigned offset = 0; offset < out.size(); offset += width) {
     const unsigned n = std::min(width, unsigned(out.size()) - offset);
-    row twice{}, older{}, prior{};
+    row twice{}, older{}, prior{}, speed{};
     std::array<scan_weights, width> weights{};
-    const double a = speed(offset), b = speed(offset + n - 1);
-    const double low = std::min(a, b), high = std::max(a, b);
+    double low = 1, high = 0;
     for (unsigned j = 0; j < n; ++j) {
+      const double step = advance(offset + j);
+      speed[j] = preview ? preview : step;
+      low = std::min(low, speed[j]);
+      high = std::max(high, speed[j]);
       twice[j] = 2 * std::cos(signal::tau * (phase + .25));
-      phase = signal::fraction(phase + advance(offset + j));
+      phase = signal::fraction(phase + step);
       if (path) {
         weights[j] = {time(offset + j), curve};
       }
@@ -203,7 +207,7 @@ void reconstruct(
       };
       if (i * high > shoulder) {
         add([&](unsigned j) {
-          const double band = signal::unit((stop - i * speed(offset + j)) / (stop - shoulder));
+          const double band = signal::unit((stop - i * speed[j]) / (stop - shoulder));
           return level(j) * signal::smoothstep(band);
         });
       } else if (path) {
@@ -255,7 +259,7 @@ void orbit_cycle(
   spectrum target;
   analyse(data, cut, target.amplitude);
   double phase = 0;
-  reconstruct({target}, phase, {1. / out.size()}, {hz / rate}, out);
+  reconstruct({target}, phase, ramp{1. / out.size()}, out, hz / rate);
 }
 
 void sample_orbit::spectrum::project(const recording& sample, orbit_window cut) noexcept {
@@ -291,13 +295,13 @@ void sample_orbit::scan::follow(
 void sample_orbit::render(
     const recording& sample,
     orbit_window cut,
-    double hz,
+    const control_values& m,
     const render_slice& slice,
     scan& shared,
     std::span<float> out
 ) noexcept {
   // pitch and phase are per note. the projections are shared across a chord.
-  const double pitch = hz / slice.rate;
+  const playback_rate pitch(sample_hz(m, slice.hz) / slice.rate, m, slice);
   const bool changed = pending || !current.matches(sample, cut);
   if (changed && !shared.end.matches(sample, cut)) {
     shared.end.project(sample, cut);
@@ -307,9 +311,13 @@ void sample_orbit::render(
   const bool moving = changed && step >= 0;
   if (step < 0) {
     current = shared.end;
-    step = pitch;
+    step = pitch(0);
   }
-  const auto speed = slice.ramp_to(step, pitch);
+  const auto smooth = slice.ramp_to(step, pitch.base);
+  if (!pitch.glide.empty()) {
+    step = pitch(slice.frames - 1);
+  }
+  const auto speed = [&](unsigned i) { return pitch.glide.empty() ? smooth(i) : pitch(i); };
   if (moving) {
     const bool continuing = pending && slice.elapsed && target == cut;
     const bool linked =
@@ -323,7 +331,7 @@ void sample_orbit::render(
     const double elapsed = curve ? slice.elapsed : 0;
     const double scale = 1. / (slice.frames + elapsed + slice.remaining);
     const ramp time{elapsed * scale, scale};
-    reconstruct({from, &shared, time, curve}, phase, speed, speed, out);
+    reconstruct({from, &shared, time, curve}, phase, speed, out);
 
     // a note event may retarget a ramp mid-flight. keep the sounding levels.
     pending = slice.remaining != 0;
@@ -340,7 +348,7 @@ void sample_orbit::render(
       current = shared.end;
     }
   } else {
-    reconstruct({current}, phase, speed, speed, out);
+    reconstruct({current}, phase, speed, out);
   }
 
   remove_bias(out, slice.rate, moving);

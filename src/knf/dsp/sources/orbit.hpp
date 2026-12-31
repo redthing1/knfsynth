@@ -68,7 +68,7 @@ public:
   void render(
       const recording&,
       orbit_window,
-      double hz,
+      const control_values&,
       const render_slice&,
       scan& shared,
       std::span<float>

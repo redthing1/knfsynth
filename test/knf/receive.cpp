@@ -78,6 +78,15 @@ void check_cut(double rate, bool reverse) {
     CHECK(samples[i] == .75f * expected(i));
   }
 
+  // A second reader follows half the interval, capped at four times speed.
+  receive_voice other;
+  m[param::track] = 50;
+  const std::array glide{1., .25, .25, 4., 4., 64.};
+  render_slice slide{rate, signal::hz(60), 0, unsigned(glide.size())};
+  slide.glide = glide;
+  other.render(m, slide, &input, out);
+  CHECK(other.position == 10);
+
   // Age the stored cut through silence. Releasing a key must not erase
   // the material a player can still turn into a permanent take.
   audio.clear(quantum);

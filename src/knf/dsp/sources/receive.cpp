@@ -1,6 +1,7 @@
 #include "knf/dsp/sources/receive.hpp"
 #include "knf/dsp/signal.hpp"
 #include "knf/dsp/sinc.hpp"
+#include "knf/dsp/sources/playback.hpp"
 #include "knf/dsp/sources/source.hpp"
 
 #include <algorithm>
@@ -120,15 +121,14 @@ double receive_voice::render(
   }
   expected = slice.age_ms + slice.frames * 1000. / slice.rate;
   const double ratio = std::pow(slice.hz / signal::hz(m.root()), .01 * m.track());
-  const double step = std::clamp(ratio, .25, 4.);
+  const playback_rate speed(ratio, m, slice);
   const double seam = std::min(.004 * slice.rate, .25 * length);
   const double period = length - seam;
   using sample = receive_tape::sample;
   const auto blend = [](sample a, sample b, double t) -> sample {
     return {float(a.l + (b.l - a.l) * t), float(a.r + (b.r - a.r) * t)};
   };
-  const sinc::playback filter(step);
-  const auto read = [&](double p) -> sample {
+  const auto read = [&](double p, const sinc::playback& filter) -> sample {
     const double at = std::clamp(reverse ? length - 1 - p : p, 0., double(length - 1));
     sample_pair sum{};
     filter.taps(at, [&](int j, double weight) {
@@ -141,10 +141,12 @@ double receive_voice::render(
     return {float(sum.left), float(sum.right)};
   };
   for (unsigned i = 0; i < slice.frames; ++i) {
-    auto value = read(position);
+    const double step = std::clamp(speed(i), .25, 4.);
+    const sinc::playback filter(step);
+    auto value = read(position, filter);
     if (position >= period) {
       const double u = position - period;
-      value = blend(value, read(u), signal::smoothstep(u / seam));
+      value = blend(value, read(u, filter), signal::smoothstep(u / seam));
     }
     emit(i, value.l, value.r);
     position += step;

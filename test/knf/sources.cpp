@@ -969,11 +969,26 @@ void check_orbit() {
     m[param::end] = reverse ? 12.5 : 87.5;
     m[param::seek] = reverse ? 75 : 25;
     sample_source voice;
-    const render_slice slice{48000, 880, 0, quantum};
+    render_slice slice{48000, 880, 0, quantum};
     CHECK(voice.render(m, file, slice, shared, y) == .3125);
     for (unsigned i = 0; i < quantum; ++i) {
       const double expected = (reverse ? -.125 : .125) * std::sin(signal::tau * hz * i / 48000);
       CHECK(std::abs(y.audio[i] - expected) < 1e-6);
+    }
+
+    // Half tracking covers one octave of a two-octave slide.
+    std::array<double, quantum> glide{};
+    for (unsigned i = 0; i < quantum; ++i) {
+      glide[i] = std::exp2(2. * i / (quantum - 1) - 1);
+    }
+    slice.age_ms = 1000. * quantum / slice.rate;
+    slice.glide = glide;
+    voice.render(m, file, slice, shared, y);
+    double turns = hz * quantum / slice.rate;
+    for (unsigned i = 0; i < quantum; ++i) {
+      const double expected = (reverse ? -.125 : .125) * std::sin(signal::tau * turns);
+      CHECK(std::abs(y.audio[i] - expected) < 1e-6);
+      turns += hz * std::sqrt(glide[i]) / slice.rate;
     }
   }
 

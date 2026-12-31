@@ -11,11 +11,15 @@ double rate_ratio(const control_values& m, double played_hz, double root) noexce
 
 struct cut {
   std::span<const float> data;
-  double last, origin, direction, span, fade, step;
+  double last, origin, direction, span, fade;
   int first, length, period;
+  playback_rate speed;
 
   cut(const control_values& m, const recording& sample, const render_slice& slice) noexcept
-      : data(sample.audio), last(double(data.size() - 1)), origin(m.start() * .01 * last) {
+      : data(sample.audio), last(double(data.size() - 1)), origin(m.start() * .01 * last),
+        speed(
+            rate_ratio(m, slice.hz, signal::hz(m.root())) * sample.rate / slice.rate, m, slice
+        ) {
     const double end = m.end() * .01 * last;
     first = int(std::ceil(std::min(origin, end) - 1e-8));
     length = std::max(1, int(std::floor(std::max(origin, end) + 1e-8)) - first + 1);
@@ -23,8 +27,6 @@ struct cut {
     direction = origin < end ? 1 : -1;
     span = std::abs(end - origin) + 1;
     fade = std::min(span * .5, m.fade() * sample.rate * .001);
-    const double speed = rate_ratio(m, slice.hz, signal::hz(m.root()));
-    step = speed * sample.rate / slice.rate;
   }
 
   double wrap(double position) const noexcept {
@@ -76,23 +78,24 @@ double play_cut(
     const render_slice& slice,
     sample_block& out
 ) noexcept {
-  play.restart(slice, region.step * slice.rate * .001);
-  const sinc::playback filter(region.step);
+  play.restart(slice, region.speed(0) * slice.rate * .001);
   double cursor = -1;
-  for (unsigned i = 0; i < slice.frames; ++i, play.position += region.step) {
+  for (unsigned i = 0; i < slice.frames; ++i) {
     double u = play.position;
+    const double step = region.speed(i);
+    play.position += step;
     if (u >= region.span) {
       if (!clock) {
-        std::fill(out.begin() + i, out.begin() + slice.frames, 0);
-        play.position += region.step * (slice.frames - i);
-        return -1;
+        out[i] = 0;
+        cursor = -1;
+        continue;
       }
       u = std::fmod(u, clock == 1 ? region.span : region.span * 2);
       if (u >= region.span) {
         u = region.span * 2 - 1 - u;
       }
     }
-    out[i] = float(region.read(u, filter, cursor));
+    out[i] = float(region.read(u, sinc::playback(step), cursor));
   }
   return cursor;
 }
@@ -121,9 +124,8 @@ double sample_source::render(
 
   if (m.clock() == catalog::orbit_read) {
     const auto window = orbit_window::from(m, sample.audio.size(), sample.rate);
-    const auto hz = sample_hz(m, slice.hz);
     auto& orbit = select<sample_orbit>();
-    orbit.render(sample, window, hz, slice, shared, std::span(out.audio).first(slice.frames));
+    orbit.render(sample, window, m, slice, shared, std::span(out.audio).first(slice.frames));
     return window.centre;
   }
 
@@ -158,6 +160,7 @@ double sample_source::grain_player::render(
   const double spray = std::min(.5 * region.span, m.spray() * .001 * sample.rate);
   const double density = cloud ? m.density() : 0;
   const double home = m.seek() * .01 * (region.span - 1);
+  double speed = region.speed(0);
   const auto head = [&] { return region.wrap(home + play.position); };
   const auto start = [&](double phase, const trigger_event* hit = nullptr) {
     if (count >= capacity) {
@@ -182,7 +185,7 @@ double sample_source::grain_player::render(
     g.fall = .5 / (1 - peak);
     // A pulse picks the sound under the pointer now. A cloud aims at
     // where the moving scan head will be when the window peaks.
-    const double lead = (peak - phase) * frames * ((cloud ? scan : 0) - region.step * g.ratio);
+    const double lead = (peak - phase) * frames * ((cloud ? scan : 0) - speed * g.ratio);
     g.position = head() + lead + random.next() * spray;
   };
   const bool fresh = std::abs(slice.age_ms - play.expected) > .1;
@@ -221,6 +224,7 @@ double sample_source::grain_player::render(
   }
   out.stereo = m.spread() != 0;
   for (unsigned i = 0; i < slice.frames; ++i) {
+    speed = region.speed(i);
     while (!events.empty() && events.front().frame == i) {
       const auto& event = events.front();
       if (pattern(event)) {
@@ -241,7 +245,7 @@ double sample_source::grain_player::render(
       const double envelope = signal::sine(g.window_phase() * .5);
       const double weight = envelope * envelope * g.gain;
       // crossfade the windows, preserving the played accents even above unity.
-      const double step = region.step * g.ratio;
+      const double step = speed * g.ratio;
       const double value =
           region.read(region.wrap(g.position), sinc::playback(step), g.cursor) * weight *
           g.strength;

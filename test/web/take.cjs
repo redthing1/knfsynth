@@ -1,6 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const { math } = require('./setup.cjs')
 const { host } = require('./support/host.cjs')
 const { amplitude, rate } = require('./support/overlap.cjs')
 const { build } = require('../../src/editor/model/create.js')
@@ -58,6 +59,28 @@ test('no playback filter reaches past either edge of a trimmed hit', () => {
     for (const [start, end] of [[25, 75], [75, 25]]) {
       const p = take(data, { clock, start, end, speed: 1 })
       assert.ok(play(p, 79).every((x) => x === 0))
+    }
+  }
+})
+
+test('a recording and active grains follow the same smooth or snapped slide as a key', () => {
+  const tone = Float32Array.from({ length: 4800 }, (_, i) => 0.3 * Math.sin((2 * Math.PI * i) / 48))
+  for (const clock of [1, grainRead]) {
+    for (const [track, snap] of [[100, 100], [50, 0], [0, 100]]) {
+      const p = take(tone, { clock, track, speed: 1, density: 2, size: 240, seek: 0, spray: 0 })
+      Object.assign(p.main, { mode: 2, glide: 25, glideSnap: snap })
+      const a = host(p)
+      a.on(60)
+      const level = Math.max(...a.render(960)[0])
+      a.on(84, 'b')
+      const [x] = a.render(1200, 47)
+      let phase = 0, error = 0
+      for (const [i, sample] of x.entries()) {
+        error = Math.max(error, Math.abs(sample / level - Math.sin(2 * Math.PI * phase)))
+        const key = math.glideKey((i + 0.5) / x.length, 24, snap)
+        phase += 2 ** ((key * track) / 1200) / 48
+      }
+      assert.ok(error < 0.001, `clock ${clock} track ${track} snap ${snap} error ${error}`)
     }
   }
 })
