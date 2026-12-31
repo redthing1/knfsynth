@@ -1,9 +1,10 @@
-import { audioLinks } from '../../knf/patch/catalog.js'
+import { audioLinks, defs } from '../../knf/patch/catalog.js'
 import { div, row, span, pressed, textButton } from '../fabric/elements.js'
 import { pasteChoice, pasteSourceChoice } from '../model/choices.js'
 import { chain } from '../model/chain.js'
 import { borrowDrawing, captureDrawing, drawings } from '../model/drawings.js'
 import { lookup, partOf } from '../model/patch.js'
+import { repeat } from '../model/repeat.js'
 import { forStroke } from '../model/selection.js'
 import { copyInsert, copySource } from '../model/transfer.js'
 import { audition } from '../workspace/audition.js'
@@ -21,11 +22,23 @@ import { item, list } from './controls.js'
 import { details } from './ingredients.js'
 import { drawingPreview } from './drawing_preview.js'
 
+function rhythmTarget(s, rule) {
+  const part = repeat.player(s, s.p, rule)
+  const rate = defs.repeat.division.options[rule.division]
+  const path = [rule.name, part && partName(part), rate].filter(Boolean).join(' · ')
+  let silent
+  if (!rule.on) silent = 'Turn on ' + rule.name + ' to listen'
+  else if (rule.channel && rule.playback) silent = 'Play from Steps to listen'
+  else if (!part) silent = 'Assign an active part to listen'
+  return { path, silent }
+}
+
 export function moduleTarget(intent, receiver) {
   const s = editor.session
   if (intent === 'drawing') {
     const { name } = drawings[receiver.kind]
     return {
+      ...(receiver.kind === 'repeat' && rhythmTarget(s, receiver)),
       part: s.owners.get(receiver.id),
       drawing: receiver,
       title: 'Borrow ' + name,
@@ -123,7 +136,8 @@ export function borrowModule(target, close) {
     hear.button.disabled = !choice
     add.disabled = !choice || !!choice.current
     const info = []
-    if (comparison && choice?.current) info.push('Same drawing')
+    if (target.silent) info.push(target.silent)
+    else if (comparison && choice?.current) info.push('Same drawing')
     if (choice?.before) info.push(choice.before.name + ' before level')
     if (data?.sources) info.push(target.connection(data.sources[data.root]))
     if (data?.sources?.length > 1) info.push(data.sources.length + ' sources')
@@ -132,7 +146,7 @@ export function borrowModule(target, close) {
       info.push(data.mods.length + (data.mods.length === 1 ? ' mod' : ' mods'))
     mapping.classList.remove('error')
     mapping.textContent = mapping.title = info.join(' · ')
-    if (comparison) comparison.show(choice)
+    if (comparison) comparison.show(choice, target.silent)
     else {
       picked.replaceChildren(...(data ? details(data) : []))
       hear.refresh()
@@ -196,7 +210,7 @@ export function borrowModule(target, close) {
     else suggest(query)
   }
   return {
-    destination: 'Into ' + destination,
+    destination: 'Into ' + (target.path || destination),
     tools,
     body: [items, picked],
     status: mapping,

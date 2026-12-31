@@ -85,7 +85,12 @@ function sourceRow({ id, name, kind, owner, outputs, depth, terms }) {
   return { id, name, detail, owner, terms, depth }
 }
 
-function rowText({ name, detail, owner, terms }) {
+function repeatRow({ id, name, length, targets }) {
+  const size = length + (length === 1 ? ' step' : ' steps')
+  return { id, name, detail: [size, ...targets].join(' · ') }
+}
+
+function rowText({ name, detail, owner = {}, terms }) {
   return [name, detail, owner.main, owner.alt, terms].join(' ').toLowerCase()
 }
 
@@ -103,6 +108,7 @@ function candidates(entries, eligible) {
 }
 
 export function drawingCandidates(entries, kind) {
+  if (kind === 'repeat') return candidates(entries, ({ repeats }) => repeats.map(repeatRow))
   const same = (m) => m.kind === kind
   return candidates(entries, ({ sources, inserts }) => [
     ...sources.filter(same).map(sourceRow),

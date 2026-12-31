@@ -20,6 +20,7 @@ import { valueMenu } from '../fabric/input.js'
 import { onContext, openCommands } from '../fabric/menu.js'
 import { fmt } from '../fabric/parameter.js'
 import { symbol } from '../fabric/symbols.js'
+import { drawingButton } from '../library/browser.js'
 import { separate } from '../model/movements.js'
 import { repeat } from '../model/repeat.js'
 import { columnAt } from '../model/stroke.js'
@@ -166,6 +167,7 @@ function header(m, targets, keep, toggle) {
       power(m),
       picker,
       gap(),
+      drawingButton(m),
       icon('New repeat', 'plus', () => addMod('repeat')),
       menu(m.name + ' actions', () => modActions(m), '', 'plain')
     ),

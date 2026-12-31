@@ -31,6 +31,7 @@ Use **Rack** to follow the signal path, **Desk** to group modules, **Time** to a
 - Right-click a part and choose **Add Follower**. Follow its **Level** or just the **Transient**, then drag the Follower onto a control.
 - Drag envelope handles sideways to change timing. Drag the middle handle vertically for sustain.
 - In **Repeat**, drag across the step numbers to paint hits or rests. Swipe along **Played** to scroll without changing a step.
+- Open the folder in **Repeat** to borrow timing, accents or both. Drag between the two drawings to compare. Your rate, notes and per-step controls stay in place.
 - In Voice, open **Ranges → Key** and use **Chord** to follow the lowest, inner or highest notes you hold.
 - In Drum, select a pad and edit its two strokes together or separately.
 

@@ -10,8 +10,9 @@ import { lookup } from '../model/patch.js'
 import { resonanceScale } from '../model/resonator.js'
 import { contactTrace } from '../modules/contact/trace.js'
 import { audition } from '../workspace/audition.js'
-import { editor, soundingPitch, strokeLabel } from '../workspace/context.js'
+import { editor, soundingPitch, strokeLabel, tempo } from '../workspace/context.js'
 import { segments } from '../workspace/controls.js'
+import { hearRhythm, rhythmPlots } from './rhythm_preview.js'
 import { waveOptions, wavePlots } from './wave_preview.js'
 
 function contacts(pair, { pitch, duration, rate }) {
@@ -66,7 +67,7 @@ function shells(pair, { pitch }, option) {
   })
 }
 
-const plots = { body: shells, contact: contacts, table: wavePlots }
+const plots = { body: shells, contact: contacts, table: wavePlots, repeat: rhythmPlots }
 
 function optionsFor(m, change) {
   const s = editor.session
@@ -121,10 +122,17 @@ export function drawingPreview(m, prepare, report, change) {
     if (trial) return { button, tool: button, candidate: trial.prepare }
   }
 
+  function paint(info) {
+    // a drag can hand the sound to the other drawing while the first owns the press.
+    for (const [button, trial] of trials)
+      trial.paint?.(button.getAttribute('aria-pressed') === 'true' ? info : null, m.id)
+  }
+
   function player(label, side, make) {
     const name = sides.length > 1 ? label + ' · ' + strokeLabel(s, side) : label
     const trial = audition(() => {
       const sound = { ...make(), scope: side }
+      if (m.kind === 'repeat') hearRhythm(sound, m.id, tempo())
       if (solo) {
         sound.monitor = m.id
         sound.band = controls.monitor?.()?.band ?? ''
@@ -140,8 +148,12 @@ export function drawingPreview(m, prepare, report, change) {
     const detail = span('library-detail')
     const head = row('drawing-label', b.firstChild, span('library-title', name), detail)
     b.replaceChildren(head)
-    function show({ plot, label }) {
-      detail.textContent = label
+    function show({ plot, label, paint: update }) {
+      if (update) {
+        trial.paint = update
+        trial.draw = paint
+      }
+      detail.replaceChildren(label)
       b.replaceChildren(head, plot)
     }
     return { trial, show }
@@ -175,9 +187,11 @@ export function drawingPreview(m, prepare, report, change) {
   function stop() {
     for (const trial of trials.values()) trial.stop()
   }
-  function show(data) {
+  function show(data, silent) {
     node.hidden = !data
     if (!data) return stop()
+    listen.disabled = !!silent
+    for (const button of trials.keys()) button.disabled = !!silent
     mark(listen, 'Solo ' + (controls.monitor?.()?.name ?? m.name))
     for (const [i, pair] of pairs.entries()) {
       pair.draw(data.pairs[i].after, data.option)

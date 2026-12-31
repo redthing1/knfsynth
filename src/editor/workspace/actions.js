@@ -340,10 +340,12 @@ function movementActions(m) {
 
 function modActions(m) {
   const host = m.kind === 'macro' && hostAction(m, 'value')
+  const borrow = drawingCommand(m)
   return [
     ...movementActions(m),
     ...(host ? [host] : []),
     cmd('Rename', () => rename(m)),
+    ...(borrow ? [borrow] : []),
     ...motionClipboard(m),
     cmd('Duplicate', () => newMovement('Duplicate ' + m.name, (p) => separate(p, m))),
     ...changeOrder(editor.session.p.mods, m),

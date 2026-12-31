@@ -1,6 +1,6 @@
 import { defs, limits, repeatOrder, strikePitch } from '../../knf/patch/catalog.js'
 import { Parameter } from '../fabric/parameter.js'
-import { clamp, constituents } from './patch.js'
+import { clamp, constituents, partEnabled } from './patch.js'
 import { upstream } from './movements.js'
 import { atStrike, canHold } from './pattern_lane.js'
 
@@ -65,6 +65,28 @@ function lane(rule, track) {
   return { count: rule.length, fields }
 }
 
+// rhythm belongs to the grid. key choices, tuning and per-hit movements
+// stay on the receiver, even under a rest that used to be a hit.
+function borrowRhythm(source, target, option = 'Rhythm') {
+  const timing = option !== 'Accents'
+  const levels = option !== 'Rhythm'
+  const rhythm = timing ? source : target
+  const accentsFrom = levels ? source : target
+  const length = rhythm.length
+  const count = accents(accentsFrom)
+  const accentLength = !accentsFrom.accentLength && count === length ? 0 : count
+
+  const grid = target.grid.map((step, i) => {
+    const row = { ...step }
+    if (timing && i < length) {
+      for (const key of ['action', 'gate', 'offset']) write(row, key, source.grid[i][key])
+    }
+    if (levels && i < count) row.accent = source.grid[i].accent
+    return row
+  })
+  return { grid, length, accentLength, swing: rhythm.swing }
+}
+
 // copying an empty position also clears any overrides at the destination.
 function write(row, key, value) {
   if (value === undefined) delete row[key]
@@ -72,6 +94,15 @@ function write(row, key, value) {
 }
 
 const parts = (p, rule) => p.parts.filter((part) => part.rule === rule.id)
+
+function player(s, patch, rule) {
+  const targets = parts(patch, rule).filter((part) => {
+    const scope = part.pad && part.pad + (s.scope || 'A')
+    return partEnabled(part, patch.local[scope])
+  })
+  const last = s.recentPart?.id
+  return targets.find((b) => b.id === last) ?? targets.find((b) => b.pad === s.pad) ?? targets[0]
+}
 
 function holdTargets(p, rule) {
   const outputs = new Set()
@@ -224,7 +255,9 @@ function imprint(rule, take) {
 export const repeat = {
   initial,
   parts,
+  player,
   holdTargets,
+  borrowRhythm,
   hold,
   pick,
   cell,

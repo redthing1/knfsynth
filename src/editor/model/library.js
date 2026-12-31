@@ -1,6 +1,7 @@
 import { audioLinks, defs, grainRead, labels } from '../../knf/patch/catalog.js'
 import { chain } from './chain.js'
 import { media } from './material.js'
+import { repeat } from './repeat.js'
 import { meterOf, signature } from './meter.js'
 import { sourceTree, audioGraph } from './oscillators.js'
 import { copy, chainNodes } from './patch.js'
@@ -95,9 +96,16 @@ function ingredients(p) {
     }
     effects(part.fx, owner, part)
   }
-  p.mods.forEach(module)
+  const repeats = []
+  for (const m of p.mods) {
+    module(m)
+    if (m.kind !== 'repeat') continue
+    const { id, name, length } = m
+    const targets = repeat.parts(p, m).map((b) => b.name)
+    repeats.push({ id, name, length, targets })
+  }
   effects(p.bus, {})
-  return { keywords: [...words].join(' ').toLowerCase(), name: p.name, sources, inserts }
+  return { keywords: [...words].join(' ').toLowerCase(), name: p.name, sources, inserts, repeats }
 }
 
 export function describe({ patch, other }) {

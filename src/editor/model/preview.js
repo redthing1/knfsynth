@@ -4,6 +4,7 @@ import { chain } from './chain.js'
 import { validate } from './material.js'
 import { upstream } from './movements.js'
 import { partEnabled, read, snapshot, soleTarget } from './patch.js'
+import { repeat } from './repeat.js'
 import { inputPath, liveInput } from './receive.js'
 
 // keep a latched return in headphones if the candidate feeds it.
@@ -48,7 +49,7 @@ export function preview(session, owner, apply, { group, before } = {}) {
   const part = owner && patch.parts.find((b) => b.id === owner.id)
   const item = apply(patch, part)
   const sources = part ? [part] : inputs(session, patch, group)
-  const player = previewPlayer(patch, item)
+  const player = previewPlayer(session, patch, item)
   const padId =
     part?.pad ??
     player?.pad ??
@@ -66,7 +67,8 @@ export function preview(session, owner, apply, { group, before } = {}) {
   return candidate
 }
 
-function previewPlayer(patch, item) {
+function previewPlayer(s, patch, item) {
+  if (item?.kind === 'repeat') return repeat.player(s, patch, item)
   const reader =
     item?.kind === 'route'
       ? patch.mods.find(

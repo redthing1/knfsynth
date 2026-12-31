@@ -308,6 +308,31 @@
 .knf .drawing-listen .plot {
   pointer-events: none;
 }
+.drawing-listen .rhythm-drawing {
+  background: var(--knf-well);
+}
+.drawing-label .note-count {
+  color: var(--ink);
+}
+.drawing-label .accent-count {
+  color: var(--knf-green);
+}
+.rhythm-drawing .step-lines {
+  stroke: var(--knf-grid);
+  stroke-width: 1;
+}
+.rhythm-drawing :is(.note-gates, .accent-bars, .sounding) {
+  stroke: none;
+}
+.rhythm-drawing .note-gates {
+  fill: var(--ink);
+}
+.rhythm-drawing .accent-bars {
+  fill: var(--knf-green);
+}
+.rhythm-drawing .sounding {
+  fill: var(--knf-gold);
+}
 .drawing-listen .drawing-label {
   width: 100%;
   gap: 4px;

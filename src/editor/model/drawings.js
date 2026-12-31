@@ -4,6 +4,7 @@ import { pin } from './choices.js'
 import { choice, destination } from './preview.js'
 import { capture, shape } from './contact_group.js'
 import { copy, field, lookup, partOf, snapshot, write } from './patch.js'
+import { repeat } from './repeat.js'
 import { axes } from './resonator.js'
 import { strokeSettings } from './selection.js'
 import { borrowWaves } from './table_borrow.js'
@@ -43,6 +44,12 @@ function shell(source, target, option) {
 }
 
 export const drawings = {
+  repeat: {
+    name: 'rhythm',
+    include: ['swing', 'length', 'accentLength'],
+    options: ['Rhythm', 'Accents', 'Both'],
+    combine: repeat.borrowRhythm
+  },
   table: { name: 'waves', options: ['Waves', 'Level', 'Phase'], combine: borrowWaves },
   contact: { name: 'contacts', options: ['As drawn', 'Fit time'], combine: contacts },
   body: {
