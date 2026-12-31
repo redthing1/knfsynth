@@ -517,6 +517,25 @@ for (const { name, at, level, pan, tune, position } of delayTaps) {
 }
 export const tapKeys = Object.keys(tapControls)
 export const tapFields = [...tapKeys, 'tapAfter']
+// Image-source order in the plan, then the elevation.
+export const roomSurfaces = ['Left', 'Right', 'Front', 'Back', 'Floor', 'Ceiling'].map(
+  (name, i) => ({
+    name,
+    level: 'reflect' + name,
+    highs: 'highs' + name,
+    tap: name.toLowerCase() + (i < 4 ? ' wall' : '')
+  })
+)
+const surfaceControls = {}
+for (const { name, level, highs } of roomSurfaces) {
+  surfaceControls[level] = number(name + ' reflection', 100, 0, 200, '%', 100, {
+    digits: 1,
+    detents: [100]
+  })
+  surfaceControls[highs] = range(name + ' highs', 100)
+}
+export const surfaceFields = Object.keys(surfaceControls)
+
 export const trailSteps = 8
 export const trailBands = [0, 0, 1, 1, 3, 2, 5, 4, 6].map((step, i, all) => ({
   key: 'arrival' + (i + 1),
@@ -1237,7 +1256,8 @@ const defs = {
       digits: 2,
       detents: [1],
       hint: 'Height above the listener'
-    })
+    }),
+    ...surfaceControls
   },
   groups: mixControls,
   table: {
@@ -1712,7 +1732,8 @@ const optionalPorts = {
     'bassFreq',
     'dampFreq',
     'wallSpan',
-    'ceiling'
+    'ceiling',
+    ...surfaceFields
   ],
   take: ['seek', ...grainFields, 'orbitSpan'],
   route: ['follow'],
@@ -1892,6 +1913,7 @@ export const menuTaps = {
 // Individual taps and bands are heard directly in the drawing.
 const effectTaps = {
   ...menuTaps,
+  room: [...menuTaps.room, ...roomSurfaces.map(({ tap }) => tap)],
   snare: [...menuTaps.snare, ...Array.from({ length: limits.strands }, (_, i) => 'wire ' + (i + 1))],
   trails: [...menuTaps.trails, ...trailBands.map(({ name }) => name.toLowerCase())],
   echo: [...menuTaps.echo, ...delayTaps.map(({ name }) => name.toLowerCase())]

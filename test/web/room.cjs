@@ -2,6 +2,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { math } = require('./setup.cjs')
+const { roomSurfaces } = require('../../src/knf/patch/catalog.js')
 const { play, difference } = require('./support/stereo.cjs')
 const { build } = require('../../src/editor/model/create.js')
 const { addPart, insert, replace } = require('../../src/editor/model/compose.js')
@@ -129,6 +130,32 @@ test('Room can isolate the walls or the diffuse field without changing either on
         near[key].map((x, i) => x + late[key][i])
       ) < 1e-6
     )
+  }
+})
+
+test('the six surface taps add to Early before balance and leave Late untouched', () => {
+  const { p, room } = space()
+  Object.assign(room, { distance: 60, position: -40, width: 81, balance: 70 })
+  const tail = play(p, room, 'late')()
+  const before = math.room(room).early
+  roomSurfaces.forEach(({ level, highs }, i) => {
+    room[level] = i * 37
+    room[highs] = 100 - i * 20
+  })
+  const after = math.room(room).early
+  const each = roomSurfaces.map(({ tap }) => play(p, room, tap)())
+  const early = play(p, room, 'early')()
+  const late = play(p, room, 'late')()
+  for (const [i, { level }] of roomSurfaces.entries()) {
+    assert.equal(after[i].ms, before[i].ms)
+    assert.ok(Math.abs(after[i].left - (before[i].left * room[level]) / 100) < 1e-7)
+  }
+  for (const ch of ['samples', 'right']) {
+    assert.deepEqual(late[ch], tail[ch])
+    assert.ok(each[0][ch].every((x) => x === 0))
+    assert.ok(each.slice(1).every((w) => w[ch].some((x) => Math.abs(x) > 1e-5)))
+    const sum = early[ch].map((_, n) => each.reduce((a, f) => a + f[ch][n], 0))
+    assert.ok(difference(sum, early[ch]) < 1e-6)
   }
 })
 

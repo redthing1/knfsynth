@@ -741,10 +741,12 @@ const double* room(double rate, unsigned count) KNF_EXPORT(room) {
     view[at++] = point.y;
   }
   view[at++] = stage.surfaces;
-  for (const auto& ray : stage.early) {
+  for (unsigned i = 0; i < stage.surfaces; ++i) {
+    const auto& ray = stage.early[i];
+    const double gain = response.surfaces[i].level * response.early_level;
     view[at++] = 1000. * ray.delay / rate;
-    view[at++] = ray.left * response.early_level;
-    view[at++] = ray.right * response.early_level;
+    view[at++] = ray.left * gain;
+    view[at++] = ray.right * gain;
   }
   view[at++] = response.bass;
   view[at++] = stage.separation;

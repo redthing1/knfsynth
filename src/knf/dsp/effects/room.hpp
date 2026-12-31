@@ -22,7 +22,8 @@ struct room_stage {
     bool operator==(const reflection&) const = default;
   };
 
-  static constexpr unsigned walls = 4, surfaces = walls + 2;
+  static constexpr unsigned walls = 4, surfaces = std::size(catalog::room_faces);
+  static_assert(surfaces == walls + 2);
   using arrivals = std::array<reflection, surfaces>;
   static constexpr point listener{.5, .84};
   static constexpr point reach{.44, .76};
@@ -44,6 +45,14 @@ struct room_response {
     bool operator==(const loss&) const = default;
   };
 
+  struct material {
+    double level, highs;
+    bool operator==(const material&) const = default;
+  };
+
+  using finishes = std::array<material, room_stage::surfaces>;
+
+  finishes surfaces;
   std::array<loss, paths> attenuation;
   double bass_step, high_step;
   std::array<unsigned, paths> flight;
@@ -64,6 +73,7 @@ class room {
 public:
   static constexpr unsigned early_outlet = feedback_path::outlet + 1;
   static constexpr unsigned late_outlet = early_outlet + 1;
+  static constexpr unsigned first_surface = late_outlet + 1;
 
   room();
   ~room();

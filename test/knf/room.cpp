@@ -141,6 +141,37 @@ void check_placement() {
   }
 }
 
+void check_surface_tone() {
+  room processor;
+  auto m = defaults(module_kind::room);
+  m[param::mix] = m[param::width] = 100;
+  m[param::distance] = 72;
+  m[param::balance] = -100;
+  for (const auto face : catalog::room_faces) {
+    m[face.level] = 0;
+  }
+  constexpr unsigned rate = 48000;
+  const auto energy = [](const response& pulse, double hz) {
+    const auto turn = std::polar(1., signal::tau * hz / rate);
+    std::complex<double> phase{1}, sum{};
+    for (unsigned i = 0; i < 8192; ++i) {
+      sum += phase * double(pulse.left[i]);
+      phase *= turn;
+    }
+    return std::norm(sum);
+  };
+
+  m[param::reflect_floor] = 100;
+  const response hard(processor, m, rate);
+  m[param::highs_floor] = 0;
+  processor.reset();
+  const response soft(processor, m, rate);
+  CHECK(energy(hard, 6000) > .001);
+  CHECK(energy(soft, 6000) < .02 * energy(hard, 6000));
+  CHECK(energy(soft, 90) > .97 * energy(hard, 90));
+  CHECK(energy(soft, 90) <= energy(hard, 90));
+}
+
 void check_walls() {
   auto m = defaults(module_kind::room);
   m[param::distance] = 76;
@@ -325,6 +356,7 @@ void check_room() {
   check_absorption();
   check_placement();
   check_walls();
+  check_surface_tone();
   check_bloom();
   check_resize();
   check_tail();

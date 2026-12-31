@@ -14,6 +14,7 @@ import {
   echoLimit,
   echoOffset,
   delayTaps,
+  roomSurfaces,
   tapParams,
   trailBands,
   trailSteps,
@@ -250,6 +251,12 @@ inline constexpr double echo_limit_ms = ${echoLimit};
 inline constexpr double echo_offset = ${echoOffset};
 inline constexpr unsigned trail_steps = ${trailSteps};
 inline constexpr param trail_bands[] = {${trailBands.map(({ key }) => 'param::' + snake(key)).join(', ')}};
+struct room_face { param level, highs; };
+inline constexpr room_face room_faces[] = {
+${roomSurfaces.map(({ level, highs }) =>
+  '  {param::' + snake(level) + ', param::' + snake(highs) + '},'
+).join('\n')}
+};
 struct echo_point { param at, level, pan, tune; };
 inline constexpr echo_point echo_taps[] = {
 ${delayTaps.map((tap) =>

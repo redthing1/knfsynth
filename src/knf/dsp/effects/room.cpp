@@ -151,6 +151,7 @@ struct levels {
   std::array<stereo_levels, stages> diffusion{};
   double width{}, cut{}, motion{}, early{}, late{};
   double bass_step{}, high_step{};
+  room_response::finishes surfaces{};
   std::array<room_response::loss, count> attenuation{};
   field send{};
 
@@ -158,7 +159,7 @@ struct levels {
 
   levels(const control_values& m, const room_response& space, double rate) noexcept
       : mix(m.mix()), diffusion(space.diffusion), bass_step(space.bass_step),
-        high_step(space.high_step), attenuation(space.attenuation) {
+        high_step(space.high_step), surfaces(space.surfaces), attenuation(space.attenuation) {
     width = .01 * m.width();
     early = space.early_level;
     late = space.late_level;
@@ -183,6 +184,10 @@ struct levels {
     smooth(bass_step, target.bass_step, speed);
     smooth(high_step, target.high_step, speed);
     smooth(motion, target.motion, speed * .025);
+    for (unsigned i = 0; i < surfaces.size(); ++i) {
+      smooth(surfaces[i].level, target.surfaces[i].level, speed);
+      smooth(surfaces[i].highs, target.surfaces[i].highs, speed);
+    }
     for (unsigned i = 0; i < stages; ++i) {
       diffusion[i].approach(target.diffusion[i], speed);
     }
@@ -311,6 +316,10 @@ room_response::room_response(const control_values& m, double rate) noexcept
   const double balance = .01 * m.balance();
   early_level = 1 - std::max(0., balance);
   late_level = 1 + std::min(0., balance);
+  for (unsigned i = 0; i < surfaces.size(); ++i) {
+    const auto& face = catalog::room_faces[i];
+    surfaces[i] = {.level = .01 * m[face.level], .highs = .01 * m[face.highs]};
+  }
   for (unsigned i = 0; i < count; ++i) {
     flight[i] = unsigned(std::round(.001 * rate * lengths[i] * stage.length_ms));
     const double distance = decay_scale * flight[i] / rate;
@@ -364,40 +373,51 @@ struct room::storage {
     std::array<absorption, count> tone{};
     field phase{.13, .58, .94, .44, .21, .69, .31, .84};
     std::array<diffusion_stage, stages> spread{};
+    std::array<pair, room_stage::surfaces> surfaces{};
     geometry layout;
     levels gains;
   } state;
 
-  pair early(const room_stage::arrivals& rays) const noexcept {
-    pair out{};
-    if (!rays.front().delay) {
-      return out;
+  pair bounce(const room_stage::reflection& ray) const noexcept {
+    const auto l = pre.read(state.tick, 0, ray.delay, state.filled);
+    const auto r = pre.read(state.tick, 1, ray.delay, state.filled);
+    // Keep stereo detail while either channel can reach both walls.
+    return {(.75 * l + .25 * r) * ray.left, (.25 * l + .75 * r) * ray.right};
+  }
+
+  pair arrivals(double step, unsigned outlet, pair& solo) noexcept {
+    const auto& layout = state.layout;
+    const auto& rays = layout.to.early;
+    const bool fading = layout.progress < 1 && layout.from.early != rays;
+    if (!fading && !rays.front().delay) {
+      return {};
     }
-    for (const auto& ray : rays) {
-      const auto l = pre.read(state.tick, 0, ray.delay, state.filled);
-      const auto r = pre.read(state.tick, 1, ray.delay, state.filled);
-      // Retain stereo detail while either channel can reach both walls.
-      out[0] += (.75 * l + .25 * r) * ray.left;
-      out[1] += (.25 * l + .75 * r) * ray.right;
+    pair out{};
+    for (unsigned i = 0; i < rays.size(); ++i) {
+      auto hit = bounce(rays[i]);
+      if (fading) {
+        const auto from = bounce(layout.from.early[i]);
+        for (unsigned ch = 0; ch < 2; ++ch) {
+          hit[ch] = std::lerp(from[ch], hit[ch], layout.progress);
+        }
+      }
+      // Filter the moving arrival once. Both the room and the solo tap
+      // hear this return, while the diffuse field keeps its own tone.
+      const auto& face = state.gains.surfaces[i];
+      for (unsigned ch = 0; ch < 2; ++ch) {
+        const auto low = absorption::lowpass(hit[ch], step, state.surfaces[i][ch]);
+        hit[ch] = face.level * (hit[ch] + (1 - face.highs) * (low - hit[ch]));
+        out[ch] += hit[ch];
+      }
+      if (outlet == first_surface + i) {
+        solo = hit;
+      }
     }
     return out;
   }
 
-  pair arrivals() const noexcept {
-    const auto& layout = state.layout;
-    const auto next = early(layout.to.early);
-    if (layout.progress == 1 || layout.from.early == layout.to.early) {
-      return next;
-    }
-    const auto previous = early(layout.from.early);
-    return {
-        std::lerp(previous[0], next[0], layout.progress),
-        std::lerp(previous[1], next[1], layout.progress)
-    };
-  }
-
   field enter(pair x, const std::array<unsigned, count>& taps) noexcept {
-    auto& [tick, filled, bass, tone, phase, spread, layout, gains] = state;
+    auto& [tick, filled, bass, tone, phase, spread, surfaces, layout, gains] = state;
     for (unsigned ch = 0; ch < 2; ++ch) {
       const double high = x[ch] - bass[ch];
       bass[ch] += high * gains.cut;
@@ -425,7 +445,7 @@ struct room::storage {
   }
 
   pair reflect(const field& x, double period, double lock, sample_pair* tail) noexcept {
-    auto& [tick, filled, bass, tone, phase, spread, layout, gains] = state;
+    auto& [tick, filled, bass, tone, phase, spread, surfaces, layout, gains] = state;
     field echoes, returning;
     for (unsigned i = 0; i < count; ++i) {
       double drift = 0;
@@ -550,6 +570,7 @@ void room::run(
   const bool moving = gain != desired;
   const double speed = moving ? 1 - std::exp(-500. / rate) : 0;
   const double transition = feedback_hold::step(rate);
+  const double wall_step = crossover(650, rate);
   std::array<unsigned, count> taps;
   for (unsigned i = 0; i < count; ++i) {
     taps[i] = unsigned(std::round(scatter_ms[i] * rate * .001));
@@ -566,17 +587,18 @@ void room::run(
     const double lock = data->hold.advance(transition);
     const auto input =
         data->enter(frozen() ? pair{} : pair{audio.left[i], audio.right[i]}, taps);
-    const auto walls = data->arrivals();
+    pair solo{};
+    const auto walls = data->arrivals(wall_step, outlet, solo);
     const auto body = data->reflect(input, 1. / rate, lock, tail);
     const double l = body[0] * gain.late + walls[0] * gain.early;
     const double r = body[1] * gain.late + walls[1] * gain.early;
     const double mid = .5 * (l + r);
     const double side = .5 * gain.width * (l - r);
     audio.mix(i, {mid + side, mid - side}, gain.mix);
-    if ((outlet == early_outlet || outlet == late_outlet) && !audio.tap[0].empty()) {
+    if (outlet >= early_outlet && !audio.tap[0].empty()) {
       // compare the two fields before balance. the feedback tap is the
       // signal circulating in the room, distinct from the late output.
-      const auto& heard = outlet == early_outlet ? walls : body;
+      const auto& heard = outlet == early_outlet ? walls : outlet == late_outlet ? body : solo;
       const double centre = .5 * (heard[0] + heard[1]);
       const double spread = .5 * gain.width * (heard[0] - heard[1]);
       audio.tap[0][i] = float(centre + spread);
@@ -634,6 +656,15 @@ void room::run(
   };
   for (auto& x : state.bass) {
     silence(x);
+  }
+  if (state.layout.progress == 1 && !state.layout.to.early.front().delay) {
+    state.surfaces = {};
+  } else {
+    for (auto& face : state.surfaces) {
+      for (auto& x : face) {
+        silence(x);
+      }
+    }
   }
   for (auto& filter : state.tone) {
     silence(filter.high);
