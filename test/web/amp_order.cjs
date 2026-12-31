@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict')
 const test = require('node:test')
 const { engine, library, math, renderNote } = require('./setup.cjs')
+const { host } = require('./support/host.cjs')
 const { play, difference } = require('./support/stereo.cjs')
 const { chain, insert } = require('../../src/editor/model/chain.js')
 const { groups } = require('../../src/editor/model/groups.js')
@@ -90,6 +91,37 @@ test('a ghost note stays quiet through a live velocity move across a host bounda
   drive.on = 0
   const dry = play(43)
   assert.ok(difference(dry, renderNote(p, { frames: 1024, keys: [45], velocity: 1 })) < 1e-7)
+})
+
+test('Legato carries the sounding level to the next finger and back', () => {
+  const { p, part, drive } = drivenNote()
+  p.main.mode = 2
+  drive.on = 0
+  // Keep pitch and envelope still. Only the strength of the touch changes.
+  const play = (rate, block, v) => {
+    const a = host(p, rate)
+    a.on(45, 'held', 117)
+    a.run(257)
+    a.on(45, 'soft', v)
+    const down = a.render(rate / 100, block)[0]
+    a.off('soft')
+    return [down, a.render(rate / 100, block)[0]]
+  }
+  for (const rate of [48000, 96000]) {
+    const [ref, tail] = play(rate, 128, 117)
+    const gain = (v) => math.touch(v / 127, p.main.velocity, p.main.floor)
+    const quiet = (x) => x * (gain(36) / gain(117))
+    for (const share of [0, 50, 100]) {
+      part.amp.velocityOut = share
+      const [down, up] = play(rate, 17, 36)
+      assert.ok(Math.abs(down[0] - ref[0]) < 1e-6)
+      assert.ok(Math.abs(up[0] - quiet(tail[0])) < 1e-6)
+      const end = rate * 0.003
+      assert.ok(difference(down.subarray(end), ref.subarray(end).map(quiet)) < 1e-6)
+      assert.ok(difference(up.subarray(end), tail.subarray(end)) < 1e-6)
+      for (const x of [down, up]) assert.ok(difference(x.subarray(1), x.subarray(0, -1)) < 0.01)
+    }
+  }
 })
 
 test('One short attack can sustain a note on the source side of Amp', () => {

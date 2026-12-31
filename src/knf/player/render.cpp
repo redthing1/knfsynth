@@ -176,24 +176,25 @@ double envelope_end(const control_values& amp, double gate) noexcept {
 
 } // namespace
 
-void velocity_gain::set(double& current, double gain, const render_time& time) noexcept {
+void velocity_gain::set(velocity_ramp& ramp, double gain, const render_time& time) noexcept {
   target = gain;
-  moving = current > 0 && current != target;
-  if (!moving) {
-    current = target;
-    return;
+  if (gain != ramp.target) {
+    // A fresh attack takes its velocity immediately. A legato change
+    // keeps its own timing, even if the next event is one sample away.
+    ramp.target = gain;
+    ramp.left = ramp.current > 0 ? unsigned(.002 * time.rate) : 0;
+    if (ramp.left) {
+      ramp.ratio = std::pow(gain / ramp.current, 1. / ramp.left);
+    }
   }
-
-  // move in dB so the inverse gain at the output is smooth even on a ghost note.
-  // both passes use the same samples, including when the host splits a block.
-  const auto left = time.until - time.now;
-  const double ratio = std::pow(target / current, 1. / left);
-  for (unsigned i = 0; i < time.frames; ++i) {
-    samples[i] = current;
-    current *= ratio;
+  moving = std::min(time.frames, ramp.left);
+  for (unsigned i = 0; i < moving; ++i) {
+    samples[i] = ramp.current;
+    ramp.current *= ramp.ratio;
   }
-  if (time.frames == left) {
-    current = target;
+  ramp.left -= moving;
+  if (!ramp.left) {
+    ramp.current = gain;
   }
 }
 
@@ -317,7 +318,10 @@ activity renderer::render(
 
   const auto early =
       layer.inserts_after_amp().empty() ? 1. : signal::amp_touch(velocity, amp.velocity_out());
+  // Both shares move in dB so moving velocity across an insert preserves
+  // the same dry level, including on very soft notes.
   audio.amp_touch.set(timing.amp_touch, early, time);
+  audio.output_touch.set(timing.output_touch, velocity / early, time);
 
   const auto read = [&](const target& node) {
     return node.read(current, note.scope, note.controls, &local);
@@ -437,8 +441,7 @@ activity renderer::render(
   }
   route_outputs(audio, layer, slot, time, listen.probe, read);
   timing.attack = onset::started;
-  audio.level =
-      signal::gain(amp.level() + (pad ? pad->settings.base.level() : 0)) * velocity * zone;
+  audio.level = signal::gain(amp.level() + (pad ? pad->settings.base.level() : 0)) * zone;
   // set width and gain after the last insert, including a ringing tail.
   if (part.stack() > 1) {
     audio.level /= part.stack();

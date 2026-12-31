@@ -74,13 +74,13 @@ struct group_level {
 
 struct velocity_gain {
   double target{1.};
-  bool moving{};
+  unsigned moving{};
   std::array<double, dsp::quantum> samples;
 
-  void set(double& current, double gain, const render_time&) noexcept;
+  void set(velocity_ramp&, double gain, const render_time&) noexcept;
 
   double operator()(unsigned i) const noexcept {
-    return moving ? samples[i] : target;
+    return i < moving ? samples[i] : target;
   }
 };
 
@@ -104,16 +104,15 @@ struct part_audio {
   std::optional<unsigned> monitor_send;
   bool stereo = false;
   double level, pan;
-  velocity_gain amp_touch;
+  velocity_gain amp_touch, output_touch;
   std::array<group_level, limits::bus> outputs;
   unsigned count{};
   double slew{};
   probe capture;
   group_level tapped;
 
-  // only the share of velocity still owed after the inserts belongs here.
   double output_gain(unsigned i) const noexcept {
-    return level / amp_touch(i);
+    return level * output_touch(i);
   }
 
   auto copies() noexcept {

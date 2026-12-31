@@ -257,7 +257,7 @@ void mixer::sum(
     }
 
     // keep the ordinary stereo sum free of per-sample monitoring and fade branches.
-    if (layer.listeners.empty() && !audio.amp_touch.moving && fade.settled(time.now) &&
+    if (layer.listeners.empty() && !audio.output_touch.moving && fade.settled(time.now) &&
         selection.settled(time.now) && !include_part && !send_only &&
         audio.capture == part_audio::probe::none) {
       const double gain = audio.output_gain(0) * fade.target * selection.target;

@@ -183,11 +183,17 @@ struct source_send {
   }
 };
 
+struct velocity_ramp {
+  double current{}, target{}, ratio{};
+  unsigned left{};
+};
+
 struct part_timing {
   // index zero is the direct signal, also the initial mix without groups.
   std::array<double, limits::bus> levels{1.};
   gain_ramp selection;
-  double amp_touch{}, duration{};
+  velocity_ramp amp_touch, output_touch;
+  double duration{};
   held_beats beats{};
   onset attack{};
   bool stereo{};
