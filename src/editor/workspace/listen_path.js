@@ -3,7 +3,7 @@ import { chain } from '../model/chain.js'
 import { audioTypes, clamp } from '../model/patch.js'
 import { get, hasBand } from './context.js'
 import { names, subjectAt } from './subjects.js'
-import { into } from './scroll.js'
+import { editorRegion, into } from './scroll.js'
 
 const labels = [
   names,
@@ -86,12 +86,28 @@ function pointAt(target, position) {
   }
 }
 
+// the visible rows include nested branches and their joins. a folded
+// split is one step, just as it is on screen.
+function acrossBranches({ label }, direction) {
+  const card = label.closest('.module:is(.parallel, .groups)')
+  if (!card) return
+  const row = label.closest('.return-strip[data-lane],.split-in,.return-mix')
+  if (!row) return
+  const steps = $$(
+    ':scope > .split-in .monitor, .return-strip > :is(.path-name,.join), :scope > .return-mix > .monitor',
+    card
+  ).filter((n) => n.offsetWidth)
+  const i = steps.findIndex((n) => row.contains(n))
+  if (i < 0) return
+  return { next: pointAt(steps[i + direction]) }
+}
+
 function adjacent({ label, id }, direction) {
   const wire = label.closest('.wire-path')
   const strip =
     wire ||
     label.closest(
-      '.desk-chain, .quick-flow, .path-chain, .direct-parts, .port-select, .stack-lines, .wire-empty'
+      '.desk-chain, .quick-flow, .return-strip, .port-select, .stack-lines, .wire-empty'
     ) ||
     label.closest('.inline-send')
   if (!strip) return
@@ -154,28 +170,33 @@ export function followPath(press, hear, cancel, shift = press?.shiftKey) {
   function step(e) {
     if (e.altKey || e.metaKey || e.ctrlKey) return
     const detail = focus?.detail
-    if (e.key === 'Enter' && detail?.accept) {
+    if (e.key === 'Enter') {
+      const target = focus?.label
+      const opens = target?.matches('button:is(.path-name,[data-jump],[data-join])')
+      if (!opens && !detail?.accept) return
       e.preventDefault()
       e.stopPropagation()
       if (e.repeat) return
       cancel()
-      detail.accept(detail.value)
+      if (detail?.accept) detail.accept(detail.value)
+      else target.click()
       return
     }
-    const direction = { ArrowLeft: -1, ArrowRight: 1 }[e.key]
+    const across = e.key === 'ArrowUp' || e.key === 'ArrowDown'
+    const direction = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[e.key]
     if (!direction) return
-    if (detail?.step) {
+    if (!across && detail?.step) {
       e.preventDefault()
       e.stopPropagation()
       const value = detail.step(detail.value, direction, shift)
       visit({ ...focus, detail: { ...detail, value } })
       return
     }
-    if (e.shiftKey) return
+    if (e.shiftKey && !focus?.label.closest('.return-strip, .parallel, .groups')) return
     // a graph can expose several signals at one pointer location. step
     // through the ones it shows, in display order, before leaving the graph.
     const order = detail?.order?.() ?? detail?.outlets?.keys()
-    if (order) {
+    if (!across && order) {
       e.preventDefault()
       e.stopPropagation()
       const items = Array.from(order)
@@ -188,15 +209,22 @@ export function followPath(press, hear, cancel, shift = press?.shiftKey) {
       return
     }
 
-    const path = current && adjacent(current, direction)
+    const path = current && (across ? acrossBranches : adjacent)(current, direction)
     if (!path) return
     e.preventDefault()
     e.stopPropagation()
     const { next, strip } = path
     if (!next) return
     visit(next)
-    into(next.label, strip, 36)
-    next.label.focus({ preventScroll: true })
+    const { label } = next
+    const paths = label.closest('[data-paths]')
+    if (paths) {
+      const row = label.closest('.return-strip')
+      into(row && row.offsetHeight <= paths.clientHeight ? row : label, paths)
+    }
+    if (across || paths) into(label, editorRegion(label))
+    else into(label, strip, 36)
+    label.focus({ preventScroll: true })
   }
 
   if (press) visit(pointAt(press.currentTarget))

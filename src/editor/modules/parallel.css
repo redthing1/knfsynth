@@ -162,10 +162,22 @@
 .return-strip::after {
   right: -7px;
 }
-.knf .return-strip:hover,
+.knf .returns:not(:has([data-heard])) .return-strip:hover,
+.knf .return-strip:has([data-heard]),
 .knf .return-strip.current {
   background: var(--knf-current);
   border-radius: var(--knf-corner);
+}
+
+.return-strip:has([data-heard])::before,
+.return-strip:has(> [data-heard=''])::after {
+  background: var(--knf-gold);
+}
+.return-strip:has(.path-chain [data-heard]) .path-name {
+  color: var(--knf-gold);
+}
+.node-button[data-heard] .processor-type {
+  color: inherit;
 }
 
 .knf .return-strip .path-name {
