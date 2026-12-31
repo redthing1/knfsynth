@@ -1,12 +1,30 @@
 import { button, row, span } from './elements.js'
 
+// choose the nearest clear edge so the control and what it changes stay visible.
+export function beside(rect, field, bounds) {
+  const { width, height, edge, right, bottom } = bounds
+  const x = (field.left + field.right) / 2
+  const y = (field.top + field.bottom) / 2
+  const across = Math.min(right - width, Math.max(edge, x - width / 2))
+  const down = Math.min(bottom - height, Math.max(edge, y - height / 2))
+  const choices = [
+    { x: rect.right + edge, y: down, distance: rect.right - x },
+    { x: rect.left - width - edge, y: down, distance: x - rect.left },
+    { x: across, y: rect.bottom + edge, distance: rect.bottom - y },
+    { x: across, y: rect.top - height - edge, distance: y - rect.top }
+  ]
+  return choices
+    .filter((p) => p.x >= edge && p.x + width <= right && p.y >= edge && p.y + height <= bottom)
+    .sort((a, b) => a.distance - b.distance)[0]
+}
+
 export function positionPopup(dialog, x, y) {
   dialog.style.left = Math.max(6, Math.min(innerWidth - dialog.offsetWidth - 6, x)) + 'px'
   dialog.style.top = Math.max(6, Math.min(innerHeight - dialog.offsetHeight - 6, y)) + 'px'
 }
 
 // native top-layer dialogs escape panel clipping and inherit the window theme.
-function popup(anchor, title, child, point) {
+function popup(anchor, title, child, point, avoid) {
   const dialog = document.createElement('dialog')
   dialog.className = 'kf-popup'
   dialog.anchor = anchor
@@ -18,6 +36,16 @@ function popup(anchor, title, child, point) {
   function place(at) {
     child.fitMenu?.(dialog)
     const box = anchor.getBoundingClientRect()
+    if (avoid && !at) {
+      const clear = beside(avoid.getBoundingClientRect(), box, {
+        width: dialog.offsetWidth,
+        height: dialog.offsetHeight,
+        edge: 6,
+        right: innerWidth - 6,
+        bottom: innerHeight - 6
+      })
+      if (clear) return positionPopup(dialog, clear.x, clear.y)
+    }
     const x = at?.x ?? box.left
     const y = at?.y ?? box.bottom + 4
     const above = at ? y - dialog.offsetHeight : box.top - dialog.offsetHeight - 4
@@ -47,9 +75,10 @@ function popup(anchor, title, child, point) {
   return dialog
 }
 
-function optionList(name, options, selected, choose, { columns = 1, focus, visit } = {}) {
+function optionList(name, options, selected, choose, { columns = 1, focus, visit, compact } = {}) {
   const commands = selected == null
   const list = document.createElement('div')
+  if (compact) list.classList.add('compact')
   let rows
   function arrange(count) {
     columns = count
@@ -170,7 +199,7 @@ function openMenu(anchor, name, options, selected, choose, layout = {}) {
   )
   // showModal can focus the first item and move the list's tab stop.
   const initial = list.querySelector('.menu-item[tabindex="0"]')
-  const dialog = popup(anchor, name, list, layout.point)
+  const dialog = popup(anchor, name, list, layout.point, layout.avoid)
   initial?.focus()
   return dialog
 }

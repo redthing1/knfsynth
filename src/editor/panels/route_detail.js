@@ -1,7 +1,8 @@
 import { stepSources } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { div, span, row, head, panel, gap, icon, short, $, $$ } from '../fabric/elements.js'
-import { clamp, paths, title } from '../model/patch.js'
+import { beside } from '../fabric/menu.js'
+import { paths, title } from '../model/patch.js'
 import {
   editor,
   get,
@@ -43,25 +44,6 @@ function close(restore = false) {
   box.remove()
   mark.setAttribute('aria-expanded', 'false')
   if (restore && mark.isConnected) mark.focus({ preventScroll: true })
-}
-
-// try the nearest clear edge of the whole module first. a route often
-// changes a curve elsewhere in the same module while the note is held.
-function beside(rect, field, bounds) {
-  const { width, height, edge, right, bottom } = bounds
-  const x = (field.left + field.right) / 2
-  const y = (field.top + field.bottom) / 2
-  const across = clamp(x - width / 2, edge, right - width)
-  const down = clamp(y - height / 2, edge, bottom - height)
-  const choices = [
-    { x: rect.right + edge, y: down, distance: rect.right - x },
-    { x: rect.left - width - edge, y: down, distance: x - rect.left },
-    { x: across, y: rect.bottom + edge, distance: rect.bottom - y },
-    { x: across, y: rect.top - height - edge, distance: y - rect.top }
-  ]
-  return choices
-    .filter((p) => p.x >= edge && p.x + width <= right && p.y >= edge && p.y + height <= bottom)
-    .sort((a, b) => a.distance - b.distance)[0]
 }
 
 function position() {
