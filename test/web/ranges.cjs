@@ -323,7 +323,10 @@ test('A delayed beater preserves its first samples across audio block boundaries
   b.sources[0].clock = 2
   a.deepEqual(indices(render()).slice(0, 4), [4, 14, 27, 37])
   b.sources[0].pitch = 12
-  a.deepEqual(indices(render()).slice(0, 2), [2, 7])
+  // At twice the speed the antialias filter spreads each impulse around its peak.
+  const first = render().subarray(0, Math.ceil(data.length / 2))
+  a.equal(first.indexOf(Math.min(...first)), 2)
+  a.equal(first.indexOf(Math.max(...first)), 7)
 })
 test('Old files gain full ranges and their existing MIDI split without reshaping the sound', () => {
   const p = library.get('kit').open().patch
