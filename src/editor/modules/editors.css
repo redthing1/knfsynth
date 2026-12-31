@@ -1133,9 +1133,12 @@
 #instrument .listen-across[data-heard] .filter-point.selected,
 #instrument .contact-lane[data-heard] .contact-name,
 #instrument .bank-axis[data-heard] .chosen,
-#instrument [data-heard]:not(.monitor, .listen-across) {
+#instrument [data-heard]:not(.monitor, .listen-across, .plot) {
   color: var(--knf-case);
   background: var(--knf-gold);
+}
+#instrument .plot[data-heard]:not(.listen-across) .main-line {
+  stroke: var(--knf-gold);
 }
 .knf .kf-btn.icon.monitor[aria-pressed='true'] {
   color: var(--knf-gold);
