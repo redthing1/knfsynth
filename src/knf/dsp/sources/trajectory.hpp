@@ -96,16 +96,33 @@ class projected_cycle {
     using half = std::array<double, n / 2>;
     quadrature(half times, half weights) noexcept;
 
-    void project(
-        stream& out, unsigned i, const points& values, double level, double side
-    ) const noexcept {
-      for (unsigned j = 0; j < phase_projection::taps; ++j) {
-        double sample = 0;
+    struct sum {
+      points audio, side;
+
+      void add(const points& values, double level, double pan) noexcept {
         for (unsigned k = 0; k < n; ++k) {
-          sample += values[k] * filter[k][j];
+          audio[k] += values[k] * level;
+          side[k] += values[k] * pan;
         }
-        out.audio[i + j] += level * sample;
-        out.side[i + j] += side * sample;
+      }
+    };
+
+    struct bus {
+      sum full, detail;
+      bool active;
+    };
+
+    void project(stream& out, unsigned i, const sum& mix, bool stereo) const noexcept {
+      for (unsigned j = 0; j < phase_projection::taps; ++j) {
+        double centre = 0, side = 0;
+        for (unsigned k = 0; k < n; ++k) {
+          centre += mix.audio[k] * filter[k][j];
+          side += mix.side[k] * filter[k][j];
+        }
+        out.audio[i + j] += centre;
+        if (stereo) {
+          out.side[i + j] += side;
+        }
       }
     }
   };
@@ -120,6 +137,9 @@ class projected_cycle {
     double mix, velocity, acceleration, low, high;
     bool active, integrated;
     interval audio, side, detail, detail_side;
+    quadrature<2>::bus low_order;
+    quadrature<4>::bus mid_order;
+    quadrature<7>::bus high_order;
 
     void trace(phase_projection&, double increment, projection_band) noexcept;
     void measure(phase_projection&, double oldest, bool starting) noexcept;
@@ -207,15 +227,16 @@ public:
     void together(
         unsigned i, double phase, double rate, double slip, double upper, const auto& read
     ) const noexcept {
-      const auto mix = cycle->frames[i].sampling(rate, slip, upper);
+      auto& point = cycle->frames[i];
+      const auto mix = point.sampling(rate, slip, upper);
       if (mix.narrow) {
-        sample<split>(i, phase, rate, mix.narrow, narrow, read);
+        sample<split>(i, phase, rate, mix.narrow, narrow, point.low_order, read);
       }
       if (mix.wide) {
-        sample<split>(i, phase, rate, mix.wide, wide, read);
+        sample<split>(i, phase, rate, mix.wide, wide, point.mid_order, read);
       }
       if (mix.broad) {
-        sample<split>(i, phase, rate, mix.broad, broad, read);
+        sample<split>(i, phase, rate, mix.broad, broad, point.high_order, read);
       }
       if (!mix.arcs) {
         return;
@@ -258,6 +279,7 @@ public:
         double rate,
         double weight,
         const quadrature<n>& rule,
+        typename quadrature<n>::bus& bus,
         const auto& read
     ) const noexcept {
       const auto& path = cycle->frames[i];
@@ -284,11 +306,16 @@ public:
       }
 
       const auto [centre, side] = levels(i, weight);
-      rule.project(cycle->full, i, full, centre, side);
-      if constexpr (split) {
-        if (i >= cycle->detail_start) {
-          rule.project(cycle->detail, i, detail, centre, side);
+      if (!bus.active) {
+        bus.active = true;
+        bus.full = {};
+        if constexpr (split) {
+          bus.detail = {};
         }
+      }
+      bus.full.add(full, centre, side);
+      if (split && i >= cycle->detail_start) {
+        bus.detail.add(detail, centre, side);
       }
     }
 

@@ -114,6 +114,7 @@ void projected_cycle::frame::trace(
   auto [factor, lag, curvature, confidence, needed] = fit(state, step, band);
   const bool starting = !state.fill;
   integrated = false;
+  low_order.active = mid_order.active = high_order.active = false;
 
   // prime a full window, then crossfade within one more radius.
   // if the trajectory breaks abruptly, discard its estimate immediately.
@@ -570,6 +571,23 @@ void projected_cycle::project(trail& work, unsigned i, const interval& source) n
 void projected_cycle::finish(
     phase_projection& state, source_output& out, unsigned n, const source_input& input
 ) noexcept {
+  // the filter is linear. mix the stack at each quadrature point first.
+  for (unsigned i = 0; i < n; ++i) {
+    const auto& point = frames[i];
+    const auto mix = [&](const auto& rule, const auto& bus) {
+      if (!bus.active) {
+        return;
+      }
+      rule.project(full, i, bus.full, out.stereo);
+      if (state.split && i >= detail_start) {
+        rule.project(detail, i, bus.detail, out.stereo);
+      }
+    };
+    mix(narrow, point.low_order);
+    mix(wide, point.mid_order);
+    mix(broad, point.high_order);
+  }
+
   const auto filter_channel = [&](trail& work, auto& tail, auto& samples, auto channel) {
     for (unsigned i = 0; i < n; ++i) {
       const auto& point = frames[i];
