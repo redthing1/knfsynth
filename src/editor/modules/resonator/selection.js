@@ -17,6 +17,11 @@ export function modePicker(m, plot) {
     refresh()
   }
   const at = (x) => Math.min(limits.modes - 1, Math.floor(limits.modes * x))
+  function edit(i, mode) {
+    view.mode = mode
+    choose(i)
+    plot.closest('.module').showField('modes')
+  }
   const picker = {
     current: () => view.i,
     select: choose,
@@ -37,7 +42,7 @@ export function modePicker(m, plot) {
     if (!selected.editing) selected.set(view.i + 1, true)
   })
   index.classList.add('mode-number')
-  return { view, at, choose, index, listen }
+  return { view, at, choose, index, listen, edit }
 }
 
 // Strike and Air edit the same numbered rings on both bodies.

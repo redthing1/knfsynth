@@ -297,3 +297,41 @@
   background-color: var(--knf-gold);
   box-shadow: 0 0 0 3px var(--knf-grid);
 }
+.knf .touch-plots.strike-bank {
+  display: grid;
+  grid-template-rows: min(56%, 52px) minmax(0, 1fr);
+  gap: 1px;
+}
+.strike-bank .strike-map {
+  background: none;
+}
+.strike-bank .strike-bars {
+  width: 95%;
+  margin: auto;
+  height: 100%;
+}
+.strike-bank .strike-map :is(.strike-zero, .touch-nodes, .base-line, .main-line) {
+  display: none;
+}
+.strike-notes {
+  display: none;
+}
+.strike-bank .strike-notes {
+  display: flex;
+  position: absolute;
+  inset: 0 2.5%;
+  pointer-events: none;
+  color: var(--knf-muted);
+  font-size: 11px;
+  gap: 1px;
+}
+.strike-notes span {
+  flex: 1;
+  display: grid;
+  place-items: end center;
+  background: var(--knf-row);
+}
+.strike-notes .current {
+  color: var(--knf-ink);
+  font-weight: 650;
+}

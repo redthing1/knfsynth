@@ -98,11 +98,16 @@ function toolbar(m, v, index, description, ring) {
       )
     )
   }
-  amount()
   const sections = segments('Edit resonances', axes, v.mode, (name) => {
     v.mode = name
-    amount()
     refresh()
+  })
+  let current
+  live(sections, () => {
+    if (current === v.mode) return
+    current = v.mode
+    sections.parameter.set(axes.indexOf(current), true)
+    amount()
   })
   return row(
     'mode-controls',

@@ -1,7 +1,10 @@
-import { defs, limits } from '../../../knf/patch/catalog.js'
-import { div, mark, row, span } from '../../fabric/elements.js'
-import { freq } from '../../fabric/parameter.js'
+import { defs, limits, strikeMaps } from '../../../knf/patch/catalog.js'
+import { cmd, div, mark, row, span } from '../../fabric/elements.js'
+import { onContext, openCommands } from '../../fabric/menu.js'
+import { freq, ms } from '../../fabric/parameter.js'
 import { canvas } from '../../fabric/plot.js'
+import { notes } from '../../model/notes.js'
+import { axes } from '../../model/resonator.js'
 import { pairedBody } from '../../workspace/context.js'
 import { choice } from '../../workspace/controls.js'
 import { activePlot, live } from '../../workspace/live.js'
@@ -23,6 +26,7 @@ export function strike(m) {
     'touch-map strike-map'
   )
   const bars = canvas('Strike level · Choose a mode · M to listen', 'touch-bars strike-bars')
+  const plots = row('touch-plots', plot, bars)
   const picker = modePicker(m, bars)
   const detail = span('touch-detail')
   const label = span('touch-caption')
@@ -42,7 +46,10 @@ export function strike(m) {
     const energy = info?.ringing?.[m.id]
     feed = b ? model.aim / 100 : 1 - model.aim / 100
     indirect = !feed && model.coupling ? (b ? 'via A' : 'via B') : ''
-    position(model, ring, b, geometry)
+    const mapName = defs.body.strikeMap.options[model.strikeMap]
+    const bank = mapName === strikeMaps.bars
+    plots.classList.toggle('strike-bank', bank)
+    position(model, rings, b, geometry, mapName)
     levels(
       rings,
       b ? energy?.slice(limits.modes) : energy,
@@ -51,7 +58,9 @@ export function strike(m) {
     )
 
     const name = defs.body.mode.options[geometry]
-    const text = freq(ring.frequency) + ' · ' + gain(ring)
+    const text = bank
+      ? notes.format(ring.frequency) + ' · ' + ms(ring.duration)
+      : freq(ring.frequency) + ' · ' + gain(ring)
     const hint =
       name +
       ' · ' +
@@ -61,9 +70,20 @@ export function strike(m) {
       (pairedBody(m) ? ' · Balance on Pair' : '')
     if (detail.textContent !== text) detail.textContent = text
     if (detail.title !== hint) mark(detail, hint)
-    const axis = model.strikeMap && geometry === 2 ? 'Centre → Rim' : name
+    const axis = bank
+      ? ''
+      : mapName === strikeMaps.surface && geometry === 2
+        ? 'Centre → Rim'
+        : name
     if (label.textContent !== axis) label.textContent = axis
   }
+
+  onContext(bars, (_, point) => {
+    const { left, width } = bars.getBoundingClientRect()
+    const i = point ? picker.at((point.x - left) / width) : picker.view.i
+    const items = axes.map((axis) => cmd(axis, () => picker.edit(i, axis)))
+    return openCommands(bars, 'Mode ' + (i + 1), items, point)
+  })
 
   const map = choice(m, 'strikeMap', {
     group: true,
@@ -83,7 +103,7 @@ export function strike(m) {
     detail,
     ...taps
   )
-  const panel = row('module-content', div('display', row('touch-plots', plot, bars), tools))
+  const panel = row('module-content', div('display', plots, tools))
   panel.partner = partner
   return panel
 }

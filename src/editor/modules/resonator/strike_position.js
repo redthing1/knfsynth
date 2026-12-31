@@ -1,5 +1,9 @@
 import { math } from '../../../host/wasm/module.js'
+import { limits, strikeMaps } from '../../../knf/patch/catalog.js'
+import { cmd, div, span } from '../../fabric/elements.js'
+import { midi } from '../../fabric/parameter.js'
 import { plotPoint } from '../../fabric/plot.js'
+import { notes } from '../../model/notes.js'
 import { clamp } from '../../model/patch.js'
 import { across, along, contactNodes, snapPosition, surfaceWidth } from '../../model/resonator.js'
 import { param } from '../../workspace/context.js'
@@ -18,32 +22,21 @@ function curve(profile, signed) {
   return d
 }
 
-export function strikePosition(m, plot, picker) {
-  const point = param(m, 'position')
-  const width = param(m, 'mallet')
+function surface(plot) {
   const zero = plot.trace('strike-zero')
   const nodes = plot.trace('touch-nodes')
-  const footprint = plot.trace('touch-area')
   const dry = plot.trace('base-line')
   const trace = plot.trace()
-  const stem = plot.trace('touch-line')
-  const played = plot.trace('touch-played')
-  const dot = plot.handle('Strike')
-  const left = plot.handle('Mallet', 'node strike-edge')
-  const right = plot.handle('Mallet', 'node strike-edge')
-  let stops = [],
-    last
-
-  function paint(model, ring, partner, geometry) {
-    const signed = !!model.strikeMap
-    const i = picker.view.i
+  let last
+  return (model, i, partner, geometry, signed) => {
     if (!last || i !== last.i || geometry !== last.geometry || signed !== last.signed) {
       const axis = 100 * height(signed, 0)
       zero('M9 ' + axis + 'H351')
       // broad tips can make a whole mode nearly quiet. find exact nodes on the bare surface.
-      stops = signed ? contactNodes(math.touchProfile(geometry, i)) : []
+      const stops = signed ? contactNodes(math.touchProfile(geometry, i)) : []
       nodes(stops.map((at) => 'M' + x(at) + ' ' + (axis - 4) + 'v8').join(''))
       last = {
+        stops,
         i,
         geometry,
         signed,
@@ -55,6 +48,41 @@ export function strikePosition(m, plot, picker) {
       dry(last.width ? last.bare : '')
       trace(last.width ? curve(math.strikeProfile(model, i, 241, partner), signed) : last.bare)
     }
+    return last.stops
+  }
+}
+
+function barNames(plot) {
+  const keys = Array.from({ length: limits.modes }, () => span(''))
+  plot.prepend(div('strike-notes', keys))
+  return (rings, index) => {
+    rings.forEach((ring, i) => {
+      const note = midi(Math.round(notes.pitch(ring.frequency)))
+      if (keys[i].textContent !== note) keys[i].textContent = note
+      keys[i].classList.toggle('current', i === index)
+    })
+  }
+}
+
+export function strikePosition(m, plot, picker) {
+  const point = param(m, 'position')
+  const width = param(m, 'mallet')
+  const footprint = plot.trace('touch-area')
+  const profile = surface(plot)
+  const names = barNames(plot)
+  const stem = plot.trace('touch-line')
+  const played = plot.trace('touch-played')
+  const dot = plot.handle('Strike')
+  const left = plot.handle('Mallet', 'node strike-edge')
+  const right = plot.handle('Mallet', 'node strike-edge')
+  let stops, bank
+
+  function paint(model, rings, partner, geometry, map) {
+    bank = map === strikeMaps.bars && rings
+    const signed = map === strikeMaps.surface
+    const i = picker.view.i
+    if (bank) names(rings, i)
+    else stops = profile(model, i, partner, geometry, signed)
 
     const base = point.fraction()
     const half = width.fraction() / 2
@@ -66,17 +94,18 @@ export function strikePosition(m, plot, picker) {
     right.element.hidden = !half || end > 1
     const a = x(clamp(start)),
       b = x(clamp(end))
-    footprint(half ? 'M' + a + ' 9H' + b + 'V96H' + a + 'Z' : '')
-    stem('M' + a + ' 9H' + b + 'M' + x(base) + ' 9V95')
+    const bottom = bank ? 53 : 95
+    footprint(half ? 'M' + a + ' 9H' + b + 'V' + bottom + 'H' + a + 'Z' : '')
+    stem('M' + a + ' 9H' + b + 'M' + x(base) + ' 9V' + bottom)
 
     const at = model.position / 100
-    const y = height(signed, ring.strike)
+    const y = bank ? 0.34 : height(signed, rings[i].strike)
     dot(across(at), y)
     const active = model.position !== point.value || model.mallet !== width.value
     const spread = model.mallet / 200
     played(
       active
-        ? 'M' + x(clamp(at - spread)) + ' 9H' + x(clamp(at + spread)) + 'M' + x(at) + ' 9V95'
+        ? 'M' + x(clamp(at - spread)) + ' 9H' + x(clamp(at + spread)) + 'M' + x(at) + ' 9V' + bottom
         : ''
     )
   }
@@ -87,14 +116,25 @@ export function strikePosition(m, plot, picker) {
     return Math.abs(distance - width.fraction() / 2) * surfaceWidth * w < 11
   }
 
+  function describe(i) {
+    read('Bar ' + (i + 1), notes.format(bank[i].frequency), 'Mallet ' + width.format())
+  }
+
   plot.addEventListener('pointermove', (event) => {
     if (event.buttons) return
     const { left, top, width: w, height: h } = plot.getBoundingClientRect()
     const size = grip({ x: (event.clientX - left) / w, y: (event.clientY - top) / h, w, h })
     plot.classList.toggle('sizing', size)
-    read(size ? 'Mallet' : 'Strike', size ? width.format() : point.format())
+    if (bank && !size) describe(picker.at(clamp(along((event.clientX - left) / w))))
+    else read(size ? 'Mallet' : 'Strike', size ? width.format() : point.format())
   })
   plotField(plot, m, (q) => (grip(q) ? 'mallet' : 'position'))
+  plot.plotActions = (_, point) => {
+    if (!bank) return []
+    const { left, width } = plot.getBoundingClientRect()
+    const i = picker.at(clamp(along((point.x - left) / width)))
+    return [cmd('Tune bar ' + (i + 1), () => picker.edit(i, 'Tune'))]
+  }
   drag(
     plot,
     'Strike ' + m.name,
@@ -118,7 +158,12 @@ export function strikePosition(m, plot, picker) {
       } else {
         const position = clamp(start.at + step)
         const snap = !fine && (!start.relative || dx)
-        point.set(100 * (snap ? snapPosition(position, stops, q.w) : position))
+        if (bank) {
+          const i = picker.at(position)
+          picker.choose(i)
+          point.set(100 * (fine ? position : (i + 0.5) / limits.modes))
+          if (!fine) return describe(i)
+        } else point.set(100 * (snap ? snapPosition(position, stops, q.w) : position))
       }
       read('Strike ' + point.format(), 'Mallet ' + width.format())
     }
