@@ -1,3 +1,4 @@
+import { Parameter } from '../fabric/parameter.js'
 import { math } from '../../host/wasm/module.js'
 import { oscillator } from '../../knf/patch/catalog.js'
 import { interval, transfer } from './assignment.js'
@@ -72,4 +73,28 @@ export function stepScale(s, link) {
     return stops.reduce((a, b) => (Math.abs(a - y) <= Math.abs(b - y) ? a : b))
   }
   return { read, write, format, parse, value, zero, beforeVia, snap, intervals: notes || ratio }
+}
+
+// A row and a single-voice dial edit the same offset in destination units.
+// Hold the underlying gesture open so a continuous drag stays one undo.
+export function stepParameter(s, link, key, scale, describe) {
+  const source = s.byId.get(link.from)
+  const raw = s.param(source, key)
+  const target = s.param(s.byId.get(link.to), link.key)
+  const p = new Parameter({
+    name: target.name + ' · ' + raw.name,
+    min: -100,
+    max: 100,
+    format: (v) => scale()?.format?.(v) ?? '',
+    parse: (text) => scale().parse?.(text),
+    change: () => raw.end(),
+    settle: () => raw.end(true)
+  })
+  p.onValue((q, external) => {
+    if (external || scale().idle) return
+    if (q.editing) raw.begin()
+    raw.set(scale().write(q.value))
+    describe(q)
+  })
+  return p
 }

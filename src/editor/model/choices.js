@@ -6,6 +6,7 @@ import {
   labels,
   modStop,
   variationModes,
+  stepCells,
   eqBands,
   imprintBands,
   trailBands,
@@ -33,6 +34,7 @@ import {
   wiresFrom
 } from './oscillators.js'
 import { validate } from './material.js'
+import { variationRows } from './variation.js'
 import { addTone, copyInsert, pasteSource } from './transfer.js'
 
 // keep a latched return in headphones if the candidate feeds it.
@@ -501,6 +503,22 @@ export function listenFixed(s, target, values) {
     },
     destination(s, target)
   )
+}
+
+// pin the sound of a position without changing the player's rotation.
+export function listenPosition(s, source, key) {
+  const cells = stepCells.slice(0, source.slots)
+  if (source.kind !== 'variation') {
+    return listenFixed(s, source, Object.fromEntries(cells.map((k) => [k, source[key]])))
+  }
+  return preview(s, null, (p) => {
+    for (const row of variationRows(p, source)) {
+      if (row.id === source.id) row.on = 1
+      if (!row.on) continue
+      const value = row[key]
+      for (const cell of cells) row[cell] = value
+    }
+  })
 }
 
 export function listenAlone(s, target, values) {

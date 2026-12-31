@@ -8,7 +8,10 @@ const { fields, variationModes } = require('../../src/knf/patch/catalog.js')
 const { sourceRange } = require('../../src/editor/model/assignment.js')
 const { validate } = require('../../src/editor/model/material.js')
 const { Session } = require('../../src/editor/model/session.js')
-const { stepScale } = require('../../src/editor/model/step_scale.js')
+const { stepParameter, stepScale } = require('../../src/editor/model/step_scale.js')
+const { listenPosition } = require('../../src/editor/model/choices.js')
+const { variationRows, voiceLinks } = require('../../src/editor/model/variation.js')
+const { separate } = require('../../src/editor/model/movements.js')
 
 const mode = (name) => Object.keys(variationModes).indexOf(name)
 
@@ -35,6 +38,70 @@ function read(s, m, amp) {
   if (amp) assert.equal(info.controls[amp.id][fields.amp.indexOf('pan')], 80 * info.x[m.id])
   return [step, held, info.x[m.id]]
 }
+
+test('a voice audition follows separated offsets, leaving other clocks and the patch alone', () => {
+  const { p, b, m } = voice('rotate')
+  const fine = route(p, m, b.sources[0], 'cents', 12)
+  const other = addMod(p, 'variation', 'Left', { order: m.order, slots: 3 })
+  const held = addMod(p, 'variation', 'Right', { order: mode('held'), slots: 4 })
+  const off = addMod(p, 'variation', 'Off', { order: m.order, slots: 4, on: 0 })
+  const own = separate(p, m)
+  fine.from = own.id
+  own.offset3 = -75
+  const s = new Session(p)
+  const before = structuredClone(s.p)
+  const first = s.byId.get(m.id)
+  assert.deepEqual(
+    voiceLinks(s, first).map((l) => l.id),
+    [p.links[0].id, fine.id]
+  )
+
+  const heard = listenPosition(s, first, 'offset3').patch
+  const get = (id) => heard.mods.find((row) => row.id === id)
+  for (const item of [other, held, off]) assert.deepEqual(get(item.id), s.byId.get(item.id))
+  const rows = variationRows(heard, m)
+  assert.equal(rows.length, 3)
+  const player = host(heard)
+  for (const key of [48, 52, 55, 60]) {
+    player.on(key, 'voice' + key)
+    player.run(2)
+    const info = player.info()
+    assert.equal(info.x[m.id], 0)
+    assert.equal(info.x[own.id], -0.75)
+  }
+  assert.deepEqual(s.p, before)
+})
+
+test('trimming a position plays throughout the drag and leaves one undo step', () => {
+  const { p, b, m } = voice('rotate')
+  const pitch = route(p, m, b.sources[0], 'cents', 10)
+  const s = new Session(p)
+  const link = s.byId.get(pitch.id)
+  const scale = stepScale(s, link)
+  const trim = stepParameter(
+    s,
+    link,
+    'offset3',
+    () => scale,
+    () => {}
+  )
+  trim.set(scale.read(0), true)
+  trim.begin()
+  for (const ct of [1, 3, -2]) {
+    trim.set(trim.parse(ct + ' ct'))
+    assert.equal(s.byId.get(m.id).offset3, 10 * ct)
+    assert.equal(s.state.past.length, 0)
+  }
+  trim.end()
+  assert.equal(s.state.past.length, 1)
+  trim.begin()
+  trim.set(trim.parse('4 ct'))
+  trim.end(true)
+  assert.equal(s.byId.get(m.id).offset3, -20)
+  assert.equal(s.state.past.length, 1)
+  s.undo()
+  assert.equal(s.byId.get(m.id).offset3, 0)
+})
 
 test('Held keeps a chord in place while a finger moves, even through release tails', () => {
   const { p, b, m } = voice('held')
@@ -239,6 +306,28 @@ test('negative depth, curved responses and target limits leave other steps intac
   assert.equal(m.offset2, 100)
   s.update(link, 'amount', 0)
   assert.ok(stepScale(s, link).idle)
+})
+
+test('hits follow the selected pad even when two pads use the same row', () => {
+  const p = build('Sticks', 'Drum')
+  const left = addPad(p, 'Rim', 41)
+  const right = addPad(p, 'Bell', 43)
+  const shell = addPart(p, 'osc', 'Shell', left.id)
+  const bell = addPart(p, 'osc', 'Tone', right.id)
+  const m = addMod(p, 'variation', 'Hands')
+  const a = route(p, m, shell.amp, 'pan', 30)
+  const b = route(p, m, bell.amp, 'pan', -30)
+  const s = new Session(p)
+  s.select(left.id)
+  assert.deepEqual(
+    voiceLinks(s, m).map((l) => l.id),
+    [a.id]
+  )
+  s.select(right.id, 'B')
+  assert.deepEqual(
+    voiceLinks(s, m).map((l) => l.id),
+    [b.id]
+  )
 })
 
 test('a new stroke cycles at local depth, before velocity scales each hit', () => {

@@ -4,10 +4,10 @@ import { number as readout } from '../fabric/controls.js'
 import { div, span } from '../fabric/elements.js'
 import { entry, valueMenu } from '../fabric/input.js'
 import { onContext } from '../fabric/menu.js'
-import { fmt, midi, Parameter } from '../fabric/parameter.js'
-import { listenFixed } from '../model/choices.js'
-import { stepScale } from '../model/step_scale.js'
-import { editor, get, param } from '../workspace/context.js'
+import { fmt, midi } from '../fabric/parameter.js'
+import { listenPosition } from '../model/choices.js'
+import { stepParameter, stepScale } from '../model/step_scale.js'
+import { editor, param } from '../workspace/context.js'
 import { activePlot, live, trackScan } from '../workspace/live.js'
 import { inspectCandidates } from '../workspace/model_comparison.js'
 import { read } from '../workspace/readout.js'
@@ -17,13 +17,8 @@ import { columnAt, drawSteps } from './draw_steps.js'
 const signed = (v) => (v > 0 ? '+' : '') + fmt(v) + '%'
 const keyMode = Object.keys(variationModes).indexOf('key')
 
-// hear one position on every key, through all the routes that share the row.
 function comparePositions(m, preview) {
-  const listen = (key) => {
-    const active = stepCells.slice(0, m.slots)
-    const values = Object.fromEntries(active.map((name) => [name, m[key]]))
-    return listenFixed(editor.session, m, values)
-  }
+  const listen = (key) => listenPosition(editor.session, m, key)
   return inspectCandidates(stepCells, listen, preview, '', compareChoice)
 }
 
@@ -71,27 +66,13 @@ function enterStep(e) {
 }
 
 export function stepRow(m, link, options = {}) {
-  const target = link && param(get(link.to), link.key)
   let scale
   function describe(p) {
     read(p.name, scale.format(p.value, true), scale.beforeVia ? 'Pre-Via' : '')
   }
   function step(key) {
-    const raw = param(m, key)
-    if (!link) return readout(raw, m.kind === 'variation' ? { format: signed } : {})
-    const p = new Parameter({
-      name: target.name + ' · ' + raw.name,
-      min: -100,
-      max: 100,
-      format: (v) => scale?.format?.(v) ?? '',
-      parse: (text) => scale.parse?.(text),
-      change: (q) => {
-        if (scale.idle) return
-        raw.set(scale.write(q.value))
-        describe(q)
-      }
-    })
-    return readout(p)
+    if (link) return readout(stepParameter(editor.session, link, key, () => scale, describe))
+    return readout(param(m, key), m.kind === 'variation' ? { format: signed } : {})
   }
 
   const { tools, shape, reading } = stepControls(m, options, () => scale)
