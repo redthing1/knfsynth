@@ -1,6 +1,7 @@
 import { limits } from '../../../knf/patch/catalog.js'
 import { number } from '../../fabric/controls.js'
 import { Parameter } from '../../fabric/parameter.js'
+import { barAt } from '../../model/bar_position.js'
 import { segments } from '../../workspace/controls.js'
 import { pairedBody, modeSelection } from '../../workspace/context.js'
 import { listenAcross } from '../../workspace/listen_path.js'
@@ -16,7 +17,6 @@ export function modePicker(m, plot) {
     followSelection(m, plot.dataset.band)
     refresh()
   }
-  const at = (x) => Math.min(limits.modes - 1, Math.floor(limits.modes * x))
   function edit(i, mode) {
     view.mode = mode
     choose(i)
@@ -27,7 +27,7 @@ export function modePicker(m, plot) {
     select: choose,
     order: () => Array(limits.modes).keys()
   }
-  listenAcross(plot, m, 'mode', { ...picker, at })
+  listenAcross(plot, m, 'mode', { ...picker, at: barAt })
   const listen = (target) => listenAcross(target, m, 'mode', { ...picker, at: picker.current })
 
   const selected = new Parameter({
@@ -42,7 +42,7 @@ export function modePicker(m, plot) {
     if (!selected.editing) selected.set(view.i + 1, true)
   })
   index.classList.add('mode-number')
-  return { view, at, choose, index, listen, edit }
+  return { view, at: barAt, choose, index, listen, edit }
 }
 
 // Strike and Air edit the same numbered rings on both bodies.

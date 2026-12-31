@@ -1,7 +1,8 @@
 import { limits } from '../../../knf/patch/catalog.js'
 import { div, span } from '../../fabric/elements.js'
+import { barName } from '../../model/bar_position.js'
 import { notes } from '../../model/notes.js'
-import { freq, midi } from '../../fabric/parameter.js'
+import { freq } from '../../fabric/parameter.js'
 import { svg } from '../../fabric/plot.js'
 import { clamp } from '../../model/patch.js'
 import { drag } from '../../workspace/controls.js'
@@ -12,7 +13,7 @@ export function barNames(plot) {
   plot.prepend(div('strike-notes', keys))
   return (rings, index) => {
     rings.forEach((ring, i) => {
-      const note = midi(Math.round(notes.pitch(ring.frequency)))
+      const note = barName(notes.pitch(ring.frequency))
       if (keys[i].textContent !== note) keys[i].textContent = note
       keys[i].classList.toggle('current', i === index)
     })

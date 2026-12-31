@@ -1,4 +1,5 @@
 import { limits, repeatRates } from '../../knf/patch/catalog.js'
+import { barCentre } from './bar_position.js'
 import { publish } from './automation.js'
 import { addMod, route } from './compose.js'
 import { repeat } from './repeat.js'
@@ -6,8 +7,6 @@ import { listenFixed, pin } from './choices.js'
 import { directStrike } from './contact_edit.js'
 import { positions } from './contact_surface.js'
 import { lookup } from './patch.js'
-
-export const barCentre = (i) => (100 * (i + 0.5)) / limits.modes
 
 // Use the instrument's own excitation. A rake at rest needs one crossing,
 // so tap the nearest audible ridge in the preview only.

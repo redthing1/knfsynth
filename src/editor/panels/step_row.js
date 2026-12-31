@@ -33,6 +33,7 @@ function column(m, field, i) {
     const p = field.parameter
     let limit = ''
     if (scale) {
+      p.stops = scale.stops
       p.home = scale.zero
       p.detents = [scale.zero]
       const y = scale.read(m[stepCells[i]])

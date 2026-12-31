@@ -1,9 +1,7 @@
-import { math } from '../../host/wasm/module.js'
-import { stepCells, strikeMaps } from '../../knf/patch/catalog.js'
-import { notes } from './notes.js'
+import { stepCells } from '../../knf/patch/catalog.js'
+import { barPitches } from './bar_position.js'
 import { patternLines } from './pattern_lane.js'
 import { writtenPitch } from './scales.js'
-import { bodySettings, strikeName } from './resonator.js'
 import { stepScale } from './step_scale.js'
 import { soundingTaps } from './tap_pitch.js'
 
@@ -43,9 +41,8 @@ export function pitchRows(s, except) {
   for (const m of s.byId.values()) {
     if (m === except) continue
     if (m.kind === 'body') {
-      const model = bodySettings(s.val(m, 'modes'), (k) => s.val(m, k))
-      if (strikeName(model) !== strikeMaps.bars) continue
-      const keys = math.resonances(model).map((r) => notes.pitch(r.frequency))
+      const keys = barPitches(s, m)
+      if (!keys) continue
       const steps = keys.map((key) => key - keys[0])
       add(m, steps)
     } else if (m.kind === 'echo') {

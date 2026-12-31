@@ -1,7 +1,8 @@
 import { Parameter } from '../fabric/parameter.js'
 import { math } from '../../host/wasm/module.js'
-import { oscillator } from '../../knf/patch/catalog.js'
+import { defs, oscillator } from '../../knf/patch/catalog.js'
 import { interval, transfer } from './assignment.js'
+import { barPitches, barPositions } from './bar_position.js'
 import { clamp, spec } from './patch.js'
 import { fitPhrase, stepRun, tuningScales } from './scales.js'
 
@@ -50,14 +51,23 @@ export function stepScale(s, link) {
     return start + ((linear - first) / (last - first)) * (100 - start)
   }
 
-  // frequency and ratio entries name the result. tuning names an interval.
+  const pitches = d === defs.body.position && barPitches(s, m)
+  const bars = pitches && barPositions(pitches, base + low, base + high)
   const ratio = d === oscillator.ratio
-  const absolute = d.logPitch || ratio
-  function parse(text) {
+  const absolute = d.logPitch || ratio || bars
+  function parse(text, current = zero) {
+    if (bars) {
+      const v = bars.parse(text, value(current))
+      if (v !== undefined) return position(v - base)
+    }
     const n = absolute ? interval(d, base, target.parse(text)) : depth.parse(text)
     return position(n)
   }
   function format(y, showResult = false) {
+    if (bars) {
+      const v = value(y)
+      return bars.name(v) + (showResult ? ' · ' + target.format(v, true) : '')
+    }
     if (absolute) return target.format(value(y))
     const n = offset(y)
     const trim = (n > 0 ? '+' : '') + depth.format(n)
@@ -68,6 +78,7 @@ export function stepScale(s, link) {
     ? d.stops.map((v) => position(v - base)).filter((y) => Math.abs(y) <= 100)
     : []
   function snap(y) {
+    if (bars) return bars.stops.length === 1 ? y : position(bars.snap(value(y)) - base)
     if (Math.abs(y) >= 100) return y
     if (notes) return position(Math.round(offset(y)))
     if (stops.length < 3) return y
@@ -99,8 +110,13 @@ export function stepScale(s, link) {
     beforeVia,
     snap,
     runs,
-    semitones: notes ? (raw) => clamp(request(raw), low, high) : null,
-    intervals: notes || ratio
+    stops: bars && bars.stops.length > 1 ? bars.stops.map((v) => position(v - base)) : undefined,
+    semitones: bars
+      ? (raw) => bars.pitch(base + request(raw))
+      : notes
+        ? (raw) => clamp(request(raw), low, high)
+        : null,
+    intervals: !!bars || notes || ratio
   }
 }
 
@@ -115,7 +131,7 @@ export function stepParameter(s, link, key, scale, describe) {
     min: -100,
     max: 100,
     format: (v) => scale()?.format?.(v) ?? '',
-    parse: (text) => scale().parse?.(text),
+    parse: (text) => scale().parse?.(text, p.value),
     change: () => raw.end(),
     settle: () => raw.end(true)
   })

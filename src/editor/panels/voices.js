@@ -97,6 +97,7 @@ function trim(link, m, position, name) {
       value = number(control)
       n.replaceChildren(dial, value)
     }
+    control.stops = scale.stops
     const offset = scale.read(m[key])
     if (control.value === control.clamp(offset)) value.paint()
     else control.set(offset, true)
