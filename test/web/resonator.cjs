@@ -176,6 +176,29 @@ test('Pattern takes the written pitches of just one instrument and avoids duplic
   assert.equal(run([0, 4]), undefined)
 })
 
+test('borrowed notes keep their turns, tuning and first bar across the body', () => {
+  const m = create('body', 'n1', 'Keys', { mode: 2 })
+  m.modes.cents[0] = 21.5
+  const initial = copy(m)
+  const pitches = [7, 10.25, 10.25, 14, 12, 9]
+  for (const mode of [0, 1, 2, 3]) {
+    const model = { ...m, mode }
+    const rows = math.resonances(model)
+    const { phrase } = barTuning(m.modes, rows)
+    const tune = phrase(pitches)
+    assert.equal(tune.cents[0], 21.5)
+    assert.ok(tune.cents.every((c) => Math.abs(c) <= limits.modeCents))
+    const changed = math.resonances({ ...model, modes: { ...model.modes, cents: tune.cents } })
+    const root = notes.pitch(rows[0].frequency)
+    for (const [i, row] of changed.entries()) {
+      const interval = notes.pitch(row.frequency) - root
+      const octaves = (interval - (pitches[i % pitches.length] - pitches[0])) / 12
+      assert.ok(Math.abs(octaves - Math.round(octaves)) < 1e-6)
+    }
+  }
+  assert.deepEqual(m, initial)
+})
+
 test('Bars divides one strike across the modes under the mallet, including the edges', () => {
   const shell = create('body', 'n1', 'Bars', {
     strikeMap: Object.keys(strikeMaps).indexOf('bars'),

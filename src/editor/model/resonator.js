@@ -3,7 +3,7 @@ import { scaledUnit } from '../fabric/parameter.js'
 import { notes } from './notes.js'
 import { clamp, copy } from './patch.js'
 import { fitRing } from './ring.js'
-import { degrees } from './scales.js'
+import { degrees, fitPhrase } from './scales.js'
 
 export const strikeName = (model) => defs.body.strikeMap.options[model.strikeMap]
 export const axes = ['Level', 'Tune', 'Ring']
@@ -31,11 +31,19 @@ export function barTuning(drawing, rows) {
     const at = clamp(key, ...notes.keyRange(base[i], limits.modeCents))
     return (at - base[i]) * 100
   }
+  const root = base[0] + drawing.cents[0] / 100
+  function tune(steps) {
+    const cents = steps.map((step, i) =>
+      i
+        ? clamp((root + step - base[i]) * 100, -limits.modeCents, limits.modeCents)
+        : drawing.cents[0]
+    )
+    return { cents, keys: steps.map((step) => root + step) }
+  }
   // Keep the first note exactly where the player put it. On a stretched
   // body some bars can't reach consecutive notes. Find the shortest
   // playable run, then distribute the skipped degrees across it.
   function run(intervals) {
-    const root = base[0] + drawing.cents[0] / 100
     const bounds = base.map((key) => notes.keyRange(key - root, limits.modeCents))
     const keys = degrees(intervals, bounds.at(-1)[1])
     const first = []
@@ -55,14 +63,15 @@ export function barTuning(drawing, rows) {
       steps[i] = keys[degree]
       end = degree - 1
     }
-    const cents = steps.map((step, i) =>
-      i
-        ? clamp((root + step - base[i]) * 100, -limits.modeCents, limits.modeCents)
-        : drawing.cents[0]
-    )
-    return { cents, keys: steps.map((step) => root + step) }
+    return tune(steps)
   }
-  return { position, value, run }
+  function phrase(pitches) {
+    const intervals = pitches.map((n) => n - pitches[0])
+    const bounds = base.map((key, i) => (i ? [key - root - octave, key - root + octave] : [0, 0]))
+    const steps = fitPhrase(intervals, bounds)
+    if (steps?.some(Boolean)) return tune(steps)
+  }
+  return { position, value, run, phrase }
 }
 
 export function modeUnits(axis, drawing, index, ring) {

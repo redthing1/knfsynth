@@ -4,6 +4,7 @@ import { openCommands } from '../../fabric/menu.js'
 import { midi } from '../../fabric/parameter.js'
 import { strikeBar } from '../../model/bar_strike.js'
 import { drawingChoice } from '../../model/choices.js'
+import { melodies } from '../../model/pitch_rows.js'
 import { copy } from '../../model/patch.js'
 import { barTuning, bodySettings } from '../../model/resonator.js'
 import { tuningScales } from '../../model/scales.js'
@@ -11,6 +12,7 @@ import { input } from '../../panels/play.js'
 import { audibleItem, audition } from '../../workspace/audition.js'
 import { editor, part, referenceKey, signal, soundingPitch, val } from '../../workspace/context.js'
 import { say } from '../../workspace/messages.js'
+import { compareItems } from '../../workspace/model_comparison.js'
 
 export function barPlayer(m, index) {
   const trial = audition(
@@ -42,11 +44,14 @@ export function tuneRow(m, plot, point) {
 export function tunings(m) {
   const { session: s } = editor
   const { model, rows } = measure(m)
-  const { run } = barTuning(model.modes, rows)
+  const { run, phrase } = barTuning(model.modes, rows)
   const items = []
-  for (const [name, intervals] of tuningScales(s, m)) {
-    const row = run(intervals)
-    if (!row) continue
+  const seen = new Set()
+  function add(name, row) {
+    if (!row) return
+    const key = row.cents.map((v) => v.toFixed(2)).join()
+    if (seen.has(key)) return
+    seen.add(key)
     const modes = copy(model.modes)
     modes.cents = row.cents
     const make = () => drawingChoice(s, m, name, { modes }).choice
@@ -55,5 +60,7 @@ export function tunings(m) {
     item.hint = row.keys.map((key) => midi(Math.round(key))).join(' ')
     items.push(item)
   }
-  return items
+  for (const { name, pitches } of melodies(s, m, editor.view)) add(name, phrase(pitches))
+  for (const [name, intervals] of tuningScales(s, m)) add(name, run(intervals))
+  return compareItems(items)
 }
