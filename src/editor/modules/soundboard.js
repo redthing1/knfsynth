@@ -4,6 +4,7 @@ import { canvas, svg } from '../fabric/plot.js'
 import { clamp } from '../model/patch.js'
 import { editor, get, param, part, soundingPitch, val } from '../workspace/context.js'
 import { drag, number, plotField } from '../workspace/controls.js'
+import { listenLabel } from '../workspace/listen_path.js'
 import { listenInput } from '../workspace/listen_input.js'
 import { live, motion } from '../workspace/live.js'
 import { read, showParam } from '../workspace/readout.js'
@@ -26,9 +27,9 @@ export function soundboardBody(m) {
     number(m, 'root', { arrows: true }),
     end
   )
-  const plot = canvas(
-    'Drag to move the microphone. Blue shows all the ringing strings. Gold marks the ones you hear.',
-    'board-wires'
+  const plot = listenLabel(
+    canvas('Drag the pickup · M for output · Shift for input', 'board-wires'),
+    m
   )
   const tracks = []
   const caption = span('board-caption')

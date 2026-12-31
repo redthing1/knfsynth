@@ -1,7 +1,8 @@
 import { $$ } from '../fabric/elements.js'
 import { chain } from '../model/chain.js'
 import { audioTypes, clamp } from '../model/patch.js'
-import { get, hasBand, part } from './context.js'
+import { liveInput, receivePaths } from '../model/receive.js'
+import { editor, get, hasBand, part } from './context.js'
 import { names, subjectAt } from './subjects.js'
 import { editorRegion, into } from './scroll.js'
 
@@ -79,12 +80,18 @@ function pointAt(target, position) {
   const output = outlet && hasBand(m) ? outlet : ''
   const detail = label.listenAt?.(position)
   const insert = chain.isInsert(m) || m.kind === 'lane'
+  const sender = liveInput(m)
+  const before = sender
+    ? { id: sender, band: '' }
+    : insert
+      ? { band: 'input', detail: undefined }
+      : null
   return {
     label,
     id: m.id,
     band: input ? 'input' : detail?.outlets?.[detail.value] || band || output,
     detail,
-    before: detail?.before ?? (insert ? { band: 'input', detail: undefined } : null)
+    before: detail?.before ?? before
   }
 }
 
@@ -141,18 +148,24 @@ export function followPath(press, hear, cancel, shift = press?.shiftKey) {
     source = undefined
   }
 
-  // hold the same excitation while moving the headphones down this part.
+  // keep a picked strike across its receivers. passing over an unrelated
+  // part should neither affect that part nor lose the picked strike.
   function target(point) {
     const { hand, value } = point.detail || {}
-    if (!shift || (source && part(point.id) !== source.owner)) clearSource()
+    if (!shift) clearSource()
     if (shift && hand) {
       if (source?.label !== point.label || source.hit.index !== value) {
         clearSource()
-        source = { label: point.label, owner: part(hand), hit: { id: hand, index: value } }
+        const owner = part(hand)
+        source = { label: point.label, owner, hit: { id: hand, index: value } }
       }
       return { ...point, id: source.owner.id, band: '', strike: source.hit }
     }
-    if (source) return { ...point, strike: source.hit }
+    if (source) {
+      source.paths ??= receivePaths(editor.session.p.parts, source.owner)
+      const path = source.paths.get(part(point.id)?.id || point.id)
+      if (path) return { ...point, strike: source.hit, path }
+    }
     if (shift && point.before) {
       moved = true
       return { ...point, ...point.before }
@@ -166,6 +179,7 @@ export function followPath(press, hear, cancel, shift = press?.shiftKey) {
     point = target(point)
     if (
       current?.label === point.label &&
+      current.id === point.id &&
       current.band === point.band &&
       current.strike === point.strike &&
       current.detail?.value === point.detail?.value
@@ -177,8 +191,9 @@ export function followPath(press, hear, cancel, shift = press?.shiftKey) {
     }
     current = point
     current.label.dataset.heard = point.band
-    if (source) source.label.dataset.heard = 'strike'
-    hear(current.id, current.band, current.detail, current.strike)
+    if (current.strike) source.label.dataset.heard = 'strike'
+    else source?.label.removeAttribute('data-heard')
+    hear(current)
     return true
   }
   function move(e) {

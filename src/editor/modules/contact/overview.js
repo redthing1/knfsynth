@@ -21,7 +21,7 @@ function strokes(m) {
   const across = timed ? 'spacing' : 'stretch'
   const g = canvas(
     (timed ? 'Spacing' : 'Stretch') +
-      ' ↔ · Pitch ↕ · M for one hit · Shift through part · Enter to edit',
+      ' ↔ · Pitch ↕ · M for one hit · Shift to follow · Enter to edit',
     'contact-summary'
   )
   const paths = points(m).map(() => contactTrace(g, timed))

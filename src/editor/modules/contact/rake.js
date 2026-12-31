@@ -15,7 +15,7 @@ export const handPosition = (m, info) =>
 // the duration and pitch of a hit already in flight.
 export function rakeStrip(m, take) {
   const plot = canvas(
-    'Drag to strike · M for one ' + (take ? 'grain' : 'ridge') + ' · Shift through part',
+    'Drag to strike · M for one ' + (take ? 'grain' : 'ridge') + ' · Shift to follow',
     'rake-strip'
   )
   const stems = plot.trace('teeth')

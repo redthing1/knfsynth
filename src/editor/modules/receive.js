@@ -4,6 +4,7 @@ import { canvas, plotPoint, fill } from '../fabric/plot.js'
 import { clamp } from '../model/patch.js'
 import { get, part, partName, val } from '../workspace/context.js'
 import { keepHeld } from '../workspace/capture.js'
+import { listenLabel } from '../workspace/listen_path.js'
 import { listenInput } from '../workspace/listen_input.js'
 import { motion } from '../workspace/live.js'
 
@@ -29,7 +30,10 @@ export function receiveBody(m) {
     span('receive-to', '→ ' + target),
     held ? keep : span('receive-window', '2 s')
   )
-  const plot = canvas('Sender and receiving part · peak level over two seconds', 'receive-levels')
+  const hintText = held
+    ? 'Input and captured sound'
+    : 'Input and output · M for output · Shift for input'
+  const plot = listenLabel(canvas(hintText, 'receive-levels'), m)
   const selected = held && plot.trace('receive-cut')
   const source = plot.trace('incoming')
   const answer = plot.trace()
