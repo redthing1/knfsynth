@@ -6,15 +6,15 @@ import { read, clamp, address } from './patch.js'
 const edges = { velLow: 'velHigh', velHigh: 'velLow', keyLow: 'keyHigh', keyHigh: 'keyLow' }
 const pitched = (part) => part.keyLow > 0 || part.keyHigh < 127 || part.keyRole > 0
 
-function limits(s, b, key) {
+function limits(s, b, key, both = false) {
   const d = defs.part[key],
     high = key.endsWith('High'),
     other = edges[key]
-  const ends = [s.val(b, other)]
-  if (b.pad && !s.local)
+  const ends = [both ? b[other] : s.val(b, other)]
+  if (b.pad && (both || !s.local))
     for (const suffix of ['A', 'B']) {
       const scope = b.pad + suffix
-      if (!s.has(b, key, scope)) ends.push(read(s.p, b, other, scope))
+      if (both || !s.has(b, key, scope)) ends.push(read(s.p, b, other, scope))
     }
   return high ? [Math.max(...ends), d.max] : [d.min, Math.min(...ends)]
 }

@@ -165,13 +165,13 @@ function clockSteps(seq, keys) {
   return [...fastSteps, ...base]
 }
 
-export function beatSettings(s, m, key) {
+export function beatSettings(s, m, key, scope) {
   if (m.kind === 'route' && key === 'amount') {
-    const target = beatSettings(s, s.byId.get(m.to), m.key)
+    const target = beatSettings(s, s.byId.get(m.to), m.key, scope)
     if (target) return target.rate ? rateDepth : beatUnits
   }
   const keys = timingPath(m, key)
-  if (key !== keys.time || !defs[m.kind][keys.sync] || !s.val(m, keys.sync)) return
+  if (key !== keys.time || !defs[m.kind][keys.sync] || !s.val(m, keys.sync, scope)) return
   return {
     ...(keys === ratePath ? rateUnits : beatUnits),
     stops: () =>

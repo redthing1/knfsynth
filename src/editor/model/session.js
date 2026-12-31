@@ -400,8 +400,8 @@ class Session {
   frameKey(m, lane) {
     return address(m, lane + this.active + this.scopeFor(m))
   }
-  val(m, k) {
-    return read(this.p, m, k, this.scopeFor(m))
+  val(m, k, scope = this.scopeFor(m)) {
+    return read(this.p, m, k, scope)
   }
   has(m, k, scope = this.local) {
     return this.p.local[scope]?.[address(m, k)] != null
@@ -586,15 +586,15 @@ class Session {
     if (key !== 'depth' || m.kind !== 'wire') return
     return () => inputUnits(this.val(m, 'link'))
   }
-  branchInputs(stage) {
+  branchInputs(stage, scope) {
     if (stage.kind !== 'parallel') return []
-    const { ports, id } = splitInputs[this.val(stage, 'type')]
+    const { ports, id } = splitInputs[this.val(stage, 'type', scope)]
     if (!ports) return []
     const whole = defs.lane.input.options[0]
-    if (id === 'cycles') return [whole, '1 in ' + this.val(stage, 'every'), 'Rest']
+    if (id === 'cycles') return [whole, '1 in ' + this.val(stage, 'every', scope), 'Rest']
     return [whole, ...ports]
   }
-  parameterSettings(m, k) {
+  parameterSettings(m, k, scope) {
     const def = spec(this.p, m, k)
     if (!def) throw new Error('No control ' + address(m, k))
     if (def === defs.event.pitch && m.pad)
@@ -603,11 +603,11 @@ class Session {
     if (def === defs.event.key) return { ...def, parse: notes.entry() }
     if (m.kind === 'lane' && k === 'input') {
       const { stage } = chain.locate(this.p, m)
-      return { ...def, format: (i) => this.branchInputs(stage)[i] ?? def.options[i] }
+      return { ...def, format: (i) => this.branchInputs(stage, scope)[i] ?? def.options[i] }
     }
     return {
       ...def,
-      ...beatSettings(this, m, k),
+      ...beatSettings(this, m, k, scope),
       ...(def === oscillator.ratio ? ratioEntry : {}),
       ...(m.kind === 'echo' && delayTaps.some((t) => t.at === k)
         ? { ...fractionEntry, detents: () => tapGrid(this, m).stops }
