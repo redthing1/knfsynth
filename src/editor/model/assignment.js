@@ -318,11 +318,21 @@ function usesCharge(s, m) {
     .some(({ lane }) => overlap(corners(wave, span, (base, offset) => base + offset * lane)))
 }
 
+function fixed(s, m, key, value) {
+  return (
+    s.val(m, key) === value &&
+    !s.p.automation?.includes(m.id + '.' + key) &&
+    inputRange(s, m, key, new Map(), true).every((v) => v === value)
+  )
+}
+
 export function controlUse(s, m, key) {
   if (partialGroup(m, key)) return groupUse(s, m, key)
   if (wallControl(m, key) && !hasEarly(s, m)) return { idle: true, label: 'Place the source first' }
   if (spreadControl(m, key) && s.val(s.owners.get(m.id), 'stack') === 1)
     return { idle: true, label: 'One voice' }
+  if (m.kind === 'edge' && key === 'bias' && fixed(s, m, 'clip', 0) && fixed(s, m, 'q', 0))
+    return { idle: true, label: 'Raise Reso or Clip' }
   if (m.kind === 'phaser' && key === 'spread' && s.val(m, 'notches') === 1)
     return { idle: true, label: 'One notch' }
   if (m.kind === 'wire' && (key === 'depth' || Object.hasOwn(syncControls, key))) {
@@ -344,12 +354,8 @@ export function controlUse(s, m, key) {
   if (key === 'subWave' && !hasLevel(s, m, 'sub') && !s.p.automation?.includes(m.id + '.sub'))
     return { idle: true, label: 'Raise Divide' }
   if (wrapControl(m, key)) {
-    const fixed = (k, value) =>
-      s.val(m, k) === value &&
-      !s.p.automation?.includes(m.id + '.' + k) &&
-      inputRange(s, m, k, new Map(), true).every((v) => v === value)
-    if (key !== 'core' && fixed('core', 100)) return { idle: true, label: 'Lower Core' }
-    if (key !== 'turns' && fixed('turns', 1)) return { idle: true, label: 'Raise Drive' }
+    if (key !== 'core' && fixed(s, m, 'core', 100)) return { idle: true, label: 'Lower Core' }
+    if (key !== 'turns' && fixed(s, m, 'turns', 1)) return { idle: true, label: 'Raise Drive' }
   }
   if (key === 'charge' && !usesCharge(s, m))
     return { idle: true, label: 'Use Saw, Pulse or the added pulse' }

@@ -254,6 +254,22 @@ test('Duty is active on either side of zero and under negative pulse modulation'
   }
 })
 
+test('Edge bias can act through resonance, clipping or a gesture on either', () => {
+  const p = library.get('init').open().patch
+  const edge = insert(p, p.parts[0], 'edge', { clip: 0, q: 0 })
+  delete edge.bias
+  const s = new Session(media.open(p).patch)
+  const m = s.byId.get(edge.id)
+  a.equal(m.bias, 0)
+  const idle = () => controlUse(s, m, 'bias')?.label
+  a.equal(idle(), 'Raise Reso or Clip')
+  s.update(m, 'clip', 40)
+  a.equal(idle(), undefined)
+  s.update(m, 'clip', 0)
+  s.edit('Resonance', (patch) => addRoute(patch, 'pressure', m, 'q', 40))
+  a.equal(idle(), undefined)
+})
+
 test('a moving Wrap edge can open from a plain triangle', () => {
   const p = library.get('init').open().patch
   const source = addSource(p, p.parts[0], 'wrap', { turns: 1, unison: 2 })
