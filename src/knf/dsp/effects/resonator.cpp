@@ -19,7 +19,9 @@ constexpr double ratios[][limits::modes]{
 // Rotate the pickup, leaving the actual vibration and the exchange
 // between two bodies untouched. A dry mode reads y as usual.
 struct pickups {
-  std::array<modal_motion, quantum> a, b;
+  // Limit the two bodies' temporary weights to 4 KiB on the audio stack.
+  static constexpr unsigned span = std::min(16u, quantum);
+  std::array<modal_motion, span> a, b;
 
   void prepare(
       const spectral_air& texture,
@@ -273,7 +275,8 @@ void resonator_state::run(
   }
   const unsigned size = unsigned(audio.size());
   for (unsigned i = 0; i < size;) {
-    unsigned count = std::min(quantum, size - i);
+    const unsigned block = (air.mix || m.air()) ? pickups::span : quantum;
+    unsigned count = std::min(block, size - i);
     ramp amount{air.mix};
     if (air.mix != m.air()) {
       // End the sweep on the same sample even if a host splits the block.
