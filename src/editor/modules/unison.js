@@ -8,6 +8,8 @@ import { clearTuning, tunedVoice } from '../model/stack.js'
 import { editor, signal, val, stackSelection } from '../workspace/context.js'
 import { choice, pair, drag, fader, number, segments } from '../workspace/controls.js'
 import { live, activePlot, cursor, refresh } from '../workspace/live.js'
+import { listenAcross } from '../workspace/listen_path.js'
+import { followSelection } from '../workspace/listening.js'
 import { read } from '../workspace/readout.js'
 import { scanMap } from './table/scan.js'
 import { phaseSetting } from './tuning.js'
@@ -35,10 +37,7 @@ export function phaseStart(m) {
 }
 
 function image(m) {
-  const plot = canvas(
-    'Stereo ↔ · Detune ↕ · Inner dots set spacing · Ticks show start phase',
-    'unison'
-  )
+  const plot = canvas('Stereo ↔ · Detune ↕ · Inner dots set spacing · M to listen', 'unison')
   const axis = plot.trace('gate-line')
   axis('M180 0V100M0 50H360')
   plot.append(span('ear left', 'L'), span('ear right', 'R'))
@@ -48,9 +47,43 @@ function image(m) {
   let previous, launch, origin
   let playing = false
   const stems = plot.trace('wanders')
+  const current = () => stackSelection(m)?.i
+  function select(slot) {
+    if (slot === current() || positions.length < 2) return
+    stackSelection(m).i = slot
+    followSelection(m, 'member')
+    refresh()
+  }
+
+  // keep the hit target on the fixed dot, even as its pitch wanders.
+  function nearest(x, y, limit = Infinity) {
+    const w = plot.clientWidth,
+      h = plot.clientHeight
+    let selected = -1
+    for (const [i, voice] of positions.entries()) {
+      const distance = Math.hypot((voice.x - x) * w, (voice.y - y) * h)
+      if (distance < limit) {
+        selected = i
+        limit = distance
+      }
+    }
+    return selected
+  }
+  const listen = listenAcross(plot, m, 'member', {
+    current,
+    select,
+    at: (x, y) => positions[nearest(x, y)]?.slot ?? current(),
+    order: () =>
+      positions
+        .slice()
+        .sort((a, b) => a.x - b.x || a.y - b.y)
+        .map((v) => v.slot)
+  })
+
   function arrange(settings) {
     previous = settings
     const voices = math.unison(settings)
+    if (positions.length !== voices.length) listen(voices.length > 1)
     positions = voices
     plot.classList.toggle('crowded', voices.length > 9)
     plot.text(voices.length === 1 ? '' : '±' + +settings.detune.toFixed(1) + ' ct')
@@ -68,8 +101,11 @@ function image(m) {
       dot.hidden = false
       dot.style.setProperty('--voice-weight', voice.weight)
       pitches[i].style.setProperty('--voice-weight', voice.weight)
-      dot.style.left = (0.5 + voice.pan * xRadius) * 100 + '%'
-      dot.style.top = (0.5 - height(voice.cents, settings.detune) * yRadius) * 100 + '%'
+      voice.x = 0.5 + voice.pan * xRadius
+      voice.y = 0.5 - height(voice.cents, settings.detune) * yRadius
+      dot.style.left = voice.x * 100 + '%'
+      dot.style.top = voice.y * 100 + '%'
+      dot.classList.toggle('chosen', voice.slot === current())
     }
     for (let i = voices.length; i < markers.length; ++i) {
       markers[i].hidden = pitches[i].hidden = true
@@ -100,6 +136,8 @@ function image(m) {
   }
   live(plot, () => {
     if (!playing) paint()
+    for (const [i, voice] of positions.entries())
+      markers[i].classList.toggle('chosen', voice.slot === current())
   })
   activePlot(plot, m, paint)
   cursor(plot, (info, elapsed) => {
@@ -119,14 +157,19 @@ function image(m) {
       pitch.style.left = markers[i].style.left
       const y = (0.5 - height(v.cents, previous.detune) * yRadius) * 100
       pitch.style.top = y + '%'
-      const x = (0.5 + v.pan * xRadius) * 360
-      const start = (0.5 - height(positions[i].cents, previous.detune) * yRadius) * 100
+      const x = positions[i].x * 360
+      const start = positions[i].y * 100
       lines += 'M' + x + ' ' + start + 'V' + y
     }
     stems(lines)
   })
 
-  gesture(plot, m, () => ({ positions, settings: previous }))
+  gesture(plot, m, (x, y) => {
+    const i = nearest(x, y, 11)
+    const voice = positions[i]
+    if (voice) select(voice.slot)
+    return { settings: previous, voice, i }
+  })
   return plot
 }
 
@@ -142,27 +185,15 @@ function gesture(plot, m, drawing) {
     (p) => {
       // keep an inner voice under the pointer. a drag in empty space places
       // the outer pair directly. clicking a dot alone leaves the sound intact.
-      const { positions, settings } = drawing()
+      const { settings, voice, i } = drawing(p.x, p.y)
       if (!settings) return false
-      let nearest = -1,
-        distance = 11
-      for (const [i, v] of positions.entries()) {
-        const x = 0.5 + v.pan * xRadius,
-          y = 0.5 - height(v.cents, settings.detune) * yRadius
-        const d = Math.hypot((p.x - x) * p.w, (p.y - y) * p.h)
-        if (d < distance) {
-          nearest = i
-          distance = d
-        }
-      }
       const offset = {
         detune: val(m, 'detune') - settings.detune,
         stereo: val(m, 'stereo') - settings.stereo,
         spacing: val(m, 'spacing') - settings.spacing
       }
-      if (nearest < 0) return { offset }
-      const voice = positions[nearest]
-      const size = math.unison({ ...settings, detune: 1, stereo: 100 })[nearest]
+      if (!voice) return { offset }
+      const size = math.unison({ ...settings, detune: 1, stereo: 100 })[i]
       const inner = Math.abs(size.pan) < 1 && size.pan !== 0 && settings.detune > 0
       return { voice, size, offset, inner, range: settings.detune }
     },
@@ -276,6 +307,7 @@ export function unison(m) {
     const tuned = tunedVoice(editor.session, m)
     if (tuned) show(1, tuned)
     else if (mode.children[2] && hasSpan()) show(2)
+    else show(0)
   }
   return body
 }
