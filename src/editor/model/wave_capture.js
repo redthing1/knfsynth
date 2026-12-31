@@ -16,7 +16,7 @@ function match(samples, clocks, fallback) {
     if (error <= 0.03) return choice
   }
   // motion and detune need not repeat. favour the oscillator's own
-  // tuning over a long accidental match, allowing for a divided sine.
+  // tuning over a long accidental match, allowing for the divided tone.
   return clocks[0].periods.find((p) => p.turns === fallback) ?? clocks[0].periods[0]
 }
 
@@ -41,7 +41,7 @@ export function captureWave(frame) {
   )
     addClock('Key', note)
   if (!clocks.length) throw Error('Play a note closer to the middle of the keyboard')
-  const choice = match(samples, clocks, tone.sub > 0 ? 2 : 1)
+  const choice = match(samples, clocks, tone.sub > 0 ? tone.subTurns : 1)
   return { samples, rate, tone, clocks, choice, root: math.hz(played) }
 }
 

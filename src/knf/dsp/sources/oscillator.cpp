@@ -12,7 +12,6 @@
 namespace knf::dsp {
 namespace {
 using signal::fraction;
-using signal::sine;
 
 // synthesize the two cycles at their own rates, then apply the original
 // sub, width and ring mix in order. the sample clocks never move in bulk.
@@ -33,10 +32,10 @@ void classic_run(
     if (voice.spread) {
       side[i] = fraction(sample.side);
     }
-    if (voice.has_sub()) {
-      bass[i] = sine.wrapped(sub);
+    if (voice.sub.active()) {
+      bass[i] = voice.sub.sample(sub, clock.sub_rate, i);
     }
-    sub = fraction(sub + voice.step * .5);
+    sub = fraction(sub + clock.sub_rate);
   }
   state.phase = first;
   state.side = second;
@@ -51,7 +50,7 @@ void classic_run(
 
   for (unsigned i = 0; i < out.size(); ++i) {
     const double value =
-        voice.mix(main[i], voice.has_sub() ? bass[i] : 0, voice.spread ? side[i] : 0, i);
+        voice.mix(main[i], voice.sub.active() ? bass[i] : 0, voice.spread ? side[i] : 0, i);
     out[i] = float(value * (clock.input ? clock.input->ring[i] : 1.));
   }
 }
@@ -79,6 +78,10 @@ void oscillator_state::render(
   const auto kind = m.kind();
   const oscillator_rates rates(m, slice);
   const auto& [step, spread, side_rate] = rates;
+  const double sub_rate = classic ? step / m.sub_turns() : 0.;
+  if (classic && !last_step) {
+    sub = phase / m.sub_turns();
+  }
 
   // coast at the last natural pitch, without inventing modulation or sync
   // during silence. a new clock runs from frame zero at its first pitch.
@@ -88,10 +91,11 @@ void oscillator_state::render(
     const double cycles = idle_frames * pitch;
     phase = fraction(phase + cycles);
     side = fraction(side + idle_frames * (last_side_rate ? last_side_rate : side_rate));
-    sub = fraction(sub + cycles * .5);
+    sub = fraction(sub + idle_frames * (last_sub_rate ? last_sub_rate : sub_rate));
   }
   last_step = step;
   last_side_rate = side_rate;
+  last_sub_rate = sub_rate;
 
   const double origin = m.phase() * .01 + shift.phase.start;
 
@@ -107,7 +111,8 @@ void oscillator_state::render(
       side_rate,
       active ? events.data() : nullptr,
       out.clock,
-      doubled ? &middle : nullptr
+      doubled ? &middle : nullptr,
+      sub_rate
   };
   if (launch) {
     const double start = fraction(phase + clock.phase_offset(0));
@@ -260,7 +265,7 @@ void oscillator_state::render(
   }
 
   if (classic) {
-    const oscillator_voice voice{*classic, step, side_rate, spread, classic->sub};
+    const oscillator_voice voice{*classic, step, side_rate, spread, sub_rate, classic->sub};
     if (active || clock_only) {
       return play(voice);
     }

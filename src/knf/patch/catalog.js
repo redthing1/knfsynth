@@ -592,7 +592,16 @@ const defs = {
     skew: range('Warp', 50),
     sub: {
       ...range('Divide'),
-      hint: 'Mix in a sine one octave down'
+      hint: 'Blend the divided tone with the main wave'
+    },
+    subTurns: number('Division', 2, 2, 8, '', 0, {
+      step: 1,
+      format: (v) => '÷' + v,
+      hint: 'Main cycles per lower cycle'
+    }),
+    subWave: {
+      ...blendStops('Sub wave', 0, ['Sine', 'Square', 'Pulse']),
+      hint: 'Change the upper harmonics at a steady fundamental'
     },
     ...stackControls,
     pulseMix: {
@@ -1468,6 +1477,8 @@ const optionalPorts = {
     ...Object.keys(stackControls),
     'pulseMix',
     'duty',
+    'subTurns',
+    'subWave',
     'charge',
     ...Object.keys(waveSpread)
   ],

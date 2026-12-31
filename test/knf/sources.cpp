@@ -51,6 +51,8 @@ void running_clocks(module_kind kind, const drawing_data& drawing) {
   m[param::width] = 61;
   if (kind == module_kind::osc) {
     m[param::sub] = 44;
+    m[param::sub_turns] = 3;
+    m[param::sub_wave] = 1.8;
   } else if (kind == module_kind::pulse) {
     m[param::drift] = 0;
   }
@@ -421,6 +423,8 @@ void check_hard_sync() {
   carrier[param::phase] = 73;
   carrier[param::width] = 34;
   carrier[param::sub] = 52;
+  carrier[param::sub_turns] = 3;
+  carrier[param::sub_wave] = 1.5;
   carrier[param::unison] = 4;
   const auto stack = render(quantum);
   CHECK(stack == render(7));

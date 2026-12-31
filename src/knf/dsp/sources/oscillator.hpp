@@ -152,7 +152,7 @@ struct oscillator_clock {
 
 struct oscillator_state {
   double phase{}, side{.13}, sub{};
-  double last_step{}, last_side_rate{};
+  double last_step{}, last_side_rate{}, last_sub_rate{};
   table_position position{};
 
   formant_state formant{};

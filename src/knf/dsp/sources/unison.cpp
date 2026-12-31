@@ -172,7 +172,6 @@ void oscillator_bank::reset(phase_mode mode, unsigned seed) noexcept {
       auto& o = members.front().oscillator;
       o.phase = signal::dice(seed);
       o.side = signal::fraction(o.phase + .13);
-      o.sub = o.phase * .5;
     }
   }
 }

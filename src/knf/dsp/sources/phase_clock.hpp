@@ -21,6 +21,7 @@ struct phase_clock {
   sync_jump* events{};
   sync_clock* clock{};
   sync_midpoints* middle{};
+  double sub_rate{step * .5};
 
   void reset(
       unsigned i,
@@ -36,7 +37,7 @@ struct phase_clock {
     const double depth = input->sync[i], remaining = input->remaining[i];
     const phase_reset primary(main, rate, depth, remaining);
     const phase_reset pair(side, other_rate, depth, remaining, .13);
-    const auto bass = sub ? phase_reset(*sub, step * .5, depth, remaining) : phase_reset{};
+    const auto bass = sub ? phase_reset(*sub, sub_rate, depth, remaining) : phase_reset{};
     if (events) {
       // the phase control and scatter continue across each crossing.
       const double at = turn + (1 - remaining) * offset.step;
@@ -84,7 +85,7 @@ struct phase_clock {
           1
       };
       if (sub) {
-        middle->bass[i] = signal::fraction(*sub + .25 * step);
+        middle->bass[i] = signal::fraction(*sub + .5 * sub_rate);
       }
     }
 
@@ -102,7 +103,7 @@ struct phase_clock {
     } else {
       side = signal::fraction(side + other_rate);
       if (sub) {
-        *sub = signal::fraction(*sub + step * .5);
+        *sub = signal::fraction(*sub + sub_rate);
       }
       if (report) {
         wrap[i] = advance_phase(main, rate);

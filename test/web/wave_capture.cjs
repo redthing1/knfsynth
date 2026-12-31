@@ -87,6 +87,19 @@ test('the scope and kept tone stop at the same modulation tap as the wire', () =
   }
 })
 
+test('wave capture follows the divided clock across different pulse shapes', () => {
+  const p = build('Divided wave')
+  const [tone] = addPart(p, 'osc', '', '', { width: 0, sub: 62 }).sources
+  for (const turns of [3, 4, 8]) {
+    tone.subTurns = turns
+    tone.subWave = turns === 4 ? 1.36 : 2
+    const take = captureWave({ tone, inputs: [], key: 57, rate: 48000 })
+    assert.equal(take.choice.turns, turns)
+    const { frame } = extractWave(take, take.choice, 0.5)
+    assert.ok(Math.abs(frame.transpose + 12 * Math.log2(turns)) < 1e-6)
+  }
+})
+
 test('capture every oscillator, including a muted driver, into independent editable parts', () => {
   for (const kind of oscillators) {
     const p = build('Original')

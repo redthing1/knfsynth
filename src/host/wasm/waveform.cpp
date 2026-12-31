@@ -113,7 +113,8 @@ const float* waveform::render(
   // connected oscillators share a key and time window. a lone shape
   // editor normalizes pitch so warp and the sub cycle stay visible.
   if (hz <= 0 && kind != module_kind::noise) {
-    const double periods = kind == module_kind::osc ? 2. : 1.;
+    const auto& controls = output.module.base;
+    const double periods = kind == module_kind::osc ? controls.sub_turns() : 1.;
     hz = periods * rate / (length - 1);
     output.module.base[param::pitch] = output.module.base[param::cents] = 0;
     output.module.base[param::ratio] = 1;

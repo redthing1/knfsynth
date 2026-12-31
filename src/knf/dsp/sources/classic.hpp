@@ -372,7 +372,7 @@ class classic_wave {
   }
 
 public:
-  const ramp sub;
+  const divided_wave sub;
 
   explicit classic_wave(
       classic_ramps controls,

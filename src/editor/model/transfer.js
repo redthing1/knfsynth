@@ -113,7 +113,9 @@ const independent = new Set([
   ...Object.keys(waveSpread),
   'spreadX',
   'spreadY',
-  'sub'
+  'sub',
+  'subWave',
+  'subTurns'
 ])
 
 // start from a fresh engine so no audio drivers or parked variants travel

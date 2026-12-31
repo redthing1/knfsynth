@@ -89,6 +89,39 @@ void divide_amount() {
   }
 }
 
+void divided_fundamental() {
+  // seven turns put the edges between samples. even the narrow pulse must
+  // stay centred, with the same bass phase and gain as the sine.
+  constexpr unsigned size = 16 * quantum;
+  constexpr double step = 7. / size;
+  auto m = defaults(module_kind::osc);
+  m[param::shape] = m[param::width] = 0;
+  m[param::sub] = 100;
+
+  for (double turns : {2, 3, 4, 8}) {
+    m[param::sub_turns] = turns;
+    for (double shape : {0., .4, 1., 1.7, 2.}) {
+      m[param::sub_wave] = shape;
+      oscillator_bank bank;
+      source_output out{};
+      double dc = 0, sine = 0, cosine = 0;
+      for (unsigned start = 0; start < size; start += quantum) {
+        const render_slice time{48000, 48000 * step * turns, 0, quantum};
+        bank.render({m, {}}, time, nullptr, out);
+        for (unsigned i = 0; i < quantum; ++i) {
+          const double phase = (start + i) * step * signal::tau;
+          dc += out.audio[i];
+          sine += out.audio[i] * std::sin(phase);
+          cosine += out.audio[i] * std::cos(phase);
+        }
+      }
+      CHECK(std::abs(dc / size) < 1e-6);
+      CHECK(std::abs(2 * sine / size - 1.18) < 1e-4);
+      CHECK(std::abs(2 * cosine / size) < 1e-6);
+    }
+  }
+}
+
 void launch_phases() {
   oscillator_bank bank;
   source_output out{};
@@ -453,6 +486,7 @@ void centre_clock(module_kind kind) {
 void check_unison() {
   paired_cycles();
   divide_amount();
+  divided_fundamental();
   launch_phases();
   wander_time();
   wander_across_rests();

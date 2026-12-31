@@ -109,8 +109,15 @@ sync_delta sync_jump::cycle(
       return voice.wave(p, voice.side_rate, i);
     });
   }
-  if (voice.has_sub()) {
-    sync_filter::add_tone(low, bass.before, bass.after, .5 * voice.step * rate_scale, 0, 1);
+  if (voice.sub.active()) {
+    const double step = voice.sub_rate * rate_scale;
+    if (voice.sub.shape(i)) {
+      low = cycle_difference(bass, 0, step, [&](double p) {
+        return voice.sub.sample(p, voice.sub_rate, i);
+      });
+    } else {
+      sync_filter::add_tone(low, bass.before, bass.after, step, 0, 1);
+    }
   }
   for (unsigned k = 0; k < delta.size(); ++k) {
     delta[k] = voice.mix(delta[k], low[k], other[k], i);
