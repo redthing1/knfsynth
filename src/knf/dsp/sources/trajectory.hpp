@@ -68,29 +68,77 @@ struct phase_projection {
 };
 
 // a curved phase may cross the same edge more than once inside a single
-// sample. project one interval at a time, then filter the whole stack once.
+// sample. the whole stack shares one reconstruction and one history.
 class projected_cycle {
   static constexpr unsigned divisions = 4;
 
   using moment = cycle_moment;
   using interval = std::array<moment, divisions>;
+  using trail = std::array<double, quantum + phase_projection::taps>;
+
+  struct stream {
+    trail audio, side;
+
+    void start(const phase_projection::tail&, unsigned n) noexcept;
+  };
+
+  template <unsigned n> struct quadrature {
+    using points = std::array<double, n>;
+    points time;
+    std::array<points, phase_projection::taps> filter;
+
+    using half = std::array<double, n / 2>;
+    quadrature(half times, half weights) noexcept;
+
+    void project(
+        stream& out, unsigned i, const points& values, double level, double side
+    ) const noexcept {
+      for (unsigned j = 0; j < filter.size(); ++j) {
+        double sample = 0;
+        for (unsigned k = 0; k < n; ++k) {
+          sample += values[k] * filter[j][k];
+        }
+        out.audio[i + j] += level * sample;
+        out.side[i + j] += side * sample;
+      }
+    }
+  };
+
+  static const quadrature<4> narrow;
+  static const quadrature<5> wide;
+  static const quadrature<7> broad;
 
   struct frame {
     std::array<double, divisions + 1> points;
     std::array<double, divisions> bends;
-    double mix;
-    bool active;
+    double mix, velocity, acceleration, low, high;
+    bool active, integrated;
     interval audio, side, detail, detail_side;
 
     void trace(phase_projection&, double increment, projection_band) noexcept;
+
+    struct weights {
+      double narrow{}, wide{}, broad{}, arcs{};
+    };
+
+    weights sampling(double rate, double slip, double upper) const noexcept;
+
+    double deviation(double time) const noexcept {
+      const double x = time * divisions;
+      const unsigned j = unsigned(x);
+      const phase_arc arc{points[j], points[j + 1], bends[j]};
+      return arc.at(x - j);
+    }
   };
 
   std::array<frame, quantum> frames;
+  stream full, detail;
   bool enabled{};
   unsigned horizon;
 
   static const std::array<interval, phase_projection::taps> filter;
   static auto kernel() noexcept;
+  static void project(trail&, unsigned i, const interval&) noexcept;
   struct arc;
 
 public:
@@ -135,9 +183,23 @@ public:
     // difference advances continuously between quadrature points.
     template <bool split>
     void together(
-        unsigned i, double phase, double rate, double upper, const auto& read
+        unsigned i, double phase, double rate, double slip, double upper, const auto& read
     ) const noexcept {
-      accumulate<split>(i, phase, rate, 1., [&](phase_arc path, unsigned j) {
+      const auto mix = cycle->frames[i].sampling(rate, slip, upper);
+      if (mix.narrow) {
+        sample<split>(i, phase, rate, mix.narrow, narrow, read);
+      }
+      if (mix.wide) {
+        sample<split>(i, phase, rate, mix.wide, wide, read);
+      }
+      if (mix.broad) {
+        sample<split>(i, phase, rate, mix.broad, broad, read);
+      }
+      if (!mix.arcs) {
+        return;
+      }
+
+      accumulate<split>(i, phase, rate, mix.arcs, [&](phase_arc path, unsigned j) {
         const auto points = path.smooth<split ? 2 : 1>(upper, [&](double p, double u) {
           const double t = phase_projection::radius - 1 + (j + u) / divisions;
           const auto [full, band] = read(p, t);
@@ -158,6 +220,43 @@ public:
     ) const noexcept;
 
   private:
+    auto levels(unsigned i, double weight) const noexcept {
+      const double mix = cycle->control(gain, i);
+      const double centre = cycle->control(level, i) * mix * weight;
+      const double side = cycle->control(pan, i) * mix * weight;
+      return std::array{centre, side};
+    }
+
+    // sample the whole interval once for both outputs and both clocks.
+    // the lobes land in the same history as the adaptive arc integrals.
+    template <bool split, unsigned n>
+    void sample(
+        unsigned i,
+        double phase,
+        double rate,
+        double weight,
+        const quadrature<n>& rule,
+        const auto& read
+    ) const noexcept {
+      const auto& path = cycle->frames[i];
+      std::array<double, n> full, detail;
+      for (unsigned k = 0; k < n; ++k) {
+        const double t = phase_projection::radius - 1 + rule.time[k];
+        const double p = phase + rate * t + path.deviation(rule.time[k]);
+        const auto [value, band] = read(signal::fraction(p), t);
+        full[k] = value;
+        if constexpr (split) {
+          detail[k] = band;
+        }
+      }
+
+      const auto [centre, side] = levels(i, weight);
+      rule.project(cycle->full, i, full, centre, side);
+      if constexpr (split) {
+        rule.project(cycle->detail, i, detail, centre, side);
+      }
+    }
+
     struct outputs {
       moment full, band;
     };
@@ -181,9 +280,8 @@ public:
         return 1;
       }
 
-      const double mix = cycle->control(gain, i);
-      const double centre = cycle->control(level, i) * mix * weight;
-      const double side = cycle->control(pan, i) * mix * weight;
+      frame.integrated = true;
+      const auto [centre, side] = levels(i, weight);
       const double origin = p + rate * (phase_projection::radius - 1);
       double left = origin + frame.points[0];
       for (unsigned j = 0; j < divisions; ++j) {
@@ -204,9 +302,7 @@ public:
   void prepare(
       phase_projection&, std::span<const phase_motion>, projection_band, bool split = false
   ) noexcept;
-  void finish(
-      phase_projection&, source_output&, unsigned n, const source_input&
-  ) const noexcept;
+  void finish(phase_projection&, source_output&, unsigned n, const source_input&) noexcept;
 
   bool active() const noexcept {
     return enabled;

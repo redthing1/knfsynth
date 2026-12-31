@@ -211,6 +211,8 @@ public:
       upper = std::max(upper, older.bands->highest());
     }
 
+    const double rate = rates.step + phase_step;
+    const double slip = rates.side_rate - rates.step;
     const bool alone = !table.older && !table.group && !current.heads.home;
     std::optional<unsigned> last;
     for (unsigned i = 0; i < samples.size(); ++i) {
@@ -226,28 +228,23 @@ public:
 
       const auto& sample = samples[i];
       const double offset = sample.side - sample.main;
-      const double slip = rates.side_rate - rates.step;
       if constexpr (!split) {
         if (alone && current.primary->plain(frame)) {
           const auto& scan = *current.primary;
-          send.together<false>(
-              i, sample.main, rates.step + phase_step, upper, [&](double p, double t) {
-                double a = scan.fixed(p);
-                if (spread) {
-                  const double b = scan.fixed(signal::fraction(p + offset + t * slip));
-                  a += .5 * spread * (b - a);
-                }
-                return outputs{a, 0};
-              }
-          );
+          send.together<false>(i, sample.main, rate, slip, upper, [&](double p, double t) {
+            double a = scan.fixed(p);
+            if (spread) {
+              const double b = scan.fixed(signal::fraction(p + offset + t * slip));
+              a += .5 * spread * (b - a);
+            }
+            return outputs{a, 0};
+          });
           continue;
         }
       }
-      send.together<split>(
-          i, sample.main, rates.step + phase_step, upper, [&](double p, double t) {
-            return read(frame, p, p + offset + t * slip);
-          }
-      );
+      send.together<split>(i, sample.main, rate, slip, upper, [&](double p, double t) {
+        return read(frame, p, p + offset + t * slip);
+      });
     }
   }
 

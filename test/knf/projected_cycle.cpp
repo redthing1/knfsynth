@@ -129,6 +129,27 @@ void warped_table() {
   check_cycle({m, drawing}, turns, full, &upper);
 }
 
+void reversing_table() {
+  // this partial traverses both sides of nyquist each cycle. these
+  // speeds exercise each whole-interval rule and the overlap with arcs.
+  const auto bright = [](double phase) { return .63 * std::cos(76 * signal::tau * phase); };
+  const auto wave = [&](double phase) {
+    return bright(phase) + .28 * std::sin(7 * signal::tau * phase);
+  };
+  wavetable::point cycle;
+  for (unsigned i = 0; i < cycle.samples.size(); ++i) {
+    cycle.samples[i] = float(wave(double(i) / cycle.samples.size()));
+  }
+  const std::array rows{wavetable::row{0, {&cycle, 1}}};
+  const auto drawing = make_drawing(wavetable(rows, table_mode::linear, nullptr, {72, 88}));
+  const auto m = defaults(module_kind::table);
+  const auto full = reference(wave);
+  const auto upper = reference(bright);
+  for (unsigned turns : {2u, 3u, 4u, 6u}) {
+    check_cycle({m, drawing}, turns, full, &upper);
+  }
+}
+
 void swept_pulse() {
   auto m = defaults(module_kind::pulse);
   m[param::density] = 3;
@@ -221,6 +242,7 @@ void split_harmonics() {
 
 void check_projected_cycle() {
   warped_table();
+  reversing_table();
   swept_pulse();
   wrapped_triangle();
   feedback_operator();

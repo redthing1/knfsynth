@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace knf::dsp {
 namespace {
@@ -17,6 +18,7 @@ struct prediction {
   double cosine, curvature;
   double confidence;
   bool needed;
+  double velocity, acceleration;
 };
 
 // first smooth the increments for the frequency estimate. differentiating
@@ -60,14 +62,15 @@ prediction fit(phase_projection& state, double step, projection_band band) noexc
 
   // a smooth cycle can run directly until its highest partial and
   // sidebands reach nyquist. allow a little room for a moving band.
+  double velocity = 0;
   if (needed && band.step > 0) {
     const double chord = std::sqrt(2 - 2 * cosine);
-    const double velocity = acceleration / std::max(chord, 1.e-12);
+    velocity = acceleration / std::max(chord, 1.e-12);
     const double speed = band.partials > 1 ? 1.1 * velocity : 2 * velocity;
     const double high = (band.step + speed) * band.partials + 4 * chord / signal::tau;
     needed = high > (state.fill && band.partials > 1 ? .4 : .45);
   }
-  return {cosine, curvature, confidence, needed};
+  return {cosine, curvature, confidence, needed, velocity, acceleration};
 }
 
 } // namespace
@@ -75,7 +78,8 @@ prediction fit(phase_projection& state, double step, projection_band band) noexc
 void projected_cycle::frame::trace(
     phase_projection& state, double step, projection_band band
 ) noexcept {
-  auto [cosine, curvature, confidence, needed] = fit(state, step, band);
+  auto [cosine, curvature, confidence, needed, speed, change] = fit(state, step, band);
+  integrated = false;
 
   // prime a full window, then crossfade within one more radius.
   // if the trajectory breaks abruptly, discard its estimate immediately.
@@ -89,6 +93,10 @@ void projected_cycle::frame::trace(
   if (!active) {
     return;
   }
+
+  acceleration = change;
+  low = std::numeric_limits<double>::infinity();
+  high = -low;
 
   // only predict the next interval entering the filter. its phase is
   // relative to the sample's actual clock, which is never advanced here.
@@ -117,6 +125,12 @@ void projected_cycle::frame::trace(
     const double bend = ((cosine - 1) * (x + y) + curvature) * scale;
     bends[j] = bend;
 
+    // the velocity on a quadratic arc reaches its extrema at the ends.
+    const double centre = divisions * (y - x);
+    const double spread = divisions * std::abs(bend);
+    low = std::min(low, centre - spread);
+    high = std::max(high, centre + spread);
+
     // a monotone piece may not span two resets. reserve half a turn per
     // sample for the member's own pitch.
     if (std::abs(y - x) + .25 * std::abs(bend) > 1 - .5 / divisions) {
@@ -126,8 +140,40 @@ void projected_cycle::frame::trace(
       return;
     }
   }
+  velocity = speed ? std::max({speed, -low, high}) : 0;
   audio = {};
   side = {};
+}
+
+projected_cycle::frame::weights projected_cycle::frame::sampling(
+    double rate, double slip, double upper
+) const noexcept {
+  if (!velocity) {
+    return {.arcs = 1.};
+  }
+
+  // use the peak over the modulation cycle to keep the rule stable on
+  // reversals. include the predicted drift across the window in turns.
+  const double carrier = std::max(std::abs(rate), std::abs(rate + slip));
+  const double peak = (carrier + velocity) * upper;
+  const double drift = .5 * radius * radius * acceleration * upper;
+  const double sweep = peak * peak + drift * drift;
+
+  if (sweep < 1.375 * 1.375) {
+    // a small overlap at 5/8 turn absorbs jitter in slow phase estimates.
+    const double blend = signal::unit(.5 + 100 * (sweep - .625 * .625));
+    return {.narrow = 1. - blend, .wide = blend};
+  }
+
+  // the side clock adds a nonnegative slip to the same phase path.
+  // fade into adaptive arcs near the seven-point limit. only the fast
+  // part of a sweep should have to pay for both rules.
+  constexpr double limit = 2.75;
+  const double speed = std::max(std::abs(rate + low), std::abs(rate + slip + high));
+  const double travel = speed * upper;
+  const double room = limit * limit - drift * drift;
+  const double weight = signal::unit((room - travel * travel) / (.25 * limit));
+  return {.broad = weight, .arcs = 1. - weight};
 }
 
 void projected_cycle::prepare(
@@ -136,6 +182,7 @@ void projected_cycle::prepare(
     projection_band band,
     bool split
 ) noexcept {
+  enabled = false;
   if (motion.empty()) {
     if (state.power || state.fill || state.last) {
       state = {};
@@ -154,6 +201,22 @@ void projected_cycle::prepare(
     }
     enabled |= frames[i].active;
   }
+
+  if (enabled) {
+    full.start(state.full, motion.size());
+    if (split) {
+      detail.start(state.detail, motion.size());
+    }
+  }
+}
+
+void projected_cycle::stream::start(const phase_projection::tail& tail, unsigned n) noexcept {
+  const auto prime = [&](trail& work, const auto& history) {
+    std::copy(history.begin(), history.end(), work.begin());
+    std::fill_n(work.begin() + taps, n, 0.);
+  };
+  prime(audio, tail.audio);
+  prime(side, tail.side);
 }
 
 // within a quarter-sample arc the phase is a quadratic in u. integrate
@@ -324,6 +387,65 @@ double projected_cycle::voice::curved(
   });
 }
 
+namespace {
+
+double low_pass(double position) noexcept {
+  const double t = signal::pi * position;
+  const double window = .5 + .5 * std::cos(t / radius);
+  return window * std::sin(t) / t;
+}
+
+} // namespace
+
+// each symmetric rule integrates dc and cos(tau * f * (t - .5)) exactly
+// at the listed frequencies. the one-turn zero suppresses the first fold.
+// weight the points with the same windowed sinc as the arc moments.
+template <unsigned n>
+projected_cycle::quadrature<n>::quadrature(half times, half weights) noexcept {
+  points weight;
+  double centre = 1;
+  for (unsigned k = 0; k < n / 2; ++k) {
+    time[k] = times[k];
+    time[n - 1 - k] = 1 - times[k];
+    weight[k] = weight[n - 1 - k] = weights[k];
+    centre -= 2 * weights[k];
+  }
+  if constexpr (n % 2) {
+    time[n / 2] = .5;
+    weight[n / 2] = centre;
+  }
+
+  double total = 0;
+  for (unsigned k = 0; k < n; ++k) {
+    const double x = radius - 1 + time[k];
+    for (unsigned j = 0; j < taps; ++j) {
+      const double h = weight[k] * low_pass(x - j);
+      filter[j][k] = h;
+      total += h;
+    }
+  }
+  for (auto& row : filter) {
+    for (auto& h : row) {
+      h /= total;
+    }
+  }
+}
+
+// 1/2, 3/4 and 1 turn per sample.
+const projected_cycle::quadrature<4> projected_cycle::narrow{
+    {.0736263324308915, .33531566328410556}, {.18167804348479472, .31832195651520523}
+};
+
+// half-turn intervals through two and three turns respectively.
+const projected_cycle::quadrature<5> projected_cycle::wide{
+    {.05402030496140153, .24586976466698895}, {.1330348345509046, .23541173315091354}
+};
+
+const projected_cycle::quadrature<7> projected_cycle::broad{
+    {.030160226378020294, .14456500421200513, .3113957936014086},
+    {.07547687326061354, .14672636614999787, .1818477494666927}
+};
+
 // project the windowed low-pass kernel onto the same two moments. the
 // linear basis has energy 1/3. build this small shared table off the audio thread.
 auto projected_cycle::kernel() noexcept {
@@ -335,9 +457,7 @@ auto projected_cycle::kernel() noexcept {
       const double u = (i + .5) / samples;
       const double x = radius - 1 + (cell + u) / divisions;
       for (unsigned j = 0; j < taps; ++j) {
-        const double t = signal::pi * (x - j);
-        const double window = .5 + .5 * std::cos(t / radius);
-        const double h = window * std::sin(t) / t;
+        const double h = low_pass(x - j);
         coefficients[j][cell].add({1., 3 * (2 * u - 1)}, h);
         total += h;
       }
@@ -354,47 +474,50 @@ auto projected_cycle::kernel() noexcept {
 
 const std::array<projected_cycle::interval, taps> projected_cycle::filter = kernel();
 
+void projected_cycle::project(trail& work, unsigned i, const interval& source) noexcept {
+  for (unsigned k = 0; k < taps; ++k) {
+    double value = 0;
+    for (unsigned j = 0; j < divisions; ++j) {
+      const auto& edge = source[j];
+      const auto& tap = filter[k][j];
+      value += tap.area * edge.area + tap.tilt * edge.tilt;
+    }
+    work[i + k] += value;
+  }
+}
+
 void projected_cycle::finish(
     phase_projection& state, source_output& out, unsigned n, const source_input& input
-) const noexcept {
-  const auto filter_channel = [&](auto& tail, auto& samples, interval frame::* channel) {
-    std::array<double, quantum + taps> work;
-    std::copy(tail.begin(), tail.end(), work.begin());
-    std::fill_n(work.begin() + taps, n, 0.);
+) noexcept {
+  const auto filter_channel = [&](trail& work, auto& tail, auto& samples, auto channel) {
     for (unsigned i = 0; i < n; ++i) {
       const auto& point = frames[i];
-      if (point.active) {
-        const auto& source = point.*channel;
-        for (unsigned k = 0; k < taps; ++k) {
-          double value = 0;
-          for (unsigned j = 0; j < divisions; ++j) {
-            const auto& edge = source[j];
-            const auto& tap = filter[k][j];
-            value += tap.area * edge.area + tap.tilt * edge.tilt;
-          }
-          work[i + k] += value;
-        }
+      if (point.integrated) {
+        project(work, i, point.*channel);
       }
       samples[i] += float(work[i] * point.mix * input.ring[i]);
     }
     std::copy_n(work.begin() + n, taps, tail.begin());
   };
 
-  const auto render = [&](phase_projection::tail& tail,
+  const auto render = [&](stream& work,
+                          phase_projection::tail& tail,
                           sample_block& mid,
                           sample_block& side,
                           interval frame::* sum,
                           interval frame::* difference) {
-    filter_channel(tail.audio, mid, sum);
+    filter_channel(work.audio, tail.audio, mid, sum);
     if (out.stereo) {
-      filter_channel(tail.side, side, difference);
+      filter_channel(work.side, tail.side, side, difference);
     } else {
       tail.side = {};
     }
   };
-  render(state.full, out.audio, out.side, &frame::audio, &frame::side);
+  render(full, state.full, out.audio, out.side, &frame::audio, &frame::side);
   if (state.split) {
-    render(state.detail, out.detail, out.detail_side, &frame::detail, &frame::detail_side);
+    render(
+        detail, state.detail, out.detail, out.detail_side, &frame::detail, &frame::detail_side
+    );
   }
 }
 
