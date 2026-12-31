@@ -1,3 +1,4 @@
+#include "knf/dsp/sinc.hpp"
 #include "knf/dsp/sources/source.hpp"
 
 namespace knf::dsp {
@@ -11,10 +12,14 @@ double rate_ratio(const control_values& m, double played_hz, double root) noexce
 struct cut {
   std::span<const float> data;
   double last, origin, direction, span, fade, step;
+  int first, length, period;
 
   cut(const control_values& m, const recording& sample, const render_slice& slice) noexcept
       : data(sample.audio), last(double(data.size() - 1)), origin(m.start() * .01 * last) {
     const double end = m.end() * .01 * last;
+    first = int(std::ceil(std::min(origin, end) - 1e-8));
+    length = std::max(1, int(std::floor(std::max(origin, end) + 1e-8)) - first + 1);
+    period = !m.clock() ? 0 : m.clock() == 2 ? 2 * length : length;
     direction = origin < end ? 1 : -1;
     span = std::abs(end - origin) + 1;
     fade = std::min(span * .5, m.fade() * sample.rate * .001);
@@ -33,12 +38,33 @@ struct cut {
     return std::clamp(origin + direction * std::clamp(position, 0., span - 1), 0., last);
   }
 
-  double read(double u, double& cursor) const noexcept {
-    const double x = point(u);
-    cursor = x / last;
-    const auto j = static_cast<std::size_t>(x);
-    const double a = data[j];
-    const double value = a + (x - j) * (data[std::min(j + 1, data.size() - 1)] - a);
+  // Extend only this cut at either edge. A loop wraps and a bounce
+  // reflects, even if the next hit in the file is just one sample away.
+  double frame(int j) const noexcept {
+    if (j < 0 || j >= length) {
+      if (!period) {
+        return 0;
+      }
+      j %= period;
+      if (j < 0) {
+        j += period;
+      }
+      if (j >= length) {
+        j = period - 1 - j;
+      }
+    }
+    return data[first + j];
+  }
+
+  double read(double u, const sinc::playback& filter, double& cursor) const noexcept {
+    cursor = point(u) / last;
+    const double x = origin + direction * u - first;
+    double value = 0;
+    if (x >= filter.radius && x + filter.radius < length) {
+      filter.taps(x, [&](int j, double w) { value += w * data[first + j]; });
+    } else {
+      filter.taps(x, [&](int j, double w) { value += w * frame(j); });
+    }
     return fade ? value * signal::unit(std::min(u, span - u) / fade) : value;
   }
 };
@@ -51,6 +77,7 @@ double play_cut(
     sample_block& out
 ) noexcept {
   play.restart(slice, region.step * slice.rate * .001);
+  const sinc::playback filter(region.step);
   double cursor = -1;
   for (unsigned i = 0; i < slice.frames; ++i, play.position += region.step) {
     double u = play.position;
@@ -65,7 +92,7 @@ double play_cut(
         u = region.span * 2 - 1 - u;
       }
     }
-    out[i] = float(region.read(u, cursor));
+    out[i] = float(region.read(u, filter, cursor));
   }
   return cursor;
 }
@@ -214,7 +241,10 @@ double sample_source::grain_player::render(
       const double envelope = signal::sine(g.window_phase() * .5);
       const double weight = envelope * envelope * g.gain;
       // crossfade the windows, preserving the played accents even above unity.
-      const double value = region.read(region.wrap(g.position), g.cursor) * weight * g.strength;
+      const double step = region.step * g.ratio;
+      const double value =
+          region.read(region.wrap(g.position), sinc::playback(step), g.cursor) * weight *
+          g.strength;
       sum += weight;
       mono += value;
       side += g.pan * value;
@@ -222,7 +252,7 @@ double sample_source::grain_player::render(
         selected += value;
         selected_side += g.pan * value;
       }
-      g.position += region.step * g.ratio;
+      g.position += step;
       g.phase += g.increment;
       if (g.phase >= 1) {
         g = grains[--count];

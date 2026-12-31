@@ -127,26 +127,18 @@ double receive_voice::render(
   const auto blend = [](sample a, sample b, double t) -> sample {
     return {float(a.l + (b.l - a.l) * t), float(a.r + (b.r - a.r) * t)};
   };
-  // Widen the resampling filter when a key plays the tape faster. Never
-  // let a neighbouring attack leak across the two edges of this cut.
-  const double band = 1. / (1. + 1.3 * std::max(0., step - 1.));
-  const double extent = sinc::lobes / band;
+  const sinc::playback filter(step);
   const auto read = [&](double p) -> sample {
     const double at = std::clamp(reverse ? length - 1 - p : p, 0., double(length - 1));
-    const int centre = int(at);
-    if (band == 1 && at == centre) {
-      return tape.read(audio, start + centre);
-    }
-    const int first = std::max(0, int(std::ceil(at - extent)));
-    const int last = std::min(int(length - 1), int(at + extent));
     sample_pair sum{};
-    for (int j = first; j <= last; ++j) {
-      const double weight = sinc::weight(j - at, band);
-      const auto x = tape.read(audio, start + j);
-      sum.left += x.l * weight;
-      sum.right += x.r * weight;
-    }
-    return {float(sum.left * band), float(sum.right * band)};
+    filter.taps(at, [&](int j, double weight) {
+      if (unsigned(j) < length) {
+        const auto x = tape.read(audio, start + j);
+        sum.left += x.l * weight;
+        sum.right += x.r * weight;
+      }
+    });
+    return {float(sum.left), float(sum.right)};
   };
   for (unsigned i = 0; i < slice.frames; ++i) {
     auto value = read(position);
