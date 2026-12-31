@@ -1,6 +1,41 @@
 import { fields, filterEngines } from '../../knf/patch/catalog.js'
 import { clamp } from './patch.js'
 
+// a paint can miss an entire transient. keep the latest positions and
+// controls, but the largest peaks since the previous paint.
+export function meterFrame(earlier, next) {
+  if (
+    !earlier ||
+    earlier.revision !== next.revision ||
+    earlier.scope !== next.scope ||
+    earlier.preview !== next.preview
+  )
+    return next
+  const since = earlier.since ?? earlier.seconds
+  if (next.seconds < earlier.seconds || next.seconds - since > 0.1) return next
+
+  function peaks(field, join) {
+    const result = { ...next[field] }
+    for (const key in earlier[field]) {
+      const last = earlier[field][key]
+      result[key] = key in result ? join(last, result[key]) : last
+    }
+    return result
+  }
+  return {
+    ...next,
+    since,
+    peak: Math.max(earlier.peak, next.peak),
+    loss: peaks('loss', Math.max),
+    cells: peaks('cells', Math.max),
+    levels: peaks('levels', (a, b) => ({
+      input: Math.max(a.input, b.input),
+      output: Math.max(a.output, b.output)
+    })),
+    outlets: peaks('outlets', (a, b) => b.map((x, i) => Math.max(x, a[i] ?? 0)))
+  }
+}
+
 // Fall through 60 dB in a third of a second, independent of frame rate.
 export function outletMeter(m, count) {
   const levels = new Float32Array(count)

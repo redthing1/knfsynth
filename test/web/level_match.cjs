@@ -7,7 +7,49 @@ const { filterEngines } = require('../../src/knf/patch/catalog.js')
 const { build } = require('../../src/editor/model/create.js')
 const { addPart, insert } = require('../../src/editor/model/compose.js')
 const { Session } = require('../../src/editor/model/session.js')
-const { WetLevels, levelWindow } = require('../../src/editor/model/levels.js')
+const { WetLevels, levelWindow, meterFrame } = require('../../src/editor/model/levels.js')
+
+test('a short strike between paints keeps its peaks and the latest positions', () => {
+  const first = {
+    revision: 2,
+    seconds: 1,
+    scope: 'n1B',
+    peak: 0.8,
+    position: 1,
+    loss: { n4: 8 },
+    cells: { n9: 2 },
+    levels: { n7: { input: 1, output: 0 } },
+    outlets: { n3: Float64Array.of(0.5, 0.125) }
+  }
+  const last = {
+    ...first,
+    seconds: 1.04,
+    peak: 0.6,
+    position: 2,
+    loss: { n4: 0.2, n6: 3 },
+    cells: {},
+    levels: { n7: { input: 0.4, output: 1 } },
+    outlets: { n3: Float64Array.of(0.25, 0.25) }
+  }
+  const paint = meterFrame(first, last)
+  assert.equal(paint.peak, 0.8)
+  assert.equal(paint.position, 2)
+  assert.deepEqual(paint.loss, { n4: 8, n6: 3 })
+  assert.deepEqual(paint.cells, first.cells)
+  assert.deepEqual(paint.levels.n7, { input: 1, output: 1 })
+  assert.deepEqual(paint.outlets.n3, Float64Array.of(0.5, 0.25))
+  assert.equal(last.outlets.n3[0], 0.25)
+  for (const change of [
+    { seconds: 1.11 },
+    { seconds: 0 },
+    { revision: 3 },
+    { scope: 'n1A' },
+    { preview: true }
+  ]) {
+    const fresh = { ...last, ...change }
+    assert.equal(meterFrame(paint, fresh), fresh)
+  }
+})
 
 test('a wet match predicts the output at full mix from either side of the amp', () => {
   for (const kind of [...filterEngines, 'drive']) {

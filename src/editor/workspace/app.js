@@ -5,6 +5,7 @@ import { preferences } from './preferences.js'
 import { contextMenus } from './context_menu.js'
 import { clamp, spec, audioTypes } from '../model/patch.js'
 import { needsPreparation } from '../model/changes.js'
+import { meterFrame } from '../model/levels.js'
 import { takeFor } from '../model/midi_take.js'
 import { repeat } from '../model/repeat.js'
 import { traceAssignments } from './assignments.js'
@@ -165,7 +166,7 @@ function update(info) {
     return
   }
   levels.hear(editor.session, info)
-  lastHit = info
+  lastHit = meterFrame(lastHit, info)
   scheduleFrame()
 }
 
