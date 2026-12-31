@@ -30,12 +30,12 @@ function amplitude(take, type) {
 
 // A hat can start while a much louder kick is ringing. Listen to the
 // high end separately, but keep it quiet when the whole cut is dark.
-export function recordedHits(take) {
+function findHits(take) {
   const { samples, rate } = take
   const stride = Math.max(1, Math.round(rate / 1000))
   const step = (1000 * stride) / rate
   const all = envelope(take, 1, stride)
-  if (all.peak < 1e-6) throw Error('Choose a cut with sound')
+  if (all.peak < 1e-6) return []
   const high = new Float32Array(samples.length)
   const lag = Math.max(1, Math.round(rate / 48000))
   for (let i = lag; i < high.length; ++i) high[i] = (samples[i] - samples[i - lag]) * 0.5
@@ -55,7 +55,7 @@ export function recordedHits(take) {
   const peak = Math.max(...rise)
   const hits = []
   for (let i = 0; i < rise.length; i++) {
-    if (rise[i] < peak * 0.08 || rise[i] < Math.max(...rise.subarray(Math.max(0, i - 16), i + 17)))
+    if (rise[i] < peak * 0.06 || rise[i] < Math.max(...rise.subarray(Math.max(0, i - 16), i + 17)))
       continue
     let start = i
     while (start && i - start < 6 && rise[start - 1] > rise[i] * 0.16) start--
@@ -66,7 +66,27 @@ export function recordedHits(take) {
     if (last && at - last.at < 44) last.level = Math.max(last.level, level)
     else hits.push({ at, level })
   }
-  return { hits, time: (1000 * samples.length) / rate }
+  return hits
+}
+
+export function recordedHits(take) {
+  const hits = findHits(take)
+  if (!hits.length) throw Error('Choose a cut with sound')
+  return { hits, time: (1000 * take.samples.length) / take.rate }
+}
+
+// Allow a millisecond for the onset detector. Cut on exact samples so
+// neighbouring hits share neither a click nor a missing frame.
+export function hitCuts(take) {
+  const hits = findHits(take)
+  if (hits.length < 2) return []
+  const size = take.samples.length
+  const starts = hits.map(({ at }) => Math.max(0, Math.round(((at - 1) * take.rate) / 1000)))
+  const percent = (i) => (100 * i) / (size - 1)
+  return starts.map((frame, i) => ({
+    start: percent(frame),
+    end: percent((starts[i + 1] ?? size) - 1)
+  }))
 }
 
 function median(a, b, c) {

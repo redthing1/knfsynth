@@ -5,13 +5,41 @@ const { library } = require('./setup.cjs')
 const {
   motionTrace,
   motionContour,
+  hitCuts,
   recordedHits
 } = require('../../src/editor/model/captured_motion.js')
+const { sampleCut } = require('../../src/editor/model/wavetable.js')
 const { contourChoice } = require('../../src/editor/model/choices.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { copy } = require('../../src/editor/model/patch.js')
 const { validate } = require('../../src/editor/model/material.js')
 const { limits } = require('../../src/knf/patch/catalog.js')
+
+test('Hit cuts keep quiet attacks and meet on adjacent frames', () => {
+  for (const rate of [44100, 48000, 96000]) {
+    const samples = new Float32Array(rate)
+    const take = { samples, rate }
+    assert.deepEqual(hitCuts(take), [])
+    samples[0] = 1
+    assert.deepEqual(hitCuts(take), [])
+    samples[rate / 4] = 0.09
+    samples[rate / 2] = 0.55
+    samples[rate / 2 + 20] = -0.9
+    const cuts = hitCuts(take)
+    assert.equal(cuts.length, 3)
+    const strokes = cuts.map(({ start, end }) => sampleCut(samples, start, end))
+    assert.deepEqual(
+      strokes.map((stroke) => Math.max(...stroke)),
+      [1, samples[rate / 4], samples[rate / 2]]
+    )
+    let at = 0
+    for (const stroke of strokes) {
+      assert.equal(stroke.byteOffset, at)
+      at += stroke.byteLength
+    }
+    assert.equal(at, samples.byteLength)
+  }
+})
 
 test('A bass sustain is one hit, a clap starts before its loudest burst', () => {
   for (const rate of [22050, 44100, 96000]) {

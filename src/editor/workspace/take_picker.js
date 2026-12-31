@@ -1,11 +1,12 @@
 import { math } from '../../host/wasm/module.js'
 import { limits } from '../../knf/patch/catalog.js'
 import { number } from '../fabric/controls.js'
-import { div, gap, row, short, span } from '../fabric/elements.js'
+import { div, gap, icon, pressed, row, short, span } from '../fabric/elements.js'
 import { openCommands, optionList, popup } from '../fabric/menu.js'
 import { Parameter, ms } from '../fabric/parameter.js'
 import { canvas, wavePath } from '../fabric/plot.js'
 import { hearTake, takeTrials } from '../model/capture.js'
+import { hitCuts } from '../model/captured_motion.js'
 import { media, sampleExtent } from '../model/material.js'
 import { cycleSteps, meterOf, signature } from '../model/meter.js'
 import { audition, listening } from './audition.js'
@@ -45,7 +46,11 @@ export function chooseCut(anchor, range, items, target) {
   const { device, seq } = editor.session.p
   const length = sampleExtent(source)
   if (!length) return say('Choose a longer take')
-  const plot = canvas('Drag the cut · Cross the ends to reverse', 'recording')
+  const hits = hitCuts(source)
+  const plot = canvas(
+    hits.length ? 'Tap a hit · Drag to trim' : 'Drag the cut · Cross the ends to reverse',
+    'recording'
+  )
   const { wave, draw } = cutDisplay(plot)
   wave(wavePath(source.samples, true))
   const time = span('cut-length')
@@ -84,6 +89,30 @@ export function chooseCut(anchor, range, items, target) {
   }
   const start = endPoint('start', 'Start', 0)
   const end = endPoint('end', 'End', length)
+  const hit = hits.length ? short('Last hit', 'Hit', () => playHit(hits.at(-1)), 'flat') : null
+  const previous = icon('Previous hit', 'prev', () => playHit(hits[index - 1]))
+  const next = icon('Next hit', 'next', () => playHit(hits[index + 1]))
+  let index
+
+  function playHit({ start, end }) {
+    if (range.start > range.end) select(end, start)
+    else select(start, end)
+    hearing.play()
+  }
+
+  function tapHit(q) {
+    // The attack is the easy part to aim for, even just to its left.
+    const lead = (q.ev.pointerType === 'touch' ? 500 : 200) / q.w
+    const here = 100 * q.x
+    const index = hits.findLastIndex((h) => h.start <= here)
+    const next = hits[index + 1]
+    if (
+      index < 0 ||
+      (next && next.start - here < Math.min(lead, (next.start - hits[index].start) / 3))
+    )
+      playHit(next)
+    else playHit(hits[index])
+  }
 
   function select(a, b) {
     hearing.stop()
@@ -94,6 +123,11 @@ export function chooseCut(anchor, range, items, target) {
     end.set((b * length) / 100, true)
     draw(a / 100, b / 100)
     time.textContent = (a > b ? '← ' : '') + ms((Math.abs(a - b) * length) / 100)
+    index = hits.findIndex((h) => h.start === Math.min(a, b) && h.end === Math.max(a, b))
+    if (hit) pressed(hit, index >= 0)
+    previous.hidden = next.hidden = index < 0
+    previous.disabled = index <= 0
+    next.disabled = index === hits.length - 1
   }
   select(range.start, range.end)
   drag(
@@ -101,6 +135,13 @@ export function chooseCut(anchor, range, items, target) {
     null,
     (q) => cutAt(q, range.start, range.end),
     (q, state) => {
+      if (hits.length && !state.moved) {
+        state.moved = Math.hypot(q.dx * q.w, q.dy * q.h) >= (q.ev.pointerType === 'touch' ? 4 : 2)
+        if (!state.moved) {
+          if (q.ev.type === 'pointerup') tapHit(q)
+          return
+        }
+      }
       moveCut(q, state, (key, value) => (range[key] = value))
       select(range.start, range.end)
     },
@@ -123,6 +164,7 @@ export function chooseCut(anchor, range, items, target) {
     'cut-options',
     hearing.button,
     span('cut-source', source.title),
+    hit,
     last('Last beat', 'Beat', (step * limits.stepsPerWhole) / bar.unit),
     last(
       'Last bar · ' + signature(bar),
@@ -131,7 +173,7 @@ export function chooseCut(anchor, range, items, target) {
     ),
     short('Whole take', 'All', () => select(0, 100), 'flat')
   )
-  const times = row('cut-options', number(start), gap(), time, gap(), number(end))
+  const times = row('cut-options', number(start), gap(), previous, time, next, gap(), number(end))
   const header = div('fx-header take-trim', buttons, plot, times)
   function release() {
     hearing.stop()
