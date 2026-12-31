@@ -142,6 +142,14 @@ class projected_cycle {
   struct arc;
 
 public:
+  // all the quadrature points in one interval share a control frame.
+  struct phase_batch {
+    static constexpr auto capacity = std::tuple_size_v<decltype(broad.time)>;
+
+    std::span<const double> phases, times;
+    std::span<double> full, detail;
+  };
+
   explicit projected_cycle(unsigned known) noexcept : horizon(known) {}
 
   // the projected interval lies ahead of the clock. read the same point
@@ -239,14 +247,25 @@ public:
         const auto& read
     ) const noexcept {
       const auto& path = cycle->frames[i];
-      std::array<double, n> full, detail;
+      static_assert(n <= phase_batch::capacity);
+      std::array<double, n> phases, times, full, detail;
       for (unsigned k = 0; k < n; ++k) {
         const double t = phase_projection::radius - 1 + rule.time[k];
         const double p = phase + rate * t + path.deviation(rule.time[k]);
-        const auto [value, band] = read(signal::fraction(p), t);
-        full[k] = value;
-        if constexpr (split) {
-          detail[k] = band;
+        phases[k] = signal::fraction(p);
+        times[k] = t;
+      }
+
+      const phase_batch nodes{phases, times, full, detail};
+      if constexpr (requires { read.batch(nodes); }) {
+        read.batch(nodes);
+      } else {
+        for (unsigned k = 0; k < n; ++k) {
+          const auto [value, band] = read(phases[k], times[k]);
+          full[k] = value;
+          if constexpr (split) {
+            detail[k] = band;
+          }
         }
       }
 

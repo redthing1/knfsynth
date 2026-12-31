@@ -143,6 +143,46 @@ class table_voice {
     }
   };
 
+  struct interval_reader {
+    table_scan::stream_plan path;
+    unsigned frame;
+    double spread, offset, slip;
+
+    double side(double phase, double time) const noexcept {
+      return phase + offset + time * slip;
+    }
+
+    outputs operator()(double phase, double time) const noexcept {
+      return path.sample(frame, phase, side(phase, time), spread);
+    }
+
+    // finish the clocks together so the row reader can reuse the same
+    // warp, pitch bands and comb settings across the interval.
+    void batch(projected_cycle::phase_batch nodes) const noexcept {
+      constexpr auto capacity = projected_cycle::phase_batch::capacity;
+      const auto render = [&]<std::size_t n>() {
+        std::array<table_warp::projection, capacity> projected;
+        for (unsigned i = 0; i < nodes.phases.size(); ++i) {
+          const auto p = nodes.phases[i];
+          projected[i] = path.project<n>(frame, p, side(p, nodes.times[i]));
+        }
+
+        const auto write = [&](unsigned i, outputs value) {
+          nodes.full[i] = value.full;
+          nodes.detail[i] = value.selected;
+        };
+        const auto interval = std::span(projected).first(nodes.phases.size());
+        path.render<n, capacity>(interval, spread, write, [&](unsigned) { return frame; });
+      };
+
+      if (spread > 0) {
+        render.template operator()<2>();
+      } else {
+        render.template operator()<1>();
+      }
+    }
+  };
+
   const table_frame& table;
   double spread;
   drawing current, older;
@@ -242,9 +282,15 @@ public:
           continue;
         }
       }
-      send.together<split>(i, sample.main, rate, slip, upper, [&](double p, double t) {
-        return read(frame, p, p + offset + t * slip);
-      });
+
+      if (continuous) {
+        const interval_reader read{plan(), frame, spread, offset, slip};
+        send.together<split>(i, sample.main, rate, slip, upper, read);
+      } else {
+        send.together<split>(i, sample.main, rate, slip, upper, [&](double p, double t) {
+          return read(frame, p, p + offset + t * slip);
+        });
+      }
     }
   }
 

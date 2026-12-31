@@ -409,12 +409,29 @@ void projected_rows(const drawing_data& drawing, control_values m, bool fixed) {
       CHECK(main.can_stream({live}));
       CHECK(shared.can_stream({live}));
 
-      for (double phase : {.03, .67}) {
-        const auto result = stream.sample(frame, phase, .51, .7);
+      constexpr std::array phases{.03, .67, .998, .14};
+      std::array<table_warp::projection, phases.size()> projected;
+      std::array<table_scan::outputs, phases.size()> batch{};
+      for (unsigned i = 0; i < phases.size(); ++i) {
+        projected[i] = stream.project<2>(frame, phases[i], .51);
+      }
+      stream.render<2, phases.size()>(
+          projected,
+          .7,
+          [&](unsigned i, table_scan::outputs result) { batch[i] = result; },
+          [&](unsigned) { return frame; }
+      );
+
+      for (unsigned i = 0; i < phases.size(); ++i) {
+        const auto phase = phases[i];
+        const auto result = batch[i];
         const auto original = main.render(frame, phase, .51, .7);
         const double detail = split ? moved.render(frame, phase, .51, .7).selected : 0;
         CHECK(result.full == original.full + detail);
         CHECK(result.selected == detail);
+        const auto single = stream.sample(frame, phase, .51, .7);
+        CHECK(single.full == result.full);
+        CHECK(single.selected == result.selected);
 
         // either scan can have a prepared row while the other follows a new note.
         for (auto* head : {&main, &shared}) {

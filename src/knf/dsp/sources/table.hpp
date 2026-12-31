@@ -12,6 +12,7 @@
 #include <array>
 #include <bit>
 #include <cstddef>
+#include <functional>
 #include <optional>
 #include <span>
 
@@ -505,9 +506,11 @@ public:
       return combine<n, false>(frame, p, spread, phase, whole);
     }
 
-    template <std::size_t n>
+    // a direct scan advances the ramps with the phase. between ticks,
+    // multiple phases read the same frame of the drawing.
+    template <std::size_t n, std::size_t capacity = quantum, class Frame = std::identity>
     void render(
-        std::span<const projection> projected, double spread, auto write
+        std::span<const projection> projected, double spread, auto write, Frame frame = {}
     ) const noexcept {
       const auto frames = unsigned(projected.size());
 
@@ -516,30 +519,30 @@ public:
 
         // keeping the full-band and selected windows in separate loops
         // leaves room for both channels of a comb tap in registers.
-        std::array<std::array<double, count>, quantum> phase, whole;
+        std::array<std::array<double, count>, capacity> phase, whole;
         for (unsigned i = 0; i < frames; ++i) {
-          phase[i] = read_phases<n, shifted>(i, projected[i]);
+          phase[i] = read_phases<n, shifted>(frame(i), projected[i]);
         }
 
         if (full.data) {
           for (unsigned i = 0; i < frames; ++i) {
-            whole[i] = scan.sample<true>(band, phase[i], {}, full.at(i));
+            whole[i] = scan.sample<true>(band, phase[i], {}, full.at(frame(i)));
           }
         } else if (!scan.pitch.nominal.blend) {
           // no second pitch band, so the drawing only needs one live read.
           for (unsigned i = 0; i < frames; ++i) {
-            whole[i] = scan.sample<false>(band, phase[i], scan.at<shifted>(i));
+            whole[i] = scan.sample<false>(band, phase[i], scan.at<shifted>(frame(i)));
           }
         } else {
           for (unsigned i = 0; i < frames; ++i) {
-            whole[i] = scan.primary<shifted>(i, phase[i]);
+            whole[i] = scan.primary<shifted>(frame(i), phase[i]);
           }
         }
 
         // choose once per slice, outside the prepared tap loop.
         const auto finish = [&]<bool live>() {
           for (unsigned i = 0; i < frames; ++i) {
-            write(i, combine<n, live>(i, projected[i], spread, phase[i], whole[i]));
+            write(i, combine<n, live>(frame(i), projected[i], spread, phase[i], whole[i]));
           }
         };
 
