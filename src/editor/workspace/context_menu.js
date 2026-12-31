@@ -91,7 +91,7 @@ export function contextMenus(root) {
     const plotted = plot?.fieldAt?.(point)
     if (plotted) {
       const actions = parameterActions(plotted)
-      if (plot.plotActions) actions.push(...plot.plotActions(plotted))
+      if (plot.plotActions) actions.unshift(...plot.plotActions(plotted, point))
       if (isOscillator(plotted.node)) actions.push(keepWave(plotted.node))
       return valueMenu(plot, actions, point, plotted)
     }

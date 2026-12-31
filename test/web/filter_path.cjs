@@ -8,6 +8,8 @@ const {
   frequencyAt,
   stepPeak,
   strongestPeak,
+  pitchOffset,
+  pitchAt,
   SpectrumHistory
 } = require('../../src/editor/model/spectrum.js')
 const { plotHandles } = require('../../src/editor/modules/handles.js')
@@ -46,6 +48,52 @@ test('stepping lands at the measured frequency rather than the display centre', 
   assert.equal(stepPeak(data, 20, 1, true), 111)
   assert.equal(stepPeak(data, 111, 1, true), 3210)
   assert.equal(stepPeak(data, 3210, -1), 688)
+})
+
+test('a frozen frequency sets the sounding cutoff, preserving tracking and modulation', () => {
+  const p = build('Tracked')
+  const edge = insert(p, addPart(p), 'edge', { key: 100, cut: 550 })
+  const s = new Session(p)
+  const cut = s.param(edge, 'cut')
+  const held = pitchOffset(cut, 48, (key) => (key === 'cut' ? 1100 : edge[key]))
+  const next = pitchAt(cut, 165, held)
+  assert.equal(next, 165)
+  assert.equal(math.filterPitches({ ...edge, cut: next * 2 }, 48).cutoff, 165)
+  assert.equal(
+    pitchAt(
+      cut,
+      165,
+      pitchOffset(cut, 48, (key) => edge[key])
+    ),
+    330
+  )
+  assert.equal(pitchAt(cut, 165), 165)
+  assert.equal(
+    pitchAt(
+      cut,
+      15000,
+      pitchOffset(cut, 48, (key) => edge[key])
+    ),
+    undefined
+  )
+})
+
+test('steering a line of Mesh from a measured peak leaves the others alone', () => {
+  const p = build('Lines')
+  const mesh = insert(p, addPart(p), 'mesh', { key: 100, tune: 220, ratioB: 1.5 })
+  const s = new Session(p)
+  const b = s.param(mesh, 'ratioB')
+  const heard = pitchOffset(b, 48, (k) => (k === 'ratioB' ? 2 : mesh[k]))
+  const before = math.filterPitches(mesh, 48)
+  b.set(pitchAt(b, 275, heard))
+  assert.equal(mesh.ratioB, 2)
+  const moved = math.filterPitches({ ...mesh, ratioB: mesh.ratioB + 0.5 }, 48)
+  assert.ok(Math.abs(moved.lines[1] - 275) < 0.001)
+  for (const i of [0, 2, 3]) assert.equal(moved.lines[i], before.lines[i])
+  assert.equal(pitchAt(b, 20, heard), undefined)
+  assert.equal(pitchAt(b, 660), 3)
+  s.param(mesh, 'tune').set(110)
+  assert.equal(pitchAt(b, 275, heard), 4.5)
 })
 
 test('spectrum history follows audio time and keeps a short strike through silence', () => {

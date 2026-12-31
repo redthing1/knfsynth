@@ -115,24 +115,27 @@ export function mesh(m) {
   const selected = () => hearing() ?? root
   handles.listen(m, taps, selected)
   const inspect = probe(plot, m, {
-    hit(p) {
-      const line = closest(p)
-      const { x, y } = line.grip
-      if (Math.hypot((x - p.x) * p.w, (y - p.y) * p.h) < 12) return line
-    },
-    text(line) {
-      const hz = baseHz(line)
-      const played = Math.abs(hz - line.hz) > 0.1 ? ' → ' + freq(line.hz) : ''
-      return (
-        line.name +
-        ' · ' +
-        notes.format(hz) +
-        ' · ' +
-        freq(hz) +
-        played +
-        ' · ' +
-        line.level.format()
-      )
+    pitches: () => lines.map((line) => line.control),
+    handle: {
+      hit(p) {
+        const line = closest(p)
+        const { x, y } = line.grip
+        if (Math.hypot((x - p.x) * p.w, (y - p.y) * p.h) < 12) return line
+      },
+      text(line) {
+        const hz = baseHz(line)
+        const played = Math.abs(hz - line.hz) > 0.1 ? ' → ' + freq(line.hz) : ''
+        return (
+          line.name +
+          ' · ' +
+          notes.format(hz) +
+          ' · ' +
+          freq(hz) +
+          played +
+          ' · ' +
+          line.level.format()
+        )
+      }
     }
   })
 

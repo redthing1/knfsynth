@@ -1,3 +1,6 @@
+import { math } from '../../host/wasm/module.js'
+import { defs } from '../../knf/patch/catalog.js'
+
 const audible = 0.00025
 export const frequencyAt = (x) => 20 * 1000 ** x
 export const frequencyPosition = (hz) => Math.log(hz / 20) / Math.log(1000)
@@ -30,6 +33,30 @@ export function stepPeak(data, hz, direction, input = false) {
     return peakAt(data, i, input)
   }
   return hz
+}
+
+// store the scale at the moment of the strike. after the key is up the
+// frozen trace can still set the base pitch for that same note.
+export function pitchOffset(field, note, read) {
+  const m = field.node
+  const follow = 'key' in m ? math.keyRatio(note, read('key')) : 1
+  const root = defs[m.kind][field.key].ratioBase
+  if (root) {
+    // ratios move additively, pitches move in octaves.
+    return {
+      scale: (follow * read(root)) / field.alternate().to(1),
+      offset: read(field.key) - field.value
+    }
+  }
+  return { scale: (follow * read(field.key)) / field.value, offset: 0 }
+}
+
+export function pitchAt(field, hz, measured) {
+  const other = field.alternate?.()
+  const base = hz / (measured?.scale ?? 1)
+  const value = (other?.unit === 'Hz' ? other.from(base) : base) - (measured?.offset ?? 0)
+  if (!Number.isFinite(value) || value < field.min || value > field.max) return
+  return field.clamp(value)
 }
 
 // retain the last two seconds of audible frames. the audio clock can jump

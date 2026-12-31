@@ -145,9 +145,17 @@ export function followPath(press, hear, cancel, shift = press?.shiftKey) {
 
   function step(e) {
     if (e.altKey || e.metaKey || e.ctrlKey) return
+    const detail = focus?.detail
+    if (e.key === 'Enter' && detail?.accept) {
+      e.preventDefault()
+      e.stopPropagation()
+      if (e.repeat) return
+      cancel()
+      detail.accept(detail.value)
+      return
+    }
     const direction = { ArrowLeft: -1, ArrowRight: 1 }[e.key]
     if (!direction) return
-    const detail = focus?.detail
     if (detail?.step) {
       e.preventDefault()
       e.stopPropagation()

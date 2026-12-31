@@ -32,7 +32,7 @@ function graph(m, bands, current, select, reading) {
   plot.trace('base-line')('M0 50H360')
   const region = plot.trace('shade')
   const total = plot.trace()
-  const inspect = probe(plot, m, null, height)
+  const inspect = probe(plot, m, { height, pitches: () => bands.map((b) => b.freq) })
   for (const b of bands) {
     const point = el('button', 'node filter-point', b.index + 1)
     point.type = 'button'

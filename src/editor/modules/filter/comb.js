@@ -65,9 +65,12 @@ export function comb(m) {
     if (Math.hypot((x - p.x) * p.w, (y - p.y) * p.h) <= 12) return point
   }
   const inspect = probe(plot, m, {
-    hit,
-    text: ({ across, up }) =>
-      across.name + ' ↔ ' + across.format() + ' · ' + up.name + ' ↕ ' + up.format()
+    pitches: () => [loop.across, tap.across],
+    handle: {
+      hit,
+      text: ({ across, up }) =>
+        across.name + ' ↔ ' + across.format() + ' · ' + up.name + ' ↕ ' + up.format()
+    }
   })
   const paint = plotChanges(m, fields.comb, (model, rate, key) => {
     const tuning = math.filterPitches(model, key, rate)

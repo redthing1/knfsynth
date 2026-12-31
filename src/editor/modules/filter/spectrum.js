@@ -6,6 +6,7 @@ import { live, motion, refresh, focusMeters } from '../../workspace/live.js'
 import { frequencyAt, frequencyPosition, stepPeak, strongestPeak } from '../../model/spectrum.js'
 import { listenAcross } from '../../workspace/listen_path.js'
 import { inspectSpectrum } from './history.js'
+import { placeFrequency } from './placement.js'
 
 const sweepHint = 'Hold M to sweep · Shift for input · ← → peaks'
 
@@ -53,7 +54,7 @@ function label(name, values, index) {
 
 // attach only to a logarithmic 20 Hz – 20 kHz plot. its editable response
 // stays in front and the usual probe supplies the pointer position.
-export function spectrumOverlay(plot, target, repaint, select) {
+export function spectrumOverlay(plot, target, pitches, repaint, select) {
   const input = span('signal-in')
   const output = span('signal-out')
   const hz = span('')
@@ -62,6 +63,7 @@ export function spectrumOverlay(plot, target, repaint, select) {
   let offset = ''
   const range = scope(target)
   plot.spectrum = range
+  const placement = pitches && placeFrequency(plot, pitches, Array.isArray(target), () => current)
   let listen, title
 
   function sweep(active) {
@@ -69,12 +71,16 @@ export function spectrumOverlay(plot, target, repaint, select) {
     plot.classList.toggle('measuring', active)
     if (active) {
       title = plot.title
-      plot.title = title + ' · ' + sweepHint
+      plot.title = title + ' · ' + sweepHint + (placement ? ' · Enter to set frequency' : '')
       listen ??= listenAcross(plot, { id: range.last }, 'frequency', {
         before: { id: range.first, band: 'frequencyIn' },
         at: frequencyAt,
         current: () => strongestPeak(current),
-        select: (hz) => select(frequencyPosition(hz)),
+        select(hz) {
+          placement?.select(hz)
+          select(frequencyPosition(hz))
+        },
+        accept: placement?.accept,
         step: (hz, direction, before) => stepPeak(current, hz, direction, before)
       })
     } else plot.title = title
@@ -113,7 +119,7 @@ export function spectrumOverlay(plot, target, repaint, select) {
     if (range.frozen || editor.view.spectrum !== range.key) return
     const data = info.spectrum
     const here = data?.first === range.first && data.last === range.last
-    const frame = here ? data : undefined
+    const frame = here ? { ...data, pitches: placement?.capture(info) } : undefined
     if (frame) history ??= inspectSpectrum(inspect)
     if (history?.append(info.seconds, frame) && !history.node.isConnected) {
       $('.spectrum-button', plot.closest('.module')).before(history.node)
@@ -133,7 +139,8 @@ export function spectrumOverlay(plot, target, repaint, select) {
       return false
     }
     const index = x == null || !current ? null : Math.round(x * (current.input.length - 1))
-    const frequency = x == null ? offset : freq(frequencyAt(x))
+    const place = placement && plot.hasAttribute('data-heard')
+    const frequency = x == null ? offset : freq(frequencyAt(x)) + (place ? ' ↵' : '')
     const before = label('In', current?.input, index)
     const after = label('Out', current?.output, index)
     if (hz.textContent !== frequency) hz.textContent = frequency

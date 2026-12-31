@@ -89,7 +89,6 @@ export function responseGraph(path) {
   const reference = plot.trace('base-line')
   const drawResult = responsePlot(plot)
   const tick = plot.trace('filter-tick')
-  const inspect = probe(plot, path.stages)
   let index = 0
   const controls = path.filters.map((m) => {
     const c = makeControl(m, plot, index)
@@ -100,6 +99,9 @@ export function responseGraph(path) {
   })
   const numbered = controls.filter((c) => c.handle)
   const impulses = new Map(controls.filter((c) => c.sample).map((c) => [c.m, c.sample]))
+  const inspect = probe(plot, path.stages, {
+    pitches: numbered.length ? () => numbered.map((c) => c.cut) : undefined
+  })
   const axis = new Parameter(defs.filter.cut)
   for (const c of numbered) c.axis = axis
   const handles = plotHandles(plot, numbered)
