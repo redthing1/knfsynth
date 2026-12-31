@@ -251,6 +251,10 @@ public:
       upper = std::max(upper, older.bands->highest());
     }
 
+    if (continuous && table.workspace) {
+      current.primary->project_rows(*table.workspace, unsigned(samples.size()));
+    }
+
     const double rate = rates.step + phase_step;
     const double slip = rates.side_rate - rates.step;
     const bool alone = !table.older && !table.group && !current.heads.home;

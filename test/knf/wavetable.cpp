@@ -379,6 +379,9 @@ void projected_rows(const drawing_data& drawing, control_values m, bool fixed) {
     m[param::warp] = fixed || split ? 47 : 0;
     table_bands pitch({m, drawing}, step);
     CHECK(!fixed || pitch.nominal.blend);
+    if (split && !fixed) {
+      sweep_pitch(pitch, step);
+    }
     const member_shift shift{.read = split ? table_output::remainder : table_output::all};
     const member_shift other{.lane = .4, .read = table_output::group};
     table_position a, b;
@@ -394,8 +397,11 @@ void projected_rows(const drawing_data& drawing, control_values m, bool fixed) {
     table_scan::scratch first, second;
     table_scan shared(m, slice, pitch, shift, x, &first, &workspace);
     table_scan group(m, slice, pitch, other, y, &second, split ? &workspace : nullptr);
+    main.nominal();
+    moved.nominal();
     shared.nominal();
     group.nominal();
+    shared.project_rows(workspace, slice.frames);
 
     // the projected clock can cross the last shared row, then return
     // to an earlier frame as modulation subsides. each probe keeps its own xy.
@@ -443,6 +449,38 @@ void projected_rows(const drawing_data& drawing, control_values m, bool fixed) {
           CHECK(shared.fixed(phase) == main.render(frame, phase).full);
         }
       }
+    }
+  }
+}
+
+void projected_chord(const drawing_data& drawing, control_values m) {
+  m[param::warp] = 0;
+  table_workspace workspace;
+  workspace.keys_left = 12;
+
+  // alternate the widest row with overlapping pairs of pitch bands.
+  // the last note must not read a row left over at the old stride.
+  for (double step : {.0175, .013, .009, .001, .007, .009, .001}) {
+    const render_slice slice{48000, step * 48000, 0, 23};
+    table_bands pitch({m, drawing}, step);
+    if (pitch.nominal.blend) {
+      sweep_pitch(pitch, step);
+    }
+    table_position a{.1, .26}, b = a;
+    table_scan::scratch storage;
+    table_scan direct(m, slice, pitch, {}, a);
+    table_scan shared(m, slice, pitch, {}, b, &storage, &workspace);
+    direct.nominal();
+    shared.nominal();
+    CHECK(shared.can_stream({}));
+    shared.project_rows(workspace, slice.frames);
+    CHECK(workspace.full.front().ready);
+
+    for (unsigned frame : {0u, 11u, 22u, 25u, 8u}) {
+      shared.hold(storage, frame, sync_jump::probe_reads, true);
+      const auto expected = direct.render(frame, .997, .47, .7);
+      const auto result = shared.plan(nullptr).sample(frame, .997, .47, .7);
+      CHECK(result.full == expected.full);
     }
   }
 }
@@ -500,6 +538,9 @@ void stacked_scan(double interval, bool shares_crossfade) {
   m[param::comb_step] = interval;
   projected_rows(drawing, m, false);
   projected_rows(drawing, m, true);
+  if (interval == 2) {
+    projected_chord(drawing, m);
+  }
   split_gain(drawing, m);
   bool paired_fade = false;
 

@@ -34,7 +34,8 @@ class table_scan {
   double from{}, to{};
   wavetable::range rows;
   wavetable::interval lower, upper{};
-  table_workspace::period direct, periods;
+  table_workspace::period direct, periods, projected;
+  unsigned slot{table_workspace::slots};
 
   wavetable::interval segment(double x, unsigned row) const noexcept {
     if (waves.interpolation() != table_mode::step) {
@@ -291,11 +292,11 @@ public:
     } else if (storage && workspace && waves.interpolation() == table_mode::spectral) {
       // with no xy spread even members of a single key can share the row.
       const bool spread = m.spread_x() || m.spread_y();
-      const unsigned slot = spread ? shift.slot : 0;
+      slot = spread ? shift.slot : 0;
       const unsigned members = spread ? 1 : unsigned(m.unison());
-      const auto demand = members * taps(m.width() > 0);
+      const table_workspace::request demand{.taps_per_key = members * taps(m.width() > 0)};
       if (output != table_output::all && group.upper && !group.below) {
-        periods = share<true>(*workspace, slot, slice.frames, demand);
+        periods = share<true>(*workspace, slice.frames, demand);
       }
 
       // a note at the bandwidth boundary can share the widest period
@@ -303,7 +304,7 @@ public:
       const bool whole =
           output == table_output::all || (periods.data && output != table_output::group);
       if (whole && !sweep && band == &waves.bands().back()) {
-        direct = share<false>(*workspace, slot, slice.frames, demand);
+        direct = share<false>(*workspace, slice.frames, demand);
       }
     }
   }
@@ -311,6 +312,22 @@ public:
   // the projected clock visits the nominal pass after all direct reads.
   void nominal() noexcept {
     sweep = nullptr;
+  }
+
+  // after the sweep, every point in a streaming interval uses the nominal
+  // bands. a shared row can stand in for the single-frame scratch below.
+  void project_rows(table_workspace& workspace, unsigned frames) noexcept {
+    if (slot == table_workspace::slots || (output != table_output::all && !periods.data) ||
+        (direct.stride && prepared())) {
+      return;
+    }
+
+    const auto& pass = pitch.nominal;
+    const std::span levels{pass.first(), pass.band + 1};
+    projected = share<false>(workspace, frames, {.levels = levels});
+    if (projected.data) {
+      origin = levels.front().offset - wavetable::guard;
+    }
   }
 
   // when no other scans or bends are active the period is all we need.
@@ -333,6 +350,12 @@ public:
   // each reset or projected interval revisits one frame at many phases.
   // use the shared rows until the projected clock passes the end of the slice.
   void hold(scratch& samples, unsigned frame, unsigned reads, bool stereo) noexcept {
+    projected.expire(frame);
+    if (projected.data) {
+      direct = {projected.at(frame)};
+      return;
+    }
+
     direct.expire(frame);
     periods.expire(frame);
     const bool shared =
@@ -692,7 +715,7 @@ private:
 
   template <bool selected>
   table_workspace::period share(
-      table_workspace& workspace, unsigned slot, unsigned frames, unsigned demand
+      table_workspace& workspace, unsigned frames, table_workspace::request demand
   ) const noexcept {
     const table_workspace::motion path{
         position.start, position.step, height.start, height.step, odd.start, odd.step, frames

@@ -5,6 +5,7 @@
 #include "knf/patch/wavetable.hpp"
 
 #include <algorithm>
+#include <span>
 #include <vector>
 
 namespace knf::dsp {
@@ -17,6 +18,11 @@ struct table_workspace {
     unsigned frames;
 
     bool operator==(const motion&) const = default;
+  };
+
+  struct request {
+    unsigned taps_per_key{};
+    std::span<const wavetable::band> levels{};
   };
 
   struct period {
@@ -37,6 +43,32 @@ struct table_workspace {
   struct lane {
     motion last{};
     bool shared{}, ready{};
+    unsigned first{}, end{};
+
+    // adjacent notes can ask for overlapping pairs of pitch bands. keep a
+    // contiguous strip and extend it only when a new band is actually read.
+    period hold(
+        std::span<const wavetable::band> levels, float* data, unsigned stride, auto prepare
+    ) noexcept {
+      const auto start = levels.front().offset - wavetable::guard;
+      const auto stop = levels.back().offset + levels.back().length + wavetable::guard;
+      if (stop - start > stride) {
+        return {};
+      }
+      if (!ready || start < first || start > end || stop > first + stride) {
+        first = end = start;
+      }
+
+      for (const auto& level : levels) {
+        const auto offset = level.offset - wavetable::guard;
+        if (offset >= end) {
+          prepare(data + (offset - first), level, stride);
+          end = level.offset + level.length + wavetable::guard;
+        }
+      }
+      ready = true;
+      return {data + (start - first), stride, last.frames};
+    }
   };
 
   static constexpr auto slots = std::tuple_size_v<oscillator_bank::heads>;
@@ -60,7 +92,7 @@ struct table_workspace {
   std::vector<float> samples;
   std::array<lane, slots> full, primary, group;
   const wavetable* owner{};
-  bool split{};
+  bool split{}, projected{};
   unsigned keys_left{1};
 
   void clear() noexcept {
@@ -73,7 +105,7 @@ struct table_workspace {
       table_output output,
       unsigned slot,
       motion path,
-      unsigned taps_per_key,
+      request demand,
       auto prepare
   ) noexcept {
     const bool separate = output != table_output::all;
@@ -90,7 +122,9 @@ struct table_workspace {
 
     const auto& detail = waves.storage().selected;
     const auto& level = selected ? detail : waves.bands().back();
-    const unsigned width = level.length + 2 * wavetable::guard;
+    const bool hold = !demand.levels.empty();
+    const unsigned width = hold ? 2 * base_width : level.length + 2 * wavetable::guard;
+
     // both narrow paths must stay valid for the whole read. place them
     // first and use the remaining space for complete periods.
     const auto reserved = split ? slots * (detail.length + 2 * wavetable::guard) : 0;
@@ -99,6 +133,15 @@ struct table_workspace {
     const auto start = first + slot * width;
     if (slot >= slots || path.frames > quantum || (start + width) * quantum > samples.size()) {
       return {};
+    }
+
+    // lookahead trades slots for a pair of pitch bands. the selected
+    // periods live in their own region, so they survive the change of stride.
+    if (!selected && hold != projected) {
+      for (auto& row : full) {
+        row.ready = false;
+      }
+      projected = hold;
     }
 
     auto& lanes = selected ? (moved ? group : primary) : full;
@@ -117,7 +160,10 @@ struct table_workspace {
       entry.shared = true;
     }
 
-    if (!entry.ready && keys_left * taps_per_key >= level.length + level.length / 3) {
+    if (hold) {
+      return entry.hold(demand.levels, data, width, prepare);
+    }
+    if (!entry.ready && keys_left * demand.taps_per_key >= level.length + level.length / 3) {
       prepare(data, level, width);
       entry.ready = true;
     }
