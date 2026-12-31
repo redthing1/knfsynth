@@ -187,6 +187,7 @@ function chart(m) {
     dust: (source) => dust(source, grainOutput(source)),
     pulse: waveform,
     wrap: waveform,
+    fmo: waveform,
     formant,
     wave: harmonics,
     body: resonator,

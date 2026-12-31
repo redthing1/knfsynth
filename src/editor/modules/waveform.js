@@ -1,4 +1,5 @@
 import { math } from '../../host/wasm/module.js'
+import { defs, waveStops } from '../../knf/patch/catalog.js'
 import { plotAxis } from '../fabric/adjustment.js'
 import { fmt } from '../fabric/parameter.js'
 import { canvas } from '../fabric/plot.js'
@@ -15,6 +16,7 @@ import {
   soundingPitch
 } from '../workspace/context.js'
 import { read } from '../workspace/readout.js'
+import { namedStops } from '../workspace/stops.js'
 import { axisTargets, drag, dragAxis, plotField } from '../workspace/controls.js'
 import { live, timed, activePlot as active } from '../workspace/live.js'
 import { sourceTrace, fit, waveLine } from './source_trace.js'
@@ -22,6 +24,19 @@ import { sourceScope } from './source_scope.js'
 import { linkMode } from '../workspace/driver.js'
 import { syncEditor } from './sync.js'
 import { strikeScope } from './contact/strike.js'
+
+const icons = ['sine', 'triangle', 'saw', 'square', 'bend']
+const choices = {
+  osc: { key: 'shape', labels: waveStops.map((name, i) => ({ name, icon: icons[i], text: '' })) },
+  wrap: { key: 'fold', labels: defs.wrap.fold.labels },
+  fmo: {
+    key: 'harmonic',
+    labels: Array.from({ length: defs.fmo.harmonic.max }, (_, i) => ({
+      name: 'Harmonic ' + (i + 1),
+      text: i + 1 + '×'
+    }))
+  }
+}
 
 export function bindShapeComparison(card) {
   const plot = card.querySelector('.waveform')
@@ -45,6 +60,7 @@ export function waveform(m) {
     table: ['seek', rows ? 'row' : 'warp'],
     pulse: ['density', 'bend'],
     wrap: ['symmetry', 'turns'],
+    fmo: ['harmonic', 'feedback'],
     noise: ['tone', 'grain']
   }[m.kind]
   const a = param(m, x)
@@ -52,17 +68,18 @@ export function waveform(m) {
   const g = canvas(a.name + ' ↔ · ' + b.name + ' ↕', 'waveform')
   const scope = drawSource(g, m, { axes: [x, y], cycles: m.kind === 'wrap' ? 1 : 2 })
   axisTargets(g, m, x, y, scope)
-  if (m.kind === 'osc' || m.kind === 'wrap') {
-    const key = m.kind === 'osc' ? 'shape' : 'fold'
+  if (choices[m.kind]) {
+    const { key, labels } = choices[m.kind]
     g.compareSetting = (key, value) => {
       if (g.compare?.[key] === value) return
       g.compare = value == null ? null : { [key]: value }
       g.reactive()
     }
-    g.compareShape = (value, patch, info) => {
+    const preview = (value, patch, info) => {
       const shape = info?.controls?.[m.id] ? signal(m, key, info.controls) : value
       g.compareSetting(key, shape === val(m, key) ? undefined : shape)
     }
+    g.waveStops = namedStops(m, key, labels, preview, { assigned: key !== 'shape' })
   }
   drag(
     g,
@@ -120,6 +137,7 @@ export function drawSource(g, m, { axes, wire, cycles = 2, sync, divide, strike 
   const motion = animated ? g.trace('motion-line') : null
   const scope = axes && m.kind !== 'noise' ? sourceScope(g, m, trace, before, clock, axes) : null
   if (driven && !wire) g.title += ' · Dashed before inputs'
+  else if (scope && m.kind === 'fmo') g.title += ' · Dashed without feedback'
 
   function frame(info, edited) {
     if (scope?.shaping()) return view.frame(info, true)
@@ -141,6 +159,8 @@ export function drawSource(g, m, { axes, wire, cycles = 2, sync, divide, strike 
     } else if (driven) f.dry = { inputs: view.before(info) }
     else if (scope && m.kind === 'wrap' && f.tone.turns > 1 && f.tone.core < 100)
       f.dry = { tone: { ...f.tone, turns: 1 } }
+    else if (scope && m.kind === 'fmo' && f.tone.feedback && f.tone.core)
+      f.dry = { tone: { ...f.tone, feedback: 0 } }
     return f
   }
 
@@ -161,6 +181,7 @@ export function drawSource(g, m, { axes, wire, cycles = 2, sync, divide, strike 
       table ||
       divided ||
       m.kind === 'wrap' ||
+      m.kind === 'fmo' ||
       tone.charge ||
       tone.pulseMix ||
       tone.sub ||

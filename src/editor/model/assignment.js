@@ -297,6 +297,7 @@ export function tracksUsage(m, key) {
     wallControl(m, key) ||
     (m.kind === 'phaser' && key === 'spread') ||
     wrapControl(m, key) ||
+    (m.kind === 'fmo' && key === 'harmonic') ||
     (key === 'level' && canDrive(m)) ||
     (m.kind === 'wire' && (key === 'depth' || Object.hasOwn(syncControls, key))) ||
     (isOscillator(m) &&
@@ -363,6 +364,8 @@ export function controlUse(s, m, key) {
   if (!isOscillator(m)) return
   if (key === 'subWave' && !hasLevel(s, m, 'sub') && !s.p.automation?.includes(m.id + '.sub'))
     return { idle: true, label: 'Raise Divide' }
+  if (m.kind === 'fmo' && key === 'harmonic' && fixed(s, m, 'feedback', 0))
+    return { idle: true, label: 'Raise Feedback' }
   if (wrapControl(m, key)) {
     if (key !== 'core' && fixed(s, m, 'core', 100)) return { idle: true, label: 'Lower Core' }
     if (key !== 'turns' && fixed(s, m, 'turns', 1)) return { idle: true, label: 'Raise Drive' }

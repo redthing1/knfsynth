@@ -7,7 +7,6 @@ import {
   feedbackPaths,
   labels as patchLabels,
   filterEngines,
-  waveStops,
   isOscillator
 } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
@@ -39,7 +38,6 @@ import { moduleMenu, exchangeItems } from '../workspace/module_items.js'
 import { frame, part, val, editor, partialSelection } from '../workspace/context.js'
 import { knob, number, choice, power, segments, pair, toggle } from '../workspace/controls.js'
 import { tap } from '../workspace/listening.js'
-import { namedStops } from '../workspace/stops.js'
 import { captureButton } from '../workspace/capture.js'
 import { live, refresh, motion } from '../workspace/live.js'
 import {
@@ -77,9 +75,6 @@ import { phaseStart } from './unison.js'
 import { bindShapeComparison } from './waveform.js'
 import { tracking } from './formant.js'
 import { grainTrigger, sampleDials, sampleFields, takeChooser } from './take.js'
-
-const waveIcons = ['sine', 'triangle', 'saw', 'square', 'bend']
-const stops = waveStops.map((name, i) => ({ name, icon: waveIcons[i], text: '' }))
 
 function frameSwitch(m) {
   const labels = ['A', 'B', 'Split']
@@ -294,6 +289,8 @@ function toneDials(m, big) {
       return ['centre', 'bandwidth', 'core']
     case 'wrap':
       return ['symmetry', 'turns', 'core']
+    case 'fmo':
+      return ['feedback', 'core']
     case 'wave':
       return big ? ['morph', 'tilt', 'odd', 'low', 'top'] : ['morph', 'tilt', 'odd']
     case 'bank': {
@@ -412,17 +409,11 @@ function moduleBody(m, big) {
   if (m.kind === 'bank') graphBlock.append(bankLink(m))
   if (m.kind === 'table') graphBlock.append(tableLink(m))
   if (m.kind === 'take') graphBlock.append(takeChooser(m, big))
-  if (m.kind === 'osc') {
-    const sub = companion(m)
-    const preview = graphBlock.firstElementChild.compareShape
-    graphBlock.append(row('cycles', namedStops(m, 'shape', stops, preview), big && sub))
+  const choices = graphBlock?.firstElementChild?.waveStops
+  if (choices) {
+    const sub = m.kind === 'osc' && companion(m)
+    graphBlock.append(row('cycles', choices, big && sub))
     if (!big && sub) columns.push(sub)
-  }
-  if (m.kind === 'wrap') {
-    const preview = graphBlock.firstElementChild.compareShape
-    graphBlock.append(
-      row('cycles', namedStops(m, 'fold', defs.wrap.fold.labels, preview, { assigned: true }))
-    )
   }
   if (big && isOscillator(m)) columns.push(phaseStart(m))
   const mid = graphBlock ? row('module-content', graphBlock) : fieldDisplay(m, big)

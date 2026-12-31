@@ -270,6 +270,20 @@ test('Edge bias can act through resonance, clipping or a gesture on either', () 
   a.equal(idle(), undefined)
 })
 
+test('a feedback harmonic becomes audible when a controller opens the loop', () => {
+  const p = library.get('init').open().patch
+  const source = addSource(p, p.parts[0], 'fmo', { feedback: 0 })
+  const link = addRoute(p, 'pressure', source, 'feedback', 80)
+  const s = new Session(p)
+  const m = s.byId.get(source.id)
+  const idle = () => controlUse(s, m, 'harmonic')?.label
+  a.equal(idle(), undefined)
+  s.update(s.byId.get(link.id), 'on', 0)
+  a.equal(idle(), 'Raise Feedback')
+  s.update(m, 'feedback', 10)
+  a.equal(idle(), undefined)
+})
+
 test('a moving Wrap edge can open from a plain triangle', () => {
   const p = library.get('init').open().patch
   const source = addSource(p, p.parts[0], 'wrap', { turns: 1, unison: 2 })
