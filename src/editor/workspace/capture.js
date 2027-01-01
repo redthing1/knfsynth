@@ -72,7 +72,8 @@ export function fromResonator(m, pair) {
   const key = soundingPitch(part(m.id))
   function add(name, partner) {
     const { i, mode } = pair ? { i: partner ? pair.b : pair.a, mode: 'Tune' } : modeSelection(m)
-    const select = (b) => Object.assign(partialSelection(b.sources[0], true), { i, mode })
+    const select = (b) =>
+      Object.assign(partialSelection(b.sources[0], true), { i, anchor: i, mode })
     return addBank(name, (s) => ringPart(s, waveSettings(m), key, partner), select)
   }
   if (!pair && !pairedBody(m)) return [add('Add as Partials', false)]

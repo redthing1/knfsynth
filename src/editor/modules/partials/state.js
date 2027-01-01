@@ -16,9 +16,10 @@ const state = (m) => partialSelection(m, true)
 const frame = (m) => data(m).points[fieldIndex(m)]
 const index = (m, editing) => partialSelection(m, editing).i
 
-const choose = (m, i) => {
+const choose = (m, i, anchor = i) => {
   const v = state(m)
-  if (v.i === i) return
+  if (v.i === i && (v.anchor ?? v.i) === anchor) return
+  v.anchor = anchor
   v.i = i
   followSelection(m, 'partial')
   refresh()
@@ -36,7 +37,11 @@ export function listenPartials(node, m, at = () => index(m), order = () => data(
     order,
     current: () => index(m),
     select: (i) => choose(m, i),
-    reveal: (i) => reveal(m, i)
+    reveal: (i) => reveal(m, i),
+    keepGroup() {
+      const { i, anchor } = state(m)
+      if (anchor !== i) return () => choose(m, i, anchor)
+    }
   })
 }
 
@@ -57,13 +62,14 @@ const ring = {
   set(x, _, i, v) {
     bank.setRing(x, i, v > max ? 0 : v)
   },
+  limit: max,
   position: (v) => Math.log(v) / Math.log(held),
   value: (h) => held ** h,
   format: (v) => (v > max ? 'Hold' : ms(v)),
   parse: (text) => {
     const raw = text.trim().toLowerCase()
     if (['0', 'hold', '∞'].includes(raw)) return held
-    const match = /^([0-9.]+)s*(ms|s)?$/.exec(raw)
+    const match = /^([0-9.]+)\s*(ms|s)?$/.exec(raw)
     if (!match) return NaN
     const value = Number(match[1]) * (match[2] === 's' ? 1000 : 1)
     return value <= max ? value : NaN

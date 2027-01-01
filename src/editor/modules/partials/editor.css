@@ -250,6 +250,16 @@
 .knf .bank-inspect .kf-btn[aria-pressed='true'] {
   color: var(--knf-green);
 }
+.plot.bank-bars.has-range {
+  cursor: ns-resize;
+}
+.bank-inspect.range-inspect {
+  min-height: 34px;
+  font-variant-numeric: tabular-nums;
+}
+.bank-inspect.range-inspect .kf-btn {
+  min-width: 52px;
+}
 .bank-base {
   display: flex;
   flex-wrap: wrap;

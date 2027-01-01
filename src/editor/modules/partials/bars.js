@@ -13,6 +13,7 @@ import { barTop, drawBars } from '../drawing.js'
 import { fieldIndex } from '../field.js'
 import { harmonicAxis } from '../harmonic_axis.js'
 import { ringItems } from '../ring.js'
+import { range, rangeBrush } from './range.js'
 import { regionPlot } from './region.js'
 import { barScale } from './scale.js'
 import { measure } from './playback.js'
@@ -79,11 +80,19 @@ function actions(m, plot, iAt) {
 export function barGraph(m) {
   const v = state(m),
     n = data(m).group.length
-  const plot = canvas('Drag to draw · Shift for one bar · M to listen', 'bank-bars')
-  const axis = harmonicAxis(n, () => {
-    const { group } = data(m)
-    return { left: 1, first: number(index(m)), assigned: (h) => group[h - 1] }
-  })
+  const plot = canvas(
+    'Drag to draw · Drag numbers to select · Shift for fine · M to listen',
+    'bank-bars'
+  )
+  const axis = harmonicAxis(
+    n,
+    () => {
+      const { group } = data(m)
+      const { first, last } = range(v)
+      return { left: 1, first: number(first), last: number(last), assigned: (h) => group[h - 1] }
+    },
+    'Drag to select partials · Shift to extend'
+  )
   const scale = barScale(plot, m)
   const band = svg('rect', { width: 360 / n, height: 100, y: 0, class: 'partial-focus' })
   plot.svg.append(band)
@@ -102,20 +111,13 @@ export function barGraph(m) {
   actions(m, plot, iAt)
   drag(
     axis,
-    'Group partials',
+    null,
     ({ x, ev }) => {
-      const start = ev.shiftKey ? index(m) : iAt(x)
-      choose(m, start)
-      return { start, last: start }
+      const start = ev.shiftKey ? v.anchor : iAt(x)
+      choose(m, iAt(x), start)
+      return { start }
     },
-    ({ x }, range) => {
-      const end = iAt(x)
-      if (end === range.last) return
-      range.last = end
-      choose(m, end)
-      editor.session.reshape(m, (p) => bank.mask(p, 'Range', range.start, end))
-      read('Group', bank.groupName(data(m)))
-    }
+    ({ x }, { start }) => choose(m, iAt(x), start)
   )
   live(plot, () => {
     const x = data(m),
@@ -135,7 +137,10 @@ export function barGraph(m) {
       bar.classList.toggle('upper', !!x.group[i])
       bar.classList.toggle('held', v.mode === 'Ring' && !x.rings?.[i])
     }
-    band.setAttribute('x', (360 * index(m)) / n)
+    const { first, last } = range(v)
+    band.setAttribute('x', (360 * first) / n)
+    band.setAttribute('width', (360 * (last - first + 1)) / n)
+    plot.classList.toggle('has-range', first !== last)
     if (!region && v.mode === 'Ring') follow(measure(m))
   })
   const hover = (i) => {
@@ -148,11 +153,16 @@ export function barGraph(m) {
   drawBars(m, plot, {
     label: 'Draw partials',
     count: n,
-    select: (i) => choose(m, i),
+    select(i) {
+      const { first, last } = range(v)
+      if (v.mode === 'Group' || i < first || i > last) choose(m, i)
+    },
+    tap: (i) => choose(m, i),
     inspect: hover,
     brush(i) {
       const field = values[v.mode]
       if (!field) return toggleRange(data(m), i)
+      if (v.i !== v.anchor) return rangeBrush(m)
       const frame = fieldIndex(m)
       return {
         ...field,

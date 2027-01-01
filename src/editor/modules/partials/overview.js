@@ -74,6 +74,7 @@ const levelCurve = (m) => partialCurve(m, 'Level', index, values.Level)
 function bankLink(m) {
   const n = data(m).group.length
   const button = short('Edit partials', 'Edit ' + n + ' partials', () => openDrawing(m))
+  button.dataset.drawingLink = ''
   if (data(m).points.length > 1) {
     live(button, (el) => {
       const label = 'Partial ' + number(index(m)) + ' / ' + n

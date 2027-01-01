@@ -2,6 +2,8 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { renderNote, library, math, engine } = require('./setup.cjs')
+const { offset, range } = require('../../src/editor/modules/partials/range.js')
+const { values } = require('../../src/editor/modules/partials/state.js')
 const { bank } = require('../../src/editor/model/bank.js')
 const { branch } = require('../../src/editor/model/branch.js')
 const { addPart } = require('../../src/editor/model/compose.js')
@@ -255,4 +257,19 @@ test('new bank views start on the strongest drawn partial across frames', () => 
   assert.equal(bank.strongest(shape([0, 0, 0])), 0)
   assert.equal(bank.strongest(shape([0, 0.07, 0.5], [0.1, 0.8, 0.3])), 1)
   assert.equal(bank.strongest(shape([0.01, 0.07, 0.85], [0.85, 0.1, 0])), 0)
+})
+
+test('Partial ranges keep decay ratios, held components and phase continuity', () => {
+  assert.deepEqual(range({ i: 4, anchor: 5 }), { first: 4, last: 5, name: '5–6' })
+  const { Ring, Phase } = values
+  assert.deepEqual(
+    [6920, 970, Ring.home].map((v) => offset(Ring, v, -1)),
+    [3460, 485, Ring.home]
+  )
+  assert.equal(offset(Ring, Ring.limit, 1), Ring.limit)
+  assert.equal(offset(Phase, -175, -10), 175)
+  assert.equal(Ring.parse('2s'), 2000)
+  assert.equal(Ring.parse('2 s'), 2000)
+  assert.equal(Ring.parse('2 ms'), 2)
+  assert.equal(Ring.parse('Hold'), Ring.home)
 })

@@ -93,7 +93,9 @@ export function drawBars(m, plot, { label, count, select, inspect, brush, tap })
         if (a.fine) {
           const value = tool.mask
             ? tool.value()
-            : clamp(tool.initial - q.dy * 0.1 * (tool.max - tool.min), tool.min, tool.max)
+            : tool.log
+              ? tool.value(clamp(tool.position(tool.initial) - q.dy * 0.1))
+              : clamp(tool.initial - q.dy * 0.1 * (tool.max - tool.min), tool.min, tool.max)
           tool.set(drawing, i, value)
         } else {
           a.draw(q.x, q.y, (j, y) => tool.set(drawing, j, tool.value(barHeight(y), j)))

@@ -27,6 +27,7 @@ import { fieldIndex, selectFrame, fieldControls, fieldTime, scanDials } from '..
 import { airPlot } from '../air.js'
 import { barGraph } from './bars.js'
 import { partialCurve } from './curve.js'
+import { rangeInspector } from './range.js'
 import { group } from './group.js'
 import { pitchPlot } from './pitch.js'
 import { stereo } from './stereo.js'
@@ -127,12 +128,14 @@ export function bankEditor(m) {
   const x = data(m),
     v = state(m),
     n = x.points.length
+  if (v.mode === 'Curves') v.anchor = v.i
   const modes = segments(
     'Edit partials',
     n > 1 ? bank.modes : bank.modes.filter((k) => k !== 'Curves'),
     v.mode,
     (mode) => {
       const rebuild = [v.mode, mode].some((k) => ['Group', 'Curves', 'Ring', 'Tune'].includes(k))
+      if (mode === 'Curves' || mode === 'Group') v.anchor = v.i
       v.mode = mode
       if (rebuild) editor.redraw.editors()
       else refresh()
@@ -162,7 +165,8 @@ export function bankEditor(m) {
     band && regionControls(m),
     v.mode === 'Group' ? div('partial-group', plot, stereo(m)) : plot,
     v.mode === 'Tune' && pitchPlot(m),
-    inspect
+    live(inspect, (n) => (n.hidden = v.i !== v.anchor)),
+    rangeInspector(m)
   )
   const controls = scanDials(m)
   const tuning = div(

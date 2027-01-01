@@ -235,6 +235,7 @@ export function partialSelection(m, editing = false) {
     if (editing) editor.view.frames[key] = v
   }
   v.i = Math.min(v.i, drawing.group.length - 1)
+  v.anchor = Math.min(v.anchor ?? v.i, drawing.group.length - 1)
   if (drawing.points.length === 1 && v.mode === 'Curves') v.mode = 'Level'
   return v
 }
