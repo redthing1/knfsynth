@@ -145,7 +145,7 @@
   margin-left: auto;
 }
 .knf .inline-send :is(.send-origin, .send-link) {
-  padding-inline: 3px;
+  padding-inline: 2px;
 }
 .path-step .kf-number {
   --knf-number-width: 47px;
@@ -300,8 +300,8 @@
   pointer-events: none;
 }
 .knf .inline-send .send-control {
-  gap: 3px;
-  padding: 0 4px;
+  gap: 2px;
+  padding: 0 2px;
   min-width: 18px;
   flex: 0 1 auto;
   font-size: 10.5px;

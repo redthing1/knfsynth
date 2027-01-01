@@ -19,7 +19,8 @@
 }
 .knf #sources .kf-group .kf-btn {
   font-size: 11.5px;
-  min-width: 56px;
+  min-width: 52px;
+  padding-inline: 5px;
 }
 .source-palette {
   flex: 1;
