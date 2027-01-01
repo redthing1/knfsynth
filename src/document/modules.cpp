@@ -177,8 +177,11 @@ void side::settings(value data, module_spec& spec, node_id pad, overrides& edits
         "Invalid modulation tap"
     );
   }
+  // Editor patches normally follow the catalog. Continue from the last
+  // control and let the iterator wrap for keys stored in a different order.
+  auto controls = yyjson_obj_iter_with(data);
   for (const auto& info : ports(spec.kind())) {
-    const auto item = get(data, info.key);
+    const auto item = yyjson_obj_iter_getn(&controls, info.key.data(), info.key.size());
     if (!item && info.optional) {
       continue;
     }
