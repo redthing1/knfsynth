@@ -39,8 +39,8 @@ function neighbours(place, part, moving) {
     return [order[gap - 1]?.name || source.name, order[gap]?.name || modOutput(source, pin)]
   const lane = owner?.kind === 'lane'
   const input = order[gap - 1]
-  const single = chain.sourcePath(p, part)
-  let left = input?.kind === 'groups' && single ? origin(part) : outputName(input) || origin(part)
+  const sources = chain.sourceLanes(p, part)
+  let left = input?.kind === 'groups' && sources ? origin(part) : outputName(input) || origin(part)
   if (feedbackPaths[owner?.kind]) return [input ? left : owner.name, order[gap]?.name || 'Feedback']
   if (lane && !input) {
     const { stage } = chain.locate(p, owner)
@@ -54,7 +54,7 @@ function neighbours(place, part, moving) {
     }
   }
   const end = lane
-    ? single?.lane === owner
+    ? sources?.has(owner)
       ? origin(part)
       : owner.name + ' level'
     : part
@@ -100,8 +100,8 @@ function pathNames({ owner, parent, stage, source, newLane, band }) {
   if (source) return [source.name, 'Mod FX']
   if (part?.sources.includes(owner)) return [portName(owner, band) + ' only']
   if (owner?.kind === 'lane') {
-    const single = chain.sourcePath(p, part)
-    if (single?.lane === owner) return [single.source.name + ' only']
+    const sources = chain.sourceLanes(p, part)
+    if (sources?.has(owner)) return [sources.get(owner).name + ' only']
   }
   if (owner?.kind === 'parallel') return [parent?.name, owner.name, '+ Branch'].filter(Boolean)
   const feedback = feedbackPaths[owner?.kind]

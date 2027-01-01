@@ -185,9 +185,9 @@ test('an untouched single-source path behaves the same after saving, undo and re
   const s = new Session(media.open(media.pack(initial.p)).patch)
   const join = () => {
     const [part] = s.group
-    const path = chain.sourcePath(s.p, part)
-    assert.equal(path.source.id, upper.id)
-    assert.equal(path.lane.fx[0].id, fx.id)
+    const [[lane, source]] = chain.sourceLanes(s.p, part)
+    assert.equal(source.id, upper.id)
+    assert.equal(lane.fx[0].id, fx.id)
     moveToGap(s, s.byId.get(fx.id), { owner: part, index: 1 }).commit()
     assert.equal(groups.mixer(part), null)
     assert.equal(part.fx[0].id, fx.id)

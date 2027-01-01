@@ -179,9 +179,7 @@ function emptiedBranch(p, { stage, lane }, pad, scope) {
     if (!value(lane, 'on')) return 0
 
     const port = (m) => value(stage, 'type') && value(m, 'input')
-    const live = stage.lanes.filter(
-      (m) => m !== lane && value(m, 'on') && value(m, 'level')
-    )
+    const live = stage.lanes.filter((m) => m !== lane && value(m, 'on') && value(m, 'level'))
     const inputs = new Set(live.map(port))
     const whole = inputs.has(0) || (inputs.has(1) && inputs.has(2))
     return Number(!whole && !inputs.has(port(lane)))
@@ -215,20 +213,23 @@ function branchTarget(p, node, stage, scope, from = locate(p, node)) {
 const defaultsMatch = (m, initial) =>
   Object.entries(initial).every(([key, value]) => m[key] === value)
 
-// A neutral path is just one processor on one whole source. Derive this
-// from the patch so a reload or undo gives the same routing choices.
-function sourcePath(p, part) {
-  if (!part?.sources) return
-  const stage = groupMixer(part)
-  if (stage?.lanes.length !== 1 || stage.name !== sourceMixerName) return
-  const [lane] = stage.lanes
-  if (lane.fx.length !== 1 || lane.name !== sourceLaneName(1)) return
-  if (!defaultsMatch(stage, defaults('groups')) || !defaultsMatch(lane, defaults('lane'))) return
+// An untouched one-to-one source mixer can be drawn as a row per
+// oscillator. Named, automated or shared lanes retain their own faders.
+function sourceLanes(p, part) {
+  const stage = part?.sources && groupMixer(part)
+  if (!stage || stage.name !== sourceMixerName || !defaultsMatch(stage, defaults('groups'))) return
 
-  const routed = outlets(part.sources).filter((port) => port.output === lane.id)
-  if (routed.length !== 1 || separated(routed[0].node) || savedBands(part, lane).length) return
-  if (usesControls(p, new Set([stage.id, lane.id]))) return
-  return { source: routed[0].node, lane }
+  const sources = new Map()
+  const ports = outlets(part.sources)
+  const owned = new Set([stage.id])
+  for (const [i, lane] of stage.lanes.entries()) {
+    if (lane.name !== sourceLaneName(i + 1) || !defaultsMatch(lane, defaults('lane'))) return
+    const routed = ports.filter((port) => port.output === lane.id)
+    if (routed.length !== 1 || separated(routed[0].node) || savedBands(part, lane).length) return
+    sources.set(lane, routed[0].node)
+    owned.add(lane.id)
+  }
+  if (!usesControls(p, owned)) return sources
 }
 
 // Only a change of scope between individual sources and their join can
@@ -238,8 +239,10 @@ function sourceScope(p, part, node, { owner, index, band, source }) {
   const direct = part.sources.includes(owner) && !owner.output && !separated(owner)
   const join = owner === part && index === 1
   if (!direct && !join) return
-  const path = sourcePath(p, part)
-  if (path?.lane.fx[0] === node) return path.lane
+  const lanes = sourceLanes(p, part)
+  if (lanes?.size !== 1) return
+  const [lane] = lanes.keys()
+  if (lane.fx.length === 1 && lane.fx[0] === node) return lane
 }
 
 // The menu, insertion marks and pointer drops share the same admissible
@@ -251,7 +254,8 @@ function canMoveTo(p, node, path, from = locate(p, node)) {
   const target = owner && partOf(p, owner.id)
   const direct = target?.sources.includes(owner)
   if (direct) {
-    if (source || (band && !bandName(owner)) || (band ? owner.bandOutput : owner.output)) return false
+    if (source || (band && !bandName(owner)) || (band ? owner.bandOutput : owner.output))
+      return false
   } else if (owner && !owner.fx) return false
 
   const fx = stagesAt(p, path)
@@ -611,7 +615,7 @@ export const chain = {
   parallelAt,
   branchGap,
   branchTarget,
-  sourcePath,
+  sourceLanes,
   sourceScope,
   canMoveTo,
   insertPaths,

@@ -1,5 +1,5 @@
 import { groupSources, inputActions } from './groups.js'
-import { cmd, short, span } from '../fabric/elements.js'
+import { cmd, short } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
 import { chain } from '../model/chain.js'
 import { moveChoice } from '../model/choices.js'
@@ -10,7 +10,8 @@ import { captureBalance } from './strip.js'
 import { editGroup } from './group_picker.js'
 import { changeOrder, rename } from './commands.js'
 import { bindGap, destination } from './path/gaps.js'
-import { editor, part, strokeLabel, outputName } from './context.js'
+import { editor, part, strokeLabel } from './context.js'
+import { sourceTarget } from './path/targets.js'
 import { chooseFx, divisionOptions } from './insert_picker.js'
 import { pickerButton } from './module_picker.js'
 import { listen } from './listening.js'
@@ -81,18 +82,20 @@ export function modInsert(source, { text = '+ Mod FX', index, plug } = {}) {
   })
 }
 
-export function sourceEffect(m, { port, name, describe } = {}) {
-  const lane = groups.destination(part(m.id), m, port)
-  const caption = lane?.name || outputName(m, port, true)
-  return insertButton(lane || m, {
-    band: port === 'band' && !lane,
-    name: 'Process ' + (name || outputName(m, port)) + ' before amp',
-    text: describe && span('fx-caption', '+ FX · ' + caption)
+export function sourceEffect(m, { name, band, text } = {}) {
+  const target = sourceTarget(part(m.id), m, band)
+  const button = insertButton(target.owner, {
+    ...target,
+    name: 'Process ' + (name || m.name) + (target.owner === m ? ' only' : ''),
+    text
   })
+  button.dataset.listen = m.id
+  if (band) button.dataset.band = 'band'
+  return button
 }
 
 export function bandEffect(m, name) {
-  return sourceEffect(m, { port: 'band', name })
+  return sourceEffect(m, { band: true, name })
 }
 
 function addPathButton(stage) {

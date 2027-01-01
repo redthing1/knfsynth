@@ -199,17 +199,22 @@
     margin-left: 3px;
   }
 }
-.module-picker .fx-locations {
-  padding: 3px;
-  gap: 2px;
+.knf .module-picker .fx-locations {
+  display: flex;
+  width: auto;
+  margin: 3px;
+  gap: 1px;
   flex-wrap: wrap;
 }
-.knf .fx-locations .kf-btn {
+.knf .module-picker .fx-locations .kf-btn {
   min-width: 0;
   flex: 1 1 auto;
   padding-inline: 6px;
-  font-size: var(--knf-compact);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.module-picker .add-as > .fx-owner {
+  padding-left: 5px;
+  font-weight: var(--knf-weight);
 }

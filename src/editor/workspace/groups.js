@@ -1,3 +1,4 @@
+import { chain } from '../model/chain.js'
 import { inputPorts, openPort, portLink, portName } from './ports.js'
 import { menu } from '../fabric/controls.js'
 import { symbol } from '../fabric/symbols.js'
@@ -165,7 +166,10 @@ function directInputs(owner = editor.session.p) {
 
 export function sourceOutputs(m, b) {
   const current = groups.destination(b, m)
-  const output = current?.name || afterSources(b).name
+  const path = current && chain.sourceLanes(editor.session.p, b)?.has(current)
+  const output = path
+    ? (current.fx[0] ?? afterSources(b)).name
+    : current?.name || afterSources(b).name
   const route = (lane) => {
     editor.session.edit('Route ' + m.name, () => groups.assign(b, [m], lane))
   }

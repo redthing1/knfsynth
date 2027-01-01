@@ -9,7 +9,7 @@ import { filterLink } from '../../modules/filter/input.js'
 import { edge } from '../../modules/operators.js'
 import { editor, get, partName } from '../context.js'
 import { number } from '../controls.js'
-import { insertButton } from '../insert_actions.js'
+import { sourceEffect } from '../insert_actions.js'
 import { tap } from '../listening.js'
 import { open, openPart } from '../navigation.js'
 import { inputPorts } from '../ports.js'
@@ -38,11 +38,7 @@ function drivers(b) {
 }
 
 function sourceGap({ node, band, name }) {
-  const button = insertButton(node, { band, text: '+', name: 'Process ' + name + ' only' })
-  button.title = name + ' → FX → Sum'
-  button.dataset.listen = node.id
-  if (band) button.dataset.band = 'band'
-  return button
+  return sourceEffect(node, { band, name, text: '+' })
 }
 
 function oscillator(b, port, driving, after) {
@@ -69,7 +65,7 @@ function sum(mixer, ports, after) {
   return line('path-tail', label, gap(), after)
 }
 
-// A single processor on one source stays on the source row. Deliberate
+// Independent processing stays under each source. Deliberate
 // groups expose their membership, mix and named join in full.
 export function signalPath(b) {
   const { p } = editor.session
@@ -89,21 +85,22 @@ export function signalPath(b) {
     })
   }
 
-  const single = mixer && b && chain.sourcePath(p, b)
-  const start = single ? 1 : 0
-  if (!mixer || single) {
+  const sources = mixer && chain.sourceLanes(p, b)
+  const start = Number(!!sources)
+  if (!mixer || sources) {
     const inlet = div('path-inputs')
     for (const port of ports) {
       if (!b) inlet.append(partInput(port.node))
-      else if (single && port.node === single.source) {
-        const lane = sequence(single.lane)
-        inlet.append(div('path-branch', oscillator(b, port, driving, lane.at(0)), steps(b, lane)))
+      else if (port.output) {
+        const lane = sequence(get(port.output))
+        inlet.append(
+          div('path-branch', oscillator(b, port, driving, sourceGap(port)), steps(b, lane))
+        )
       } else {
-        const after = ports.length === 1 ? root.at(0) : sourceGap(port)
-        inlet.append(oscillator(b, port, driving, after))
+        inlet.append(oscillator(b, port, driving, sourceGap(port)))
       }
     }
-    if (!b || ports.length > 1 || single) inlet.append(sum(mixer, ports, root.at(start, '+ FX')))
+    if (!b || ports.length > 1 || sources) inlet.append(sum(mixer, ports, root.at(start, '+ FX')))
     path.append(inlet)
   }
   path.append(steps(b, root, { start, inputs, root: true }))

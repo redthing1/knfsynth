@@ -1,6 +1,6 @@
 import { splitInputs } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
-import { $, cmd, div, gap, pressed, row, short, span } from '../fabric/elements.js'
+import { $, cmd, div, gap, row, span } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
 import { browse } from '../library/browser.js'
 import { chain } from '../model/chain.js'
@@ -104,17 +104,17 @@ function pathItem(p, path, active, choose) {
   return { ...item, hint }
 }
 
-function positionChoices(model, active, choose) {
-  const choices = model.nearby(active)
-  if (choices.length < 2) return
-  const at = active.index ?? chain.orderAt(editor.session.p, active).length
-  const buttons = choices.map(({ path, index, name, node, band }) => {
-    const text = name || portName(node, band) + ' only'
-    const selected = path === active && (index == null || index === at)
-    const key = short(text, text, () => choose(path, index), 'key')
-    return pressed(key, selected)
+function positionChoices(choices, active, at, choose) {
+  const names = choices.map(({ name, node, band }) => name || portName(node, band) + ' only')
+  const i = choices.findIndex(
+    ({ path, index }) => path === active && (index == null || index === at)
+  )
+  const control = segments('Process', names, names[i], (_, index) => {
+    const choice = choices[index]
+    choose(choice.path, choice.index)
   })
-  return row('fx-locations', buttons)
+  control.classList.add('fx-locations')
+  return control
 }
 
 export function chooseFx(anchor, place, part) {
@@ -157,13 +157,21 @@ export function chooseFx(anchor, place, part) {
     const room = model.room(active)
     const canSplit = !branch && !active.source && room >= chain.splitSlots
     if (!canSplit) parallel = false
-    const top = row('add-as', picker, stroke)
+    const choices = model.nearby(active)
+    const simple =
+      choices.length > 1 && model.available.every((path) => choices.some((c) => c.path === path))
+    const stage = choices.find(({ path }) => path.owner?.kind === 'parallel')?.path.owner
+    const label = simple ? span('fx-owner', stage?.name || part?.name || 'Shared') : picker
+    const top = row('add-as', label, stroke)
+    const focused =
+      header.contains(document.activeElement) &&
+      document.activeElement.closest('[role=radiogroup]')?.getAttribute('aria-label')
     if (canSplit) {
       top.append(
         segments(
           'Place effect',
-          ['Series', 'Split here'],
-          parallel ? 'Split here' : 'Series',
+          ['Series', 'Parallel'],
+          parallel ? 'Parallel' : 'Series',
           (_, i) => {
             parallel = i === 1
             show()
@@ -199,7 +207,7 @@ export function chooseFx(anchor, place, part) {
       show()
       $('.fx-source', header).focus({ preventScroll: true })
     })
-    const nearby = positionChoices(model, active, select)
+    const nearby = choices.length > 1 && positionChoices(choices, active, at, select)
     header.replaceChildren(top)
     if (nearby) header.append(nearby)
     header.append(preview)
@@ -211,6 +219,10 @@ export function chooseFx(anchor, place, part) {
         row('module-listen', span('', before.name + ' · Before level'), symbol('headphones'))
       )
     replace(options)
+    if (focused) {
+      const current = $('[aria-label="' + focused + '"] [aria-checked=true]', header)
+      current?.focus({ preventScroll: true })
+    }
     if (direction) {
       const { earlier, later } = nav
       const next = direction < 0 ? earlier : later
