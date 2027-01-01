@@ -56,6 +56,9 @@ void source_input::clear(unsigned n) noexcept {
   offset = 0;
   key_age = 0;
   std::fill_n(phase.begin(), n, 0);
+  phase_driver = nullptr;
+  phase_depth = {};
+  pitch_wired = false;
   std::fill_n(frequency.begin(), n, 0);
   std::fill_n(ring.begin(), n, 1);
 
@@ -86,6 +89,13 @@ void source_input::add(
     if (depth.silent()) {
       return;
     }
+  }
+
+  if (link == mode::phase || link == mode::frequency || link == mode::indexed) {
+    const bool single = !pitch_wired && link == mode::phase && is_oscillator(driver.kind());
+    phase_driver = single ? source.clock : nullptr;
+    phase_depth = depth;
+    pitch_wired = true;
   }
 
   switch (link) {

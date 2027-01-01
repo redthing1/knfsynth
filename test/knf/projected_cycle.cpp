@@ -121,6 +121,57 @@ void moving_depth() {
   }
 }
 
+void harmonic_driver() {
+  constexpr unsigned turns = 47;
+  auto m = defaults(module_kind::osc);
+  m[param::width] = m[param::shape] = 0;
+  m[param::phase] = start_phase * 100;
+  auto wire = defaults(module_kind::wire);
+  wire[param::link] = unsigned(oscillator_input::mode::phase);
+  wire[param::depth] = 20;
+
+  // A 5:1 driver sweeps by six percent.
+  // Its third harmonic stays in band but its PM sidebands do not.
+  const auto clock = [](double t) {
+    return 5 * turns * (t + .06 * std::sin(signal::tau * t) / signal::tau);
+  };
+  const auto drive = [&](double t) {
+    const double a = signal::tau * clock(t);
+    return .8 * (std::sin(a) + .32 * std::sin(3 * a + .3));
+  };
+  std::array<fft::bin, 8 * size> target{};
+  for (unsigned i = 0; i < target.size(); ++i) {
+    const double t = double(i) / target.size();
+    const double phase =
+        start_phase + turns * t + .2 * oscillator_input::phase_range * drive(t);
+    target[i].real = float(std::sin(signal::tau * phase) / target.size());
+  }
+  fft::forward(target);
+
+  oscillator_bank bank;
+  source_input input;
+  source_output driver{}, out{};
+  sync_clock timing{};
+  driver.clock = &timing;
+  wire_motion amount{};
+  spectrum played{};
+  const render_slice slice{rate, rate * turns / size, 0, quantum};
+  for (unsigned start = 0; start < 2 * size; start += quantum) {
+    input.clear(quantum);
+    for (unsigned i = 0; i < quantum; ++i) {
+      const double t = double(start + i) / size;
+      timing.step[i] = float(clock(t + 1. / size) - clock(t));
+      driver.audio[i] = float(drive(t));
+    }
+    input.add(driver, m, wire, slice, amount);
+    bank.render({m, {}}, slice, &input, out);
+    for (unsigned i = 0; i < quantum; ++i) {
+      played[start % size + i].real = out.audio[i] / size;
+    }
+  }
+  compare(played, target, 1);
+}
+
 void stalled_edge(unsigned turns, double bend, bool fm) {
   auto m = defaults(module_kind::osc);
   m[param::shape] = 2;
@@ -384,6 +435,7 @@ void split_harmonics() {
 
 void check_projected_cycle() {
   moving_depth();
+  harmonic_driver();
   for (bool fm : {false, true}) {
     stalled_edge(11, 0, fm);
     stalled_edge(11, .03, fm);

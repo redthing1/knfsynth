@@ -471,7 +471,7 @@ void oscillator_bank::play(
         }
       }
     }
-    projected.prepare(projection, path, band, split);
+    projected.prepare(projection, path, band, split, input);
   };
   if (wave || m.kind() == module_kind::formant || m.kind() == module_kind::table) {
     predict([&](oscillator_rates rates) -> projection_band {

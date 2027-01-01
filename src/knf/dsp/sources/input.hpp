@@ -67,6 +67,11 @@ struct source_input {
   unsigned offset{};
   std::int64_t key_age{};
   sample_block phase, frequency, ring;
+  // A single PM wire can supply a period for its waveform. Mixed
+  // inputs still share the same summed phase and frequency tracks.
+  const sync_clock* phase_driver{};
+  wire_curve phase_depth{};
+  bool pitch_wired{};
   std::array<sync_impulse, quantum> sync;
 
   struct window {

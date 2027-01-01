@@ -55,6 +55,7 @@ struct projection_band {
 
 struct phase_projection {
   static constexpr unsigned radius = 8;
+  static constexpr unsigned divisions = 4;
   static constexpr unsigned taps = 2 * radius;
   using line = std::array<double, taps>;
 
@@ -67,6 +68,19 @@ struct phase_projection {
   double last{}, prior{}, power{}, adjacent{}, total{};
   unsigned fill{};
 
+  struct periodic_driver {
+    struct forecast {
+      double delay{}, confidence{};
+    };
+
+    std::array<float, 64> history{};
+    unsigned cursor{}, count{};
+    double error{}, power{}, previous{};
+    bool locked{};
+
+    forecast predict(double sample, double step) noexcept;
+  } driver;
+
   struct {
     double power{}, curvature{};
   } sweep;
@@ -75,7 +89,7 @@ struct phase_projection {
 // a curved phase may cross the same edge more than once inside a single
 // sample. the whole stack shares one reconstruction and one history.
 class projected_cycle {
-  static constexpr unsigned divisions = 4;
+  static constexpr unsigned divisions = phase_projection::divisions;
 
   using moment = cycle_moment;
   using interval = std::array<moment, divisions>;
@@ -141,7 +155,18 @@ class projected_cycle {
     quadrature<4>::bus mid_order;
     quadrature<7>::bus high_order;
 
-    void trace(phase_projection&, double increment, projection_band) noexcept;
+    void trace(
+        phase_projection&,
+        double increment,
+        projection_band,
+        const source_input*,
+        unsigned i,
+        double ahead
+    ) noexcept;
+    void sinusoid(double step, double factor, double lag, double curvature) noexcept;
+    void repeat(
+        const phase_projection::periodic_driver&, double delay, double level, double sample
+    ) noexcept;
     void measure(phase_projection&, double oldest, bool starting) noexcept;
 
     struct weights {
@@ -162,6 +187,10 @@ class projected_cycle {
   stream full, detail;
   bool enabled{};
   unsigned horizon, detail_start{};
+
+  double lookahead(unsigned i) const noexcept {
+    return std::min(double(horizon - i), phase_projection::radius - .5);
+  }
 
   static const std::array<interval, phase_projection::taps> filter;
   static auto kernel() noexcept;
@@ -189,7 +218,7 @@ public:
   // the projected interval lies ahead of the clock. read the same point
   // on each control ramp, stopping at its last known target.
   double advance(unsigned i) const noexcept {
-    return frames[i].mix * std::min(double(horizon - i), phase_projection::radius - .5);
+    return frames[i].mix * lookahead(i);
   }
 
   double control(ramp value, unsigned i) const noexcept {
@@ -362,7 +391,11 @@ public:
   };
 
   void prepare(
-      phase_projection&, std::span<const phase_motion>, projection_band, bool split = false
+      phase_projection&,
+      std::span<const phase_motion>,
+      projection_band,
+      bool split = false,
+      const source_input* = nullptr
   ) noexcept;
   void finish(phase_projection&, source_output&, unsigned n, const source_input&) noexcept;
 

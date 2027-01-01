@@ -1,6 +1,7 @@
 #include "knf/dsp/sources/trajectory.hpp"
 
 #include "knf/dsp/signal.hpp"
+#include "knf/dsp/sinc.hpp"
 #include "knf/dsp/sources/curved.hpp"
 #include "knf/dsp/sources/source.hpp"
 
@@ -218,33 +219,87 @@ prediction fit(phase_projection& state, double step, projection_band band) noexc
   return {factor, lag, curvature, confidence, needed};
 }
 
+// At each tap the weights for all four arcs are consecutive. Read
+// the history once for the endpoints and midpoints of the interval.
+constexpr unsigned spacing = 2 * phase_projection::divisions;
+constexpr unsigned phases = sinc::resolution / spacing;
+static_assert(phases * spacing == sinc::resolution);
+const auto delays = [] {
+  std::array<std::array<float, (2 * sinc::lobes + 2) * spacing>, phases> bank{};
+  for (unsigned i = 0; i < phases; ++i) {
+    const double centre =
+        sinc::lobes + double(spacing - 1) / spacing + double(i) / sinc::resolution;
+    for (unsigned j = 0; j < bank[i].size(); ++j) {
+      const double x = double(j) / spacing - centre;
+      if (std::abs(x) < sinc::lobes) {
+        bank[i][j] = float(sinc::weight(x, 1.));
+      }
+    }
+  }
+  return bank;
+}();
+
+template <unsigned n>
+auto interpolate(const phase_projection::periodic_driver& driver, double ago) noexcept {
+  static_assert(n == 1 || n == spacing + 1);
+  const auto ticks = unsigned(ago * sinc::resolution + .5);
+  const auto first = ticks / sinc::resolution - sinc::lobes;
+  const auto& row = delays[ticks % phases];
+  // Each later point looks a fraction of a sample less far back.
+  const auto offset = spacing - 1 - (ticks / phases) % spacing;
+  std::array<float, n> values{};
+  for (unsigned j = 0; j <= 2 * sinc::lobes; ++j) {
+    const float sample =
+        driver.history[(driver.cursor - first - j) & (driver.history.size() - 1)];
+    for (unsigned k = 0; k < n; ++k) {
+      values[k] += sample * row[j * spacing + offset + k];
+    }
+  }
+  return values;
+}
 } // namespace
 
-void projected_cycle::frame::trace(
-    phase_projection& state, double step, projection_band band
+auto phase_projection::periodic_driver::predict(double sample, double speed) noexcept
+    -> forecast {
+  const double change = speed - previous;
+  previous = speed;
+  // Require a whole period in memory and room for a second harmonic.
+  if (!(speed > 1. / (history.size() - sinc::lobes - 1) && speed < .25)) {
+    count = 0;
+    return {};
+  }
+  history[++cursor & (history.size() - 1)] = float(sample);
+  if (count < history.size()) {
+    ++count;
+  }
+
+  // Go back enough turns to interpolate the entire incoming interval.
+  // A linear pitch glide changes the period at both ends of that delay.
+  const double delay = std::ceil((radius + sinc::lobes + 1) * speed) / speed;
+  const double slope = delay * change / speed;
+  const double now = delay + .5 * (delay + 1) * slope;
+  const double next = now - (radius - .5) * slope;
+  if (count <= std::max(now, next) + sinc::lobes || now < sinc::lobes ||
+      next < radius + sinc::lobes) {
+    error = power = 0;
+    return {};
+  }
+
+  // The clock is only a hint. Fade out between 0.5% and 1.5% RMS error
+  // when the actual driver drifts away from its previous cycle.
+  const double miss = sample - interpolate<1>(*this, now)[0];
+  power = .97 * power + sample * sample;
+  error = .97 * error + miss * miss;
+  constexpr double lock = .005 * .005, release = .015 * .015;
+  if (power < 1.e-9 || error >= release * power) {
+    return {};
+  }
+  return {next, signal::smoothstep(signal::unit((release - error / power) / (release - lock)))};
+}
+
+void projected_cycle::frame::sinusoid(
+    double step, double factor, double lag, double curvature
 ) noexcept {
-  const double prior = state.prior;
-  auto [factor, lag, curvature, confidence, needed] = fit(state, step, band);
-  const bool starting = !state.fill;
-  integrated = false;
-  low_order.active = mid_order.active = high_order.active = false;
-
-  // prime a full window, then crossfade within one more radius.
-  // if the trajectory breaks abruptly, discard its estimate immediately.
-  if (needed && confidence >= 1) {
-    state.fill = std::min(state.fill + 1, taps + radius);
-  } else if (state.fill) {
-    --state.fill;
-  }
-  active = state.fill > 0;
-  mix = signal::smoothstep(signal::unit((double(state.fill) - taps) / radius)) * confidence;
-  if (!active) {
-    return;
-  }
-
-  low = std::numeric_limits<double>::infinity();
-  high = -low;
-
   // only predict the next interval entering the filter. its phase is
   // relative to the sample's actual clock, which is never advanced here.
   double a = -step, b = 0;
@@ -279,7 +334,75 @@ void projected_cycle::frame::trace(
     const double x = points[j], y = points[j + 1];
     const double bend = ((factor - lag) * x + (factor - 1) * y + curvature) * scale;
     bends[j] = bend;
+  }
+}
 
+void projected_cycle::frame::repeat(
+    const phase_projection::periodic_driver& driver, double delay, double level, double sample
+) noexcept {
+  const double ago = delay - (radius - 1);
+  const auto wave = interpolate<2 * divisions + 1>(driver, ago);
+  points[0] = level * wave[0] - sample;
+  for (unsigned j = 0; j < divisions; ++j) {
+    const double centre = level * wave[2 * j + 1] - sample;
+    points[j + 1] = level * wave[2 * j + 2] - sample;
+    bends[j] = 2 * (points[j] + points[j + 1] - 2 * centre);
+  }
+}
+
+void projected_cycle::frame::trace(
+    phase_projection& state,
+    double step,
+    projection_band band,
+    const source_input* input,
+    unsigned i,
+    double ahead
+) noexcept {
+  const double prior = state.prior;
+  auto [factor, lag, curvature, confidence, needed] = fit(state, step, band);
+  // Try a repeating waveform only when a single sinusoid does not fit.
+  // Track the shape independently of the wire's changing depth.
+  phase_projection::periodic_driver::forecast cycle;
+  if (confidence < 1 && input && input->phase_driver && input->phase_depth(i)) {
+    cycle = state.driver.predict(
+        input->phase[i] / input->phase_depth(i), input->phase_driver->step[i]
+    );
+  } else {
+    state.driver.count = 0;
+  }
+  if (state.driver.locked && !cycle.delay && confidence < 1) {
+    state.fill = 0;
+  }
+  state.driver.locked = cycle.delay != 0;
+  const bool starting = !state.fill;
+  integrated = false;
+  low_order.active = mid_order.active = high_order.active = false;
+
+  // prime a full window, then crossfade within one more radius.
+  // if the trajectory breaks abruptly, discard its estimate immediately.
+  if (cycle.delay || (needed && confidence >= 1)) {
+    state.fill = std::min(state.fill + 1, taps + radius);
+  } else if (state.fill) {
+    --state.fill;
+  }
+  active = state.fill > 0;
+  mix = signal::smoothstep(signal::unit((double(state.fill) - taps) / radius)) *
+        (cycle.delay ? cycle.confidence : confidence);
+  if (!active) {
+    return;
+  }
+
+  low = std::numeric_limits<double>::infinity();
+  high = -low;
+
+  if (cycle.delay) {
+    repeat(state.driver, cycle.delay, input->phase_depth(i + ahead), input->phase[i]);
+  } else {
+    sinusoid(step, factor, lag, curvature);
+  }
+
+  for (unsigned j = 0; j < divisions; ++j) {
+    const double x = points[j], y = points[j + 1], bend = bends[j];
     // the velocity on a quadratic arc reaches its extrema at the ends.
     const double centre = divisions * (y - x);
     const double spread = divisions * std::abs(bend);
@@ -378,11 +501,12 @@ void projected_cycle::prepare(
     phase_projection& state,
     std::span<const phase_motion> motion,
     projection_band band,
-    bool split
+    bool split,
+    const source_input* input
 ) noexcept {
   enabled = false;
   if (motion.empty()) {
-    if (state.power || state.fill || state.last) {
+    if (state.power || state.fill || state.last || state.driver.count) {
       state = {};
     }
     return;
@@ -392,7 +516,7 @@ void projected_cycle::prepare(
     state.split = split;
   }
   for (unsigned i = 0; i < motion.size(); ++i) {
-    frames[i].trace(state, motion[i].increment, band);
+    frames[i].trace(state, motion[i].increment, band, input, i, lookahead(i));
     if (split && frames[i].active) {
       frames[i].detail = {};
       frames[i].detail_side = {};
