@@ -219,7 +219,7 @@ function cap(m, pages, homePath, compareType) {
 }
 
 function pinButton(m) {
-  const keep = icon('Keep ' + m.name + ' on Desk', 'pin', () => pin(m.id), 'icon pin')
+  const keep = icon('Keep ' + m.name + ' across parts', 'pin', () => pin(m.id), 'icon pin')
   keep.dataset.keep = m.id
   return keep
 }

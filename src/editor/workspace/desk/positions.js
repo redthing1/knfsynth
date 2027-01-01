@@ -1,17 +1,6 @@
 // Keep identities only. Undo can replace every object behind the same controls.
 function position() {
-  return { slots: [], cursor: '', visits: [], scroll: 0, field: '' }
-}
-
-// Fit new editors into the path only if the existing ones already follow it.
-// A manual swap or an open mixer takes precedence over signal order.
-function insertInPathOrder(slots, existing, order) {
-  const rank = new Map(order.map((id, i) => [id, i]))
-  if (slots.some((id) => !rank.has(id))) return
-  for (let i = 1; i < existing; i++) {
-    if (rank.get(slots[i]) < rank.get(slots[i - 1])) return
-  }
-  slots.sort((a, b) => rank.get(a) - rank.get(b))
+  return { slots: [], scroll: 0 }
 }
 
 export class Desk {
@@ -58,51 +47,22 @@ export class Desk {
     else this.kept.splice(index, 1)
   }
 
-  select(id) {
-    if (!this.kept.includes(id)) this.current.cursor = id
-  }
+  arrange(order) {
+    const available = new Set([...this.kept, ...order])
+    const slots = this.current.slots.filter((id) => available.has(id))
 
-  arrange(available, order, focus, capacity) {
-    const room = this.current
-    const pins = new Set(this.kept)
-    const slots = room.slots.filter((id) => available.has(id) || pins.has(id))
-    const existing = slots.length
-    const add = (id) => {
-      if (!slots.includes(id)) slots.push(id)
-    }
-    this.kept.forEach(add)
-    // Reserve a place for a mixer opened directly, outside the default set.
-    if (slots.length < capacity && (slots.length || !order.includes(focus))) add(focus)
-    for (const id of order) {
-      if (slots.length >= capacity) break
-      add(id)
-    }
-
-    if (existing && slots.length > existing && !pins.size && !room.visits.length)
-      insertInPathOrder(slots, existing, order)
-
-    if (!slots.includes(focus)) {
-      const index = this.replacement(slots)
-      if (index < 0 || slots.length < capacity) add(focus)
-      else {
-        const from = slots[index]
-        slots[index] = focus
-        if (room.slots.includes(from))
-          room.visits.push({ from, to: focus, field: room.field, scroll: room.scroll })
+    // New modules follow the path on an untouched desk. Moving a processor
+    // alone must never shuffle the controls under the player's hands.
+    if (!this.kept.length && slots.length < order.length) {
+      const open = new Set(slots)
+      const retained = order.filter((id) => open.has(id))
+      if (retained.every((id, i) => slots[i] === id)) {
+        this.current.slots = order.slice()
+        return
       }
     }
-    room.slots = slots
-    if (!slots.includes(room.cursor)) room.cursor = ''
-    room.visits = room.visits.filter(
-      ({ from, to }) => available.has(from) && available.has(to) && !slots.includes(from)
-    )
-    this.select(focus)
-  }
 
-  replacement(slots = this.current.slots) {
-    const index = slots.indexOf(this.current.cursor)
-    if (index >= 0 && !this.kept.includes(slots[index])) return index
-    return slots.findLastIndex((id) => !this.kept.includes(id))
+    this.current.slots = [...new Set([...slots, ...available])]
   }
 
   swap(from, to) {
@@ -112,20 +72,5 @@ export class Desk {
     if (a < 0 || b < 0 || a === b) return
     slots[a] = to
     slots[b] = from
-  }
-
-  get previous() {
-    const { visits, slots } = this.current
-    return visits.findLast((step) => slots.includes(step.to) && !this.kept.includes(step.to))
-  }
-
-  back() {
-    const { visits, slots } = this.current
-    const step = this.previous
-    if (!step) return
-    visits.splice(visits.indexOf(step), 1)
-    slots[slots.indexOf(step.to)] = step.from
-    this.select(step.from)
-    return step
   }
 }

@@ -1,38 +1,10 @@
-import { $, div, icon } from '../../fabric/elements.js'
-import { chain } from '../../model/chain.js'
+import { $, div } from '../../fabric/elements.js'
 import { fullEditor } from '../../modules/panel.js'
 import { editor, get } from '../context.js'
 import { devices } from '../path/links.js'
 import { reveal, selected } from '../focus.js'
 import { refresh } from '../live.js'
-import { focusField, open } from '../navigation.js'
 import { adjacentSlot, deskColumns, deskSpace, setColumns } from './grid.js'
-
-export function backOnDesk() {
-  const { layout, view } = editor
-  if (layout === 'Time' || view.drawingId || view.together) return false
-  const step = view.desk.back()
-  if (!step) return false
-  open(step.from)
-  const surface = $('#editors')
-  if (layout === 'Desk') surface.scrollTop = step.scroll
-  const card = $('[data-module="' + step.from + '"]', surface)
-  if (card && !focusField(card, step.field)) $('.node-title', card)?.focus({ preventScroll: true })
-  return true
-}
-
-function backButton(board, step) {
-  const old = $('.desk-back', board)
-  if (step && old?.dataset.from === step.from && old.dataset.to === step.to) return
-  old?.remove()
-  if (!step) return
-  const title = $('[data-module="' + step.to + '"] .module-title', board)
-  const name = 'Back to ' + get(step.from).name + ' · Esc'
-  const button = icon(name, 'prev', backOnDesk, 'icon desk-back')
-  button.dataset.from = step.from
-  button.dataset.to = step.to
-  title.prepend(button)
-}
 
 function swap(board, from, to) {
   const { desk } = editor.view
@@ -83,33 +55,26 @@ function mount(board, desk) {
     const here = board.children[index]
     if (here !== card) board.insertBefore(card, here ?? null)
   }
-  backButton(board, desk.previous)
 }
 
-// Only a change of subject or more room adds editors. A drag in progress
-// must finish against the same control, even during a host resize.
 export function createBoard() {
-  const { view, session } = editor
-  const { desk } = view
+  const { desk } = editor.view
   const board = div('board desk wrapped')
-  const owner = get(desk.owner)
   board.dataset.owner = desk.owner
-  const all = devices(owner)
-  const available = new Set(all.map((m) => m.id))
-  const order = all.filter((m) => !chain.isMixer(m)).map((m) => m.id)
+  const order = devices(get(desk.owner)).map((m) => m.id)
 
+  board.sync = () => {
+    desk.arrange(order)
+    mount(board, desk)
+  }
+  board.sync()
+
+  // Let a drag finish on the same control before reflowing the rows.
   const afterDrag = () => {
     if (!board.isConnected) return
     board.fit()
     selected()
     refresh()
-  }
-
-  board.destination = (id) => {
-    const { slots } = desk.current
-    if (slots.includes(id)) return id
-    if (!available.has(id) || slots.length < board.capacity) return
-    return slots[desk.replacement()]
   }
 
   board.fit = () => {
@@ -119,11 +84,6 @@ export function createBoard() {
       return
     }
     const space = deskSpace(board.parentNode)
-    const focus = session.panelId(view.focus)
-    board.capacity = space.capacity
-    desk.arrange(available, order, focus, board.capacity)
-    mount(board, desk)
-
     setColumns(board, deskColumns(space, desk.current.slots.length))
   }
   return board

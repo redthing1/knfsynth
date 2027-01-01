@@ -1,10 +1,7 @@
-// keep the same working set as the window gets shorter. a row can scroll
-// out of view without giving up its place to the next visited editor.
 export function deskSpace({ clientWidth, clientHeight }) {
   const cols = Math.max(1, Math.floor(clientWidth / 384))
   const rows = Math.max(1, Math.floor(clientHeight / 212))
-  const capacity = Math.max(4, cols * Math.max(2, rows))
-  return { cols, rows, capacity }
+  return { cols, rows }
 }
 
 export function deskColumns({ cols, rows }, count) {

@@ -7,15 +7,14 @@ const { adjacentSlot, deskColumns, deskSpace } = require('../../src/editor/works
 const order = ['felt', 'amp', 'vessel', 'lip', 'fire', 'edge']
 const owner = { active: 0, pad: '', scope: '' }
 
-function open(desk, focus, capacity = 4, path = order) {
-  desk.arrange(new Set(path), path, focus, capacity)
+function arrange(desk, path = order) {
+  desk.arrange(path)
   return desk.current.slots
 }
 
 test('The same editors fit a short window across and a taller window in balanced rows', () => {
   const short = deskSpace({ clientWidth: 1600, clientHeight: 320 })
   const tall = deskSpace({ clientWidth: 1600, clientHeight: 610 })
-  assert.equal(tall.capacity, short.capacity)
   assert.equal(deskColumns(short, 3), 3)
   assert.equal(deskColumns(short, 4), 4)
   assert.equal(deskColumns(tall, 2), 2)
@@ -39,124 +38,98 @@ test('New editors join an unpinned desk in signal order, including after undo', 
   const original = ['operator', 'comb', 'amp']
   const added = ['operator', 'osc', 'comb', 'amp']
   const filtered = ['operator', 'osc', 'filter', 'comb', 'amp']
-  assert.deepEqual(open(desk, 'comb', 5, original), original)
-  assert.deepEqual(open(desk, 'osc', 5, added), added)
-  assert.deepEqual(open(desk, 'filter', 5, filtered), filtered)
-  assert.deepEqual(open(desk, 'osc', 5, added), added)
-  assert.deepEqual(open(desk, 'osc', 5, filtered), filtered)
+  assert.deepEqual(arrange(desk, original), original)
+  assert.deepEqual(arrange(desk, added), added)
+  assert.deepEqual(arrange(desk, filtered), filtered)
+  assert.deepEqual(arrange(desk, added), added)
+  assert.deepEqual(arrange(desk, filtered), filtered)
 })
 
 test('Adding a source respects a pinned or hand-arranged desk', () => {
   const desk = new Desk()
   const original = ['operator', 'comb', 'amp']
   const added = ['operator', 'osc', 'comb', 'amp']
-  open(desk, 'comb', 4, original)
+  arrange(desk, original)
   desk.pin('comb')
-  assert.deepEqual(open(desk, 'osc', 4, added), [...original, 'osc'])
+  assert.deepEqual(arrange(desk, added), [...original, 'osc'])
   desk.pin('comb')
-  open(desk, 'comb', 4, original)
+  arrange(desk, original)
   desk.swap('amp', 'operator')
-  assert.deepEqual(open(desk, 'osc', 4, added), ['amp', 'comb', 'operator', 'osc'])
+  assert.deepEqual(arrange(desk, added), ['amp', 'comb', 'operator', 'osc'])
 })
 
-test('Following two branches replaces only the working editor and preserves the way back', () => {
+test('A full part includes every branch, its mixer and the last processor', () => {
+  const desk = new Desk()
+  const path = ['felt', 'amp', 'shell', 'vessel', 'lip', 'fire', 'edge']
+  assert.deepEqual(arrange(desk, path), path)
+  desk.swap('edge', 'felt')
+  assert.deepEqual(arrange(desk, path.toReversed()), [
+    'edge',
+    'amp',
+    'shell',
+    'vessel',
+    'lip',
+    'fire',
+    'felt'
+  ])
+  assert.deepEqual(arrange(desk, path.slice(0, -1)), path.slice(1, -1).concat('felt'))
+})
+
+test('An older partial desk fills its gaps without losing a deliberate swap', () => {
+  const desk = new Desk()
+  desk.current.slots = ['felt', 'amp', 'fire', 'edge']
+  assert.deepEqual(arrange(desk), order)
+  desk.current.slots = ['edge', 'amp', 'vessel', 'lip']
+  assert.deepEqual(arrange(desk), ['edge', 'amp', 'vessel', 'lip', 'felt', 'fire'])
+})
+
+test('Pins from another part add references without displacing any local editor', () => {
   const desk = new Desk()
   desk.enter(owner, 'mallet')
-  assert.deepEqual(open(desk, 'felt'), order.slice(0, 4))
-  assert.deepEqual(open(desk, 'edge'), ['edge', 'amp', 'vessel', 'lip'])
-  Object.assign(desk.current, { field: 'edge.cut', scroll: 153 })
-  assert.deepEqual(open(desk, 'fire'), ['fire', 'amp', 'vessel', 'lip'])
-  assert.deepEqual(desk.back(), { from: 'edge', to: 'fire', scroll: 153, field: 'edge.cut' })
-  assert.deepEqual(desk.current.slots, ['edge', 'amp', 'vessel', 'lip'])
-  assert.equal(desk.back().from, 'felt')
-  assert.deepEqual(desk.current.slots, order.slice(0, 4))
-  assert.equal(desk.back(), undefined)
-})
-
-test('Entering a mixer or a late processor directly leaves no phantom editor behind it', () => {
-  const desk = new Desk()
-  desk.enter(owner, 'bus')
-  desk.arrange(new Set(['mix', ...order]), order, 'mix', 4)
-  assert.deepEqual(desk.current.slots, ['mix', 'felt', 'amp', 'vessel'])
-  assert.equal(desk.back(), undefined)
-
-  desk.enter(owner, 'mallet')
-  assert.ok(open(desk, 'edge').includes('edge'))
-  assert.equal(desk.back(), undefined)
-})
-
-test('Pinning, refocusing, resizing and reordering the signal leave neighbours in place', () => {
-  const desk = new Desk()
-  const first = [...open(desk, 'vessel')]
-  desk.pin('lip')
-  desk.select('lip')
-  assert.deepEqual(open(desk, 'lip', 2), first)
-  assert.deepEqual(open(desk, 'fire', 2), ['felt', 'amp', 'fire', 'lip'])
-  desk.swap('fire', 'amp')
-  const next = ['felt', 'fire', 'amp', 'lip']
-  assert.deepEqual(open(desk, 'fire', 4, order.toReversed()), next)
-  assert.deepEqual(open(desk, 'fire', 6), [...next, 'vessel', 'edge'])
-  assert.equal(desk.previous, undefined)
-  assert.deepEqual(open(desk, 'fire', 1), [...next, 'vessel', 'edge'])
-})
-
-test('All positions pinned leaves a single reusable visiting position', () => {
-  const desk = new Desk()
-  const kept = open(desk, 'felt').slice()
-  for (const id of kept) desk.pin(id)
-  assert.deepEqual(open(desk, 'fire'), [...kept, 'fire'])
-  assert.deepEqual(open(desk, 'edge'), [...kept, 'edge'])
-  desk.pin('edge')
-  assert.equal(desk.previous, undefined)
-  desk.pin('edge')
-  assert.equal(desk.back().from, 'fire')
+  for (const id of arrange(desk)) desk.pin(id)
+  desk.enter(owner, 'strings')
+  const strings = ['bow', 'string', 'filter']
+  assert.deepEqual(arrange(desk, strings), [...order, ...strings])
+  desk.pin('felt')
+  assert.deepEqual(arrange(desk, strings), [...order.slice(1), ...strings])
 })
 
 test('A part, stroke and comparison side recover their own arrangements', () => {
   const desk = new Desk()
   const kit = { active: 0, pad: 'rim', scope: 'A' }
   desk.enter(kit, 'mallet')
-  const previous = [...open(desk, 'felt')]
+  const previous = [...arrange(desk)]
+  desk.current.scroll = 348
   desk.pin('vessel')
   desk.enter(kit, 'another')
-  assert.deepEqual(open(desk, 'hit', 4, ['hit', 'tone']), ['vessel', 'hit', 'tone'])
+  assert.deepEqual(arrange(desk, ['hit', 'tone']), ['vessel', 'hit', 'tone'])
   for (const change of [{ pad: 'body' }, { active: 1 }, { scope: 'B' }]) {
     desk.enter({ ...kit, ...change }, 'mallet')
     assert.deepEqual(desk.kept, [])
-    open(desk, 'edge')
+    arrange(desk)
   }
   desk.enter(kit, 'mallet')
   assert.deepEqual(desk.kept, ['vessel'])
-  assert.deepEqual(open(desk, 'felt'), previous)
+  assert.deepEqual(arrange(desk), previous)
+  assert.equal(desk.current.scroll, 348)
 })
 
 test('Editing a foreign pin keeps the working part until explicitly switching desks', () => {
   const desk = new Desk()
   desk.enter(owner, 'mallet')
-  const mallet = [...open(desk, 'felt')]
+  const mallet = [...arrange(desk)]
   desk.pin('lip')
   desk.enter(owner, 'strings')
   const strings = ['bow', 'string', 'filter', 'amp']
-  const positions = [...open(desk, 'bow', 4, strings)]
+  const positions = [...arrange(desk, strings)]
 
   desk.enter(owner, 'mallet', 'lip')
   assert.equal(desk.owner, 'strings')
-  assert.deepEqual(open(desk, 'lip', 4, strings), positions)
-  assert.equal(desk.current.cursor, 'bow')
+  assert.deepEqual(arrange(desk, strings), positions)
 
   desk.enter(owner, 'mallet')
   assert.equal(desk.owner, 'mallet')
-  assert.deepEqual(open(desk, 'lip'), mallet)
+  assert.deepEqual(arrange(desk), mallet)
   desk.enter({ ...owner, active: 1 }, 'strings', 'lip')
   assert.equal(desk.owner, 'strings')
-})
-
-test('Deleting a visited processor forgets its return without stale controls', () => {
-  const desk = new Desk()
-  open(desk, 'felt')
-  open(desk, 'edge')
-  open(desk, 'fire')
-  open(desk, 'fire', 4, order.slice(0, -1))
-  assert.equal(desk.previous, undefined)
-  assert.ok(!desk.current.slots.includes('edge'))
 })

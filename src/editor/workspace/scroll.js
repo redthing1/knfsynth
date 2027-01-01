@@ -63,7 +63,9 @@ function showEditor(node, region) {
   }
   const row = node.offsetHeight > region.clientHeight && active
   if (!row && node.closest('.board') && node.offsetHeight * 2 > region.clientHeight) {
-    region.scrollTop += node.getBoundingClientRect().top - region.getBoundingClientRect().top
+    const card = node.getBoundingClientRect()
+    const view = region.getBoundingClientRect()
+    if (card.top < view.top || card.bottom > view.bottom) region.scrollTop += card.top - view.top
     return
   }
   into(row || node, region)

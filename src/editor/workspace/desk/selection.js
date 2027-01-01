@@ -7,12 +7,9 @@ function exists(id) {
   return audioTypes.has(get(id)?.kind) && (!owner || owner.pad === editor.session.pad)
 }
 
-// Prefer the editor that was just behind a removed module, then its
-// nearest surviving neighbour. A stale selection never crosses pads.
+// After a deletion, stay with the nearest surviving neighbour on this pad.
 function replacement(view, session) {
-  const { slots, visits } = view.desk.current
-  const last = visits.findLast(({ to }) => to === view.focus)
-  if (last && exists(last.from)) return last.from
+  const { slots } = view.desk.current
   const at = slots.indexOf(view.focus)
   if (at >= 0) {
     for (let i = 1; i < slots.length; i++) {
@@ -43,8 +40,6 @@ export function selectEditor(id) {
   }
   view.part = part(panel)?.id || 'bus'
   session.rememberEditor(panel)
-  if (!view.together && !view.drawingId && view.desk.current.slots.includes(panel))
-    view.desk.select(panel)
 }
 
 export function prepareSelection() {

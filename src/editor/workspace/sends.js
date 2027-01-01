@@ -21,10 +21,9 @@ function visitSend(send, back) {
   const to = back ? owner : lane
   if (view.visit?.send === send.id && visitOrigin() === to) return returnFromVisit()
 
-  const visit = beginVisit(back ? lane : owner, to, send)
+  beginVisit(back ? lane : owner, to, send)
   if (back) openPort(groups.origin(owner, send), send.outlet === 'band')
   else open(send.id)
-  visit.arrival = view.desk.previous
 }
 
 export function openSender(send) {

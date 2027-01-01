@@ -378,11 +378,6 @@ body {
 .board.wrapped > [data-module] {
   flex: 1 1 calc(100% / var(--desk-columns) - var(--knf-gap));
 }
-.knf .desk-back {
-  width: 18px;
-  height: 19px;
-  background: var(--knf-pressed);
-}
 @container editors (width < 768px) {
   .board.desk {
     --one-editor: 255px;

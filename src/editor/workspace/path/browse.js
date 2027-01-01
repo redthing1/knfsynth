@@ -59,25 +59,11 @@ function hint(key, board) {
   }
   const restore = ends && showPath(signalLine(ends, span('control-value', name)))
 
-  const id = node && board?.destination(node.id)
-  const title = id && $('[data-module="' + id + '"] > .module-title', board)
-  const label = title && $('.node-title', title)
+  const title = node && board && $('[data-module="' + node.id + '"] > .module-title', board)
   if (title) title.dataset.preview = ''
-  let cue
-  if (label && id !== node.id) {
-    const room =
-      label.parentElement.getBoundingClientRect().right - label.getBoundingClientRect().right
-    if (room > 40) {
-      cue = span('path-cue', '→ ' + node.name)
-      cue.style.maxWidth = room - 6 + 'px'
-      cue.setAttribute('aria-hidden', 'true')
-      label.append(cue)
-    }
-  }
   return () => {
     clear?.()
     restore?.()
-    cue?.remove()
     if (title) delete title.dataset.preview
   }
 }

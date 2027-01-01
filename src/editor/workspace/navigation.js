@@ -248,21 +248,36 @@ function setDock(name) {
   editor.redraw.dock()
 }
 
-function openPart(b, target = editor.session.editorFor(b)) {
+function openPart(b, target) {
   showWorkspace()
-  // A part already has a lane in Time. An explicit module jump may
-  // leave the timeline, but a click on the surrounding row stays here.
   const { session: s, view: v, layout } = editor
   if (v.visit?.send) v.visit = null
-  if (b && layout === 'Time' && !v.drawingId && !v.together) {
+  const focus = target ?? s.editorFor(b)
+  const inLayout = !v.drawingId && !v.together
+
+  // A part already has a lane in Time. Keep the timeline open.
+  if (b && layout === 'Time' && inLayout) {
     toggleMap(false)
-    selectEditor(target)
+    selectEditor(focus)
     selected()
-    reveal(v.focus)
+    reveal(focus)
     return
   }
-  if (layout !== 'Time' && (!b || b.pad === s.pad)) v.desk.enter(s, b?.id || 'bus')
-  open(target)
+
+  const owner = b?.id || 'bus'
+  if (layout !== 'Time' && (!b || b.pad === s.pad) && owner !== v.desk.owner) {
+    v.desk.enter(s, owner)
+
+    // Resume the previous scroll position unless jumping to a specific module.
+    if (!target && inLayout && layout === 'Desk' && v.desk.current.slots.length) {
+      toggleMap(false)
+      selectEditor(focus)
+      editor.redraw.editors()
+      reveal(focus, true)
+      return
+    }
+  }
+  open(focus)
 }
 
 // remember the actual connection through renames and undo. discard a
@@ -369,7 +384,6 @@ function open(target, panel = false) {
   const id = s.panelId(target)
   const m = get(id)
   if (!m) return
-  const b = part(id)
   if (m.kind === 'input' || (m.kind === 'macro' && !v.together?.ids.includes(id))) {
     follow({ from: id })
     return
@@ -412,12 +426,8 @@ function open(target, panel = false) {
   const board = $('#editors .board.desk')
   const here = $('#editors:not([data-layout="Drawing"]) [data-module="' + id + '"]')
   const sameDesk = board && board.dataset.owner === v.desk.owner
-  if (sameDesk && (here || v.desk.owner === (b?.id || 'bus'))) {
+  if (sameDesk && here) {
     selectEditor(target)
-    if (!here) {
-      board.fit()
-      refresh()
-    }
     editor.redraw.context()
     selected()
     reveal(id)
@@ -539,9 +549,11 @@ function pin(id) {
   desk.pin(id)
   if (editor.layout !== 'Time' && !v.together && !v.drawingId) {
     if (session.panelId(v.focus) === id && desk.owner !== v.part && !desk.kept.includes(id))
-      selectEditor(desk.current.cursor || session.editorFor(get(desk.owner) ?? null))
+      selectEditor(session.editorFor(get(desk.owner) ?? null))
     editor.redraw.context()
-    $('#editors .board')?.fit()
+    const board = $('#editors .board.desk')
+    board?.sync()
+    board?.fit()
     refresh()
   }
   selected()

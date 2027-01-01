@@ -162,7 +162,7 @@ function moduleActions(m) {
     b = part(m.id),
     ms = b?.sources
   const pinned = editor.view.desk.kept.includes(m.id)
-  const keep = cmd(pinned ? 'Unpin from Desk' : 'Pin on Desk', () => pin(m.id))
+  const keep = cmd(pinned ? 'Unpin from Desk' : 'Pin across parts', () => pin(m.id))
   if (m.kind === 'main') return [keep]
   const taps = menuTaps[m.kind]?.filter((tap) => tap !== 'early' || hasEarly(s, m))
   const listenTo = (band) => {

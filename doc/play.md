@@ -22,9 +22,9 @@ In REAPER, open the instrument and choose **Param → FX parameter list → Show
 
 ## Shape a sound
 
-Follow the sound down the left side. Select a name to open its controls on **Desk**. Pin an editor to keep it in place while you visit other modules or parts.
+**Desk** shows every module in the selected part. Scroll through the editors or click a name in the signal path to jump to it. Pin an editor to bring it along when you switch parts.
 
-Drag an editor title onto another to swap their positions. With the title focused, **Alt + arrows** does the same. **Esc** returns from a visit. Use **Time** to align attacks and **Ranges** to set key and velocity zones above the same editors.
+Drag one editor title onto another or use **Alt + arrows** to swap positions without changing the sound. Use **Time** to align attacks and **Ranges** to set key and velocity zones above the same editors.
 
 - On touchscreens, hold a dial to type a value or reset it. Slide sideways, then drag up or down for finer control.
 - Hold the headphones beside a module to hear it alone. Slide across names to listen along the path.

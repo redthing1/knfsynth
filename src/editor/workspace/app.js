@@ -10,7 +10,6 @@ import { meterFrame } from '../model/levels.js'
 import { takeFor } from '../model/midi_take.js'
 import { repeat } from '../model/repeat.js'
 import { traceAssignments } from './assignments.js'
-import { backOnDesk } from './desk/board.js'
 import { prepareSelection } from './desk/selection.js'
 import { dragNode } from './drag.js'
 import { lower, peek, refreshSources } from '../panels/modulation.js'
@@ -261,8 +260,6 @@ function listen() {
       editor.hover = { to, key }
     }
     const field = e.target.closest('[data-control]')
-    if (e.type === 'focusin' && field?.closest('.board.desk'))
-      editor.view.desk.current.field = field.dataset.control
     if (!field || editor.session.pending || $('[data-active]')) return
     const [id, k] = field.dataset.control.split('.'),
       m = get(id)
@@ -361,10 +358,7 @@ function listen() {
         if (routeDetail.escape()) return
         if (editor.view.drawingId) return closeDrawing()
         if (editor.view.together) return together.back()
-        const { visit, desk } = editor.view
-        const deeper = visit?.send && desk.previous !== visit.arrival
-        if ((!visit || deeper) && backOnDesk()) return
-        if (visit) return returnFromVisit()
+        if (editor.view.visit) return returnFromVisit()
         viewListen('')
         stop()
       }

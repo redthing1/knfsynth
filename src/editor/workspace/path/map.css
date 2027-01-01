@@ -281,19 +281,6 @@
 .knf .desk .module > .module-title[data-preview] {
   background: color-mix(in srgb, var(--knf-pressed) 60%, var(--knf-panel));
 }
-.knf .desk .node-title:has(.path-cue) {
-  position: relative;
-  overflow: visible;
-}
-.path-cue {
-  position: absolute;
-  left: calc(100% + 4px);
-  overflow: hidden;
-  color: var(--knf-ink);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  pointer-events: none;
-}
 
 .knf .inline-send :is(.send-link, .send-origin),
 .knf .path-step .path-lane {
