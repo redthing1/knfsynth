@@ -20,6 +20,7 @@ const {
   blend,
   duplicateRow,
   smooth,
+  transition,
   insertAt,
   addFrame,
   moveFrame,
@@ -197,6 +198,31 @@ test('adding an in-between frame preserves the sweep and moving it only changes 
   validate(p)
   frames[i].at = frames[i - 1].at
   assert.throws(() => validate(p))
+})
+
+test('transition previews stay inside the selected pair and insert exactly what was heard', () => {
+  const waves = ['Sine', 'Triangle', 'Saw'].map((name) => cycle(name))
+  assert.equal(transition(spaced(waves.slice(0, 1)), 0), undefined)
+  for (const mode of ['linear', 'step', 'spectral', 'aligned']) {
+    const frames = spaced(waves)
+    frames[1].at = 0.25
+    const original = copy(frames)
+    const pair = transition(frames, 2, 0.25)
+    assert.equal(pair.left, 1)
+    assert.equal(pair.at, 0.4375)
+    assert.equal(pair.fits, true)
+    const preview = blend([pair.from, pair.to], pair.at, mode)
+    assert.deepEqual(frames, original)
+    const i = addFrame(frames, pair.at, blend(frames, pair.at, mode))
+    assert.deepEqual(frames[i].samples, preview)
+    frames.splice(i, 1)
+    assert.deepEqual(frames, original)
+  }
+  const tight = spaced(waves)
+  tight[1].at = 0.001
+  assert.equal(transition(tight, 0).fits, false)
+  assert.equal(transition(tight, 1, 0).fits, false)
+  assert.equal(transition(tight, 1, 1).fits, false)
 })
 
 test('insert a spectral frame, reshape a copy of the row and return to the original', () => {

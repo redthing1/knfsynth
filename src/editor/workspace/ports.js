@@ -77,6 +77,6 @@ export function openHarmonics(m) {
   const { v } = harmonicSelection(m)
   const group = val(m, 'cycles').group
   if (group) revealBand(v, group)
-  if (v.mode === 'Wave') v.mode = 'Level'
+  if (v.mode === 'Wave' || v.mode === 'Between') v.mode = 'Level'
   openDrawing(m)
 }

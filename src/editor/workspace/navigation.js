@@ -156,12 +156,13 @@ function openDrawing(m) {
 }
 
 function closeDrawing() {
-  if (editor.view.together) {
+  const { drawingId, together } = editor.view
+  if (together) {
     editor.view.drawingId = null
     editor.redraw.editors()
-    return
-  }
-  setView(editor.layout)
+  } else setView(editor.layout)
+  const anchor = $('#editors [data-module="' + drawingId + '"] [data-drawing-link]')
+  if (anchor?.offsetWidth) anchor.focus({ preventScroll: true })
 }
 
 function dockPosition() {

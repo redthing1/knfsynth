@@ -17,9 +17,7 @@ export function overview(m, compact = false) {
   const selected = compact ? null : span('wave-marker')
   const plot = mark(
     div('wave-strip', map.strip, selected, position, motion),
-    compact
-      ? 'Scan wavetable'
-      : 'Drag to play · Shift to select'
+    compact ? 'Scan wavetable' : 'Drag to play · Shift to select'
   )
   plotField(plot, m, () => 'seek')
   live(plot, () => {
@@ -40,8 +38,9 @@ export function overview(m, compact = false) {
     (p, { editOnly }) => {
       const frames = frameData(m)
       const i = nearestFrame(frames, p.x)
-      if (!compact && i !== current(m)) select(m, i)
-      if (!editOnly) {
+      if (editOnly) {
+        if (i !== current(m)) select(m, i)
+      } else {
         const s = editor.session
         s.update(m, 'seek', 100 * p.x)
         const rows = grid(m).rows

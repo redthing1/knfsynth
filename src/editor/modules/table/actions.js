@@ -22,7 +22,14 @@ import {
   offsetOf,
   duplicateRow
 } from '../../model/wavetable.js'
-import { editor, clipboard, val, cycleSelection } from '../../workspace/context.js'
+import {
+  editor,
+  clipboard,
+  val,
+  cycleSelection,
+  frameView,
+  betweenFrames
+} from '../../workspace/context.js'
 import { followSelection } from '../../workspace/listening.js'
 import { read } from '../../workspace/readout.js'
 import { refresh } from '../../workspace/live.js'
@@ -59,7 +66,7 @@ export function setPosition(m) {
   const target = grid(m).rows[row]
   const s = editor.session
   s.begin('Set wavetable position')
-  s.update(m, 'seek', 100 * target.frames[i].at)
+  s.update(m, 'seek', 100 * (betweenFrames(m)?.at ?? target.frames[i].at))
   if (grid(m).rows.length > 1) s.update(m, 'row', 100 * target.at)
   s.finish()
 }
@@ -111,17 +118,31 @@ export function removeRow(m) {
 
 const room = (m) => frameCount(grid(m)) < limits.tableFrames
 
-export const insertion = (m) => (room(m) ? insertAt(frameData(m), position(m)) : -1)
+export function insertion(m) {
+  if (!room(m)) return -1
+  const pair = betweenFrames(m)
+  if (pair) return pair.fits ? pair.at : -1
+  return insertAt(frameData(m), position(m))
+}
 export function add(m, at = insertion(m), samples) {
   const s = editor.session
   if (at < 0 || !room(m)) return say('Choose a wider interval')
   const row = currentRow(m)
-  s.edit('Add frame', () =>
-    s.reshape(m, (table) => {
-      const frames = table.rows[row].frames
-      const index = addFrame(frames, at, samples || blend(frames, at, table.blend))
-      remember(m, row, index)
-    })
+  let index
+  s.edit(
+    'Add frame',
+    () =>
+      s.reshape(m, (table) => {
+        const frames = table.rows[row].frames
+        index = addFrame(frames, at, samples || blend(frames, at, table.blend))
+      }),
+    {
+      select() {
+        const view = frameView(m)
+        if (view.mode === 'Between') view.mode = 'Wave'
+        remember(m, row, index)
+      }
+    }
   )
 }
 

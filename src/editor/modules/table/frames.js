@@ -19,10 +19,11 @@ import { moveFrame, rowSpace } from '../../model/wavetable.js'
 import { overview } from './overview.js'
 import { loadTable } from './load.js'
 import { audioDrop } from '../../workspace/audio_file.js'
-import { editor, val, sounding } from '../../workspace/context.js'
+import { editor, val, sounding, betweenFrames } from '../../workspace/context.js'
 import { drag, plotField } from '../../workspace/controls.js'
 import { activePlot, live } from '../../workspace/live.js'
 import { into } from '../../workspace/scroll.js'
+import { listenAcross } from '../../workspace/listen_path.js'
 import { openDrawing } from '../../workspace/navigation.js'
 
 import { groupLink } from './group.js'
@@ -89,9 +90,10 @@ function positionRail(m, compact) {
 export function tableLink(m) {
   const { rows } = grid(m)
   const multi = rows.length > 1
-  const label = multi ? rows.length + ' rows' : frameData(m).length
-  const edit = short('Edit frames', ['Edit', span('edit-count', ' ' + label)], () => openDrawing(m))
-  edit.title = 'Edit ' + label
+  const label = multi ? rows.length + ' rows' : frameData(m).length + ' frames'
+  const edit = short('Edit frames', 'Frames', () => openDrawing(m))
+  edit.title = 'Edit frames · ' + label
+  edit.dataset.drawingLink = ''
   return row(
     'table-link',
     drawingButton(m),
@@ -116,6 +118,13 @@ function thumbnail(m, index, list) {
     () => select(m, index()),
     'frame-tab'
   )
+  if (!betweenFrames(m))
+    listenAcross(button, m, 'frame', {
+      at: index,
+      current: () => current(m),
+      select: (i) => select(m, i),
+      step: (i, delta) => Math.max(0, Math.min(frameData(m).length - 1, i + delta))
+    })
   onContext(button, (_, point) => {
     const i = index()
     select(m, i)
@@ -139,6 +148,8 @@ function thumbnail(m, index, list) {
       const show = selected ? 1 : within(3) ? 3 : within(5) ? 5 : 7
       if (el.dataset.min != show) el.dataset.min = show
     } else if (selected && el.getAttribute('aria-pressed') !== 'true') into(el, list)
+    const pair = betweenFrames(m)
+    el.classList.toggle('paired', !!pair && (pair.left === i || pair.left + 1 === i))
     pressed(el, selected)
     el.tabIndex = selected ? 0 : -1
     const title = percent(at)
@@ -176,10 +187,12 @@ export function filmstrip(m) {
     cells[next - start()].focus()
   })
   const plus = short('Add frame at Position', '+ Frame', () => add(m))
+  plus.classList.toggle('insert-between', !!betweenFrames(m))
   live(plus, (el) => {
     const spot = insertion(m)
     el.disabled = spot < 0
-    el.title = el.disabled ? 'No room for a new frame' : 'Add frame at ' + percent(spot)
+    const text = el.disabled ? 'No room for a new frame' : 'Add frame at ' + percent(spot)
+    if (el.title !== text) mark(el, text)
   })
   const addLine = short('Duplicate selected row', '+ Row', () => addRow(m))
   live(addLine, (el) => {
@@ -187,6 +200,10 @@ export function filmstrip(m) {
   })
   const file = short('Load WAV as wavetable', 'WAV…', () => loadTable(m))
   const nav = positionRail(m, false)
+  if (betweenFrames(m)) {
+    const cursor = live(span('transition-mark'), (node) => point(node, betweenFrames(m).at))
+    nav.append(cursor)
+  }
   const step = (name, glyph, delta) =>
     live(
       icon(name, glyph, () => select(m, current(m) + delta)),

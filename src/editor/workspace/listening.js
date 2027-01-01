@@ -12,6 +12,7 @@ import {
   partSelection,
   hasBand,
   cycleSelection,
+  betweenFrames,
   harmonicSelection,
   outputName,
   contactOwner,
@@ -20,6 +21,8 @@ import {
   val,
   sendName
 } from './context.js'
+import { blend } from '../model/wavetable.js'
+import { gridOf } from '../../knf/patch/cycles.js'
 import { harmonicRange, isolate } from '../model/harmonics.js'
 import { inStack } from '../model/stack.js'
 import { contact } from '../model/contact.js'
@@ -70,7 +73,10 @@ export function updateDrawingListen() {
   if (!['frame', 'contact', 'partial', 'harmonics'].includes(s.band)) return
   const source = get(s.monitor)
   const owner = s.band === 'contact' ? contactOwner(source) : source
-  const wave = s.band === 'harmonics' && source && harmonicSelection(source).v.mode === 'Wave'
+  const wave =
+    s.band === 'harmonics' &&
+    source &&
+    ['Wave', 'Between'].includes(harmonicSelection(source).v.mode)
   if (!owner || owner.id !== view.drawingId || wave) listen('')
   else followSelection(source, s.band)
 }
@@ -81,7 +87,16 @@ function monitor(id, band = '', index = 0, strike) {
   let cycle
   if (!available(m, band)) s.setMonitor()
   else {
-    if (band === 'frame') index = cycleSelection(m).index
+    if (band === 'frame') {
+      index = cycleSelection(m).index
+      const pair = betweenFrames(m)
+      if (pair) {
+        const mode = val(m, 'cycles').blend
+        const samples = blend([pair.from, pair.to], pair.at, mode)
+        cycle = gridOf([{ at: 0, samples }])
+        if (mode === 'aligned') cycle.blend = mode
+      }
+    }
     if (band === 'member') index = stackSelection(m).i
     if (band === 'stack') index = partSelection(m).i
     if (ringBands.includes(band)) index = modeSelection(m).i
@@ -272,6 +287,8 @@ export function monitorName() {
   const labelFor = (m) => {
     if (s.band === 'step') return m.name + ' · Step ' + (s.monitorIndex + 1)
     if (s.band === 'frame') {
+      const pair = betweenFrames(m)
+      if (pair) return m.name + ' · ' + +(pair.at * 100).toFixed(2) + '%'
       const { row, i } = cycleSelection(m)
       return (
         (val(m, 'cycles').rows.length > 1 ? 'Row ' + (row + 1) + ' · ' : '') + 'Frame ' + (i + 1)

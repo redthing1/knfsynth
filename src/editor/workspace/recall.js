@@ -57,6 +57,7 @@ function capture(s, v, layout) {
       continue
     }
     selection[key] = typeof x === 'object' ? { mode: x.mode, i: x.i } : x
+    if (x?.mode === 'Between') selection[key].fraction = x.fraction
     if (key.endsWith('.mode') && x?.partner) selection[key].partner = true
   }
   return {
@@ -208,13 +209,15 @@ function apply(s, v, r) {
       v.frames[key] = { i: x.i }
     else if (
       /^spectrum[01](?:n\d+[AB])?$/.test(suffix) &&
-      ['Wave', 'Level', 'Phase'].includes(x?.mode) &&
+      ['Wave', 'Level', 'Phase', 'Between'].includes(x?.mode) &&
       Number.isInteger(x.i) &&
       x.i > 0 &&
       x.i < patchLimits.tableSamples / 2
-    )
+    ) {
       v.frames[key] = { mode: x.mode, i: x.i }
-    else if (
+      if (x.mode === 'Between' && Number.isFinite(x.fraction) && x.fraction >= 0 && x.fraction <= 1)
+        v.frames[key].fraction = x.fraction
+    } else if (
       (suffix === 'partial' || /^partial[01](?:n\d+[AB])?$/.test(suffix)) &&
       bank.modes.includes(x?.mode) &&
       Number.isInteger(x.i) &&

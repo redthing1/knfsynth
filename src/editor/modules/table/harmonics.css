@@ -1,5 +1,5 @@
 .knf .cycle-tools .kf-group {
-  grid-template-columns: auto auto;
+  grid-template-columns: repeat(var(--kf-cols), auto);
 }
 .knf .cycle-tools .segment,
 .knf .harmonic-tools .segment {

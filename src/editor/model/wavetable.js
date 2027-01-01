@@ -83,6 +83,19 @@ function blend(frames, at, mode = 'linear') {
   return math.blendCycle(a, b, t, mode)
 }
 
+// The fraction belongs to a pair, even if its endpoints are moved or
+// the sounding position is crossing another row.
+export function transition(frames, selected, fraction = 0.5) {
+  if (frames.length < 2) return
+  const left = Math.min(selected, frames.length - 2)
+  const from = frames[left]
+  const to = frames[left + 1]
+  const t = clamp(fraction)
+  const at = t === 1 ? to.at : from.at + t * (to.at - from.at)
+  const fits = at >= from.at + gap && at <= to.at - gap
+  return { left, from, to, t, at, fits }
+}
+
 // if the cursor already lands on a frame, split the following interval.
 // at the right edge prefer the gap just before it.
 function insertAt(frames, cursor) {

@@ -170,7 +170,7 @@ export function scanMap(m, view = 'frames') {
     'Scan wavetable',
     (p) => !p.ev.target.closest('button') && { editOnly: anchors.follow && p.ev.shiftKey },
     (p, gesture) => {
-      if (anchors.follow) gesture.point = frameAt(grid(m), null, p.x, 1 - p.y)
+      if (gesture.editOnly) gesture.point = frameAt(grid(m), null, p.x, 1 - p.y)
       if (!gesture.editOnly) {
         editor.session.update(m, 'seek', 100 * p.x)
         editor.session.update(m, 'row', 100 * (1 - p.y))

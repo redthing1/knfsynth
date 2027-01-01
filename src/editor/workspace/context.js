@@ -2,7 +2,7 @@ import { bandName, outletName, separated } from '../model/outlets.js'
 import { field, grainPlayers, hitReaders, incoming, motionSource, paths } from '../model/patch.js'
 import { playsGrains } from '../model/hit_pattern.js'
 import { harmonicRange } from '../model/harmonics.js'
-import { frameAt } from '../model/wavetable.js'
+import { frameAt, transition } from '../model/wavetable.js'
 import {
   clockedSteps,
   readsHits,
@@ -289,9 +289,20 @@ export function tableGroupName(m, compact = false) {
   return band ? (compact ? 'H ' : 'Group ') + harmonicRange(...band) : 'Group off'
 }
 
-export function harmonicSelection(m) {
+export function frameView(m) {
   const key = editor.session.frameKey(m, 'spectrum')
-  const v = (editor.view.frames[key] ||= { mode: 'Wave', i: 1 })
+  return (editor.view.frames[key] ||= { mode: 'Wave', i: 1 })
+}
+
+export function betweenFrames(m) {
+  const v = frameView(m)
+  if (v.mode !== 'Between') return
+  const { row, i } = cycleSelection(m)
+  return transition(val(m, 'cycles').rows[row].frames, i, v.fraction)
+}
+
+export function harmonicSelection(m) {
+  const v = frameView(m)
   const { row, i } = cycleSelection(m)
   const grid = val(m, 'cycles')
   const { samples } = grid.rows[row].frames[i]

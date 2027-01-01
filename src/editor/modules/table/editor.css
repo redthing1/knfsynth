@@ -11,11 +11,6 @@
     display: none;
   }
 }
-@container (width < 245px) {
-  .knf .table-link:has(.table-group-link) .edit-count {
-    display: none;
-  }
-}
 @container (width < 210px) {
   .knf .table-link:has(.table-group-link) .wave-blend {
     display: none;
@@ -338,12 +333,12 @@
   }
 }
 
-@container cycle (max-width:536px) {
+@container cycle (max-width:605px) {
   .knf .cycle-tools .cycle-smooth {
     display: none;
   }
 }
-@container cycle (max-width:479px) {
+@container cycle (max-width:551px) {
   .knf .cycle-tools .cycle-shapes {
     display: none;
   }
@@ -389,5 +384,106 @@
   .cycle-result .rotaries {
     margin-top: 0;
     padding-block: 0 9px;
+  }
+}
+
+.knf .cycle-list .kf-btn.frame-tab.paired {
+  box-shadow: inset 0 -2px var(--knf-signal);
+}
+.knf .table-add .insert-between:not(:disabled) {
+  color: var(--knf-signal);
+}
+.transition-mark {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  top: 50%;
+  background: var(--knf-signal);
+  pointer-events: none;
+  z-index: 3;
+}
+.blend-editor {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.knf .cycle-between,
+.knf .blend-track {
+  cursor: ew-resize;
+  touch-action: none;
+}
+.knf .blend-sweep {
+  margin: 0 8px 5px;
+  font-size: var(--knf-compact);
+  gap: 4px;
+}
+.knf .blend-sweep .flat {
+  width: 56px;
+  font-size: inherit;
+}
+.blend-track {
+  height: 35px;
+  flex: 1;
+  position: relative;
+  display: flex;
+  gap: 1px;
+  background: var(--knf-grid);
+}
+.blend-thumb {
+  position: absolute;
+  top: 50%;
+  width: 2px;
+  height: 100%;
+  background: var(--knf-signal);
+  transform: translate(-50%, -50%);
+  border-radius: 1px;
+}
+.blend-position {
+  min-width: 61px;
+  text-align: center;
+  color: var(--knf-signal);
+  font-variant-numeric: tabular-nums;
+}
+
+.blend-thumb::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
+  width: 8px;
+  height: 4px;
+  background: inherit;
+}
+.knf .plot.blend-step {
+  background: var(--knf-well);
+  --ink: var(--knf-muted);
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  pointer-events: none;
+}
+.knf .blend-step svg {
+  width: 88%;
+  left: 6%;
+  top: 15%;
+  height: 70%;
+}
+.knf .plot.blend-step path {
+  stroke-width: 1.15;
+}
+@container editors (height < 350px) {
+  .knf .blend-track {
+    height: 25px;
+  }
+}
+@container cycle (width < 410px) {
+  .knf .cycle-tools .blend-centre {
+    display: none;
+  }
+  .knf .blend-sweep .flat {
+    width: 40px;
+    padding-inline: 0;
   }
 }

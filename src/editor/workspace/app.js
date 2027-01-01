@@ -32,7 +32,7 @@ import {
 import { keep, learnMacro } from './strip.js'
 import { cancelCapture, captureKey } from './capture.js'
 import { auditionFrame, endAudition } from './audition.js'
-import { get, param, editor, pressure, wheel } from './context.js'
+import { get, param, editor, pressure, wheel, betweenFrames } from './context.js'
 import { createDocuments } from './documents.js'
 import { save, openFile, installFileDrop } from './files.js'
 import { browse } from '../library/browser.js'
@@ -46,6 +46,7 @@ import {
   setSolo,
   validateMonitor,
   updateDrawingListen,
+  followSelection,
   listenAlong,
   cancelListen
 } from './listening.js'
@@ -103,6 +104,13 @@ function notify(type, object) {
   }
   if (type === 'shape') {
     editor.audio.value(object.node, object.key, object.value, object.scope)
+    if (
+      object.key === 'cycles' &&
+      s.band === 'frame' &&
+      s.monitor === object.node.id &&
+      betweenFrames(object.node)
+    )
+      followSelection(object.node, 'frame')
     refresh()
     return
   }
