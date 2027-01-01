@@ -152,6 +152,7 @@
 }
 .knf .inline-send .kf-number {
   --knf-number-width: 43px;
+  font-size: 10.5px;
 }
 .knf .inline-send .send-link {
   min-width: 0;

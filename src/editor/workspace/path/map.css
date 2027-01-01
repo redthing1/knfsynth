@@ -1,9 +1,18 @@
 .signal-path {
-  flex: 1 1 120px;
-  min-height: 0;
+  /* cap the automatic minimum, so a short path gives the list more room
+     and a short list leaves the rest of the column to the path. */
+  --list-share: 35%;
+  flex: 1;
+  min-height: auto;
+  height: calc(100% - var(--list-share));
   display: flex;
   flex-direction: column;
   gap: var(--knf-gap);
+}
+@supports (height: round(nearest, 1px, 1px)) {
+  .signal-path {
+    height: calc(100% - round(nearest, var(--list-share), var(--part-height) + var(--knf-gap)));
+  }
 }
 .path-title,
 .path-step .kf-btn,
@@ -127,7 +136,7 @@
 .send-amount {
   min-width: 0;
   max-width: 100%;
-  gap: 3px;
+  gap: 2px;
 }
 .send-path {
   flex: 1 1 auto;
@@ -135,11 +144,10 @@
 .send-amount {
   margin-left: auto;
 }
-.knf .inline-send .send-origin {
-  padding-inline: 4px;
+.knf .inline-send :is(.send-origin, .send-link) {
+  padding-inline: 3px;
 }
-.path-step .kf-number,
-.knf .path-scroll .inline-send .kf-number {
+.path-step .kf-number {
   --knf-number-width: 47px;
   --knf-button: 17px;
   font-size: 10.5px;

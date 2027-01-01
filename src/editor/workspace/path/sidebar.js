@@ -33,7 +33,6 @@ function partRow(b) {
     'part-top',
     power(b),
     name,
-    gap(),
     stack,
     b.rule && ruleButton(b),
     number(b.amp, 'level'),
@@ -48,6 +47,28 @@ function partRow(b) {
     openPart(b)
   })
   return live(item, (n) => n.classList.toggle('muted', !val(b, 'on') || !editor.session.inSolo(b)))
+}
+
+function partList(parts) {
+  const list = div('map-parts', parts.map(partRow))
+  if (parts.length < 2) return list
+
+  // the path can grow without a window resize. keep a visible selection
+  // in reach, but respect a deliberate scroll to a different part.
+  let height = 0
+  const resize = new ResizeObserver(() => {
+    if (!list.isConnected) return resize.disconnect()
+    const previous = height
+    height = list.clientHeight
+    if (!height || (previous && height >= previous)) return
+
+    const current = $('.current', list)
+    if (!current) return
+    const top = current.getBoundingClientRect().top - list.getBoundingClientRect().top
+    if (!previous || (top >= 0 && top < previous)) into(current, list)
+  })
+  resize.observe(list)
+  return list
 }
 
 function padList(main) {
@@ -102,7 +123,7 @@ export function sidebar() {
   const { session, view } = editor
   const main = $('#map')
   const old = $('.map-parts', main)?.scrollTop || 0
-  const region = div('map-parts', session.group.map(partRow))
+  const region = partList(session.group)
   const bar = head(
     'group-label parts-label',
     'Parts',
@@ -112,7 +133,8 @@ export function sidebar() {
   const restore = rememberPath($('.signal-path', main))
   const path = pathView(get(view.part))
   const kit = session.kit && padList(main)
-  main.replaceChildren(...(kit ? [kit] : []), bar, region, path, resizeRail())
+  const browser = div('part-browser', region, path)
+  main.replaceChildren(...(kit ? [kit] : []), bar, browser, resizeRail())
   if (kit) kit.fit()
   restore(path)
   region.scrollTop = old

@@ -1,6 +1,10 @@
 #map {
   container: path / size;
+  --pad-space: max(82px, 28%);
   position: relative;
+}
+#map,
+.part-browser {
   display: flex;
   flex-direction: column;
   gap: var(--knf-gap);
@@ -18,24 +22,27 @@
   min-width: 0;
   max-width: 48%;
 }
+.part-browser {
+  flex: 1;
+  --part-height: 24px;
+}
+/* the pad bank can take space left over by a short part and its path. */
+.pad-bank ~ .part-browser {
+  min-height: auto;
+  height: calc(100% - var(--pad-space) - var(--knf-head) - 2 * var(--knf-gap));
+}
 .map-parts {
   overflow: auto;
-  flex: 0 1 auto;
-  max-height: 31%;
-  min-height: 26px;
+  overscroll-behavior: contain;
+  min-height: var(--part-height);
   background: var(--knf-tray);
   border-radius: var(--knf-corner);
-}
-@container path (height < 265px) {
-  .pad-bank ~ .map-parts {
-    max-height: 54px;
-  }
 }
 .knf .map-entry {
   position: relative;
   border-radius: 2px;
   --knf-panel: var(--knf-row);
-  padding: 3px 6px;
+  padding: 2px 6px;
 }
 .knf .map-entry + .map-entry {
   margin-top: var(--knf-gap);
@@ -50,13 +57,14 @@
   color: var(--knf-ink);
 }
 .map-entry .part-top {
-  gap: 4px;
-  height: 20px;
+  gap: 3px;
+  height: calc(var(--part-height) - 4px);
 }
 .knf .part-top .part-name {
-  justify-content: flex-start;
+  display: block;
+  text-align: left;
   padding: 0 2px;
-  flex: 0 1 auto;
+  flex: 1;
   min-width: 0;
   min-height: 16px;
   font-size: 12px;
@@ -66,11 +74,18 @@
 }
 #map .part-top .setting {
   flex: none;
-  --knf-number-width: 52px;
+  --knf-number-width: 47px;
   --knf-button: 17px;
 }
 #map .part-top .kf-number {
   font-size: 10.5px;
+}
+#map .setting:has(> .kf-number) > :is(.exception-tag, .restore) {
+  position: relative;
+  inset: auto;
+  order: -1;
+  margin-right: 2px;
+  background: none;
 }
 #map .map-entry.muted .setting {
   opacity: 0.5;
@@ -85,10 +100,14 @@
 }
 
 .knf .pad-bank {
-  flex: none;
-  max-height: max(82px, 28%);
+  min-height: var(--knf-head);
   display: flex;
   flex-direction: column;
+}
+@container path (height < 200px) {
+  .pad-bank:has(.choose-pad[aria-expanded='true']) ~ :is(.parts-label, .part-browser) {
+    display: none;
+  }
 }
 .knf .choose-pad {
   min-width: 0;
