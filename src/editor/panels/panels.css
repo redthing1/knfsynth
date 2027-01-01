@@ -37,6 +37,12 @@
   cursor: grab;
   touch-action: none;
 }
+@media not (pointer: coarse) {
+  .source-palette .kf-btn.source {
+    padding-inline: 3px;
+    gap: 3px;
+  }
+}
 .knf .kf-btn.source:hover {
   background: var(--knf-key);
   color: var(--knf-ink);
@@ -1151,6 +1157,7 @@
 }
 .knf .strip-card .dial-value {
   --knf-width: 74px;
+  --strip-mark: 12px;
   gap: 0;
 }
 .strip .strip-card {
@@ -1196,12 +1203,22 @@
     flex: 1;
   }
   .knf .strip-values .strip-card {
-    width: 100px;
+    width: 144px;
     max-width: 100%;
     background: none;
     border-radius: 0;
     justify-content: center;
     padding: 4px 0 0;
+  }
+  .strip-values .dial-value {
+    width: calc(100% - 12px);
+  }
+  .knf .strip-values .dial-value > .kf-knob {
+    width: 100%;
+  }
+  /* keep dials and readouts level with their modulatable neighbours. */
+  .strip-values .dial-value:not(:has(> .mod-mark)) > .kf-number {
+    margin-top: var(--strip-mark);
   }
   .strip-values .strip-card + .strip-card {
     border-left: 1px solid var(--knf-grid);
@@ -1247,7 +1264,7 @@
   position: relative;
   inset: auto;
   width: 100%;
-  height: 12px;
+  height: var(--strip-mark);
 }
 .knf .strip-card .dial-value > .mod-mark .mark-add {
   display: block;
