@@ -636,7 +636,16 @@ test('A comparison reopens unison and a linked envelope editor at the control be
     previous: { focus: src.id }
   }
   const next = read(comparison(s, capture(s, v, 'Desk'))).v
-  a.deepEqual(next.frames, { [src.id + '.unison']: { mode: 'tune', i: 3 } })
+  const frame = src.id + '.unison'
+  a.deepEqual(next.frames, { [frame]: { mode: 'voices', i: 3 } })
+  for (const mode of ['spread', 'voices', 'waves', 'starts']) {
+    const selection = { mode, i: 0, row: 'level', clock: 'main' }
+    v.frames[frame] = selection
+    const recalled = read(comparison(s, capture(s, v, 'Desk'))).v
+    a.deepEqual(recalled.frames[frame], selection)
+  }
+  v.frames[frame] = { mode: 'starts', i: -1 }
+  a.deepEqual(read(comparison(s, capture(s, v, 'Desk'))).v.frames, {})
   a.deepEqual([...next.pages], [[src.id, 'unison']])
   a.deepEqual([...next.together.pages], [])
   a.equal(next.focus, env.id)

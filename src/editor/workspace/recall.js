@@ -5,6 +5,7 @@ import {
   eqBands,
   limits as patchLimits
 } from '../../knf/patch/catalog.js'
+import { stackView } from '../model/stack.js'
 import { separated } from '../model/outlets.js'
 import { performanceLanes } from '../model/pattern_lane.js'
 import { axes } from '../model/resonator.js'
@@ -50,6 +51,11 @@ function capture(s, v, layout) {
   for (const k of [...switches, ...Object.keys(limits)]) options[k] = v[k]
   const selection = {}
   for (const [key, x] of Object.entries(frames)) {
+    if (key.endsWith('.unison')) {
+      const m = s.byId.get(key.split('.')[0])
+      if (isOscillator(m)) selection[key] = stackView(m, x)
+      continue
+    }
     selection[key] = typeof x === 'object' ? { mode: x.mode, i: x.i } : x
     if (key.endsWith('.mode') && x?.partner) selection[key].partner = true
   }
@@ -172,13 +178,8 @@ function apply(s, v, r) {
       const page = Number.isInteger(x) ? ['A', 'B', 'Split'][x] : x
       if (harmonicPages.includes(page)) v.frames[id] = page
     } else if (suffix === 'unison' && isOscillator(s.byId.get(id))) {
-      if (
-        ['tune', 'spread'].includes(x?.mode) &&
-        Number.isInteger(x.i) &&
-        x.i >= 0 &&
-        x.i <= patchLimits.unison
-      )
-        v.frames[key] = { mode: x.mode, i: x.i }
+      const view = stackView(s.byId.get(id), x)
+      if (view) v.frames[id + '.unison'] = view
     } else if (suffix === 'scope' || suffix === 'peaks') {
       const mode = suffix === 'scope' ? x : x === true ? 'spectrum' : x === 'edit' ? 'peak' : null
       if (scopeMode(s.byId.get(id), mode)) v.frames[id + '.scope'] = mode

@@ -2,6 +2,24 @@ import { math } from '../../host/wasm/module.js'
 import { defs, stackVoices } from '../../knf/patch/catalog.js'
 
 export const stackRows = { tune: 'Tune', level: 'Level', lean: 'Lean' }
+
+export function stackTabs(m) {
+  return m.kind === 'osc' ? ['Spread', 'Voices', 'Waves', 'Starts'] : ['Spread', 'Voices', 'Starts']
+}
+
+export function stackView(m, saved) {
+  const voice = Number.isInteger(saved?.i) && stackVoices[saved.i]
+  if (!voice) return
+  const mode = saved.mode === 'tune' ? 'voices' : saved.mode
+  if (!stackTabs(m).some((tab) => tab.toLowerCase() === mode)) return
+
+  const view = { mode, i: voice.slot }
+  if (Object.hasOwn(stackRows, saved.row)) view.row = saved.row
+  if (Object.hasOwn(voice.starts, saved.clock) && defs[m.kind][voice.starts[saved.clock]])
+    view.clock = saved.clock
+  return view
+}
+
 const fields = new Map()
 for (const voice of stackVoices) {
   for (const [clock, key] of Object.entries(voice.starts))
