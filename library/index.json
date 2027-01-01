@@ -231,6 +231,15 @@
       "zoom": 250,
       "velocity": 108
     },
+    "parade": {
+      "category": "Kits",
+      "style": "Street drums",
+      "pad": "n1",
+      "dock": "Strip",
+      "zoom": 500,
+      "hold": 570,
+      "velocity": 108
+    },
     "ghosts": {
       "category": "Kits",
       "style": "Two-step kit",
