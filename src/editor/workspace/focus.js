@@ -68,24 +68,15 @@ function selected(heldPaths) {
   editor.redraw.path()
   const shown = visibleEditor(id)
   const through = focus && chain.isInsert(focus) ? chain.locate(s.p, focus).through : []
-  // a lane may continue below a nested split. reveal the row containing
-  // the actual processor, without scrolling first to every ancestor.
+  // A processor can feed more than one open mixer. Mark its branch in each.
   const outlet = selectedPort(focus)
   const input = part(id)
   const lane = input?.sources.includes(focus) && groups.destination(input, focus, outlet)
-  const immediate = v.focus === id && through.at(-1)?.lane.id
-  for (const row of $$('.return-strip[data-lane],.direct-parts,.feed-strip')) {
-    const hit =
-      immediate && row.dataset.lane === immediate && row.querySelector('[data-jump="' + id + '"]')
-    const direct =
-      !lane &&
-      row.classList.contains('direct-parts') &&
-      row.querySelector('[data-jump="' + id + '"]')
+  const branches = new Set(through.map((step) => step.lane.id))
+  if (lane) branches.add(lane.id)
+  for (const row of $$('.return-strip[data-lane], .feed-strip')) {
     const current =
-      row.dataset.feed === v.focus ||
-      row.dataset.lane === (lane?.id || v.focus) ||
-      !!hit ||
-      !!direct
+      row.dataset.feed === v.focus || row.dataset.lane === v.focus || branches.has(row.dataset.lane)
     row.classList.toggle('current', current)
     if (current) {
       // the lane header may be far above the control under the pointer.

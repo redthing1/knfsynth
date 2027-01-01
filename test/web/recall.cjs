@@ -819,11 +819,12 @@ test('Folding a split belongs to the workspace and survives a comparison save', 
     [split.id, 'pan'],
     [part.fx[0].id, 'stereo']
   ])
-  v.collapsed.add(split.id)
-  v.collapsed.add(part.sources[0].id)
+  const folded = [part.fx[0].id, part.fx[0].id + '/direct', split.id, split.lanes[1].id]
+  v.collapsed = new Set([...folded, part.sources[0].id])
   const restored = read(comparison(s, capture(s, v, 'Desk')))
-  a.deepEqual([...restored.v.collapsed], [split.id])
-  a.deepEqual(restored.v.pages, v.pages)
+  a.deepEqual([...restored.v.collapsed], folded)
+  // old mixer pages have no effect when the columns live together.
+  a.equal(restored.v.pages.size, 0)
   a.deepEqual(s.p, restored.s.p)
 })
 

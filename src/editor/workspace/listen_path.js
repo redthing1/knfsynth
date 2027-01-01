@@ -76,7 +76,6 @@ function pointAt(target, position) {
   // The output name returns to the processed mix. An explicit tap on
   // All parts listens to the sum before shared effects.
   if (m.kind === 'main' && !tap) return { label, id: '', band: '' }
-  const input = label.matches('.split-in > .signal-label')
   const output = outlet && hasBand(m) ? outlet : ''
   const detail = label.listenAt?.(position)
   const insert = chain.isInsert(m) || m.kind === 'lane'
@@ -89,7 +88,7 @@ function pointAt(target, position) {
   return {
     label,
     id: m.id,
-    band: input ? 'input' : detail?.outlets?.[detail.value] || band || output,
+    band: detail?.outlets?.[detail.value] || band || output,
     detail,
     before: detail?.before ?? before
   }
@@ -103,7 +102,7 @@ function acrossBranches({ label }, direction) {
   const row = label.closest('.return-strip[data-lane],.split-in,.return-mix')
   if (!row) return
   const steps = $$(
-    ':scope > .split-in .monitor, .return-strip > :is(.path-name,.join), :scope > .return-mix > .monitor',
+    ':scope > .split-in .monitor, .return-strip .path-name, :scope > .return-mix > .monitor',
     card
   ).filter((n) => n.offsetWidth)
   const i = steps.findIndex((n) => row.contains(n))
@@ -116,7 +115,7 @@ function adjacent({ label, id }, direction) {
   const strip =
     wire ||
     label.closest(
-      '.desk-chain, .quick-flow, .return-strip, .repeat-targets, .repeat-output, .port-select, .stack-lines, .wire-empty'
+      '.desk-chain, .return-strip, .repeat-targets, .repeat-output, .port-select, .stack-lines, .wire-empty'
     ) ||
     label.closest('.inline-send')
   if (!strip) return

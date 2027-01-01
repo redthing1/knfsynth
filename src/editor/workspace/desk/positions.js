@@ -34,6 +34,10 @@ export class Desk {
     this.#parts.set(part, this.current)
   }
 
+  get owner() {
+    return this.#part
+  }
+
   pin(id) {
     const index = this.kept.indexOf(id)
     if (index < 0) this.kept.push(id)

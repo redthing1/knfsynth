@@ -118,7 +118,17 @@ function split(b, stage, next, inputs, enclosing) {
   const branches = div('path-branches')
   if (stage.kind === 'groups' && groups.mixer(b || editor.session.p) === stage) {
     const direct = inputs()
-    if (direct.length) branches.append(div('path-direct', direct))
+    if (direct.length) {
+      const children = div('path-children', direct)
+      const group = { id: stage.id + '/direct', name: 'Direct' }
+      branches.append(
+        div(
+          'path-direct',
+          line('path-branch-head', disclosure(group, children), 'Direct'),
+          children
+        )
+      )
+    }
   }
   for (const lane of stage.lanes) branches.append(branch(b, stage, lane, inputs))
 

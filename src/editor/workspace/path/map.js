@@ -2,6 +2,7 @@ import { $, $$, div, gap, head, short, span } from '../../fabric/elements.js'
 import { symbol } from '../../fabric/symbols.js'
 import { groups } from '../../model/groups.js'
 import { editor, get, part, selectedPort } from '../context.js'
+import { insertButton } from '../insert_actions.js'
 import { paintControls } from '../live.js'
 import { open, openPart } from '../navigation.js'
 import { into } from '../scroll.js'
@@ -33,7 +34,8 @@ function output(b) {
 
 export function pathView(b) {
   const name = b ? (editor.session.group.length > 1 ? b.name : 'Per note') : 'Shared'
-  const title = head('group-label', span('path-title', name), gap(), b && addSound(b))
+  const action = b ? addSound(b) : insertButton(null, { name: 'Add shared insert' })
+  const title = head('group-label', span('path-title', name), gap(), action)
   const tree = div('path-scroll', signalPath(b), output(b))
   browsePath(tree)
   const frame = div('signal-path', title, tree)

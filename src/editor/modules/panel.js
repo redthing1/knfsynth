@@ -71,7 +71,7 @@ import { spectrumButton } from './filter/spectrum.js'
 import { responseButton } from './filter/path.js'
 import { sourceStrip } from './source_strip.js'
 import { beatMenu } from './beats.js'
-import { groupInput, returnInput, bandRoute } from '../workspace/groups.js'
+import { groupInput, bandRoute } from '../workspace/groups.js'
 import { tuning, fineTuning, companion, phaseSetting } from './tuning.js'
 import { modulePages } from './pages.js'
 import { frameSwitch } from './harmonics.js'
@@ -143,7 +143,7 @@ function moduleParent(m, b, driver, homePath) {
   }
   if (
     b &&
-    (editor.view.together || (editor.layout === 'Desk' && editor.session.group.length > 1))
+    (editor.view.together || (editor.layout === 'Desk' && b.id !== editor.view.desk.owner))
   ) {
     const pad = editor.view.together?.multi && editor.session.padFor(m)
     const home = short(
@@ -463,8 +463,6 @@ function modulePanel(m, big = false) {
   if (chain.isMixer(m)) return mountParallel(card, m)
   const source = synths.includes(m.kind) && sourceStrip(m, pages)
   if (source) card.append(source.tools)
-  if (homePath?.stage.kind === 'groups' && homePath.lane.fx[0] === m && !part(m.id))
-    card.append(returnInput(homePath.lane))
   if (m.kind === 'eq') return mountEQ(m, card)
   const controls = []
   const tone = source?.readers ?? []

@@ -1,0 +1,262 @@
+.knf .kf-btn.add-insert {
+  height: 18px;
+  font-size: 10.6px;
+  font-weight: 650;
+  padding-inline: 5px;
+}
+
+.knf .kf-btn.add-insert.path-gap {
+  flex: none;
+  padding: 0;
+  min-width: 16px;
+  width: 16px;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--knf-muted);
+  background: none;
+  box-shadow: none;
+}
+.knf .kf-btn.add-insert.path-gap:is(:hover, :focus-visible, [data-placing]) {
+  background: var(--knf-hover);
+  color: var(--knf-ink);
+}
+.knf .kf-btn.add-insert.path-gap:is(:hover, :focus-visible, [data-placing])::before {
+  content: '+';
+}
+.knf .kf-btn.add-insert.path-gap::before {
+  content: '›';
+}
+
+.knf .node-button:has(.path-count) {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.knf .kf-btn.add-insert[data-placing] {
+  color: var(--knf-ink);
+  background: var(--knf-pressed);
+}
+
+.knf .module-title .path-parent {
+  font-size: 10.5px;
+  min-width: 38px;
+  overflow: hidden;
+  padding-inline: 4px;
+}
+.knf .node-button .path-count .kf-icon {
+  width: 12px;
+  height: 12px;
+}
+.knf .node-button.upstream {
+  color: var(--knf-ink);
+}
+
+.knf [data-insert] {
+  touch-action: none;
+  cursor: grab;
+}
+.knf.routing [data-insert] {
+  cursor: grabbing;
+}
+.knf.routing [data-drop='into'] {
+  background: color-mix(in srgb, var(--knf-gold) 18%, var(--knf-panel));
+}
+
+.knf.routing .kf-btn.add-insert[data-drop='into'] {
+  box-shadow: inset 0 0 0 1px var(--knf-gold);
+  color: var(--knf-ink);
+  background: color-mix(in srgb, var(--knf-gold) 18%, var(--knf-panel));
+}
+.knf.routing .path-gap[data-drop='into']::before {
+  content: '+';
+}
+
+.straight,
+.mix-name {
+  font-size: 11px;
+  color: var(--knf-muted);
+  font-weight: 600;
+}
+
+.knf .path-meter {
+  display: block;
+  position: absolute;
+  inset: calc(100% + 6px) 0 auto;
+  height: 2px;
+}
+.path-meter span {
+  position: absolute;
+  inset: 0;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 100ms ease-out;
+}
+.path-meter .before {
+  background: var(--knf-subtle);
+}
+.path-meter .after {
+  background: var(--knf-green);
+}
+
+.knf .group-input,
+.knf .node-button.output-link {
+  padding-inline: 4px;
+  color: var(--knf-green);
+  font-size: var(--knf-compact);
+  font-weight: 620;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.knf .input-link {
+  min-width: 0;
+  max-width: 100%;
+  gap: 1px;
+}
+.knf .input-link .group-input {
+  min-width: 0;
+  border-radius: var(--knf-corner) 0 0 var(--knf-corner);
+}
+.knf .input-link .change-input {
+  flex: none;
+  width: 17px;
+  height: 18px;
+  padding: 0;
+  background: var(--knf-row);
+  color: var(--knf-muted);
+  border-radius: 0 var(--knf-corner) var(--knf-corner) 0;
+}
+.knf .change-input .kf-icon {
+  width: 10px;
+  height: 10px;
+}
+.knf .module-identity > :is(.group-input, .input-link) {
+  max-width: 35%;
+  min-width: 30px;
+}
+
+.knf .group-input.sends-only,
+.knf .node-button.send-link {
+  color: var(--knf-gold);
+  font-size: var(--knf-compact);
+}
+
+.knf .inline-send {
+  min-width: 0;
+  flex: 1;
+  gap: 3px;
+  --knf-button: 17px;
+}
+.knf .inline-send .kf-number {
+  --knf-number-width: 43px;
+}
+.knf .inline-send .send-link {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.knf .send-origin {
+  flex: 0 1 auto;
+  min-width: 32px;
+  --knf-button: 18px;
+  padding: 0 4px;
+  gap: 2px;
+  font-size: var(--knf-compact);
+}
+.knf .send-origin .kf-icon {
+  width: 9px;
+}
+.knf .send-origin span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.knf .group-input {
+  display: block;
+  line-height: 18px;
+  background: var(--knf-row);
+  height: 18px;
+}
+.knf .group-input.saved-input {
+  color: var(--knf-muted);
+  display: inline-flex;
+  gap: 3px;
+}
+.knf .group-input.saved-input .kf-icon {
+  width: 12px;
+  height: 12px;
+}
+
+.knf .float form.group-picker {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0;
+  gap: 0;
+  width: min(444px, 92vw);
+}
+.knf .group-picker .kf-head {
+  height: 38px;
+  gap: 10px;
+}
+.knf .group-picker input {
+  flex: 1;
+  min-width: 0;
+}
+.group-members {
+  overflow-y: auto;
+  max-height: min(50vh, 354px);
+  background: var(--knf-case);
+  padding: 4px;
+}
+.knf .group-member {
+  min-height: 28px;
+  gap: 5px;
+  padding: 2px 5px;
+  font-size: var(--knf-compact);
+}
+.knf .group-member:hover {
+  background: var(--knf-current);
+}
+.knf .group-member .kf-btn {
+  min-width: 56px;
+}
+.knf .group-member .kf-btn[aria-pressed='true'] {
+  color: var(--knf-green);
+  background: var(--knf-row);
+}
+.knf .group-member .kf-btn:last-child[aria-pressed='true'] {
+  color: var(--knf-gold);
+}
+.knf .send-ports {
+  margin: 1px 0 3px 12px;
+  padding-left: 7px;
+  border-left: 1px solid var(--knf-divider);
+  background: var(--knf-row);
+}
+.knf .group-member .kf-btn.flat .kf-icon {
+  width: 10px;
+  height: 10px;
+}
+.knf .group-member .kf-btn.flat {
+  flex: none;
+  color: var(--knf-muted);
+  font-size: var(--knf-compact);
+}
+.group-member .member-name,
+.group-member .straight {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.group-member .straight {
+  max-width: 34%;
+  margin-right: 5px;
+}
+.knf .group-footer {
+  padding: 7px 10px;
+  gap: 6px;
+}

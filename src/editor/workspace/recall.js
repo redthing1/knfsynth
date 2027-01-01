@@ -9,7 +9,7 @@ import { separated } from '../model/outlets.js'
 import { performanceLanes } from '../model/pattern_lane.js'
 import { axes } from '../model/resonator.js'
 import { bendFields } from '../model/envelope_shape.js'
-import { harmonicPages, pagesFor, pathControls, scopeMode } from '../model/pages.js'
+import { harmonicPages, pagesFor, scopeMode } from '../model/pages.js'
 import { bank } from '../model/bank.js'
 import { chainNodes, constituents, dockedTargets, isSource } from '../model/patch.js'
 
@@ -115,18 +115,18 @@ function apply(s, v, r) {
       if (!m || (!editors.has(id) && m.kind !== 'env')) continue
       const bend = (m.kind === 'amp' || m.kind === 'env') && Object.hasOwn(bendFields, tab)
       const band = m.kind === 'eq' && eqBands.some((b) => b.freq === tab)
-      const paths = m.lanes && pathControls.includes(tab)
-      if (bend || band || paths || pagesFor(m)?.pages.some((page) => page.id === tab))
-        selected.set(id, tab)
+      if (bend || band || pagesFor(m)?.pages.some((page) => page.id === tab)) selected.set(id, tab)
     }
     return selected
   }
   v.pages = pages(r)
   v.bandPorts = new Set(ids(r.bandPorts).filter((id) => separated(s.byId.get(id))))
   v.collapsed = new Set(
-    array(r.collapsed).filter(
-      (id) => id === 'bus' || ['part', 'parallel'].includes(s.byId.get(id)?.kind)
-    )
+    array(r.collapsed).filter((id) => {
+      if (typeof id !== 'string') return false
+      if (id.endsWith('/direct')) return s.byId.get(id.slice(0, -7))?.kind === 'groups'
+      return id === 'bus' || ['part', 'parallel', 'groups', 'lane'].includes(s.byId.get(id)?.kind)
+    })
   )
   if (panels(s).includes(r.aux)) v.aux = r.aux
   if (s.byId.get(r.rule)?.kind === 'repeat') v.rule = r.rule

@@ -4,9 +4,7 @@ import { chain } from '../../model/chain.js'
 import { separated } from '../../model/outlets.js'
 import { chainNodes, signalChain } from '../../model/patch.js'
 import { compactName, editor, get, routeNames, val } from '../context.js'
-import { signalControl } from '../controls.js'
 import { live } from '../live.js'
-import { openField } from '../navigation.js'
 import { openPort, portLink, portName } from '../ports.js'
 
 export function devices(b) {
@@ -31,13 +29,4 @@ export function shortcut(m, b, band = false) {
   }
   if (m.on != null) live(key, (n) => n.classList.toggle('bypassed', !val(m, 'on')))
   return key
-}
-
-export function outputLevel(b, source) {
-  const m = source || b.amp
-  const label = source ? compactName(source) + ' · Direct' : 'Part out'
-  const name = b.name + ' · ' + (source ? label : 'Level after inserts')
-  const button = short(name, label, () => openField(m.id, 'level'), 'node-button')
-  button.dataset.listen = (source || b).id
-  return signalControl(button, m, 'level')
 }

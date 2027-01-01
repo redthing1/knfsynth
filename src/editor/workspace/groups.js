@@ -7,9 +7,7 @@ import { cmd, icon, row, short, span } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
 import { groups } from '../model/groups.js'
 import { afterSources } from '../model/patch.js'
-import { hasLevel } from '../model/assignment.js'
-import { live } from './live.js'
-import { sendAction, sendLink, openSender } from './sends.js'
+import { sendAction, openSender } from './sends.js'
 import { editor, get, partName, part, sendName } from './context.js'
 import { exchangeChoice } from '../model/choices.js'
 import { scoped } from './commands.js'
@@ -125,45 +123,6 @@ function groupInput(lane) {
   return link
 }
 
-export function returnInput(lane) {
-  const p = editor.session.p
-  const sends = groups.connections(p, lane)
-  const main = groups.members(p, lane)
-  if (main.length || sends.length !== 1) {
-    const line = row('return-input', span('straight', 'From'), groupInput(lane))
-    if (sends.length)
-      line.append(short('Show sends to ' + lane.name, 'Levels', () => open(lane.id), 'key'))
-    return line
-  }
-  return row(
-    'return-input',
-    span('straight', 'From'),
-    sendLink(sends[0], true),
-    short('Inputs to ' + lane.name, 'Inputs', () => editGroup(lane), 'key')
-  )
-}
-
-function directInputs(owner = editor.session.p) {
-  const parts = inputPorts(owner).filter((port) => !port.output)
-  if (!parts.length) return null
-  const buttons = parts.map((port) => {
-    const button = short(
-      'Open ' + (owner.sources ? port.name : partName(port.node)),
-      owner.sources ? port.name : shortName(port.node),
-      () => openMember(owner, port),
-      'node-button'
-    )
-    return owner.sources ? portLink(button, port.node, port.band) : button
-  })
-  const line = row('return-strip direct-parts', span('straight', 'Direct'), buttons)
-  if (!owner.sources) return line
-  return live(line, (n) => {
-    for (const [i, button] of buttons.entries())
-      button.hidden = !hasLevel(editor.session, parts[i].node)
-    n.hidden = buttons.every((button) => button.hidden)
-  })
-}
-
 export function sourceOutputs(m, b) {
   const current = groups.destination(b, m)
   const path = current && chain.sourceLanes(editor.session.p, b)?.has(current)
@@ -227,4 +186,4 @@ export function bandRoute(m, compact = false) {
   return btn
 }
 
-export { outputAction, groupInput, directInputs }
+export { outputAction, groupInput }

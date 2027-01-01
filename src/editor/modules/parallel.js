@@ -1,219 +1,105 @@
-import { audioGraph } from '../model/oscillators.js'
-import { group, menu, select } from '../fabric/controls.js'
-import { Parameter } from '../fabric/parameter.js'
 import { $, div, gap, row, span, short } from '../fabric/elements.js'
-import { symbol } from '../fabric/symbols.js'
-import { labels, defs } from '../../knf/patch/catalog.js'
+import { menu } from '../fabric/controls.js'
+import { defs } from '../../knf/patch/catalog.js'
 import { groups } from '../model/groups.js'
-import { chain } from '../model/chain.js'
-import { pathControls } from '../model/pages.js'
 import { editor, part, val, sendLabels } from '../workspace/context.js'
-import { sendActions, openSender, editSendButton } from '../workspace/sends.js'
-import { groupInput, directInputs } from '../workspace/groups.js'
-import { level, power, toggle } from '../workspace/controls.js'
-import { shortcut, outputLevel } from '../workspace/path/links.js'
-import { insertButton, insertGap, addPathButton, laneActions } from '../workspace/insert_actions.js'
+import { level, number, power, toggle } from '../workspace/controls.js'
+import { groupInput } from '../workspace/groups.js'
+import { addPathButton, insertButton, laneActions } from '../workspace/insert_actions.js'
 import { listenOnHold, solo, tap } from '../workspace/listening.js'
-import { pathMeter } from '../workspace/path/meters.js'
-import { live, refresh } from '../workspace/live.js'
+import { live } from '../workspace/live.js'
 import { open } from '../workspace/navigation.js'
+import { pathMeter } from '../workspace/path/meters.js'
+import { positionOf } from '../workspace/path/preview.js'
+import { sendActions, openSender, editSendButton } from '../workspace/sends.js'
 import { branchInput, divisionPlot } from './division.js'
 
-function strip(node, key) {
-  const control = level(node, key, 'return-level')
-  if (node.kind === 'lane') control.dataset.pathControl = key
-  if (key === 'level') {
-    const rail = $('.kf-rail', control)
-    rail.append(pathMeter(node))
-    rail.parentNode.title +=
-      node.kind === 'feed' ? ' · Sent signal' : ' · Signal before and after level'
-  }
+function gain(node) {
+  const control = level(node, 'level', 'return-level')
+  const rail = $('.kf-rail', control)
+  rail.append(pathMeter(node))
+  rail.parentNode.title +=
+    node.kind === 'feed' ? ' · Sent signal' : ' · Signal before and after level'
   return control
 }
 
 function sendRow(m, lane) {
-  const names = sendLabels(m)
-  const label = names.join(' · ')
-  const sender = names.map((name) => span('', name))
+  const name = sendLabels(m).join(' · ')
   const line = row(
     'feed-strip',
-    span('feed-power', power(m), solo(m)),
+    power(m),
+    solo(m),
     editSendButton(m),
-    short('Open ' + label, sender, () => openSender(m), 'node-button feed-from'),
+    short('Open ' + name, name, () => openSender(m), 'node-button feed-from'),
     tap(m),
-    strip(m, 'level'),
-    menu(label + ' → ' + lane.name + ' options', () => sendActions(m), '', 'plain')
+    gain(m),
+    menu(name + ' → ' + lane.name + ' options', () => sendActions(m), '', 'plain')
   )
   line.dataset.feed = m.id
   return live(line, (n) => n.classList.toggle('bypassed', !val(m, 'on')))
 }
 
-function processor(m, b) {
-  const n = shortcut(m, b)
-  if (!chain.isMixer(m)) {
-    const detail = span('processor-type')
-    live(detail, () => {
-      const key = m.kind === 'body' ? 'mode' : 'type'
-      const mode = defs[m.kind][key]?.options?.[val(m, key)] || labels[m.kind]
-      const text = m.name !== mode ? mode : ''
-      if (detail.textContent !== text) detail.textContent = text
-    })
-    n.append(detail)
-  }
-  return n
-}
-
-function pathFaders(stage, card) {
-  const pages = (editor.view.together || editor.view).pages
-  const saved = pages.get(stage.id)
-  let key = pathControls.includes(saved) ? saved : 'level'
-  const faders = new Map()
-  const choice = new Parameter({
-    name: stage.name + ' · Path controls',
-    options: pathControls.map((k) => defs.lane[k].name),
-    initial: pathControls.indexOf(key),
-    change(p) {
-      key = pathControls[p.value]
-      pages.set(stage.id, key)
-      for (const [lane, current] of faders) {
-        const next = strip(lane, key)
-        current.replaceWith(next)
-        faders.set(lane, next)
-      }
-      refresh()
-    }
-  })
-  card.showField = (field, id) => {
-    const index = pathControls.indexOf(field)
-    if (index >= 0 && stage.lanes.some((lane) => lane.id === id)) choice.set(index)
-  }
-  const used = (k) =>
-    stage.lanes.some(
-      (lane) =>
-        val(lane, k) !== defs.lane[k].initial || editor.session.targets.has(lane.id + '.' + k)
-    )
-  const mark = (button, i) => button.classList.toggle('path-set', used(pathControls[i]))
-  const tabs = group(choice, { inspect: (button, i) => live(button, () => mark(button, i)) })
-  const menu = select(choice, { arrows: false, icon: 'down', inspect: mark })
-  live(menu, (n) =>
-    n.classList.toggle(
-      'path-set',
-      pathControls.some((k) => k !== key && used(k))
-    )
-  )
-  return {
-    tabs: row('path-controls', tabs, menu),
-    fader(lane) {
-      const control = strip(lane, key)
-      faders.set(lane, control)
-      return control
-    }
-  }
-}
-
-function branch(lane, stage, fader) {
-  const b = part(lane.id)
+// The path owns order. Each mixer edits just the branches meeting here,
+// with the same levels and stereo controls visible all the way down.
+function branch(stage, lane) {
   const grouped = stage.kind === 'groups'
   const label = short('Select ' + lane.name, lane.name, () => open(lane.id), 'flat path-name')
-  label.title = lane.name + ' · Hold and slide to hear · M ↑↓ branches · ← → processors'
+  label.title = lane.name + ' · Hold and slide to hear · M ↑↓ branches'
   listenOnHold(label)
-  const line = row('return-strip', power(lane), label)
-  line.dataset.lane = lane.id
-  const path = div(grouped ? 'branch-row group-row' : 'branch-row', line)
-  const sends =
-    grouped && !b ? groups.connections(editor.session.p, lane).map((m) => sendRow(m, lane)) : []
-  path.append(...sends)
 
-  const steps = row('path-sequence')
-  line.append(row('path-chain', steps, insertButton(lane)))
-  if (grouped) steps.append(groupInput(lane))
-  if (!grouped) {
-    steps.append(branchInput(lane, stage))
-    if (!lane.fx.length)
-      steps.append(live(span('straight', 'Dry'), (n) => (n.hidden = !!val(stage, 'type'))))
-  }
-
-  for (const [index, m] of lane.fx.entries()) {
-    steps.append(row('flow-step', insertGap(lane, index, m), processor(m, b)))
-  }
-  line.append(
+  const controls = row(
+    'lane-controls',
+    power(lane),
+    label,
+    grouped ? groupInput(lane) : branchInput(lane, stage),
+    !lane.fx.length && insertButton(lane),
+    gap(),
     toggle(lane, 'invert', { style: 'icon polarity', icon: 'polarity' }),
-    tap(lane),
-    fader(lane),
+    tap(lane)
+  )
+  const line = div(
+    'return-strip',
+    controls,
+    gain(lane),
+    number(lane, 'pan'),
+    number(lane, 'stereo'),
     menu(lane.name + ' options', () => laneActions(lane), '', 'plain')
   )
-  return live(path, (n) => n.classList.toggle('muted-path', !val(lane, 'on')))
-}
-
-function mixer(stage, output = addPathButton(stage)) {
-  return row('return-mix', output, gap(), span('mix-name', 'Mix'), strip(stage, 'mix'), tap(stage))
-}
-
-function connection(place, input) {
-  const { order, index, through, part: b } = place
-  const adjacent = order[index + (input ? -1 : 1)]
-  if (adjacent) return shortcut(adjacent, b)
-  const parent = through.at(-1)
-  if (parent) {
-    const lane = parent.lane
-    const link = short(
-      'Back to ' + parent.stage.name + ' · ' + lane.name,
-      input ? lane.name : lane.name + ' level',
-      () => open(lane.id),
-      'node-button'
-    )
-    link.dataset.listen = lane.id
-    if (input) link.dataset.band = 'input'
-    return link
+  line.dataset.lane = lane.id
+  const block = div('branch-row', line)
+  if (grouped && !part(lane.id)) {
+    for (const send of groups.connections(editor.session.p, lane)) block.append(sendRow(send, lane))
   }
-  if (!b) return input ? span('straight', 'Dry sum') : shortcut(editor.session.p.main)
-  if (!input) return outputLevel(b)
-  const graph = audioGraph(b)
-  const sources = b.sources.filter((m) => !graph.outputs(m).length)
-  return sources.length === 1 ? shortcut(sources[0], b) : span('straight', 'Sources')
+  return live(block, (n) => n.classList.toggle('muted-path', !val(lane, 'on')))
 }
 
-function endpoint(stage, place, input) {
-  const before = place.index
-  const parent = place.through.at(-1)?.lane || place.part
-  const add = insertButton(parent, {
-    index: before + Number(!input),
-    text: input ? span('', '+ FX', span('before-path', ' before')) : '+ FX after',
-    name: (input ? 'Insert before ' : 'Insert after ') + stage.name
-  })
-  const connected = connection(place, input)
-  const arrow = () => span('connector', '›')
-  const link = row(
-    'signal-end ' + (input ? 'split-in' : 'split-out'),
-    span(
-      'signal-label',
-      symbol('merge'),
-      input ? (stage.kind === 'groups' ? 'Main' : 'Split') : 'Join'
-    ),
-    ...(input ? [connected, arrow(), add] : [add, arrow(), connected])
-  )
-  link.dataset.join = stage.id
-  return link
+function headings(stage) {
+  const input =
+    stage.kind === 'groups' ? (part(stage.id) ? 'Sources' : 'Parts') : positionOf(stage)[0]
+  const name = span('signal-label', input)
+  name.dataset.listen = stage.id
+  name.dataset.band = 'input'
+  name.title = input + ' → ' + stage.name
+  const origin = row('lane-controls', tap(stage, 'input'), name)
+  const labels = ['level', 'pan', 'stereo'].map((field) => span('mix-name', defs.lane[field].name))
+  return div('split-in', origin, labels)
 }
 
 export function mountParallel(card, stage) {
-  const { tabs, fader } = pathFaders(stage, card)
-  const place = chain.locate(editor.session.p, stage)
-  const grouped = stage.kind === 'groups'
-  const first = grouped && place.index === 0
-  const lanes = stage.lanes.map((lane) => branch(lane, stage, fader))
-  const paths = div('returns', lanes, first && directInputs(place.part))
-  paths.dataset.paths = stage.id
-  const input = first
-    ? row(
-        'signal-end split-in',
-        span('signal-label', 'Input'),
-        span('straight', place.part ? 'All sources' : 'All parts')
-      )
-    : endpoint(stage, place, true)
-  input.append(gap(), row('path-actions', tabs, addPathButton(stage), tap(stage, 'input')))
-  const panels = [input]
-  if (!grouped) panels.push(divisionPlot(stage))
-  card.append(...panels, paths, mixer(stage, endpoint(stage, place, false)))
+  const lanes = div(
+    'returns',
+    stage.lanes.map((lane) => branch(stage, lane))
+  )
+  lanes.dataset.paths = stage.id
+  const mix = row(
+    'return-mix',
+    addPathButton(stage),
+    gap(),
+    span('mix-name', 'Mix'),
+    level(stage, 'mix', 'return-level'),
+    tap(stage)
+  )
+  if (stage.kind === 'parallel') card.append(divisionPlot(stage))
+  card.append(headings(stage), lanes, mix)
   return card
 }

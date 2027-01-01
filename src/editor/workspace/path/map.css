@@ -33,6 +33,22 @@
 #map .map-return {
   padding-block: 4px;
 }
+#map .signal-path[data-owner='bus'] + .map-return {
+  display: none;
+}
+@container path (width < 260px) {
+  .map-parts:has(> :nth-child(2)) .repeat-link > span:not(.kf-gem) {
+    display: none;
+  }
+  .knf .map-entry .repeat-link {
+    min-width: 16px;
+  }
+}
+.knf #map .part-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .signal-path {
   flex: 1 1 132px;
   display: flex;
@@ -113,6 +129,7 @@
   padding-left: 4px;
 }
 .path-branch-head::before,
+.path-children > .path-source::before,
 .path-children > .path-series > .path-step::before,
 .path-inputs .path-branch .path-processor::before {
   position: absolute;
