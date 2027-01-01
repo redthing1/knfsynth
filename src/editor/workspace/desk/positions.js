@@ -3,6 +3,17 @@ function position() {
   return { slots: [], cursor: '', visits: [], scroll: 0, field: '' }
 }
 
+// Fit new editors into the path only if the existing ones already follow it.
+// A manual swap or an open mixer takes precedence over signal order.
+function insertInPathOrder(slots, existing, order) {
+  const rank = new Map(order.map((id, i) => [id, i]))
+  if (slots.some((id) => !rank.has(id))) return
+  for (let i = 1; i < existing; i++) {
+    if (rank.get(slots[i]) < rank.get(slots[i - 1])) return
+  }
+  slots.sort((a, b) => rank.get(a) - rank.get(b))
+}
+
 export class Desk {
   #contexts = new Map()
   #parts = new Map()
@@ -51,12 +62,11 @@ export class Desk {
     if (!this.kept.includes(id)) this.current.cursor = id
   }
 
-  // Reflow preserves every open position. Extra room can disclose more
-  // of the patch without undoing a deliberate replacement.
   arrange(available, order, focus, capacity) {
     const room = this.current
     const pins = new Set(this.kept)
     const slots = room.slots.filter((id) => available.has(id) || pins.has(id))
+    const existing = slots.length
     const add = (id) => {
       if (!slots.includes(id)) slots.push(id)
     }
@@ -67,6 +77,9 @@ export class Desk {
       if (slots.length >= capacity) break
       add(id)
     }
+
+    if (existing && slots.length > existing && !pins.size && !room.visits.length)
+      insertInPathOrder(slots, existing, order)
 
     if (!slots.includes(focus)) {
       const index = this.replacement(slots)

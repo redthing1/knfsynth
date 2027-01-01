@@ -34,6 +34,31 @@ test('Up and down follow the editors that share the last row', () => {
   assert.equal(adjacentSlot(1, 5, 3, 'ArrowUp'), -1)
 })
 
+test('New editors join an unpinned desk in signal order, including after undo', () => {
+  const desk = new Desk()
+  const original = ['operator', 'comb', 'amp']
+  const added = ['operator', 'osc', 'comb', 'amp']
+  const filtered = ['operator', 'osc', 'filter', 'comb', 'amp']
+  assert.deepEqual(open(desk, 'comb', 5, original), original)
+  assert.deepEqual(open(desk, 'osc', 5, added), added)
+  assert.deepEqual(open(desk, 'filter', 5, filtered), filtered)
+  assert.deepEqual(open(desk, 'osc', 5, added), added)
+  assert.deepEqual(open(desk, 'osc', 5, filtered), filtered)
+})
+
+test('Adding a source respects a pinned or hand-arranged desk', () => {
+  const desk = new Desk()
+  const original = ['operator', 'comb', 'amp']
+  const added = ['operator', 'osc', 'comb', 'amp']
+  open(desk, 'comb', 4, original)
+  desk.pin('comb')
+  assert.deepEqual(open(desk, 'osc', 4, added), [...original, 'osc'])
+  desk.pin('comb')
+  open(desk, 'comb', 4, original)
+  desk.swap('amp', 'operator')
+  assert.deepEqual(open(desk, 'osc', 4, added), ['amp', 'comb', 'operator', 'osc'])
+})
+
 test('Following two branches replaces only the working editor and preserves the way back', () => {
   const desk = new Desk()
   desk.enter(owner, 'mallet')
