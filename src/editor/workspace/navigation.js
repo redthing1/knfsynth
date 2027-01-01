@@ -478,7 +478,9 @@ export function openControl(m, key) {
 
 export function focusField(area, path) {
   if (!path) return
-  const field = area.querySelector('[data-control="' + path + '"]')
+  const field = Array.from(area.querySelectorAll('[data-control="' + path + '"]')).find(
+    (node) => !node.closest('[hidden]')
+  )
   const selector = '.kf-edit,button:not([tabindex="-1"])'
   const control = field?.matches(selector) ? field : field?.querySelector(selector)
   control?.focus({ preventScroll: true })
