@@ -40,6 +40,7 @@ import { browse } from '../library/browser.js'
 import { reveal, toggleMap, selected, markFocus, restoreFocus } from './focus.js'
 import { shortcuts } from './settings.js'
 import { swapEditor, workspace, context } from './layout.js'
+import { syncPath } from './path/map.js'
 import { sidebar } from './path/sidebar.js'
 import {
   listen as viewListen,
@@ -130,9 +131,14 @@ function notify(type, object) {
   refresh()
 }
 
-function showEditors() {
+function prepareView() {
+  together.refreshGroup()
   prepareSelection()
   updateDrawingListen()
+}
+
+function showEditors() {
+  prepareView()
   workspace()
 }
 
@@ -146,8 +152,7 @@ function draw(options) {
   if (s.kit && v.aux === 'Keys') v.aux = 'Kit'
   if (!s.kit && v.aux === 'Kit') v.aux = 'Keys'
   $('#instrument').dataset.instrument = s.p.device
-  prepareSelection()
-  updateDrawingListen()
+  prepareView()
   renderTop()
   sidebar()
   if (options?.keepEditors) context()
@@ -419,6 +424,7 @@ export const start = (host) => {
   editor.redraw = {
     all: draw,
     editors: showEditors,
+    path: syncPath,
     context,
     toolbar: renderTop,
     monitor: monitorLabel,

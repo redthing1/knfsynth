@@ -1,6 +1,5 @@
 import { shapes } from '../../../knf/patch/catalog.js'
 import { audioTypes } from '../../model/patch.js'
-import { together } from '../../panels/together.js'
 import { editor, get, part } from '../context.js'
 
 function exists(id) {
@@ -36,7 +35,6 @@ export function selectEditor(id) {
 
 export function prepareSelection() {
   const { session, view } = editor
-  together.refreshGroup()
   if (!view.together && !exists(session.panelId(view.focus)))
     view.focus = replacement(view, session)
   if (view.drawingId !== view.focus || !shapes[get(view.focus)?.kind]?.editor) view.drawingId = null

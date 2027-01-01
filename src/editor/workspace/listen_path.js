@@ -3,8 +3,7 @@ import { chain } from '../model/chain.js'
 import { audioTypes, clamp } from '../model/patch.js'
 import { liveInput, receivePaths } from '../model/receive.js'
 import { editor, get, hasBand, part } from './context.js'
-import { pathStep } from './path/browse.js'
-import { names, subjectAt } from './subjects.js'
+import { names, pathStep, subjectAt } from './subjects.js'
 import { editorRegion, into } from './scroll.js'
 
 const labels = [

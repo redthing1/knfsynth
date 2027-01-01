@@ -1,11 +1,10 @@
-import { $, $$, span } from '../../fabric/elements.js'
+import { $, span } from '../../fabric/elements.js'
 import { editor, get, part } from '../context.js'
 import { showPath } from '../readout.js'
+import { pathNames, pathStep } from '../subjects.js'
 import { into } from '../scroll.js'
 import { destination } from './gaps.js'
 import { neighbours, positionOf, signalLine } from './preview.js'
-
-const names = '.path-module, .path-lane, button.path-join, .output-link, .send-link'
 
 function focus(tree, key) {
   if (!key) return
@@ -13,21 +12,9 @@ function focus(tree, key) {
   key.focus({ preventScroll: true })
 }
 
-// Keyboard navigation and listening walk the same visible rows.
-export function pathStep(label, delta) {
-  const strip = label.closest('.path-scroll')
-  if (!strip) return
-  const steps = $$(names, strip).filter((key) => key.offsetWidth)
-  const row = label.closest('.path-step, .inline-send')
-  const index = label.matches(names)
-    ? steps.indexOf(label)
-    : steps.findIndex((key) => row?.contains(key))
-  if (index >= 0) return { strip, target: steps[index + delta] }
-}
-
 function navigate(event, tree) {
   if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return
-  const key = event.target.closest(names)
+  const key = event.target.closest(pathNames)
   if (!key) return
   const row = key.closest('.path-step')
   if (event.key === 'Insert' || event.key === '+') {
@@ -47,7 +34,7 @@ function navigate(event, tree) {
     if (delta < 0) {
       const parent = row.closest('.path-children, .path-branches')
       const heading = parent?.previousElementSibling
-      if (heading) return focus(tree, $(names, heading))
+      if (heading) return focus(tree, $(pathNames, heading))
     }
   }
   focus(tree, pathStep(key, delta)?.target)
@@ -107,7 +94,7 @@ export function browsePath(tree) {
     leave()
     if (event.buttons || editor.session.pending || $('dialog[open]')) return
     if (event.type === 'focusin' && !event.target.matches(':focus-visible')) return
-    const key = event.target.closest(names + ', [data-gap]')
+    const key = event.target.closest(pathNames + ', [data-gap]')
     if (key) clear = hint(key, $('#editors .board.desk'))
   }
   tree.addEventListener('keydown', (event) => navigate(event, tree))

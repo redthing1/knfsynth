@@ -2,7 +2,6 @@ import { pressed, $, $$ } from '../fabric/elements.js'
 import { chain } from '../model/chain.js'
 import { groups } from '../model/groups.js'
 import { part, editor, get, selectedPort } from './context.js'
-import { syncPath } from './path/map.js'
 import { trackSurface } from './resize.js'
 import { into, editorRegion, showEditor } from './scroll.js'
 
@@ -66,7 +65,7 @@ function selected(heldPaths) {
   // visible when the number of desk columns changes.
   const id = s.panelId(v.focus)
   const focus = get(id)
-  syncPath()
+  editor.redraw.path()
   const shown = visibleEditor(id)
   const through = focus && chain.isInsert(focus) ? chain.locate(s.p, focus).through : []
   // a lane may continue below a nested split. reveal the row containing
