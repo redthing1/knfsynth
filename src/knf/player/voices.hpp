@@ -93,6 +93,11 @@ struct linear_ramp {
   }
 };
 
+struct expression_ramp : linear_ramp {
+  void follow(const render_time&, double value, bool onset) noexcept;
+  double correction(const render_time&, std::optional<double> value) noexcept;
+};
+
 struct voice_fade : linear_ramp {
   bool stopping{};
 
@@ -127,7 +132,7 @@ struct voice {
   frame start{};
   voice_fade fade;
   double energy{};
-  linear_ramp wheel, finger;
+  expression_ramp pitch_wheel, finger, pressure;
   frame glide_at{};
   played_pitch glide_from;
   double glide_ms{}, glide_snap{}, phase{};

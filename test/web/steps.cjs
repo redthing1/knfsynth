@@ -466,6 +466,33 @@ test('each finger can trigger the same row independently', () => {
   assert.equal(finger('hit', 1), 5)
 })
 
+test('one gesture picks a step immediately while moving pan between readings', () => {
+  for (const type of ['wheel', 'pressure', 'keyPressure']) {
+    const source = type === 'keyPressure' ? 'pressure' : type
+    const { p, row } = keys(source)
+    const { amp } = p.parts[0]
+    row.slots = 4
+    route(p, source, amp, 'pan', 80)
+    const a = host(p)
+    a.on()
+    const move = (value) => a.post({ type, id: 'a', value })
+    const pan = () => a.info().controls[amp.id][fields.amp.indexOf('pan')]
+    move(0)
+    a.render(768)
+    move(0.25)
+    a.render(768)
+    assert.equal(pan(), 20)
+    move(0.75)
+    a.render(64)
+    assert.equal(a.info().steps[row.id], 3)
+    assert.ok(pan() > 20 && pan() < 25)
+    a.render(320)
+    assert.ok(pan() > 35 && pan() < 45)
+    a.render(448)
+    assert.equal(pan(), 60)
+  }
+})
+
 test('pressure picks a step in either direction and each held finger has a position', () => {
   const { p, row, pitch } = keys('pressure')
   Object.assign(row, { slots: 4, offset1: 0, offset2: 75, offset3: 25, offset4: 100 })

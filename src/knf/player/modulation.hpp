@@ -145,11 +145,16 @@ using motion_history = std::array<motion_memory, limits::modulators>;
 struct modulation_frame {
   envelope_time key;
   std::array<double, input_count + limits::modulators> values{};
+  std::array<double, input_count> offsets{};
   std::bitset<limits::modulators> held, per_part, per_member;
   motion_history history;
 
   double& input(node_id id) noexcept {
     return values[id - ids::inputs[0]];
+  }
+
+  double& offset(node_id id) noexcept {
+    return offsets[id - ids::inputs[0]];
   }
 
   double& custom(unsigned index) noexcept {
@@ -159,11 +164,6 @@ struct modulation_frame {
 
 struct channel_controls {
   double pressure{}, wheel{}, bend{};
-
-  void apply(modulation_frame& frame, std::optional<double> finger) const noexcept {
-    frame.input(ids::pressure) = finger.value_or(pressure);
-    frame.input(ids::wheel) = wheel;
-  }
 };
 
 // newest first. a release can still be sounding after a different key takes over.
@@ -203,6 +203,7 @@ class target {
     unsigned slot = absent;
     const target* node{};
     const control_output* output{};
+    bool interpolate{};
 
     explicit operator bool() const noexcept {
       return slot != absent || output;
@@ -229,7 +230,6 @@ class target {
     void recall(modulation_sink&, unsigned slot) const noexcept;
 
     void apply(control_values&, stroke, input, modulation_sink*) const noexcept;
-    bool timing() const noexcept;
   };
 
   const module_spec* module;
@@ -326,7 +326,7 @@ struct modulation_plan {
 
   modulation_plan() = default;
   explicit modulation_plan(std::span<const module_spec> mods);
-  target::origin find(node_id id) const noexcept;
+  target::origin find(node_id id, bool continuous) const noexcept;
   bool schedule();
 };
 

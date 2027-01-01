@@ -21,17 +21,23 @@ class motion {
   std::array<reading, limits::modulators> sampled;
   unsigned count{};
   channel_controls live;
+  expression_ramp wheel, aftertouch;
+  double wheel_offset{}, pressure_offset{};
   bool has_memory{};
   mask keyed, touch, per_part, per_member;
 
   bool transform(
       const target&, unsigned, modulation_frame&, mask&, bool finger, const render_time&
   ) noexcept;
+  void expression(
+      modulation_frame&, std::optional<double> finger, double correction = 0
+  ) const noexcept;
 
 public:
   std::array<dsp::trigger::meter, limits::modulators> triggers{};
   motion_history shared;
   lfo_history running;
+  void panic() noexcept;
   void sample(const program&, const render_time&, channel_controls) noexcept;
   void apply(voice&, const program&, const render_time&, double pitch) noexcept;
   void apply(

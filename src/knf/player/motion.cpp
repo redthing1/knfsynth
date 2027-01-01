@@ -195,10 +195,28 @@ bool motion::transform(
   return true;
 }
 
+void motion::panic() noexcept {
+  shared = {};
+  triggers = {};
+  wheel = {};
+  aftertouch = {};
+}
+
+void motion::expression(
+    modulation_frame& frame, std::optional<double> finger, double correction
+) const noexcept {
+  frame.input(ids::wheel) = live.wheel;
+  frame.offset(ids::wheel) = wheel_offset;
+  frame.input(ids::pressure) = finger.value_or(live.pressure);
+  frame.offset(ids::pressure) = finger ? correction : pressure_offset;
+}
+
 void motion::sample(
     const program& patch, const render_time& time, channel_controls input
 ) noexcept {
   live = input;
+  wheel_offset = wheel.correction(time, input.wheel);
+  pressure_offset = aftertouch.correction(time, input.pressure);
   count = 0;
   has_memory = false;
   bool has_positions = false;
@@ -302,7 +320,7 @@ void motion::apply(
   clock.beats.advance(time, clock.age, clock.gate);
   controls.input(ids::key) = signal::key_position(pitch);
   controls.input(ids::damp) = v.fade.damping(time.first);
-  live.apply(controls, v.playing.pressure);
+  expression(controls, v.playing.pressure, v.pressure.correction(time, v.playing.pressure));
 
   const auto& plan = patch.modulation();
   const bool finger = v.playing.pressure.has_value();
@@ -359,7 +377,7 @@ void motion::apply(
     const render_time& time
 ) noexcept {
   // keep the final strike values, while performance and clocks remain live.
-  live.apply(tail, pressure);
+  expression(tail, pressure);
   const bool finger = pressure.has_value();
   auto local = keyed | tail.held | (finger ? touch : mask{});
   for (const unsigned i : plan.order) {

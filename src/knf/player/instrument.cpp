@@ -292,8 +292,7 @@ void instrument::panic() noexcept {
   notes.reset();
   latest = nullptr;
   have_tail = false;
-  controllers.shared = {};
-  controllers.triggers = {};
+  controllers.panic();
   if (loaded) {
     loaded->reset_listeners();
     for (auto& rule : loaded->repeats) {

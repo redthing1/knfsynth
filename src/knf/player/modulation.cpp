@@ -7,10 +7,12 @@
 
 namespace knf::player {
 
-target::origin modulation_plan::find(node_id id) const noexcept {
+target::origin modulation_plan::find(node_id id, bool continuous) const noexcept {
   for (unsigned i = 0; i < input_count; ++i) {
     if (ids::inputs[i] == id) {
-      return {i};
+      return {
+          .slot = i, .interpolate = continuous && (id == ids::wheel || id == ids::pressure)
+      };
     }
   }
   for (unsigned i = 0; i < nodes.size(); ++i) {
@@ -36,11 +38,18 @@ double target::origin::read(const modulation_frame& frame, const input& in) cons
   if (slot == stack_slot) {
     return in.part ? in.part->state.position.index : 0;
   }
+  if (interpolate) {
+    return frame.values[slot] + frame.offsets[slot];
+  }
   return in.part && node ? node->sample(frame, slot, *in.part) : frame.values[slot];
 }
 
 namespace {
 constexpr double unmeasured = std::numeric_limits<double>::quiet_NaN();
+
+bool sets_timing(param field) noexcept {
+  return field == param::wait || field == param::length || field == param::duration;
+}
 
 // apply visits every link in prepared order, including disabled ones.
 struct duration_capture final : modulation_sink {
@@ -198,8 +207,13 @@ bool target::connect(const route& link, const modulation_plan& plan) {
     }
   }
 
-  const auto from = plan.find(link.from);
-  const auto via = plan.find(link.via);
+  // Clocks, captures and impacts use the exact input. Continuous sound
+  // controls also follow the path between controller readings.
+  const auto kind = module->kind();
+  const bool continuous = !is_modulator(kind) && !is_impact_source(kind) && !port.discrete &&
+                          !sets_timing(port.field);
+  const auto from = plan.find(link.from, continuous);
+  const auto via = plan.find(link.via, continuous);
   if (!from || (link.via && !via)) {
     return false;
   }
@@ -304,11 +318,6 @@ void target::inherit_duration(const target& previous) noexcept {
   }
 }
 
-bool target::group::timing() const noexcept {
-  return port->field == param::wait || port->field == param::length ||
-         port->field == param::duration;
-}
-
 void target::group::apply(
     control_values& values, stroke scope, input in, modulation_sink* sink
 ) const noexcept {
@@ -350,7 +359,7 @@ part_trigger target::trigger(
   std::optional<part_clock> before;
   input key{&frame};
   for (const auto& group : groups) {
-    if (!group.timing()) {
+    if (!sets_timing(group.port->field)) {
       continue;
     }
     if (group.port->field == param::duration && duration) {
@@ -373,7 +382,7 @@ part_trigger target::trigger(
   }
   const auto trigger = begin_part(adjusted, frame.key, beats, state);
   for (const auto& group : groups) {
-    if (!group.timing()) {
+    if (!sets_timing(group.port->field)) {
       group.apply(adjusted, scope, {&frame, &trigger.local}, sink);
     }
   }

@@ -96,28 +96,45 @@ unsigned voice::variation_step(const control_values& m) const noexcept {
   }
 }
 
+// Land the first change within one control interval, then follow the
+// controller's cadence up to one 60 Hz frame per reading.
+void expression_ramp::follow(const render_time& time, double value, bool onset) noexcept {
+  if (onset || start == indefinite) {
+    start = time.now;
+    duration = 0;
+    initial = target = value;
+  } else if (value != target) {
+    const double limit = duration ? time.rate / 60 : dsp::quantum;
+    move(time.now, std::min(double(time.now - start), limit), value);
+  }
+}
+
+double expression_ramp::correction(
+    const render_time& time, std::optional<double> value
+) noexcept {
+  if (!value) {
+    start = indefinite;
+    return 0;
+  }
+  // An isolated edit is immediate. The destination already joins
+  // consecutive control intervals. Only fill the space between readings.
+  const bool idle = start == indefinite || time.now - start > time.rate / 30;
+  follow(time, *value, idle && *value != target);
+  return duration <= dsp::quantum ? 0 : offset(time.midpoint());
+}
+
 void voice::follow_bend(const render_time& time, double bend) noexcept {
-  // Start in tune. Land the first change within one control interval,
-  // then follow the controller's cadence up to one 60 Hz frame per reading.
-  const auto follow = [&](linear_ramp& motion, double value, frame onset) {
-    if (time.now == onset || motion.start == indefinite) {
-      motion = {time.now, 0, value, value};
-    } else if (value != motion.target) {
-      const double limit = motion.duration ? time.rate / 60 : dsp::quantum;
-      motion.move(time.now, std::min(double(time.now - motion.start), limit), value);
-    }
-  };
-  follow(wheel, bend, start);
-  follow(finger, playing.tuning, glide_at);
+  pitch_wheel.follow(time, bend, time.now == start);
+  finger.follow(time, playing.tuning, time.now == glide_at);
 }
 
 double voice::pitch(double time, double rate) const noexcept {
   if (drum) {
     return playing.pitch_from(drum->settings.base.note()) + playing.tuning +
-           finger.offset(time) + wheel.offset(time);
+           finger.offset(time) + pitch_wheel.offset(time);
   }
   const auto [key, tuning] = position(time, rate);
-  return key + tuning + wheel.offset(time);
+  return key + tuning + pitch_wheel.offset(time);
 }
 
 std::span<const double> voice::glide(
@@ -125,7 +142,7 @@ std::span<const double> voice::glide(
 ) const noexcept {
   const bool sliding =
       glide_ms && !drum && (time.first - glide_at) * 1000 < glide_ms * time.rate;
-  if (!sliding && finger.settled(time.first) && wheel.settled(time.first)) {
+  if (!sliding && finger.settled(time.first) && pitch_wheel.settled(time.first)) {
     return {};
   }
   // Controls read the midpoint of the whole interval. The clocks also
@@ -161,6 +178,7 @@ void voice::retarget(
     key_state key, std::optional<played_pitch> from, frame time, const control_values& output
 ) noexcept {
   playing = key;
+  pressure = {};
   glide_from = from.value_or(played_pitch{});
   glide_at = time;
   // Capture the gesture at each change of key, including the way back.
