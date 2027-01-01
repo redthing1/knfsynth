@@ -41,12 +41,10 @@ function toggleMap(value) {
   pressed($('#show-map'), open)
   if (open) {
     const pad = $('.pad[data-pad="' + editor.session.pad + '"]')
-    if (editor.dockMode === 'single') {
-      into(pad || $('#map .map-entry.current'), $('#map'))
-      return
-    }
+    $('#map .pad-bank')?.fit()
     revealPart()
     if (pad) into(pad, $('.pads'))
+    into($('#map [data-selected]'), $('.path-scroll'))
   }
 }
 

@@ -257,75 +257,9 @@ body {
   gap: var(--knf-gap);
   flex: auto;
 }
-#map {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: var(--knf-gap);
-}
-#map .kf-head.group-label {
-  gap: 4px;
-  padding-inline: 9px 6px;
-  letter-spacing: 0.04px;
-}
-#map .group-label .kf-btn.key,
 .rack-bar .kf-btn.key {
   height: 18px;
   padding-inline: 7px;
-}
-.map-parts {
-  overflow: auto;
-  flex: 1 1 auto;
-  background: var(--knf-tray);
-  border-radius: var(--knf-corner);
-}
-.map-entry,
-.map-return {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 5px 6px;
-}
-.knf .map-entry {
-  border-radius: 2px;
-  --knf-panel: var(--knf-row);
-}
-.knf .map-entry + .map-entry {
-  margin-top: var(--knf-gap);
-}
-.knf #map [data-part]:hover {
-  --knf-panel: inherit;
-}
-.knf #map [data-part].current {
-  --knf-panel: var(--knf-current);
-}
-.knf #map .part-name[aria-current='true'] {
-  color: var(--knf-ink);
-}
-.knf .map-entry.muted :is(.part-fader, .quick-flow) {
-  opacity: 0.46;
-}
-.map-entry .part-top,
-.map-return .part-top {
-  gap: 4px;
-  height: 20px;
-  font-size: 12px;
-}
-.knf .part-top .part-name {
-  justify-content: flex-start;
-  padding: 0 2px;
-  flex: 0 1 auto;
-  min-width: 0;
-  font-size: 12px;
-}
-.part-fader {
-  gap: 9px;
-  width: 100%;
-  padding: 0 3px;
-}
-.part-fader .kf-number {
-  --knf-number-width: 57px;
 }
 .quick-flow {
   display: flex;
@@ -460,53 +394,6 @@ body {
   font-size: 11px;
   font-weight: 545;
   color: var(--knf-off);
-}
-.map-return {
-  padding-bottom: 8px;
-  flex: none;
-}
-.knf .pad-bank {
-  flex: none;
-}
-.pads {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 3px;
-  padding: 5px;
-}
-.pad {
-  background: var(--knf-key);
-  border-radius: var(--knf-bevel);
-  flex: 1;
-  overflow: hidden;
-  gap: 1px;
-}
-.knf .pad .pad-select {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  height: 23px;
-  color: var(--knf-muted);
-  font-size: 11px;
-}
-.knf .pad .pad-select[aria-pressed='true'] {
-  background: var(--knf-pressed);
-  color: var(--knf-pointer);
-}
-.knf .pad .pad-hit {
-  height: 23px;
-  border: 0;
-  width: 19px;
-  padding: 0;
-  background-color: var(--knf-panel);
-}
-.knf .pad .pad-hit .kf-icon {
-  width: 11px;
-  height: 11px;
-}
-.knf .pad.lit .pad-hit {
-  color: var(--knf-ink);
-  background-color: color-mix(in srgb, var(--knf-bar) 74%, var(--knf-warning));
 }
 #central {
   display: flex;
@@ -820,10 +707,6 @@ body {
 }
 :is(#context, .combined-response) .desk-chain .kf-btn {
   flex: none;
-}
-.knf .map-return .quick-flow {
-  max-height: 62px;
-  overflow: auto;
 }
 
 .module-listen {

@@ -169,6 +169,7 @@ function resizeSurface(selected) {
   const observe = new ResizeObserver(() => {
     cancelAnimationFrame(fit)
     fit = requestAnimationFrame(fitDock)
+    $('#map .pad-bank')?.fit()
     const board = $('.board', editors)
     const saved = anchor
     if (board?.fit) {

@@ -1004,18 +1004,6 @@
 .together .tune-pad .kf-number {
   --knf-number-width: 54px;
 }
-.knf .pad-bank {
-  max-height: 39%;
-  display: flex;
-  flex-direction: column;
-}
-.pads {
-  overflow: auto;
-}
-.knf .pads .pad-select {
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
 .knf .trigger-bank {
   overflow: auto;
   scrollbar-width: none;

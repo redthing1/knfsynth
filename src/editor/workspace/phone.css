@@ -110,13 +110,11 @@
     --knf-button: 32px;
     --knf-head: 38px;
   }
-  #map .pad-bank,
-  #map .map-parts,
-  #map .signal-path,
-  #map .path-scroll {
-    flex: none;
-    max-height: none;
-    overflow: visible;
+  #map .pad-bank {
+    max-height: max(82px, 37%);
+  }
+  #map .map-parts {
+    min-height: 38px;
   }
   #map .pads {
     grid-auto-rows: 36px;
@@ -130,7 +128,7 @@
   #map .part-top {
     height: 32px;
   }
-  #map .kf-btn {
+  #map .kf-btn:not(.mod-mark) {
     min-height: 30px;
     min-width: 30px;
   }
@@ -139,6 +137,7 @@
   }
   #map .path-scroll {
     --step-height: 37px;
+    min-height: 38px;
   }
   #map .node-button {
     padding-inline: 7px;

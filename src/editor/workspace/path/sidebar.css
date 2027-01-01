@@ -1,0 +1,142 @@
+#map {
+  container: path / inline-size;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--knf-gap);
+}
+#map .kf-head.group-label {
+  gap: 4px;
+  padding-inline: 9px 6px;
+  letter-spacing: 0.04px;
+}
+#map .group-label .kf-btn.key {
+  height: 18px;
+  padding-inline: 7px;
+}
+.map-parts {
+  overflow: auto;
+  flex: 0 1 auto;
+  max-height: 31%;
+  min-height: 26px;
+  background: var(--knf-tray);
+  border-radius: var(--knf-corner);
+}
+.knf .map-entry {
+  position: relative;
+  border-radius: 2px;
+  --knf-panel: var(--knf-row);
+  padding: 3px 6px;
+}
+.knf .map-entry + .map-entry {
+  margin-top: var(--knf-gap);
+}
+.knf #map [data-part]:hover {
+  --knf-panel: inherit;
+}
+.knf #map [data-part].current {
+  --knf-panel: var(--knf-current);
+}
+.knf #map .part-name[aria-current='true'] {
+  color: var(--knf-ink);
+}
+.map-entry .part-top {
+  gap: 4px;
+  height: 20px;
+}
+.knf .part-top .part-name {
+  justify-content: flex-start;
+  padding: 0 2px;
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 16px;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#map .part-top .setting {
+  flex: none;
+  --knf-number-width: 52px;
+  --knf-button: 17px;
+}
+#map .part-top .kf-number {
+  font-size: 10.5px;
+}
+#map .map-entry.muted .setting {
+  opacity: 0.5;
+}
+@container path (width < 260px) {
+  .map-entry .repeat-link > span:not(.kf-gem) {
+    display: none;
+  }
+  .knf .map-entry .repeat-link {
+    min-width: 16px;
+  }
+}
+
+.knf .pad-bank {
+  flex: none;
+  max-height: max(82px, 28%);
+  display: flex;
+  flex-direction: column;
+}
+.knf .choose-pad {
+  min-width: 0;
+  gap: 4px;
+  color: var(--knf-ink);
+  padding-inline: 0;
+  font-size: 12px;
+}
+.choose-pad .pad-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.choose-pad[aria-expanded='true'] .kf-icon {
+  transform: rotate(180deg);
+}
+.pads {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: 23px;
+  gap: 3px;
+  padding: 5px;
+  overflow: auto;
+}
+.pad {
+  background: var(--knf-key);
+  border-radius: var(--knf-bevel);
+  flex: 1;
+  overflow: hidden;
+  gap: 1px;
+}
+.knf .pad .pad-select {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  height: 23px;
+  color: var(--knf-muted);
+  font-size: 11px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.knf .pad .pad-select[aria-pressed='true'] {
+  background: var(--knf-pressed);
+  color: var(--knf-pointer);
+}
+.knf .pad .pad-hit {
+  height: 23px;
+  border: 0;
+  width: 19px;
+  padding: 0;
+  background-color: var(--knf-panel);
+}
+.knf .pad .pad-hit .kf-icon {
+  width: 11px;
+  height: 11px;
+}
+.knf .pad.lit .pad-hit {
+  color: var(--knf-ink);
+  background-color: color-mix(in srgb, var(--knf-bar) 74%, var(--knf-warning));
+}

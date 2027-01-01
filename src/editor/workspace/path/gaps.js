@@ -35,7 +35,7 @@ function contributors(key) {
   if (fork.matches('.path-inputs')) return $$('.path-source', fork)
   return [
     ...$$(':scope > .path-branches > .path-branch > .path-branch-head', fork),
-    ...$$(':scope > .path-branches > .path-direct > .path-source', fork)
+    ...$$(':scope > .path-branches > .path-direct > .path-children > .path-source', fork)
   ]
 }
 

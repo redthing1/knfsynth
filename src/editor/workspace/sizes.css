@@ -26,9 +26,6 @@
 .module.large .kf-row.rotaries {
   padding-inline: 4px;
 }
-#map .part-name {
-  min-height: 16px;
-}
 .knf .rack-bar .fold {
   min-width: 28px;
   flex: 0 1 auto;
@@ -525,12 +522,6 @@
   #play .out-strip .kf-caption {
     line-height: 12px;
     font-size: 10px;
-  }
-  .knf .map-return {
-    padding-block: 3px;
-  }
-  .knf .map-return .quick-flow {
-    max-height: 39px;
   }
 }
 @media (height < 572px) and (width > 750px) and (width <= 1030px) {

@@ -2,7 +2,6 @@ import { $, $$, div, gap, head, short, span } from '../../fabric/elements.js'
 import { symbol } from '../../fabric/symbols.js'
 import { groups } from '../../model/groups.js'
 import { editor, get, part, selectedPort } from '../context.js'
-import { insertButton } from '../insert_actions.js'
 import { paintControls } from '../live.js'
 import { open, openPart } from '../navigation.js'
 import { into } from '../scroll.js'
@@ -16,7 +15,8 @@ function output(b) {
   const { p } = editor.session
   if (!b) return line('path-out', moduleLink(p.main))
   const lane = groups.destination(p, b)
-  const name = lane?.name ?? (groups.mixer(p) ? 'Direct' : 'Shared')
+  const destination = lane?.name ?? (groups.mixer(p) && 'Direct')
+  const name = destination ? 'Shared · ' + destination : 'Shared'
   const link = short(
     b.name + ' → ' + name,
     [symbol('next'), name],
@@ -34,7 +34,7 @@ function output(b) {
 
 export function pathView(b) {
   const name = b ? (editor.session.group.length > 1 ? b.name : 'Per note') : 'Shared'
-  const action = b ? addSound(b) : insertButton(null, { name: 'Add shared insert' })
+  const action = b ? addSound(b) : null
   const title = head('group-label', span('path-title', name), gap(), action)
   const tree = div('path-scroll', signalPath(b), output(b))
   browsePath(tree)

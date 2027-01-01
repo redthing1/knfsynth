@@ -1,56 +1,6 @@
-#map {
-  container: path / inline-size;
-}
-#map .map-parts {
-  flex: 0 1 auto;
-  max-height: 31%;
-  min-height: 38px;
-}
-#map .pad-bank {
-  max-height: 28%;
-  min-height: 56px;
-}
-#map .pads {
-  grid-auto-rows: 23px;
-}
-#map .map-entry {
-  padding-block: 4px;
-}
-#map .map-parts:has(> :nth-child(2)) .map-entry {
-  padding-block: 3px;
-}
-#map .part-top .setting {
-  flex: none;
-  --knf-number-width: 52px;
-  --knf-button: 17px;
-}
-#map .part-top .setting .kf-number {
-  font-size: 10.5px;
-}
-#map .map-entry.muted .part-top .setting {
-  opacity: 0.5;
-}
-#map .map-return {
-  padding-block: 4px;
-}
-#map .signal-path[data-owner='bus'] + .map-return {
-  display: none;
-}
-@container path (width < 260px) {
-  .map-parts:has(> :nth-child(2)) .repeat-link > span:not(.kf-gem) {
-    display: none;
-  }
-  .knf .map-entry .repeat-link {
-    min-width: 16px;
-  }
-}
-.knf #map .part-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .signal-path {
-  flex: 1 1 132px;
+  flex: 1 1 120px;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: var(--knf-gap);
@@ -70,7 +20,7 @@
   padding: 4px 6px;
   background: var(--knf-tray);
   border-radius: var(--knf-corner);
-  overflow: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
 }
 .knf .path-step,
@@ -168,6 +118,10 @@
 }
 .path-scroll .inline-send .setting {
   margin-left: auto;
+  margin-right: 3px;
+}
+.knf .inline-send .send-origin {
+  padding-inline: 4px;
 }
 .path-step .kf-number,
 .knf .path-scroll .inline-send .kf-number {
@@ -308,8 +262,10 @@
   min-width: 18px;
   flex: 0 1 auto;
   font-size: 10.5px;
+  max-width: 36%;
 }
 .knf .inline-send .send-control .source-name {
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
