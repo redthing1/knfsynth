@@ -34,10 +34,10 @@ export function deskCard(m) {
   label.addEventListener('keydown', (e) => {
     if (!e.altKey || !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return
     const board = card.parentNode
-    const columns = Number(board.style.getPropertyValue('--desk-columns'))
+    const rects = Array.from(board.children, (node) => node.getBoundingClientRect())
     e.preventDefault()
     const { slots } = editor.view.desk.current
-    const to = slots[adjacentSlot(slots.indexOf(m.id), slots.length, columns, e.key)]
+    const to = slots[adjacentSlot(rects, slots.indexOf(m.id), e.key)]
     if (to) swap(board, m.id, to)
     label.focus({ preventScroll: true })
   })

@@ -24,13 +24,22 @@ test('The same editors fit a short window across and a taller window in balanced
   assert.equal(deskColumns(deskSpace({ clientWidth: 380, clientHeight: 750 }), 5), 1)
 })
 
-test('Up and down follow the editors that share the last row', () => {
-  assert.equal(adjacentSlot(1, 3, 2, 'ArrowDown'), 2)
-  assert.equal(adjacentSlot(2, 5, 3, 'ArrowDown'), 4)
-  assert.equal(adjacentSlot(3, 5, 3, 'ArrowUp'), 0)
-  assert.equal(adjacentSlot(4, 5, 3, 'ArrowUp'), 2)
-  assert.equal(adjacentSlot(4, 5, 3, 'ArrowDown'), -1)
-  assert.equal(adjacentSlot(1, 5, 3, 'ArrowUp'), -1)
+test('Up and down follow full, shared and expanded rows on screen', () => {
+  const rows = (...counts) =>
+    counts.flatMap((count, top) =>
+      Array.from({ length: count }, (_, i) => ({ top, left: i / count, width: 1 / count }))
+    )
+  const partial = rows(3, 2)
+  assert.equal(adjacentSlot(partial, 2, 'ArrowDown'), 4)
+  assert.equal(adjacentSlot(partial, 3, 'ArrowUp'), 0)
+  assert.equal(adjacentSlot(partial, 4, 'ArrowUp'), 2)
+  assert.equal(adjacentSlot(partial, 4, 'ArrowDown'), -1)
+  assert.equal(adjacentSlot(partial, 1, 'ArrowUp'), -1)
+
+  const expanded = rows(2, 1, 3)
+  assert.equal(adjacentSlot(expanded, 1, 'ArrowDown'), 2)
+  assert.equal(adjacentSlot(expanded, 2, 'ArrowDown'), 4)
+  assert.equal(adjacentSlot(expanded, 5, 'ArrowUp'), 2)
 })
 
 test('New editors join an unpinned desk in signal order, including after undo', () => {

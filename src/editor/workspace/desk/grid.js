@@ -15,14 +15,21 @@ export function setColumns(board, columns) {
   board.style.setProperty('--desk-columns', Math.max(1, columns))
 }
 
-// the last row shares its width equally, even with fewer editors.
-export function adjacentSlot(index, count, columns, direction) {
+// Expanded editors span a row. Use the layout already on screen, including
+// partial rows, so a keyboard move matches a drop at the same position.
+export function adjacentSlot(rects, index, direction) {
   if (direction === 'ArrowLeft') return index - 1
   if (direction === 'ArrowRight') return index + 1
 
-  const row = index - (index % columns)
-  const next = row + (direction === 'ArrowUp' ? -columns : columns)
-  if (next < 0 || next >= count) return -1
-  const center = (index - row + 0.5) / Math.min(columns, count - row)
-  return next + Math.floor(center * Math.min(columns, count - next))
+  const here = rects[index]
+  const centre = here.left + here.width / 2
+  const step = direction === 'ArrowUp' ? -1 : 1
+  let next = index + step
+  while (rects[next]?.top === here.top) next += step
+  if (!rects[next]) return -1
+
+  const row = rects[next].top
+  while (rects[next - 1]?.top === row) next--
+  while (rects[next + 1]?.top === row && rects[next + 1].left <= centre) next++
+  return next
 }
