@@ -274,13 +274,17 @@ function frameMenu(m) {
   })
 }
 
-function controls(m) {
-  const sub = icon('Remove selected frame', 'minus', () => remove(m))
+export function insertFrameButton(m) {
   const plus = icon('Insert an interpolated frame', 'plus', () => add(m))
   plus.disabled = frames(m).length >= limits.frames
+  return plus
+}
+
+function controls(m) {
+  const sub = icon('Remove selected frame', 'minus', () => remove(m))
   sub.disabled = frames(m).length <= minimum(m)
   const label = frames(m).length > 1 ? frameMenu(m) : span('frame-time', stamp(m, 0))
-  return row('field-transport', sub, label, plus)
+  return row('field-transport', sub, label, insertFrameButton(m))
 }
 
 function display(m) {

@@ -11,7 +11,19 @@ import { airBand } from '../air.js'
 import { partialCurve } from './curve.js'
 import { listening, spectrumMeter } from './spectrum.js'
 import { measure } from './playback.js'
-import { data, height, frame, index, choose, number, values, listenPartials } from './state.js'
+import { range } from './range.js'
+import {
+  state,
+  data,
+  height,
+  frame,
+  index,
+  choose,
+  reveal,
+  number,
+  values,
+  listenPartials
+} from './state.js'
 
 // rotate one component in place without a JS to wasm call per sample.
 function add(wave, level, phase, cycles) {
@@ -84,23 +96,26 @@ function bankLink(m) {
   return row('bank-link', button, tap(m, 'band'), bandRoute(m, true))
 }
 
-function spectrumPlot(m, detail = false) {
+function spectrumPlot(m, probe) {
+  const detail = !!probe
   const moving = detail || data(m).points.length > 1
   const title = detail
-    ? 'Each bar is one tone · Green marks the group'
+    ? 'Select a partial · Faint lines show initial levels · M to listen'
     : moving
       ? 'Select a tone · Double-click to edit'
       : 'Edit partials'
   const spectrum = canvas(title, 'bars')
   const marker = moving && spectrum.handle('Partial', 'partial-line')
+  const initial = detail && spectrum.trace('initial-level')
   const spread = spectrum.trace('air-bands')
   const line = spectrum.trace()
   const chosen = spectrum.trace('group-level')
   const size = data(m).group.length
-  function render(levels, selected, { air, airWidth, fundamental, transpose }) {
+  function render(levels, selected, { air, airWidth, fundamental, transpose }, attack) {
     const noise = math.partialAir(air, 0)
     const width = airWidth / (size * fundamental * transpose)
-    let dry = '',
+    let guide = '',
+      dry = '',
       wet = '',
       bands = ''
     for (let i = 0; i < size; i++) {
@@ -110,6 +125,9 @@ function spectrumPlot(m, detail = false) {
       const bottom = (total * plain) / (plain + group || 1)
       const centre = (i + 0.5) / size
       const x = (360 * centre).toFixed(2)
+      if (attack && attack[i] > plain + group)
+        guide +=
+          'M' + x + ' ' + (98 - total).toFixed(2) + 'V' + (98 - 92 * height(attack[i])).toFixed(2)
       if (bottom > 0.5) dry += 'M' + x + ' 98v-' + bottom.toFixed(2)
       if (total - bottom <= 0.5) continue
       if (noise) bands += airBand(centre, width, (98 - bottom) / 100, (total - bottom) / 100)
@@ -119,16 +137,27 @@ function spectrumPlot(m, detail = false) {
     // the level stays put while energy moves from the line to its band.
     spread.element.style.opacity = Math.sqrt(noise)
     chosen.element.style.opacity = Math.sqrt(1 - noise)
+    if (initial) initial(guide)
     spread(bands)
     line(dry)
     chosen(wet)
   }
   const at = (x) => clamp(Math.floor(size * x), 0, size - 1)
   listenPartials(spectrum, m, at)
-  const rest = spectrumMeter(m, spectrum, () => val(m, 'seek') * 0.01, render)
+  const rest = spectrumMeter(
+    m,
+    spectrum,
+    () => (detail ? frame(m).at : val(m, 'seek') * 0.01),
+    render,
+    probe
+  )
   live(spectrum, () => {
     rest()
-    if (marker) marker((index(m) + 0.5) / size, 0)
+    if (!marker) return
+    if (!detail) return marker((index(m) + 0.5) / size, 0)
+    const { first, last } = range(state(m))
+    marker((first + last + 1) / (2 * size), 0)
+    marker.element.style.width = first === last ? '' : (100 * (last - first + 1)) / size + '%'
   })
   if (!moving) {
     spectrum.onclick = () => openDrawing(m)
@@ -136,7 +165,9 @@ function spectrumPlot(m, detail = false) {
   }
   spectrum.onclick = (e) => {
     const box = spectrum.getBoundingClientRect()
-    choose(m, at((e.clientX - box.left) / box.width))
+    const i = at((e.clientX - box.left) / box.width)
+    choose(m, i)
+    if (detail) reveal(m, i)
   }
   if (detail) return spectrum
   spectrum.ondblclick = () => openDrawing(m)

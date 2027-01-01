@@ -636,3 +636,89 @@
     margin-left: 10px;
   }
 }
+
+.plot.bars .initial-level {
+  stroke: var(--knf-ink);
+  opacity: 0.26;
+}
+.knf .decay-preview {
+  min-width: 165px;
+  container-type: inline-size;
+  flex-basis: 170px;
+}
+.knf .decay-ruler {
+  --knf-button: 18px;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.decay-time {
+  width: 48px;
+  text-align: right;
+  white-space: nowrap;
+  color: var(--knf-ink);
+  font-size: 11px;
+}
+.decay-track {
+  flex: 1;
+  position: relative;
+  background: var(--knf-well);
+  cursor: ew-resize;
+  height: 20px;
+  touch-action: none;
+  font-size: 10px;
+  color: var(--knf-muted);
+}
+.decay-tick,
+.decay-cursor {
+  position: absolute;
+  pointer-events: none;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  line-height: 20px;
+}
+.decay-tick:first-child {
+  transform: translateX(5px);
+}
+.decay-tick:has(+ .decay-cursor) {
+  transform: translateX(calc(-100% - 4px));
+}
+.decay-cursor {
+  bottom: 0;
+  height: 4px;
+  width: 6px;
+  background: var(--knf-pointer);
+}
+@container (width < 245px) {
+  .decay-tick {
+    display: none;
+  }
+  .decay-track:before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    border-bottom: 1px solid var(--knf-muted);
+    opacity: 0.55;
+  }
+  .decay-cursor {
+    width: 3px;
+    height: 13px;
+    bottom: 3px;
+  }
+  .decay-preview .frame-index:before {
+    content: none;
+  }
+  .knf .decay-preview .field-foot,
+  .knf .decay-preview .field-transport {
+    gap: 1px;
+    --knf-button: 17px;
+  }
+}
+
+.plot .partial-guide {
+  position: absolute;
+  height: 100%;
+  border-left: 1px dotted var(--knf-pointer);
+  pointer-events: none;
+}

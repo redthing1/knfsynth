@@ -204,5 +204,5 @@ export function barGraph(m) {
   const area = div('bank-scroll', content)
   area.onscroll = () => (v.left = area.scrollLeft)
   requestAnimationFrame(() => (area.scrollLeft = v.left))
-  return area
+  return { area, bars: plot }
 }

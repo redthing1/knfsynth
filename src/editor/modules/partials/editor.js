@@ -23,8 +23,16 @@ import { tap } from '../../workspace/listening.js'
 import { say, ask } from '../../workspace/messages.js'
 import { beatMenu } from '../beats.js'
 import { drawingNumber } from '../drawing.js'
-import { fieldIndex, selectFrame, fieldControls, fieldTime, scanDials } from '../field.js'
+import {
+  fieldIndex,
+  selectFrame,
+  insertFrameButton,
+  fieldControls,
+  fieldTime,
+  scanDials
+} from '../field.js'
 import { airPlot } from '../air.js'
+import { decayRuler, linkPartials } from './decay.js'
 import { barGraph } from './bars.js'
 import { partialCurve } from './curve.js'
 import { rangeInspector } from './range.js'
@@ -96,11 +104,10 @@ function count(m) {
   size.append(symbol('down'))
   return size
 }
-function travel(m) {
-  const n = data(m).points.length
+function frameFooter(m, n) {
   const title = live(span('frame-index'), (el) => (el.textContent = fieldIndex(m) + 1 + ' / ' + n))
   const step = (d) => selectFrame(m, clamp(fieldIndex(m) + d, 0, n - 1))
-  const footer = row(
+  return row(
     'field-foot',
     n > 1 && iconButton('Previous frame', 'left', () => step(-1)),
     title,
@@ -108,10 +115,22 @@ function travel(m) {
     gap(),
     fieldControls(m)
   )
+}
+
+function travel(m, bars) {
+  const n = data(m).points.length
   const { mode } = state(m)
+  const footer = mode === 'Ring' && n === 1 ? null : frameFooter(m, n)
   if (mode === 'Group') return div('bank-time', airPlot(m), footer)
-  const image = mode === 'Ring' ? spectrumPlot(m, true) : n > 1 ? fieldTime(m) : preview(m)
-  if (n > 1 && mode !== 'Ring') staggerHandles(image, m)
+  if (mode === 'Ring') {
+    const probe = decayRuler(state(m), () => image.reactive())
+    const image = spectrumPlot(m, probe)
+    linkPartials(bars, image, data(m).group.length)
+    if (!footer) probe.node.append(insertFrameButton(m))
+    return div('bank-time decay-preview', image, probe.node, footer)
+  }
+  const image = n > 1 ? fieldTime(m) : preview(m)
+  if (n > 1) staggerHandles(image, m)
   return div('bank-time', image, footer)
 }
 
@@ -158,12 +177,12 @@ export function bankEditor(m) {
     enabled
   )
   const band = !!val(m, 'window')
-  const plot = v.mode === 'Curves' ? curves(m) : barGraph(m)
+  const { area, bars } = v.mode === 'Curves' ? { area: curves(m) } : barGraph(m)
   const chart = panel(
     'bank-top',
     header,
     band && regionControls(m),
-    v.mode === 'Group' ? div('partial-group', plot, stereo(m)) : plot,
+    v.mode === 'Group' ? div('partial-group', area, stereo(m)) : area,
     v.mode === 'Tune' && pitchPlot(m),
     live(inspect, (n) => (n.hidden = v.i !== v.anchor)),
     rangeInspector(m)
@@ -202,5 +221,5 @@ export function bankEditor(m) {
     ),
     row('rotaries', knob(m, 'level'))
   )
-  return div('bank-editor', chart, panel('bank-base', travel(m), scan, sound))
+  return div('bank-editor', chart, panel('bank-base', travel(m, bars), scan, sound))
 }
