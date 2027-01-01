@@ -48,60 +48,46 @@ double tail_ms(std::span<const insert> chain, part_voice member) noexcept {
 }
 
 void route_outputs(
-    part_audio& audio,
-    path& layer,
-    unsigned voice,
-    const render_time& time,
-    node_id probe,
-    auto read
+    part_audio& audio, path& layer, unsigned voice, const render_time& time, auto read
 ) noexcept {
   audio.count = 0;
   if (!layer.outputs) {
     return;
   }
 
-  const auto level = [&](const auto& wire) {
-    const auto& settings = read(wire.controls).values;
-    return settings.on() ? settings.level() * .01 : 0.;
+  struct destination {
+    node_id wire;
+    double level;
+  };
+
+  const auto target = [&](const auto& send) {
+    const auto& settings = read(send.controls).values;
+    return destination{send.controls.spec().id, settings.on() ? settings.level() * .01 : 0.};
   };
 
   auto& timing = layer.timing[voice];
   audio.slew = route_slew(time.rate);
-  const auto move = [&](unsigned slot, double& previous, double amount) {
-    const double from = timing.attack == onset::started ? previous : amount;
-    const group_level send{slot, from, amount};
+  const auto move = [&](unsigned slot, double& previous, destination to) {
+    const double from = timing.attack == onset::started ? previous : to.level;
+    const group_level send{slot, to.wire, from, to.level};
     previous = send.gain(audio.slew * time.frames);
     return send;
   };
 
-  audio.monitor_send.reset();
   for (unsigned i = 0; i < layer.copies.size(); ++i) {
     auto& copy = layer.copies[i];
-    audio.sends[i] = move(copy.destination, copy.levels[voice], level(copy));
-    if (copy.controls.spec().id == probe) {
-      audio.monitor_send = i;
-    }
+    audio.sends[i] = move(copy.destination, copy.levels[voice], target(copy));
   }
 
-  std::array<double, limits::bus> levels{};
-  levels[layer.destination] = 1;
-  unsigned tapped = 0;
+  std::array<destination, limits::bus> routes{};
+  routes[layer.destination].level = 1;
   for (const auto& send : layer.sends) {
-    if (send.controls.spec().id == probe) {
-      tapped = send.destination;
-    }
-    levels[send.destination] = level(send);
+    routes[send.destination] = target(send);
   }
-
   for (unsigned i = 0; i < layer.outputs; ++i) {
     auto& previous = timing.levels[i];
-    if (previous || levels[i]) {
-      const auto output = move(i, previous, levels[i]);
-      audio.outputs[audio.count++] = output;
-      if (tapped && tapped == i) {
-        audio.capture = part_audio::probe::group;
-        audio.tapped = output;
-      }
+    if (previous || routes[i].level) {
+      audio.outputs[audio.count++] = move(i, previous, routes[i]);
     }
   }
 }
@@ -460,7 +446,7 @@ activity renderer::render(
   if (repeat || layer.data.in_mix(listen.probe)) {
     audio.capture = part_audio::probe::part;
   }
-  route_outputs(audio, layer, slot, time, listen.probe, read);
+  route_outputs(audio, layer, slot, time, read);
   timing.attack = onset::started;
   audio.level = signal::gain(amp.level() + (pad ? pad->settings.base.level() : 0)) * zone;
   // set width and gain after the last insert, including a ringing tail.

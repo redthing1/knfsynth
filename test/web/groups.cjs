@@ -422,21 +422,30 @@ test('multiple sends meet before the insert and follow a part solo', () => {
   for (const ch of ['samples', 'right']) assert.ok(difference(moved[ch], expected[ch]) < 1e-7)
 })
 
-test('a send solo reaches the return without its dry part or the other sends', () => {
+test('a source and its part can solo independently into the same return', () => {
   const { p, a, b } = chord()
   const room = groups.add(p, [], 'Room')
-  const send = groups.send(p, a, room, { level: 40 })
-  const other = groups.send(p, b, room, { level: 70 })
+  const part = groups.send(p, a, room, { level: 40 })
+  const source = groups.send(p, a, room, { from: a.sources[0].id, level: 75 })
+  groups.send(p, b, room, { level: 70 })
+  insert(p, a, 'filter', { cut: 380 })
   insert(p, room, 'drive', { drive: 20, mix: 100 })
 
-  const hear = play(p)
-  hear(0).post({ type: 'solo', id: send.id })
-  const single = hear(frames)
-  other.on = 0
-  const expected = render(p, room)
-  for (const ch of ['samples', 'right']) {
-    assert.ok(expected[ch].some((v) => v))
-    assert.ok(difference(single[ch], expected[ch]) < 1e-7)
+  for (const send of [part, source]) {
+    const hear = play(p)
+    hear(0).post({ type: 'solo', id: send.id })
+    const single = hear(frames)
+    const isolated = copy(p)
+    for (const layer of isolated.parts) {
+      for (const wire of layer.sends ?? []) {
+        if (wire.id !== send.id) wire.on = 0
+      }
+    }
+    const expected = render(isolated, room)
+    for (const ch of ['samples', 'right']) {
+      assert.ok(expected[ch].some((v) => v))
+      assert.ok(difference(single[ch], expected[ch]) < 1e-7)
+    }
   }
 })
 

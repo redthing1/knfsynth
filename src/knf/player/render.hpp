@@ -66,6 +66,7 @@ struct note_input {
 
 struct group_level {
   unsigned slot;
+  node_id wire;
   double from, to;
 
   double gain(double travel) const noexcept {
@@ -97,13 +98,12 @@ struct source_window {
 };
 
 struct part_audio {
-  enum class probe { none, tap, part, group };
+  enum class probe { none, tap, part };
 
   dsp::source_mix left, right;
   std::array<dsp::stereo, limits::bus> copied;
   std::array<group_level, limits::bus> sends;
   unsigned copy_count{};
-  std::optional<unsigned> monitor_send;
   bool stereo = false;
   double level, pan;
   velocity_gain amp_touch, output_touch;
@@ -111,7 +111,6 @@ struct part_audio {
   unsigned count{};
   double slew{};
   probe capture;
-  group_level tapped;
 
   auto copies() noexcept {
     return std::span(copied).first(copy_count);

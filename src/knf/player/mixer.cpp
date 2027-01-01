@@ -8,29 +8,6 @@
 #include <utility>
 
 namespace knf::player {
-namespace {
-
-// meter the actual contribution, after note fades and send smoothing.
-// several voices can reach the same wire between two editor frames.
-void include_peak(double& peak, dsp::sample_pair sample) noexcept {
-  peak = std::max({peak, std::abs(sample.left), std::abs(sample.right)});
-}
-
-// each part has at most one post-insert send to a given input. a muted
-// route remains in the output list until its level ramp reaches zero.
-const group_level* part_send(
-    node_id id, std::span<const feed> sends, std::span<const group_level> outputs
-) noexcept {
-  for (const auto& send : sends) {
-    if (send.controls.spec().id == id) {
-      const auto level = std::ranges::find(outputs, send.destination, &group_level::slot);
-      return level != outputs.end() ? &*level : nullptr;
-    }
-  }
-  return nullptr;
-}
-
-} // namespace
 
 void voice_sum::begin(unsigned frames, unsigned stolen, double rate) noexcept {
   clear(frames);
@@ -273,22 +250,31 @@ double mixer::sum(
   };
 
   const auto outputs = prepare_outputs(audio, time.frames);
-  const auto sent = [&](const group_level& output, unsigned i, dsp::sample_pair dry) {
-    const double level = output.gain(i * audio.slew);
-    return dsp::sample_pair{dry.left * level, dry.right * level};
-  };
-  const auto add = [&](stereo_mix& mix, unsigned i, dsp::sample_pair dry) {
-    mix.dry.add(i, dry);
-    for (const auto& output : outputs) {
-      const auto value = sent(output, i, dry);
-      mix.inputs[output.slot].add(i, value);
-      include_peak(layer.send_peaks[output.slot], value);
-    }
-  };
-
+  std::array<dsp::sample_pair, dsp::quantum> post;
   const bool include_part = layer.data.in_mix(selected);
-  const auto* send_only =
-      selected && !include_part ? part_send(selected, layer.sends, outputs) : nullptr;
+
+  // Solo, headphones and the meter all follow the same signal, after
+  // the note fades and this connection's gain. The main output has no wire.
+  const auto route = [&](const group_level& send, double& meter, auto sample) {
+    auto& destination = full.inputs[send.slot];
+    const bool solo = include_part || (send.wire && selected == send.wire);
+    const bool listen = send.wire && audition.probe == send.wire;
+    double peak = 0;
+    for (unsigned i = 0; i < time.frames; ++i) {
+      const auto pair = sample(i, send.gain(i * audio.slew));
+      destination.add(i, pair);
+      if (send.wire) {
+        peak = std::max({peak, std::abs(pair.left), std::abs(pair.right)});
+      }
+      if (solo) {
+        isolated.inputs[send.slot].add(i, pair);
+      }
+      if (listen) {
+        tap.add(i, pair);
+      }
+    }
+    meter = std::max(meter, peak);
+  };
 
   // Measure the part and its source sends before the shared processors.
   // Solo and headphone taps must not change the next voice choice.
@@ -312,7 +298,10 @@ double mixer::sum(
       const double b = other.dry[i] * gain;
       const auto dry = position(i, a, b);
       observe(dry);
-      add(full, i, dry);
+      full.dry.add(i, dry);
+      if (!outputs.empty()) {
+        post[i] = dry;
+      }
       return dry;
     };
 
@@ -324,26 +313,17 @@ double mixer::sum(
       if (!send.from && !send.to) {
         continue;
       }
-      const bool include_copy =
-          include_part || (selected && layer.copies[j].controls.spec().id == selected);
-      for (unsigned i = 0; i < time.frames; ++i) {
-        const double gain = level_at(i) * send.gain(i * audio.slew);
+      route(send, layer.copies[j].peak, [&](unsigned i, double amount) {
+        const double gain = level_at(i) * amount;
         const auto value = position(i, copy.left[i] * gain, stereo ? copy.right[i] * gain : 0);
         observe(value);
-        include_peak(layer.copies[j].peak, value);
-        full.inputs[send.slot].add(i, value);
-        if (include_copy) {
-          isolated.inputs[send.slot].add(i, value);
-        }
-        if (audio.monitor_send == j) {
-          tap.add(i, value);
-        }
-      }
+        return value;
+      });
     }
 
     // keep the ordinary stereo sum free of per-sample monitoring and fade branches.
     if (layer.listeners.empty() && !level.step && !audio.output_touch.moving &&
-        fade.settled(time.now) && selection.settled(time.now) && !include_part && !send_only &&
+        fade.settled(time.now) && selection.settled(time.now) && !include_part &&
         audio.capture == part_audio::probe::none) {
       const double gain = level_at(0);
       for (unsigned i = 0; i < time.frames; ++i) {
@@ -359,19 +339,22 @@ double mixer::sum(
         input->add(i, dry);
       }
       if (include_part) {
-        add(isolated, i, dry);
-      } else if (send_only) {
-        isolated.inputs[send_only->slot].add(i, sent(*send_only, i, dry));
+        isolated.dry.add(i, dry);
       }
       if (audio.capture == part_audio::probe::tap) {
         tap.add(i, position(i, audio.left.tap[i] * gain, other.tap[i] * gain));
       } else if (audio.capture == part_audio::probe::part) {
         tap.add(i, dry);
-      } else if (audio.capture == part_audio::probe::group) {
-        tap.add(i, sent(audio.tapped, i, dry));
       }
     }
   });
+
+  // Route one block at a time from the unrounded stereo mix.
+  for (const auto& output : outputs) {
+    route(output, layer.send_peaks[output.slot], [&](unsigned i, double gain) {
+      return dsp::sample_pair{post[i].left * gain, post[i].right * gain};
+    });
+  }
   const unsigned end = time.frames - 1;
   full.remember(index, end, input_count, direct_is_dry);
   if (selected) {
