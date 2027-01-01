@@ -211,7 +211,7 @@ bool target::connect(const route& link, const modulation_plan& plan) {
   // controls also follow the path between controller readings.
   const auto kind = module->kind();
   const bool continuous = !is_modulator(kind) && !is_impact_source(kind) && !port.discrete &&
-                          !sets_timing(port.field);
+                          port.field != trigger_port(kind) && !sets_timing(port.field);
   const auto from = plan.find(link.from, continuous);
   const auto via = plan.find(link.via, continuous);
   if (!from || (link.via && !via)) {
