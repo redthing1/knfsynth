@@ -185,6 +185,16 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.knf .module-picker .fx-locations.collections {
+  flex-wrap: nowrap;
+}
+.knf .collections > [aria-haspopup] {
+  gap: 4px;
+}
+.knf .collections .kf-btn > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .module-picker .add-as > .fx-owner {
   padding-left: 5px;
   font-weight: var(--knf-weight);

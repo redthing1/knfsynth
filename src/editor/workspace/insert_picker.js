@@ -15,7 +15,7 @@ import { highlightGap } from './path/gaps.js'
 import { fork, placement } from './path/fork.js'
 import { gapControls, neighbours, pathNames, positionOf, signalLine } from './path/preview.js'
 import { targets } from './path/targets.js'
-import { portName } from './ports.js'
+import { pathItem, positionChoices } from './path/locations.js'
 
 function route(target, ends, position, node, amount, choose) {
   const split = target.parallel || target.owner?.kind === 'parallel'
@@ -48,32 +48,6 @@ function effects(target, part, room) {
       items.push(cmd('Group parts…', () => editGroup()))
   }
   return items
-}
-
-function pathItem(p, path, active, choose) {
-  const { owner, index } = path
-  const name = pathNames(path).join(' › ')
-  const item = { ...cmd(name, () => choose(path)), current: path === active }
-  if (owner?.kind === 'parallel') return { ...item, hint: owner.lanes.length + ' branches' }
-  if (editor.session.owners.get(owner?.id)?.sources.includes(owner)) return item
-  const order = chain.orderAt(p, path)
-  const left = order[(index ?? order.length) - 1]
-  let hint = order.length ? 'Before ' + order[0].name : 'Dry'
-  if (left) hint = 'After ' + left.name + (chain.isMixer(left) ? ' joins' : '')
-  return { ...item, hint }
-}
-
-function positionChoices(choices, active, at, choose) {
-  const names = choices.map(({ name, node, band }) => name || portName(node, band) + ' only')
-  const i = choices.findIndex(
-    ({ path, index }) => path === active && (index == null || index === at)
-  )
-  const control = segments('Process', names, names[i], (_, index) => {
-    const choice = choices[index]
-    choose(choice.path, choice.index)
-  })
-  control.classList.add('fx-locations')
-  return control
 }
 
 export function chooseFx(anchor, place, part) {
@@ -126,9 +100,9 @@ export function chooseFx(anchor, place, part) {
     const stage = choices.find(({ path }) => path.owner?.kind === 'parallel')?.path.owner
     const label = simple ? span('fx-owner', stage?.name || part?.name || 'Shared') : picker
     const top = row('add-as', label, stroke)
-    const focused =
-      header.contains(document.activeElement) &&
-      document.activeElement.closest('[role=radiogroup]')?.getAttribute('aria-label')
+    const focus = header.contains(document.activeElement) && document.activeElement
+    const focused = focus && focus.closest('[role=radiogroup]')?.getAttribute('aria-label')
+    const member = focus && focus.closest('.collections')
     if (canSplit) {
       top.append(
         segments(
@@ -198,6 +172,7 @@ export function chooseFx(anchor, place, part) {
       const current = $('[aria-label="' + focused + '"] [aria-checked=true]', header)
       current?.focus({ preventScroll: true })
     }
+    if (member) $('.collections [aria-pressed=true]', header)?.focus({ preventScroll: true })
     if (direction) {
       const { earlier, later } = nav
       const next = direction < 0 ? earlier : later
