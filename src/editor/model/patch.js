@@ -188,12 +188,14 @@ export function wireName(from, to) {
   return from.name + ' → ' + (to?.name || 'Unpatched')
 }
 
-function title(p, m, k) {
+// a two-line destination can show the part separately from the control.
+export function controlTitle(p, m, k) {
   if (m.kind === 'route') {
     const source = motionSource(lookup(p, m.from))
     const destination = title(p, lookup(p, m.to), m.key)
     const control = k && k !== 'amount' ? ' · ' + spec(p, m, k).name : ''
-    return source.name + ' → ' + destination + control
+    const name = source.name + ' → ' + destination + control
+    return { owner: '', field: name, name }
   }
   const b = partOf(p, m.id),
     cap = spec(p, m, k)?.name
@@ -204,14 +206,13 @@ function title(p, m, k) {
       : m.kind === 'feed'
         ? lookup(p, m.to)?.name
         : m.name
-  return [
-    b && m !== b && name !== b.name ? b.name : '',
-    input,
-    m.kind === 'macro' && cap ? '' : name,
-    cap
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  const owner = b && m !== b && name !== b.name ? b.name : ''
+  const field = [input, m.kind === 'macro' && cap ? '' : name, cap].filter(Boolean).join(' · ')
+  return { owner, field, name: owner ? owner + ' · ' + field : field }
+}
+
+function title(p, m, k) {
+  return controlTitle(p, m, k).name
 }
 
 // history owns the timing and order of the frames. an edit replaces

@@ -9,13 +9,13 @@ import { menu } from '../fabric/controls.js'
 import { div, span, row, head, panel, gap, icon, short } from '../fabric/elements.js'
 import { midi } from '../fabric/parameter.js'
 import { lfoClock, lfoShape, lfoSpan } from '../model/lfo.js'
-import { paths, title } from '../model/patch.js'
+import { paths, controlTitle } from '../model/patch.js'
 import { launchControl } from '../modules/hit_input.js'
 import { contourEditor } from '../modules/contour.js'
 import { envelope } from '../modules/envelope.js'
 import { chart } from '../modules/graph.js'
 import { modActions, addMod, hostAction } from '../workspace/actions.js'
-import { tint, editor, get, getSource, part } from '../workspace/context.js'
+import { tint, editor, get, getSource, part, sourceName } from '../workspace/context.js'
 import { pair, knob, number, choice, power, source } from '../workspace/controls.js'
 import { live } from '../workspace/live.js'
 import { inspectRoutes } from '../workspace/model_comparison.js'
@@ -49,51 +49,81 @@ function modHead(m, units) {
   )
 }
 
-function outputs(m, links) {
+function outputCaption(from, link, grouped) {
+  const target = get(link.to)
+  const control = controlTitle(editor.session.p, target, link.key)
+  const other = from === link.from ? link.via : link.from
+  const factor = other ? '× ' + getSource(other).name : ''
+  const name = (factor && factor + ' ') + '→ ' + control.name
+  if (!grouped) return { name, caption: name }
+
+  const context = [factor, control.owner].filter(Boolean).join(' → ')
+  let label = control.field
+  if (target.kind === 'feed' && target.from && link.key === 'level') {
+    const input = sourceName(target, part(target.id)?.sources.length === 1)
+    label = input + ' → ' + get(target.to).name
+  }
+  const caption = [context && span('output-context', context), span('output-field', label)]
+  return { name, caption }
+}
+
+function outputs(m, links, grouped = false) {
   const s = editor.session
-  const rail = row('motion-outputs')
+  const rail = grouped ? div('macro-targets') : row('motion-outputs')
   const listen = inspectRoutes(links, { from: m.id })
   links.forEach((link, i) => {
-    const owner = part(link.to)
-    if (owner && owner.pad !== s.pad) return
     const via = link.from !== m.id
-    const label = title(s.p, get(link.to), link.key)
-    const other = via ? link.from : link.via
-    const name = (other ? '× ' + getSource(other).name + ' ' : '') + '→ ' + label
+    const { name, caption } = outputCaption(m.id, link, grouped)
     const button = short(
       'Show assignment · ' + name,
-      name,
+      caption,
       () => follow({ from: m.id }, link.id),
       'flat output-link'
     )
     listen(button, i)
     const amount = knob(link, via ? 'viaAmount' : 'amount', '', { accent: 'var(--ink)' })
     const bypass = editor.view.together?.links && !via && power(link)
-    const output = row('motion-output', bypass, amount, button)
+    const response = grouped && !via && plotRoute(link, true)
+    const output = row('motion-output', bypass, amount, button, response)
     output.dataset.route = link.id
     live(output, (n) => n.classList.toggle('muted', !s.val(link, 'on')))
     rail.append(output)
   })
-  return rail.childElementCount ? row('rotaries', rail) : null
+  return grouped ? rail : row('rotaries', rail)
+}
+
+function visibleLinks(m, path) {
+  const s = editor.session
+  return paths(s.p, m.id).filter((link) => {
+    if (path && !path.has(link.id)) return false
+    const owner = part(link.to)
+    return !owner || owner.pad === s.pad
+  })
+}
+
+// a response curve belongs to a direct assignment. a macro that scales
+// another source edits the depth of that source instead.
+function macroEditor(section, m, links) {
+  const field = div('mini-fields', knob(m, 'value', ''), number(m, 'value'))
+  if (links.length === 1 && links[0].from === m.id) {
+    const graph = div('display', plotRoute(links[0], true))
+    section.append(row('mod-mid', graph, field), outputs(m, links))
+  } else {
+    const targets = links.length > 0 && outputs(m, links, true)
+    section.append(row('mod-mid', targets, field))
+  }
 }
 
 function modPanel(m, large = false) {
   const path = large ? editor.view.together?.links : undefined
-  const links = large && paths(editor.session.p, m.id).filter((l) => !path || path.has(l.id))
+  const links = large ? visibleLinks(m, path) : []
   const steps = stepSources.includes(m.kind) && stepDestination(m, path)
   const h = modHead(m, steps?.picker),
     section = panel('motion-panel inset', h)
   tint(section, m)
   section.dataset.module = m.id
   if (m.kind === 'macro') {
-    const link = links.find((l) => l.from === m.id)
-    section.append(
-      row(
-        'mod-mid',
-        link && div('display', plotRoute(link, true)),
-        div('mini-fields', knob(m, 'value', ''), number(m, 'value'))
-      )
-    )
+    macroEditor(section, m, links)
   } else if (m.kind === 'repeat') {
     section.append(repeatPreview(m))
   } else if (steps) {
@@ -154,8 +184,7 @@ function modPanel(m, large = false) {
   }
   if (large) {
     section.classList.add('module', 'large', m.kind === 'macro' ? 'macro-panel' : m.kind)
-    const rail = outputs(m, links)
-    if (rail) section.append(rail)
+    if (links.length && m.kind !== 'macro') section.append(outputs(m, links))
   }
   return section
 }
