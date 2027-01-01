@@ -59,6 +59,7 @@ function capture(s, v, layout) {
     pad: s.pad,
     stroke: s.scope,
     focus,
+    ...(desk.owner && desk.owner !== v.part ? { owner: desk.owner } : {}),
     kept: [...desk.kept],
     slots: [...desk.current.slots],
     detail: [...detail],
@@ -103,6 +104,7 @@ function apply(s, v, r) {
   v.part = part(v.focus)
   v.desk.kept = ids(r.kept)
   v.desk.current.slots = ids(r.slots)
+  if (r.owner === 'bus' || s.group.some((b) => b.id === r.owner)) v.desk.enter(s, r.owner)
   v.detail = new Set(ids(r.detail))
   function pages(view) {
     // older comparisons only remembered the unison tab.

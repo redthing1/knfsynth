@@ -1,7 +1,7 @@
 import { $, div, icon } from '../../fabric/elements.js'
 import { chain } from '../../model/chain.js'
 import { fullEditor } from '../../modules/panel.js'
-import { editor, get, part } from '../context.js'
+import { editor, get } from '../context.js'
 import { devices } from '../path/links.js'
 import { reveal, selected } from '../focus.js'
 import { refresh } from '../live.js'
@@ -107,8 +107,8 @@ export function createBoard() {
   const { view, session } = editor
   const { desk } = view
   const board = div('board desk')
-  const owner = part(session.panelId(view.focus))
-  board.dataset.owner = owner?.id || 'bus'
+  const owner = get(desk.owner)
+  board.dataset.owner = desk.owner
   const all = devices(owner)
   const available = new Set(all.map((m) => m.id))
   const order = all.filter((m) => !chain.isMixer(m)).map((m) => m.id)

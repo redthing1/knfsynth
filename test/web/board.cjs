@@ -70,6 +70,27 @@ test('A part, stroke and comparison side recover their own arrangements', () => 
   assert.deepEqual(open(desk, 'felt'), previous)
 })
 
+test('Editing a foreign pin keeps the working part until explicitly switching desks', () => {
+  const desk = new Desk()
+  desk.enter(owner, 'mallet')
+  const mallet = [...open(desk, 'felt')]
+  desk.pin('lip')
+  desk.enter(owner, 'strings')
+  const strings = ['bow', 'string', 'filter', 'amp']
+  const positions = [...open(desk, 'bow', 4, strings)]
+
+  desk.enter(owner, 'mallet', 'lip')
+  assert.equal(desk.owner, 'strings')
+  assert.deepEqual(open(desk, 'lip', 4, strings), positions)
+  assert.equal(desk.current.cursor, 'bow')
+
+  desk.enter(owner, 'mallet')
+  assert.equal(desk.owner, 'mallet')
+  assert.deepEqual(open(desk, 'lip'), mallet)
+  desk.enter({ ...owner, active: 1 }, 'strings', 'lip')
+  assert.equal(desk.owner, 'strings')
+})
+
 test('Deleting a visited processor forgets its return without stale controls', () => {
   const desk = new Desk()
   open(desk, 'felt')

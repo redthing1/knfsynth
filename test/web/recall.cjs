@@ -810,6 +810,21 @@ test('a strike comparison reopens on the same surface without a latched listen',
   a.ok(!reopened.monitor)
 })
 
+test('A pinned reference can have focus on the desk of another part', () => {
+  const s = new Session(library.get('bass').open().patch)
+  const [root, wire] = s.group
+  const v = state(s)
+  v.desk.enter(s, wire.id)
+  v.part = root.id
+  v.desk.pin(v.focus)
+  v.desk.current.slots = [v.focus, wire.sources[0].id]
+  const { s: session, v: next } = read(comparison(s, capture(s, v, 'Desk')))
+  next.desk.enter(session, next.part, session.panelId(next.focus))
+  a.equal(next.desk.owner, wire.id)
+  a.deepEqual(next.desk.current.slots, v.desk.current.slots)
+  a.equal(next.focus, v.focus)
+})
+
 test('Folding a split belongs to the workspace and survives a comparison save', () => {
   const s = new Session(library.get('ferro').open().patch)
   const v = state(s)

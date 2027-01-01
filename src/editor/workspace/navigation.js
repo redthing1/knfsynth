@@ -248,17 +248,20 @@ function setDock(name) {
   editor.redraw.dock()
 }
 
-function openPart(b) {
+function openPart(b, target = editor.session.editorFor(b)) {
   showWorkspace()
   // A part already has a lane in Time. An explicit module jump may
   // leave the timeline, but a click on the surrounding row stays here.
   const { session: s, view: v, layout } = editor
   if (b && layout === 'Time' && !v.drawingId && !v.together) {
     toggleMap(false)
-    selectEditor(s.editorFor(b))
+    selectEditor(target)
     selected()
     reveal(v.focus)
-  } else open(s.editorFor(b))
+    return
+  }
+  if (layout === 'Desk' && (!b || b.pad === s.pad)) v.desk.enter(s, b?.id || 'bus')
+  open(target)
 }
 
 // remember the actual connection through renames and undo. discard a
@@ -408,7 +411,8 @@ function open(target, detail = false) {
   }
   const board = $('#editors .board.desk')
   const here = $('#editors:not([data-layout="Drawing"]) [data-module="' + id + '"]')
-  if (board && (here || board.dataset.owner === (b?.id || 'bus'))) {
+  const sameDesk = board && board.dataset.owner === v.desk.owner
+  if (sameDesk && (here || v.desk.owner === (b?.id || 'bus'))) {
     selectEditor(target)
     if (!here) {
       board.fit()
@@ -421,7 +425,7 @@ function open(target, detail = false) {
   }
 
   selectEditor(target)
-  if (here?.getClientRects().length && !$('.together') && (!detail || v.detail.has(id))) {
+  if (!board && here?.getClientRects().length && !$('.together') && (!detail || v.detail.has(id))) {
     selected()
     reveal(id)
     return
@@ -531,9 +535,12 @@ function selectPad(pad, scope = '', previous) {
 }
 
 function pin(id) {
-  const v = editor.view
-  v.desk.pin(id)
+  const { view: v, session } = editor
+  const { desk } = v
+  desk.pin(id)
   if (editor.layout === 'Desk' && !v.together && !v.drawingId) {
+    if (session.panelId(v.focus) === id && desk.owner !== v.part && !desk.kept.includes(id))
+      selectEditor(desk.current.cursor || session.editorFor(get(desk.owner) ?? null))
     editor.redraw.context()
     $('#editors .board')?.fit()
     refresh()

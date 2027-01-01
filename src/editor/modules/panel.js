@@ -45,6 +45,7 @@ import {
   selectPad,
   highlight,
   open,
+  openPart,
   openDrawing,
   zoomModule,
   pin,
@@ -151,7 +152,7 @@ function moduleParent(m, b, driver, homePath) {
       span('header-name', pad ? pad.name : b.name),
       () => {
         setView('Desk')
-        open(m.id)
+        openPart(b, m.id)
       },
       'flat parent'
     )

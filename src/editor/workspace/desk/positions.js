@@ -13,7 +13,7 @@ export class Desk {
 
   // Pins travel between parts. Each pad, articulation and comparison side
   // remembers its own set. The first position can come from a saved sound.
-  enter({ active, pad, scope }, part) {
+  enter({ active, pad, scope }, part, focus) {
     const key = [active, pad, scope].join('/')
     if (this.#key !== key) {
       if (this.#key !== undefined) {
@@ -27,7 +27,10 @@ export class Desk {
       this.#key = key
       this.#part = undefined
     }
+    // A pinned reference can have focus without bringing its whole part.
+    // Choosing the part itself always enters its own arrangement.
     if (part === this.#part) return
+    if (this.#part && this.kept.includes(focus) && this.current.slots.includes(focus)) return
     const first = this.#parts.size === 0
     this.#part = part
     this.current = this.#parts.get(part) ?? (first ? this.current : position())
@@ -74,6 +77,7 @@ export class Desk {
       }
     }
     room.slots = slots
+    if (!slots.includes(room.cursor)) room.cursor = ''
     room.visits = room.visits.filter(
       ({ from, to }) => available.has(from) && available.has(to) && !slots.includes(from)
     )

@@ -41,6 +41,8 @@ export function prepareSelection() {
 
   selectEditor(view.focus)
   if (view.together) return
-  view.desk.enter(session, view.part)
-  view.desk.kept = view.desk.kept.filter(exists)
+  const { desk } = view
+  const current = desk.owner === 'bus' || session.group.some((part) => part.id === desk.owner)
+  desk.enter(session, view.part, current ? session.panelId(view.focus) : undefined)
+  desk.kept = desk.kept.filter(exists)
 }
