@@ -100,17 +100,18 @@
   border: 1.5px solid var(--knf-curve);
   pointer-events: none;
 }
-.plot.unison:is(:hover, [data-heard]) .placement.chosen {
+.plot.unison .placement.chosen {
   opacity: 1;
   z-index: 1;
-  border-color: var(--knf-focus);
   box-shadow: 0 0 0 2px var(--knf-well);
+  background: var(--knf-signal);
+  border-color: var(--knf-signal);
 }
 .plot.unison[data-heard] .placement.chosen {
   background: var(--knf-gold);
   border-color: var(--knf-gold);
 }
-.plot.unison[data-heard] .placement.chosen:before {
+.plot.unison .placement.chosen:before {
   background: var(--knf-well);
 }
 .plot.unison .placement:before {
@@ -124,7 +125,7 @@
   background: var(--knf-curve);
 }
 
-.plot.unison.struck .placement:before {
+.plot.unison.struck .placement:not(.chosen):before {
   width: 2px;
   background: var(--knf-signal);
 }
@@ -161,14 +162,63 @@
   color: var(--knf-ink);
   box-shadow: inset 0 -2px var(--knf-signal);
 }
-.knf .stack-interval .pair-name {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 5px;
+.knf .module .stack-content {
+  flex-basis: 0;
 }
-.knf .stack-interval .icon {
+.knf .module .voice-mixer {
+  height: var(--knf-button);
+  font-size: var(--knf-compact);
+  white-space: pre;
+  width: 100%;
+}
+.knf .stack-surface {
+  container: stack / inline-size;
+}
+.knf .stack-surface > .display {
+  width: 100%;
+  min-height: 0;
+}
+.knf .stack-selection {
+  width: 100%;
+  height: var(--knf-button);
+  flex: none;
+  gap: 2px;
+  justify-content: space-between;
+  font-size: var(--knf-compact);
+}
+.knf .stack-picker {
+  gap: 0;
+  flex: none;
+}
+.knf .stack-picker .icon {
   width: 18px;
+}
+.knf .stack-picker .flat {
+  width: 48px;
+  font-size: inherit;
+  color: var(--knf-signal);
+  padding: 0;
+}
+@container stack (width < 196px) {
+  .knf .stack-selection .wave-member {
+    display: none;
+  }
+}
+@container stack (width < 160px) {
+  .knf .stack-picker .flat {
+    width: 42px;
+  }
+  .knf .stack-picker .icon {
+    width: 16px;
+  }
+}
+.knf .stack-solo {
+  color: var(--knf-muted);
+  font-size: var(--knf-compact);
+}
+.knf .stack-selection .key {
+  font-size: inherit;
+  padding-inline: 4px;
 }
 .knf .stack-field {
   --knf-button: 17px;
@@ -191,13 +241,7 @@
 .plot.voice-mix .placement::before {
   content: none;
 }
-.plot.voice-mix .placement.chosen {
-  z-index: 1;
-  border-color: var(--knf-focus);
-  background: var(--knf-focus);
-  box-shadow: 0 0 0 1px var(--knf-well);
-  opacity: 1;
-}
+
 .plot.voice-mix .voice-origin {
   stroke: var(--knf-muted);
   stroke-width: 1;
@@ -273,11 +317,11 @@
   background: var(--knf-grid);
   --kf-thumb-x: min(15px, 76cqi);
 }
-.knf .stack-lines[data-row='tune'] .kf-rail::before {
+.knf .stack-lines:is([data-row='tune'], [data-row='lean']) .kf-rail::before {
   top: min(50%, calc(100% - var(--kf-pos)));
   bottom: min(50%, var(--kf-pos));
 }
-.knf .stack-lines:not([data-row='tune']) .kf-rail::before {
+.knf .stack-lines:is([data-row='start'], [data-row='level']) .kf-rail::before {
   bottom: 0;
   top: calc(100% - var(--kf-pos));
 }
@@ -290,8 +334,10 @@
   background: var(--knf-muted);
 }
 .knf .stack-lines .chosen .kf-rail::after {
-  background: var(--knf-focus);
-  box-shadow: 0 0 0 1px var(--knf-well);
+  background: var(--knf-signal);
+  box-shadow:
+    0 0 0 1px var(--knf-well),
+    0 0 0 2px var(--knf-signal);
 }
 .knf .stack-lines .chosen .kf-caption {
   color: var(--knf-ink);
@@ -312,7 +358,7 @@
   line-height: 11px;
 }
 .knf .kf-btn.stack-root:is(.chosen, :hover) {
-  color: var(--knf-focus);
+  color: var(--knf-signal);
 }
 .knf .stack-root::before {
   content: '';
@@ -342,14 +388,7 @@
 .knf .stack-content .parameters .stack-wave-field .kf-number {
   --knf-number-width: 88px;
 }
-.knf .stack-content .wave-selection {
-  max-width: 100%;
-  height: var(--knf-button);
-  flex: none;
-  gap: 5px;
-  line-height: 1;
-  font-size: var(--knf-compact);
-}
+
 .knf .stack-starts .stack-lines::before {
   bottom: 6px;
 }
@@ -364,12 +403,16 @@
   align-items: center;
   cursor: pointer;
 }
+.knf .stack-starts .start-meter .kf-rail::after {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  box-shadow: none;
+}
 .knf .stack-starts .waiting .kf-rail::after {
   display: none;
 }
-.knf .stack-starts .wave-selection .key {
-  font-size: var(--knf-compact);
-}
+
 .knf .wave-member {
   color: var(--knf-muted);
   min-width: 0;

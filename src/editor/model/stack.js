@@ -14,7 +14,7 @@ export function stackView(m, saved) {
   if (!stackTabs(m).some((tab) => tab.toLowerCase() === mode)) return
 
   const view = { mode, i: voice.slot }
-  if (Object.hasOwn(stackRows, saved.row)) view.row = saved.row
+  if (saved.row === 'mix' || Object.hasOwn(stackRows, saved.row)) view.row = saved.row
   if (Object.hasOwn(voice.starts, saved.clock) && defs[m.kind][voice.starts[saved.clock]])
     view.clock = saved.clock
   return view

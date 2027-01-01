@@ -1,5 +1,5 @@
 import { defs, stackVoices } from '../../../knf/patch/catalog.js'
-import { cmd, div, gap, row, short, span, pressed } from '../../fabric/elements.js'
+import { cmd, div, row, short, span, pressed } from '../../fabric/elements.js'
 import { onContext, openCommands } from '../../fabric/menu.js'
 import { fmt } from '../../fabric/parameter.js'
 import { hasLevel } from '../../model/assignment.js'
@@ -14,7 +14,7 @@ import {
 import { editor, stackSelection, val } from '../../workspace/context.js'
 import { fader, number } from '../../workspace/controls.js'
 import { listenAcross } from '../../workspace/listen_path.js'
-import { followSelection, tap } from '../../workspace/listening.js'
+import { choose } from './selection.js'
 import { live, motion, refresh } from '../../workspace/live.js'
 import { openField } from '../../workspace/navigation.js'
 
@@ -67,8 +67,6 @@ export function startMenu(node, m, point, clock, reveal) {
 
 export function stackStarts(m, start) {
   const s = editor.session
-  const phones = tap(m, 'member')
-  const caption = span('wave-member')
   const lines = div('stack-lines')
   lines.dataset.row = 'start'
 
@@ -81,11 +79,8 @@ export function stackStarts(m, start) {
     captured = lastStarts(s, m)
   })
   const arrange = short('Arrange starting phases', 'Arrange', () => startMenu(arrange, m))
-  const scale = div(
-    'display stack-starts',
-    lines,
-    row('wave-selection', phones, caption, gap(), keep, arrange)
-  )
+  const scale = div('display stack-starts', lines)
+  const extra = row('stack-arrange', keep, arrange)
 
   let voices, selected, clock, fixed, latest
   onContext(lines, (node, point) => {
@@ -118,7 +113,9 @@ export function stackStarts(m, start) {
   function paint(played) {
     latest = played
     keep.disabled = !played
-    caption.textContent = fixed || played ? selected.name : 'Play a note'
+    keep.title = played
+      ? 'Keep played starts and switch to Reset'
+      : 'Play a note to capture its starts'
     for (const entry of rows) {
       const { id, value, reading } = entry
       const key = fixed ? selected.starts[id] : ''
@@ -143,9 +140,8 @@ export function stackStarts(m, start) {
   function select(voice) {
     if (!voice || selected === voice) return
     selected = voice
-    stackSelection(m).i = voice.slot
+    choose(m, voice.slot)
     paint(latest)
-    followSelection(m, 'member')
     refresh()
   }
 
@@ -183,15 +179,17 @@ export function stackStarts(m, start) {
   function show(key, entering = false) {
     const members = startVoices(val(m, 'unison'))
     const reset = !val(m, 'restart')
-    if (!entering && members === voices && fixed === reset) return
+    if (!entering && members === voices && fixed === reset) {
+      select(stackVoices[stackSelection(m).i])
+      return
+    }
     const state = stackSelection(m)
     const target = stackField(key)
     const voice = target?.voice ?? stackVoices[state.i]
     selected = members.includes(voice) ? voice : members[Math.floor(members.length / 2)]
-    state.i = selected.slot
+    choose(m, selected.slot)
     voices = members
     fixed = reset
-    phones.hidden = voices.length === 1
     keep.hidden = fixed
     arrange.hidden = !fixed
     const id = target?.clock ?? state.clock
@@ -209,6 +207,7 @@ export function stackStarts(m, start) {
 
   return {
     scale,
+    extra,
     controls: [start, ...rows.map(({ field }) => field)],
     show: (key) => show(key, true)
   }

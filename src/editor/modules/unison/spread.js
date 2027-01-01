@@ -2,10 +2,10 @@ import { math } from '../../../host/wasm/module.js'
 import { stackControls, stackVoices } from '../../../knf/patch/catalog.js'
 import { div, row, span } from '../../fabric/elements.js'
 import { clamp } from '../../model/patch.js'
-import { editor, signal, val, stackSelection } from '../../workspace/context.js'
+import { editor, signal, val } from '../../workspace/context.js'
 import { axisTargets, pair, drag } from '../../workspace/controls.js'
 import { live, activePlot, cursor, refresh } from '../../workspace/live.js'
-import { followSelection } from '../../workspace/listening.js'
+import { choose } from './selection.js'
 import { read } from '../../workspace/readout.js'
 import { scanMap } from '../table/scan.js'
 import { voiceMap, xRadius } from './map.js'
@@ -24,18 +24,11 @@ function height(pitch, range) {
 }
 
 function image(m) {
-  function select(slot) {
-    const state = stackSelection(m)
-    if (!state || slot === state.i || map.voices.length < 2) return
-    state.i = slot
-    followSelection(m, 'member')
-    refresh()
-  }
   const map = voiceMap(
     m,
     'Stereo ↔ · Detune ↕ · Inner dots set spacing · M to listen',
     (voice, settings) => 0.5 - height(voice.cents, settings.detune) * yRadius,
-    select
+    (slot) => choose(m, slot)
   )
   const { plot, markers } = map
   const pitches = []
