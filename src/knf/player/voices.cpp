@@ -1,4 +1,5 @@
 #include "knf/player/voices.hpp"
+#include "knf/dsp/block.hpp"
 #include "knf/dsp/signal.hpp"
 
 #include <algorithm>
@@ -96,13 +97,13 @@ unsigned voice::variation_step(const control_values& m) const noexcept {
 }
 
 void voice::follow_bend(const render_time& time, double bend) noexcept {
-  // Start in tune. Ease the first change over 2 ms, then follow the
-  // controller's cadence up to one 60 Hz frame per reading.
+  // Start in tune. Land the first change within one control interval,
+  // then follow the controller's cadence up to one 60 Hz frame per reading.
   const auto follow = [&](linear_ramp& motion, double value, frame onset) {
     if (time.now == onset || motion.start == indefinite) {
       motion = {time.now, 0, value, value};
     } else if (value != motion.target) {
-      const double limit = motion.duration ? time.rate / 60 : .002 * time.rate;
+      const double limit = motion.duration ? time.rate / 60 : dsp::quantum;
       motion.move(time.now, std::min(double(time.now - motion.start), limit), value);
     }
   };
