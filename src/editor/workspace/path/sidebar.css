@@ -1,5 +1,5 @@
 #map {
-  container: path / inline-size;
+  container: path / size;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -21,6 +21,11 @@
   min-height: 26px;
   background: var(--knf-tray);
   border-radius: var(--knf-corner);
+}
+@container path (height < 265px) {
+  .pad-bank ~ .map-parts {
+    max-height: 54px;
+  }
 }
 .knf .map-entry {
   position: relative;

@@ -6,7 +6,7 @@ import { padTarget, strike } from '../../panels/play.js'
 import { ruleButton } from '../../panels/repeat.js'
 import { partActions, partMenu } from '../actions.js'
 import { rename } from '../commands.js'
-import { editor, part, val } from '../context.js'
+import { editor, get, val } from '../context.js'
 import { number, power } from '../controls.js'
 import { solo } from '../listening.js'
 import { live } from '../live.js'
@@ -110,7 +110,7 @@ export function sidebar() {
     menu('Add parallel part', partMenu, '+ Part', 'key')
   )
   const restore = rememberPath($('.signal-path', main))
-  const path = pathView(part(session.panelId(view.focus)))
+  const path = pathView(get(view.part))
   const kit = session.kit && padList(main)
   main.replaceChildren(...(kit ? [kit] : []), bar, region, path, resizeRail())
   if (kit) kit.fit()

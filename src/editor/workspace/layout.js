@@ -138,7 +138,7 @@ function swapEditor(id) {
     previous.replaceWith(next)
   }
 
-  replacePath(part(editor.session.panelId(v.focus)))
+  replacePath(get(v.part))
   context()
   restore()
 

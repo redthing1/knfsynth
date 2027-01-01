@@ -1,7 +1,7 @@
 import { $, $$, div, gap, head, short, span } from '../../fabric/elements.js'
 import { symbol } from '../../fabric/symbols.js'
 import { groups } from '../../model/groups.js'
-import { editor, get, part, selectedPort } from '../context.js'
+import { editor, get, selectedPort } from '../context.js'
 import { refresh } from '../live.js'
 import { open, openPart } from '../navigation.js'
 import { into } from '../scroll.js'
@@ -81,7 +81,7 @@ function revealStep(step, path) {
 export function syncPath(locate = false) {
   const { session, view } = editor
   const id = session.panelId(view.focus)
-  const b = part(id)
+  const b = get(view.part)
   let path = $('#map .signal-path')
   if (!path) return
   if (path.dataset.owner !== (b?.id || 'bus')) path = replacePath(b)

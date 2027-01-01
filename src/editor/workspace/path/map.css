@@ -172,6 +172,16 @@
     margin-left: 3px;
   }
 }
+@container path (height < 265px) {
+  .path-scroll {
+    --step-height: 21px;
+    padding-block: 1px;
+  }
+  .path-drivers {
+    padding-block: 0;
+    margin-bottom: 1px;
+  }
+}
 .knf .module-picker .fx-locations {
   display: flex;
   width: auto;

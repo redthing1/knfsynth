@@ -138,7 +138,6 @@ function openGroup(title, paths, { response = false, receiver } = {}) {
   v.drawingId = null
   v.scroll.Together = 0
   if (!ids.includes(editor.session.panelId(v.focus))) v.focus = ids[0]
-  v.part = part(editor.session.panelId(v.focus))?.id || 'bus'
   toggleMap(false)
   followGroupMember(v.focus)
   editor.redraw.editors()
@@ -396,8 +395,7 @@ function open(target, detail = false) {
   }
   if (v.together) {
     if (v.together.ids.includes(id)) {
-      v.focus = target
-      v.part = b?.id || 'bus'
+      selectEditor(target)
       if (!$('.together')) editor.redraw.editors()
       else if (v.together.response) {
         editor.redraw.context()
