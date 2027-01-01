@@ -91,6 +91,14 @@ function optionList(name, options, selected, choose, { columns = 1, focus, visit
   const marked = options.some((o) => o.icon || o.current != null)
   list.setAttribute('role', paired ? 'group' : commands ? 'menu' : 'listbox')
   list.setAttribute('aria-label', name)
+  // Opening or resizing a menu can place a different item under a still
+  // pointer. Leave the preview on the keyboard selection until it moves.
+  let lastVisit
+  const preview = (item) => {
+    if (lastVisit === item) return
+    lastVisit = item
+    visit(item)
+  }
   const items = options.map(({ name, icon, hint, help, heading, current }, i) => {
     if (options[i].separate && i > 0) list.append(span('menu-divider'))
     if (heading) list.append(heading)
@@ -115,8 +123,8 @@ function optionList(name, options, selected, choose, { columns = 1, focus, visit
     if (tool) tool.tabIndex = b.tabIndex
     const entry = tool ? row('kf-option', b, tool) : b
     if (visit) {
-      entry.addEventListener('pointerenter', () => visit(options[i]))
-      entry.addEventListener('focusin', () => visit(options[i]))
+      entry.addEventListener('pointermove', () => preview(options[i]))
+      entry.addEventListener('focusin', () => preview(options[i]))
     }
     list.append(entry)
     return b

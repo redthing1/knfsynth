@@ -1,5 +1,6 @@
 import { $, div, row, span } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
+import { chain } from '../model/chain.js'
 import { moveChoice } from '../model/choices.js'
 import { listening } from './audition.js'
 import { editor, strokeLabel } from './context.js'
