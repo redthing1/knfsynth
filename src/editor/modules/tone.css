@@ -41,3 +41,110 @@
 .knf .osc .tone-face .display > .plot.waveform:not(.source-spectrum) {
   margin-block: 3px 1px;
 }
+
+.osc .module-pages .mixed {
+  position: relative;
+}
+.osc .module-pages .mixed::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - 5px);
+  width: 10px;
+  height: 2px;
+  background: var(--knf-gold);
+}
+.knf .osc .plot[data-bend] + .wave-caption .axis-x {
+  visibility: hidden;
+}
+.knf .osc .layer-fields .plot {
+  min-height: 32px;
+  max-height: 112px;
+  cursor: ew-resize;
+}
+.layer-fields .plot .pulse-window {
+  fill: var(--ink);
+  opacity: 0.09;
+  stroke: none;
+}
+.layer-fields .plot .node.pulse-width {
+  border-radius: 1px;
+}
+.layer-amount {
+  gap: 4px;
+}
+.layer-amount .layer-level {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  gap: 5px;
+}
+.knf .layer-fields .shapes .kf-icon {
+  width: 16px;
+  height: 11px;
+}
+.division-pitch {
+  justify-content: space-between;
+}
+.division-note {
+  color: var(--knf-muted);
+  font-size: var(--knf-compact);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Keep the same column and row height while changing the layer. */
+.knf .module .tone-face {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.tone-face > .parameters {
+  grid-area: 1 / 2;
+}
+.tone-face:not(.keep-tuning):has(.layer-fields:not([hidden])) > .parameters:not(.layer-fields) {
+  visibility: hidden;
+}
+.knf .tone-face.keep-tuning > .parameters.layer-fields {
+  margin-top: 132px;
+  max-height: 180px;
+  justify-content: flex-start;
+}
+.tone-face > .layer-fields {
+  contain: size;
+}
+.knf .module.large .layer-fields .layer-level .kf-number {
+  --knf-number-width: 47px;
+}
+
+.knf .osc .layer-fields.silent .main-line {
+  opacity: 0.58;
+}
+.knf .osc .layer-fields .node {
+  border: 1px solid var(--knf-panel);
+  width: 7px;
+  height: 7px;
+}
+.knf .osc:has(.layer-fields:is(:hover, :focus-within)) .layer-level .kf-number,
+.knf
+  .osc:has(.module-pages [data-band='pulse']:hover, .pulse-layer:hover)
+  [data-knob$='.pulseMix']
+  .kf-caption,
+.knf
+  .osc:has(.module-pages [data-band='divided']:hover, .plot.divide:hover)
+  [data-knob$='.sub']
+  .kf-caption {
+  color: var(--knf-focus);
+}
+.knf
+  .osc:has(
+    .rotaries [data-knob$='.pulseMix']:is(:hover, :focus-within),
+    .rotaries [data-knob$='.duty']:is(:hover, :focus-within)
+  )
+  .module-pages
+  [data-band='pulse']:not([aria-checked='true']),
+.knf
+  .osc:has(.rotaries [data-knob$='.sub']:is(:hover, :focus-within))
+  .module-pages
+  [data-band='divided']:not([aria-checked='true']) {
+  color: var(--knf-focus);
+  background: var(--knf-pressed);
+}

@@ -1,13 +1,13 @@
 import { tableTravel, groupPath, followScan, defs } from '../../knf/patch/catalog.js'
-import { span, short, pressed } from '../fabric/elements.js'
+import { div, row, span, short, pressed } from '../fabric/elements.js'
 import { pagesFor, pageForField } from '../model/pages.js'
 import { separated } from '../model/outlets.js'
 import { wiresAt } from '../model/oscillators.js'
 import { linkName } from '../workspace/driver.js'
 import { wires } from './wires.js'
-import { editor, val, part, pairedBody } from '../workspace/context.js'
-import { knob, segments } from '../workspace/controls.js'
-import { followBand, followRing } from '../workspace/listening.js'
+import { editor, param, val, part, pairedBody } from '../workspace/context.js'
+import { knob, level, segments } from '../workspace/controls.js'
+import { tap, followBand, followRing } from '../workspace/listening.js'
 import { selectPort } from '../workspace/ports.js'
 import { live, refresh } from '../workspace/live.js'
 import { partStack } from './part_stack.js'
@@ -40,7 +40,38 @@ const views = {
   absorption
 }
 
-function badge(button, m, id) {
+function layerFields(m, page, face) {
+  const [plot, ...controls] = views[page.id](m)
+  plot.dataset.listen = m.id
+  plot.dataset.band = page.band
+  const mix = param(m, page.layer)
+  const value = (v) => (v ? mix.compact(v) : 'Off')
+  const amount = row('layer-amount', tap(m, page.band), level(m, page.layer, 'layer-level', value))
+  const fields = div('parameters layer-fields', amount, plot, ...controls)
+  const wave = face.querySelector('.display .waveform')
+  const compare = () => wave.compareSetting(page.layer, 0)
+  const clear = () => wave.compareSetting(page.layer)
+  fields.addEventListener('pointerenter', compare)
+  fields.addEventListener('pointerleave', clear)
+  fields.addEventListener('focusin', compare)
+  fields.addEventListener('focusout', clear)
+  return live(fields, () => fields.classList.toggle('silent', !mix.value))
+}
+
+function badge(button, m, page) {
+  const { id, layer } = page
+  if (layer) {
+    button.dataset.listen = m.id
+    button.dataset.band = page.band
+    live(button, () => {
+      const value = val(m, layer)
+      const amount = value ? Math.round(value) + '%' : 'Off'
+      const title = page.label + ' · ' + amount + ' · Hold M to hear alone'
+      if (button.title === title) return
+      button.classList.toggle('mixed', !!value)
+      button.title = title
+    })
+  }
   if (id === 'unison' || id === 'partStack') {
     const count = span('stack-count')
     button.append(count)
@@ -127,10 +158,10 @@ export function modulePages(m, linkDials) {
     return last.get(tab.id) ?? pages.indexOf(tab)
   }
 
-  if (layout.toggle) badge(tab, m, pages[1].id)
+  if (layout.toggle) badge(tab, m, pages[1])
   else {
     tab.classList.add('module-pages')
-    tabs.forEach((page, i) => badge(tab.children[i], m, page.id))
+    tabs.forEach((page, i) => badge(tab.children[i], m, page))
   }
 
   const mounted = []
@@ -141,7 +172,11 @@ export function modulePages(m, linkDials) {
     const section = page.parent || page.id
     if (layout.toggle) pressed(tab, !!index)
     last.set(section, index)
-    if (!mounted[index]) {
+    if (!mounted[index] && page.layer) {
+      const body = layerFields(m, page, mounted[0].body)
+      mounted[0].body.append(body)
+      mounted[index] = { body, dials: [] }
+    } else if (!mounted[index]) {
       const group = page.id === 'groupScan'
       const selectScan = (group) => {
         show(pages.findIndex((p) => p.id === (group ? 'groupScan' : 'scan')))
@@ -166,10 +201,13 @@ export function modulePages(m, linkDials) {
     strip.parentElement.dataset.page = page.id
     if (depth) depth.hidden = page.id === 'wires'
     current = index
+    tab.parameter?.set(tabFor(page), true)
     mounted.forEach(({ body, dials }, i) => {
-      body.hidden = i !== index
-      for (const dial of dials) dial.hidden = i !== index
+      const visible = i === index || (i === 0 && !!page.layer)
+      body.hidden = !visible
+      for (const dial of dials) dial.hidden = !visible
     })
+    mounted[0].body.selectLayer?.(page.layer, () => show(0))
     refresh()
   }
 
@@ -183,7 +221,6 @@ export function modulePages(m, linkDials) {
         ? pages.findIndex((p) => p.id === 'wires')
         : pageForField(layout, current, key, opening)
       if (index < 0) return
-      tab.parameter?.set(tabFor(pages[index]), true)
       show(index)
       if (wire) mounted[index].body.reveal(source)
       else mounted[index].body.showField?.(key)

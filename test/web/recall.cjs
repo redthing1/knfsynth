@@ -658,7 +658,10 @@ test('following a destination keeps visible controls and opens hidden ones', () 
   a.equal(pageForField(classic, 0, 'subTurns'), divide)
   a.equal(pageForField(classic, divide, 'sub'), divide)
   a.equal(pageForField(classic, 0, 'sub'), 0)
-  a.equal(pageForField(classic, divide, 'skew'), 0)
+  a.equal(pageForField(classic, divide, 'skew'), divide)
+  a.equal(pageForField(classic, divide, 'phase'), 0)
+  a.equal(pageForField(classic, pulse, 'sub'), pulse)
+  a.equal(pageForField(classic, divide, 'pulsePhase'), pulse)
 
   const table = pagesFor({ kind: 'table' })
   for (const [current, key, expected] of [

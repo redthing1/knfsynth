@@ -70,7 +70,7 @@ export function sourceScope(plot, source, trace, before, clock, axes) {
   )
   const linked = peakInUse(source)
   const partials = sourceSpectrum(plot, source, trace, before, spectrum, caption)
-  let band, shape, ordinary, hint, listen
+  let band, shape, ordinary, hint, listen, closeLayer
   const sweep = listenAcross(plot, source, 'peak', {
     current: () => listen.current(),
     at: (x) => listen.at(x),
@@ -116,6 +116,7 @@ export function sourceScope(plot, source, trace, before, clock, axes) {
 
   function setMode(next) {
     if (mode() === next) return
+    if (next === 'peak') closeLayer?.()
     if (next) state[id] = next
     else delete state[id]
     display()
@@ -125,6 +126,13 @@ export function sourceScope(plot, source, trace, before, clock, axes) {
   plot.attachFields = (body, fields) => {
     ordinary = fields
     hint = plot.title
+    if (source.kind === 'osc') {
+      // The spectral peak and the layer use the same field column.
+      body.selectLayer = (layer, close) => {
+        closeLayer = layer ? close : null
+        if (layer && peaking()) setMode('spectrum')
+      }
+    }
     body.showField = (key) => {
       const tool = tools.find((t) => t.fields.includes(key))
       if (tool) setMode(tool.key)

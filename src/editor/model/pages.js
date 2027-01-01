@@ -75,19 +75,22 @@ const wires = {
   dials: tuning,
   also: tuning
 }
+export const toneDials = ['shape', 'skew', 'charge', 'pulseMix', 'duty', 'sub']
 const pulse = {
   id: 'pulse',
   label: 'Pulse',
-  dials: ['shape', 'skew', 'charge', 'pulseMix'],
+  layer: 'pulseMix',
+  band: 'pulse',
   owns: (key) => key === 'pulsePhase',
-  also: ['shape', 'skew', 'charge', 'pulseMix', 'duty']
+  also: toneDials
 }
 const divide = {
   id: 'divide',
   label: 'Divide',
-  dials: ['shape', 'phase', 'subWave', 'sub'],
+  layer: 'sub',
+  band: 'divided',
   owns: (key) => key === 'subTurns' || key === 'subWave',
-  also: ['shape', 'phase', 'sub']
+  also: toneDials
 }
 const tones = [tone, unison]
 const stack = { pages: [...tones, wires], shared: ['level', 'pan', 'depth'] }

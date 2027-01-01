@@ -2322,64 +2322,6 @@
   width: 9px;
   height: 10px;
 }
-.module > .module-content:has(.plot.divide) {
-  min-height: 92px;
-}
-.plot .pulse-window {
-  fill: color-mix(in srgb, var(--ink) 10%, transparent);
-  stroke: none;
-}
-.plot .node.pulse-width {
-  border-radius: 1px;
-}
-.plot .pulse-edges {
-  stroke: var(--ink);
-  opacity: 0.62;
-  stroke-width: 1;
-}
-.knf .pulse-settings {
-  --knf-number-width: 54px;
-  gap: 8px;
-  width: 100%;
-}
-.knf .pulse-settings .shapes {
-  flex: 1;
-  min-width: 0;
-}
-.knf .pulse-settings .segment {
-  padding-inline: 1px;
-}
-@container (width < 385px) {
-  .knf .pulse-settings {
-    --knf-number-width: 48px;
-    gap: 4px;
-  }
-}
-.knf .divide-shape {
-  width: 100%;
-  gap: 6px;
-}
-.knf .divide-shape .shapes {
-  flex: 4;
-  min-width: 0;
-}
-.knf .divide-shape .shapes:last-child {
-  flex: 3;
-}
-.knf .divide-pitch {
-  gap: 4px;
-}
-.divide-pitch .lower {
-  color: var(--knf-ink);
-}
-@container (width < 395px) {
-  .divide-pitch .upper {
-    display: none;
-  }
-  .knf .divide-shape .segment {
-    padding-inline: 2px;
-  }
-}
 .knf .cycles {
   width: 100%;
   gap: 4px;

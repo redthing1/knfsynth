@@ -99,10 +99,10 @@ function readout(box, m, k, format) {
   return box
 }
 
-function level(m, k, style) {
+function level(m, k, style, format) {
   const box = fader(m, k, { horizontal: true })
   box.classList.add('level', style)
-  return readout(box, m, k)
+  return readout(box, m, k, format)
 }
 
 function dialValue(m, k, caption, options, format) {

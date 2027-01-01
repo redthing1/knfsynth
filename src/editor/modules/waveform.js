@@ -48,7 +48,7 @@ export function bindShapeComparison(card) {
     plot.compareSetting(key === 'duty' ? 'pulseMix' : key, show ? 0 : undefined)
   }
   for (const control of card.querySelectorAll(
-    '[data-control$=".pulseMix"], [data-control$=".duty"], [data-control$=".charge"]'
+    '[data-control$=".sub"], [data-control$=".pulseMix"], [data-control$=".duty"], [data-control$=".charge"]'
   )) {
     for (const type of ['pointerenter', 'pointerleave', 'focus', 'blur'])
       control.addEventListener(type, update)
@@ -149,7 +149,7 @@ export function drawSource(g, m, { axes, wire, cycles = 2, sync, divide, strike 
     const f = view.frame(info)
     attack?.project(f, info, edited)
     if (g.preview) f.tone = { ...f.tone, ...g.preview }
-    if (divide && editor.session.monitor === m.id && editor.session.band === 'divided') {
+    if (divide) {
       f.layer = 'divided'
       return f
     }

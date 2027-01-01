@@ -167,16 +167,19 @@ test('The pulse tap follows both edges before level on every stack member', () =
   assert.deepEqual(isolate(4096).samples.slice(-2048), original.samples.slice(-2048))
 })
 
-test('Pulse phase keeps the shaded interval in the oscillator view aligned to its edges', () => {
-  const { src } = layer({ phase: 50, duty: 25, pulseMix: 0 })
-  for (const phase of [-180, -90, 0, 90, 180]) {
+test('One pulse cycle shows both edges even when the width wraps across its boundary', () => {
+  const { src } = layer({ phase: 75, duty: 25, pulseMix: 0, subTurns: 2 })
+  for (const phase of [-180, -90, 0, 90, 135, 180]) {
     const tone = { ...src, pulsePhase: phase }
     const { samples, span } = math.waveform({ tone, rate: 48000, layer: 'pulse', key: null })
-    const left = span * (0.25 - phase / 720)
-    const right = left + (span * tone.duty) / 200
-    assert.ok(samples[left + 4] < -0.7)
-    assert.ok(samples[right - 4] < -0.7)
-    assert.ok(samples[right + 4] > 0.2)
+    const cycle = span / 2
+    const left = cycle * (0.25 - phase / 360)
+    const right = left + (cycle * tone.duty) / 100
+    const sample = (i) => samples[(i + cycle) % cycle]
+    assert.ok(sample(left - 4) > 0.2)
+    assert.ok(sample(left + 4) < -0.7)
+    assert.ok(sample(right - 4) < -0.7)
+    assert.ok(sample(right + 4) > 0.2)
   }
 })
 

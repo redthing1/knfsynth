@@ -40,7 +40,7 @@ import { tap } from '../workspace/listening.js'
 import { hasWetTrim } from '../model/levels.js'
 import { matchButton } from '../workspace/level_match.js'
 import { captureButton } from '../workspace/capture.js'
-import { live, motion } from '../workspace/live.js'
+import { live, motion, liveSize } from '../workspace/live.js'
 import {
   selectPad,
   highlight,
@@ -73,6 +73,7 @@ import { sourceStrip } from './source_strip.js'
 import { beatMenu } from './beats.js'
 import { groupInput, bandRoute } from '../workspace/groups.js'
 import { tuning, fineTuning, companion, phaseSetting } from './tuning.js'
+import { toneDials } from '../model/pages.js'
 import { modulePages } from './pages.js'
 import { frameSwitch } from './harmonics.js'
 import { phaseStart } from './unison/editor.js'
@@ -300,7 +301,7 @@ function driverDials(m) {
 function dials(m) {
   switch (m.kind) {
     case 'osc':
-      return ['shape', 'skew', 'charge', 'pulseMix', 'duty', 'sub']
+      return toneDials
     case 'table':
       return ['seek', ...(val(m, 'cycles').rows.length > 1 ? ['row'] : []), 'odd', 'warp']
     case 'formant':
@@ -453,6 +454,7 @@ function fullEditor(m) {
   card.append(bottom)
   if (m.kind === 'osc') {
     mid.classList.add('tone-face')
+    liveSize(mid, ({ height }) => mid.classList.toggle('keep-tuning', height >= 258))
     bindShapeComparison(card)
   }
   if (m.kind === 'bank')
