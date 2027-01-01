@@ -451,7 +451,10 @@ function fullEditor(m) {
     }
   }
   card.append(bottom)
-  if (m.kind === 'osc') bindShapeComparison(card)
+  if (m.kind === 'osc') {
+    mid.classList.add('tone-face')
+    bindShapeComparison(card)
+  }
   if (m.kind === 'bank')
     mid.showField = (key) => {
       if (['firstPan', 'lastPan', 'air', 'airWidth', 'life'].includes(key)) {

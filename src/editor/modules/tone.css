@@ -1,0 +1,43 @@
+.knf .osc .plot .bend-point {
+  width: 8px;
+  height: 8px;
+  background: var(--knf-panel);
+  border: 1.5px solid var(--ink);
+  box-shadow: none;
+}
+.knf .osc .source-spectrum .bend-point {
+  display: none;
+}
+.knf .osc .plot[data-bend] {
+  cursor: ew-resize;
+}
+.knf
+  .osc:has(
+    .plot[data-bend],
+    .plot[data-warp],
+    [data-control$='.skew']:is(:hover, :focus-visible, [data-active]),
+    .axis-y:is(:hover, [data-active])
+  ) {
+  .bend-point {
+    background: var(--knf-focus);
+    border-color: var(--knf-panel);
+    box-shadow: 0 0 0 2px var(--knf-grid);
+  }
+  .axis-y,
+  [data-control$='.skew'] .kf-caption {
+    color: var(--knf-focus);
+  }
+}
+.knf
+  .osc:has(
+    .plot[data-wave],
+    [data-control$='.shape']:is(:hover, :focus-visible, [data-active]),
+    .axis-x:is(:hover, [data-active])
+  )
+  :is(.axis-x, [data-control$='.shape'] .kf-caption) {
+  color: var(--knf-focus);
+}
+
+.knf .osc .tone-face .display > .plot.waveform:not(.source-spectrum) {
+  margin-block: 3px 1px;
+}

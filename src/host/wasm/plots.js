@@ -642,6 +642,7 @@ export function plots(api) {
       }
     },
     waveSamples,
+    warpTravel: () => api.warp_travel(),
     levels,
     transfer,
     filterCurve,

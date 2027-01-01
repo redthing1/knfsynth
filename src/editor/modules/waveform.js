@@ -1,3 +1,4 @@
+import { bends, bindTone, toneGesture } from './tone.js'
 import { math } from '../../host/wasm/module.js'
 import { defs, waveStops } from '../../knf/patch/catalog.js'
 import { plotAxis } from '../fabric/adjustment.js'
@@ -40,6 +41,7 @@ const choices = {
 
 export function bindShapeComparison(card) {
   const plot = card.querySelector('.waveform')
+  bindTone(card, plot)
   const update = (e) => {
     const key = e.currentTarget.dataset.control.split('.')[1]
     const show = e.type === 'pointerenter' || e.type === 'focus'
@@ -68,6 +70,7 @@ export function waveform(m) {
   const g = canvas(a.name + ' ↔ · ' + b.name + ' ↕', 'waveform')
   const scope = drawSource(g, m, { axes: [x, y], cycles: m.kind === 'wrap' ? 1 : 2 })
   axisTargets(g, m, x, y, scope)
+  const bend = m.kind === 'osc' && toneGesture(m, g, scope, math.warpTravel)
   if (choices[m.kind]) {
     const { key, labels } = choices[m.kind]
     g.compareSetting = (key, value) => {
@@ -86,6 +89,8 @@ export function waveform(m) {
     'Shape ' + m.name,
     (point) => {
       if (scope?.editing()) return scope.begin(point)
+      const grip = bend && bend(point)
+      if (grip) return grip
       const { w, h } = point
       const horizontal = plotAxis(a, w),
         vertical = plotAxis(b, h)
@@ -192,7 +197,16 @@ export function drawSource(g, m, { axes, wire, cycles = 2, sync, divide, strike 
           inputs.find((node) => node.id === wire.id)
         )
       : null
-    return { path: waveLine(samples, span, scale), hz, span, scale, timing, clockHz: wave.clockHz }
+    const peaks = g.bends && !coupled ? bends(samples, span, scale, tone) : undefined
+    return {
+      path: waveLine(samples, span, scale),
+      hz,
+      span,
+      scale,
+      timing,
+      peaks,
+      clockHz: wave.clockHz
+    }
   }
   const main = sourceTrace(project)
   const reference = sourceTrace(project)
@@ -208,6 +222,7 @@ export function drawSource(g, m, { axes, wire, cycles = 2, sync, divide, strike 
     }
     const f = frame(info, edited)
     if (!coupled) f.key = null
+    if (g.startLine) f.scale = g.startScale
     const wave = layer === motion ? liveWave(f, edited) : main(f, edited)
     layer(wave.path)
     if (sync) sync.paint(wave.timing)
@@ -220,7 +235,13 @@ export function drawSource(g, m, { axes, wire, cycles = 2, sync, divide, strike 
       scope.caption(fmt(wave.hz) + ' Hz', ' · ' + fmt((wave.span * 1000) / f.rate) + ' ms')
 
     if (layer === motion || !before) return
-    before(f.dry ? reference({ ...f, ...f.dry, scale: wave.scale }, edited).path : '')
+    if (g.bends) {
+      g.startScale = wave.scale
+      if (wave.peaks) g.bends(wave.peaks)
+    }
+    before(
+      g.startLine ?? (f.dry ? reference({ ...f, ...f.dry, scale: wave.scale }, edited).path : '')
+    )
   }
 
   function update(info, meter) {
@@ -230,7 +251,10 @@ export function drawSource(g, m, { axes, wire, cycles = 2, sync, divide, strike 
       return
     }
     if (!coupled) pitchLabel(info)
-    if (motion && !g.compare) {
+    if (g.startLine) {
+      motion?.('')
+      if (!meter) draw(null, trace, true)
+    } else if (motion && !g.compare) {
       if (!meter) draw(null, trace, true)
       draw(info, motion, !meter)
     } else if (!meter || coupled || animated) {

@@ -1451,6 +1451,11 @@ bool wave_link(node_id from, node_id to, int stop) KNF_EXPORT(wave_link) {
   return wave.connect(from, to, stop, read(module_kind::wire));
 }
 
+// Horizontal travel of the triangle apex over the full Warp range, in turns.
+double warp_travel() KNF_EXPORT(warp_travel) {
+  return 100 * dsp::classic_position::width_step;
+}
+
 double wave_pitch() KNF_EXPORT(wave_pitch) {
   return wave.frequency;
 }
