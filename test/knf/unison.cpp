@@ -44,6 +44,23 @@ void paired_cycles() {
   check({{2}, {.5}, {-.7}, {.13}, {0, step}});
   check({{2}, {.5}, {-.7}, {.13}, {0, step}, {}, {.2, -.3 * step}});
   check({{1, 2 * step}, {.29}, {.82}, {.75}, {1, -step}});
+
+  // A bent note crosses the point where neighbouring edges overlap.
+  for (double shape : {0., 1., 2., 2.75, 3., 4.}) {
+    const classic_wave wave({{shape}, {.37}});
+    std::array<double, quantum> phases, changes;
+    double phase = .19;
+    for (unsigned i = 0; i < quantum; ++i) {
+      phases[i] = phase;
+      changes[i] = (double(i) - quantum / 2) * .001;
+      phase = signal::fraction(phase + (.04 + changes[i]));
+    }
+    auto batch = phases;
+    wave.render(batch, .04, {}, {1}, changes);
+    for (unsigned i = 0; i < quantum; ++i) {
+      CHECK(batch[i] == wave(phases[i], .04 + changes[i], i));
+    }
+  }
 }
 
 void divide_amount() {

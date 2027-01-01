@@ -45,6 +45,15 @@ class classic_wave {
     unsigned start;
     const projected_cycle::voice* output{};
     classic_morph::layer layer{};
+    std::span<const double> changes{};
+
+    double drift(unsigned index) const noexcept {
+      return changes.empty() ? 0 : changes[index];
+    }
+
+    double clock_at(unsigned index) const noexcept {
+      return clock + drift(index);
+    }
 
     // projection already samples the advanced rotation. only direct
     // edges need its velocity added to the oscillator clock.
@@ -108,20 +117,21 @@ class classic_wave {
     }
 
     constexpr bool fixed_block = mode == rate_mode::fixed && n == std::dynamic_extent;
-    if constexpr (fixed_block && !extra) {
-      if constexpr (classic_morph::has_jump(stop)) {
+    if constexpr (fixed_block) {
+      if constexpr (!extra && classic_morph::has_jump(stop)) {
         if (corner.delta) {
           return apply<stop, extra, local, rate_mode::crossing, shaped>(phase, context, layer);
         }
       }
-      if (speed.step) {
+      if (speed.step || !context.changes.empty()) {
         return apply<stop, extra, local, rate_mode::moving, shaped>(phase, context, layer);
       }
     }
 
     constexpr bool modulated = mode == rate_mode::modulated;
     for (unsigned i = 0; i < phase.size(); ++i) {
-      const double rate = fixed_block || extra ? speed.start : read(speed, start + i);
+      const double rate =
+          fixed_block ? speed.start : read(speed, start + i) + context.drift(start + i);
       const double moving = rate - (extra ? duty.step : morphing.warp.step);
       const auto& bend = bends[start + i];
       const double p = extra ? layer->clock[i] : phase[i];
@@ -151,7 +161,7 @@ class classic_wave {
       if constexpr (modulated && n == std::dynamic_extent) {
         if (output) {
           const double gain = extra ? 1. : points[start + i].level(stop);
-          direct = output->linear(start + i, p, context.clock, gain, corners);
+          direct = output->linear(start + i, p, context.clock_at(start + i), gain, corners);
           if (!direct) {
             phase[i] = 0;
             continue;
@@ -223,16 +233,23 @@ class classic_wave {
     const auto start = context.start;
     const auto* output = context.output;
     const bool sine = stop == 0 && bends[start].width == .5 && !morphing.warp.step;
-    if ((stop == 4 && speed.step) || (!modulation.empty() && (!sine || output))) {
+    const bool curved = (stop == 0 || stop == 4) && !sine;
+    if ((curved && (speed.step || !context.changes.empty())) ||
+        (!modulation.empty() && (!sine || output))) {
       if constexpr (stop == 0 || stop == 4) {
         for (unsigned i = 0; i < phase.size(); ++i) {
-          const double step = read(speed, start + i);
+          const double step = read(speed, start + i) + context.drift(start + i);
           double direct = 1;
           if constexpr (n == std::dynamic_extent) {
             if (output) {
               const double gain = points[start + i].level(stop);
               direct = output->curved(
-                  start + i, phase[i], context.clock, gain, bends[start + i], stop == 4
+                  start + i,
+                  phase[i],
+                  context.clock_at(start + i),
+                  gain,
+                  bends[start + i],
+                  stop == 4
               );
               if (!direct) {
                 phase[i] = 0;
@@ -260,7 +277,7 @@ class classic_wave {
       const auto local = [&](double rate) {
         return edges.local(std::abs(rate)) && edges.local(std::abs(rate - edge_step));
       };
-      if (local(speed.start) &&
+      if (context.changes.empty() && local(speed.start) &&
           (!speed.step || local(speed(start + unsigned(phase.size()) - 1)))) {
         return apply<stop, extra, true>(phase, context, layer);
       }
@@ -292,7 +309,7 @@ class classic_wave {
     const auto lower = points[start].lower;
     const auto last = start + unsigned(phase.size()) - 1;
     const auto [a, b] = morphing.speeds(lower, context.clock, start, last, !modulation.empty());
-    const run_context first{context.clock, start, context.output, a};
+    const run_context first{context.clock, start, context.output, a, context.changes};
 
     if (!points[start].mix) {
       return tone(lower, phase, first);
@@ -305,7 +322,7 @@ class classic_wave {
       phase[i] = signal::fraction(phase[i] + p.first);
     }
 
-    const run_context second{context.clock, start, context.output, b};
+    const run_context second{context.clock, start, context.output, b, context.changes};
     tone(lower, phase, first);
     tone(lower + 1, std::span<double, n>(upper.data(), phase.size()), second);
 
@@ -412,14 +429,18 @@ public:
   }
 
   void render(
-      std::span<double> phase, double step, const member_shift& shift = {}, ramp gain = {1}
+      std::span<double> phase,
+      double step,
+      const member_shift& shift = {},
+      ramp gain = {1},
+      std::span<const double> changes = {}
   ) const noexcept {
     projected_cycle::voice send{projector, shift.level, shift.pan, gain};
     const auto* output = projector ? &send : nullptr;
     unsigned start = 0;
     while (start < phase.size()) {
       const unsigned end = std::min(points[start].end, unsigned(phase.size()));
-      run(phase.subspan(start, end - start), {step, start, output});
+      run(phase.subspan(start, end - start), {step, start, output, {}, changes});
       start = end;
     }
   }

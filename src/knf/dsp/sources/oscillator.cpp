@@ -13,24 +13,33 @@ namespace knf::dsp {
 namespace {
 using signal::fraction;
 
-// synthesize the two cycles at their own rates, then apply the original
-// sub, width and ring mix in order. the sample clocks never move in bulk.
+// Advance all three clocks first. The shape pass needs the same speeds
+// to correct a saw or pulse edge during a bend or a snapped glide.
 template <bool report>
 void classic_run(
     const oscillator_voice<classic_wave>& voice,
     oscillator_state& state,
-    const phase_clock& clock,
+    const auto& clock_at,
+    bool moving,
     std::span<float> out,
     const member_shift& shift
 ) noexcept {
-  std::array<double, quantum> main, side, bass;
+  std::array<double, quantum> main, side, bass, main_drift, side_drift;
   double first = state.phase, second = state.side, sub = state.sub;
+  const auto* input = clock_at(0).input;
 
   for (unsigned i = 0; i < out.size(); ++i) {
+    const auto clock = clock_at(i);
     const auto sample = clock.tick(i, first, second, report);
     main[i] = sample.main;
     if (voice.spread) {
       side[i] = fraction(sample.side);
+      if (moving) {
+        side_drift[i] = (clock.side_rate + clock.offset.step) - voice.side_rate;
+      }
+    }
+    if (moving) {
+      main_drift[i] = (clock.step + clock.offset.step) - voice.step;
     }
     if (voice.sub.active()) {
       bass[i] = voice.sub.sample(sub, clock.sub_rate, i);
@@ -41,17 +50,28 @@ void classic_run(
   state.side = second;
   state.sub = sub;
 
-  voice.wave.render(std::span(main).first(out.size()), voice.step, shift, voice.main_gain());
+  const auto count = moving ? out.size() : 0;
+  voice.wave.render(
+      std::span(main).first(out.size()),
+      voice.step,
+      shift,
+      voice.main_gain(),
+      std::span(main_drift).first(count)
+  );
   if (voice.spread) {
     voice.wave.render(
-        std::span(side).first(out.size()), voice.side_rate, shift, {voice.spread * .5}
+        std::span(side).first(out.size()),
+        voice.side_rate,
+        shift,
+        {voice.spread * .5},
+        std::span(side_drift).first(count)
     );
   }
 
   for (unsigned i = 0; i < out.size(); ++i) {
     const double value =
         voice.mix(main[i], voice.sub.active() ? bass[i] : 0, voice.spread ? side[i] : 0, i);
-    out[i] = float(value * (clock.input ? clock.input->ring[i] : 1.));
+    out[i] = float(value * (input ? input->ring[i] : 1.));
   }
 }
 
@@ -264,9 +284,16 @@ void oscillator_state::render(
     );
   }
 
-  const auto play = [&](const auto& voice) {
+  const auto play = [&](auto voice) {
     // the formant packet follows pitch directly. other shapes track
     // each clock's phase motion, including through a reset.
+    const auto other = voice.side_rate;
+    const auto tune = [&](unsigned i) {
+      const auto at = clock_at(i);
+      voice.side_rate = other + (at.side_rate - side_rate);
+      voice.sub_rate = at.sub_rate;
+      return at;
+    };
     const auto bandwidth = [&](unsigned i, double speed) {
       if (!active || kind != module_kind::formant) {
         return voice.step + (speed - step);
@@ -275,7 +302,7 @@ void oscillator_state::render(
     };
     for (unsigned i = 0; i < slice.frames; ++i) {
       const double bass = sub;
-      const auto at = clock_at(i);
+      const auto at = tune(i);
       const auto sample = at.tick(i, phase, side, report, &sub);
       if (!clock_only) {
         const auto rate = bandwidth(i, at.step);
@@ -289,12 +316,9 @@ void oscillator_state::render(
       }
     }
     finish([&](unsigned i, const sync_jump& change) {
+      const auto at = tune(i);
       return change.cycle(
-          voice,
-          bandwidth(i, clock_at(i).step),
-          i,
-          1 - input->sync[i].remaining,
-          doubled ? .5 : 1.
+          voice, bandwidth(i, at.step), i, 1 - input->sync[i].remaining, doubled ? .5 : 1.
       );
     });
   };
@@ -329,14 +353,14 @@ void oscillator_state::render(
         sub_rate,
         classic->sub
     };
-    if (active || clock_only || !slice.glide.empty()) {
+    if (active || clock_only) {
       return play(voice);
     }
     const auto audio = std::span(out.audio).first(slice.frames);
     if (report) {
-      return classic_run<true>(voice, *this, clock, audio, shift);
+      return classic_run<true>(voice, *this, clock_at, !slice.glide.empty(), audio, shift);
     }
-    return classic_run<false>(voice, *this, clock, audio, shift);
+    return classic_run<false>(voice, *this, clock_at, !slice.glide.empty(), audio, shift);
   }
 
   const auto tick = [&](unsigned i) { return clock_at(i).tick(i, phase, side, report); };
