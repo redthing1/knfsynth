@@ -36,7 +36,8 @@ export function transitionEditor(m, v) {
 
   function move(value) {
     const t = clamp(value)
-    if (!current() || current().t === t) return
+    const pair = current()
+    if (!pair || pair.t === t) return
     v.fraction = t
     followSelection(m, 'frame')
     refresh()
@@ -72,24 +73,32 @@ export function transitionEditor(m, v) {
     move(target)
   })
 
-  let last, mode, first, second, start, end
+  let last
   live(body, () => {
     const p = current()
     if (!p) return
     const left = p.from.samples,
       right = p.to.samples
     const kind = grid(m).blend
-    const changed = mode !== kind || first !== left || second !== right
+    const changed = !last || last.mode !== kind || last.first !== left || last.second !== right
     if (
       !changed &&
-      last?.left === p.left &&
-      start === p.from.at &&
-      end === p.to.at &&
+      last.index === p.left &&
+      last.start === p.from.at &&
+      last.end === p.to.at &&
       last.t === p.t
     )
       return
-    start = p.from.at
-    end = p.to.at
+    last = {
+      mode: kind,
+      first: left,
+      second: right,
+      index: p.left,
+      start: p.from.at,
+      end: p.to.at,
+      t: p.t
+    }
+
     // The strip depends on the two endpoints, never on the moving cursor.
     if (changed) {
       const samples = traces.map((_, i) =>
@@ -98,12 +107,8 @@ export function transitionEditor(m, v) {
       const scale = Math.max(...samples.map((x) => cycleScale(x)))
       traces.forEach((trace, i) => trace(samples[i], scale))
     }
-    last = p
-    first = left
-    second = right
-    mode = kind
 
-    const samples = blend([p.from, p.to], p.at, mode)
+    const samples = blend([p.from, p.to], p.at, kind)
     const scale = Math.max(cycleScale(left), cycleScale(right), cycleScale(samples))
     a(left, scale)
     b(right, scale)

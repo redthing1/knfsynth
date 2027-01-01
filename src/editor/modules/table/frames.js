@@ -15,7 +15,7 @@ import {
   insertion
 } from './actions.js'
 import { scanMap, rowPanel, blendControl } from './scan.js'
-import { moveFrame, rowSpace } from '../../model/wavetable.js'
+import { moveFrame, rowSpace, offsetOf } from '../../model/wavetable.js'
 import { overview } from './overview.js'
 import { loadTable } from './load.js'
 import { audioDrop } from '../../workspace/audio_file.js'
@@ -118,13 +118,13 @@ function thumbnail(m, index, list) {
     () => select(m, index()),
     'frame-tab'
   )
-  if (!betweenFrames(m))
-    listenAcross(button, m, 'frame', {
-      at: index,
-      current: () => current(m),
-      select: (i) => select(m, i),
-      step: (i, delta) => Math.max(0, Math.min(frameData(m).length - 1, i + delta))
-    })
+  listenAcross(button, m, 'frame', {
+    at: index,
+    current: index,
+    frame: (i) => offsetOf(grid(m).rows, currentRow(m)) + i,
+    accept: (i) => select(m, i),
+    step: (i, delta) => Math.max(0, Math.min(frameData(m).length - 1, i + delta))
+  })
   onContext(button, (_, point) => {
     const i = index()
     select(m, i)
@@ -135,7 +135,7 @@ function thumbnail(m, index, list) {
     if (el.dataset.frame != i) {
       el.dataset.frame = i
       el.firstChild.textContent = i + 1
-      mark(el, 'Edit frame ' + (i + 1))
+      mark(el, 'Edit frame ' + (i + 1) + ' · M to listen')
     }
     const { at, samples } = frameData(m)[i]
     const selected = i === current(m)
@@ -149,6 +149,12 @@ function thumbnail(m, index, list) {
       if (el.dataset.min != show) el.dataset.min = show
     } else if (selected && el.getAttribute('aria-pressed') !== 'true') into(el, list)
     const pair = betweenFrames(m)
+    const s = editor.session
+    const heard =
+      s.monitor === m.id &&
+      s.band === 'frame' &&
+      s.monitorIndex === offsetOf(grid(m).rows, currentRow(m)) + i
+    el.classList.toggle('heard', heard)
     el.classList.toggle('paired', !!pair && (pair.left === i || pair.left + 1 === i))
     pressed(el, selected)
     el.tabIndex = selected ? 0 : -1

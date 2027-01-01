@@ -16,6 +16,8 @@ export function pencil(m, v) {
   const drawing = 'Shift for a line · Alt to rotate'
   const smoothing = 'Drag across a region · Up for more smoothing'
   const plot = canvas(v.soften ? smoothing : drawing, 'cycle-pencil bipolar')
+  plot.dataset.listen = m.id
+  plot.dataset.band = 'frame'
   const region = span('smooth-region')
   region.hidden = true
   plot.append(region)

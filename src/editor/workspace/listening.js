@@ -21,7 +21,7 @@ import {
   val,
   sendName
 } from './context.js'
-import { blend } from '../model/wavetable.js'
+import { blend, frameAt } from '../model/wavetable.js'
 import { gridOf } from '../../knf/patch/cycles.js'
 import { harmonicRange, isolate } from '../model/harmonics.js'
 import { inStack } from '../model/stack.js'
@@ -68,8 +68,9 @@ export function validateMonitor() {
 }
 
 // Rebind an isolated selection only when its subject or program changes.
-export function updateDrawingListen() {
+export function updateDrawingListen(changed) {
   const { session: s, view } = editor
+  if (changed && (s.monitor !== changed.id || s.band !== 'frame' || s.monitorIndex !== null)) return
   if (!['frame', 'contact', 'partial', 'harmonics'].includes(s.band)) return
   const source = get(s.monitor)
   const owner = s.band === 'contact' ? contactOwner(source) : source
@@ -81,15 +82,16 @@ export function updateDrawingListen() {
   else followSelection(source, s.band)
 }
 
-function monitor(id, band = '', index = 0, strike) {
+function monitor(id, band = '', index, strike) {
   const s = editor.session
   const m = get(id)
   let cycle
   if (!available(m, band)) s.setMonitor()
   else {
-    if (band === 'frame') {
-      index = cycleSelection(m).index
+    if (band === 'frame' && index == null) {
       const pair = betweenFrames(m)
+      // An interpolated cycle has no frame index, even at an endpoint.
+      index = pair ? null : cycleSelection(m).index
       if (pair) {
         const mode = val(m, 'cycles').blend
         const samples = blend([pair.from, pair.to], pair.at, mode)
@@ -145,9 +147,14 @@ function compare({ press, cancel, shift, strike = false }) {
   endTap?.()
   const s = editor.session
   const { monitor: old, band: oldBand } = s
-  let restore
+  let restore, thumbnail
   const hear = (id, band, detail, input) => {
     if (editor.session !== s) return
+    // A thumbnail is a temporary reference. Keep the pencil and the
+    // transition where they are even when a frame listen is latched.
+    const returning = thumbnail
+    thumbnail = band === 'frame' && !!detail?.frame
+    if (thumbnail) return monitor(id, band, detail.frame(detail.value), input)
     // a moving cursor has no patch selection to restore.
     if (detail && cursors.includes(band)) {
       detail.select(detail.value)
@@ -169,8 +176,8 @@ function compare({ press, cancel, shift, strike = false }) {
       }
       detail.select(detail.value)
     }
-    if (s.monitor !== id || s.band !== band || s.monitorStrike !== input)
-      monitor(id, band, 0, input)
+    if (returning || s.monitor !== id || s.band !== band || s.monitorStrike !== input)
+      monitor(id, band, undefined, input)
   }
   endTap = cancel ?? (() => finish(false))
 
@@ -288,8 +295,8 @@ export function monitorName() {
     if (s.band === 'step') return m.name + ' · Step ' + (s.monitorIndex + 1)
     if (s.band === 'frame') {
       const pair = betweenFrames(m)
-      if (pair) return m.name + ' · ' + +(pair.at * 100).toFixed(2) + '%'
-      const { row, i } = cycleSelection(m)
+      if (pair && s.monitorIndex === null) return m.name + ' · ' + +(pair.at * 100).toFixed(2) + '%'
+      const { row, i } = frameAt(val(m, 'cycles'), s.monitorIndex ?? cycleSelection(m).index)
       return (
         (val(m, 'cycles').rows.length > 1 ? 'Row ' + (row + 1) + ' · ' : '') + 'Frame ' + (i + 1)
       )

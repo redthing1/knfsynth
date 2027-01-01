@@ -124,6 +124,9 @@
   text-align: right;
   color: var(--knf-quiet);
 }
+.knf .cycle-list .frame-tab.heard .cycle-thumb {
+  --ink: var(--knf-signal);
+}
 .knf .kf-btn.frame-tab:hover {
   background: var(--knf-hover);
 }
