@@ -531,6 +531,9 @@ bool instrument::play_voice(voice& v, const render_time& time, unsigned pass) no
   const double velocity =
       signal::touch(v.playing.trigger.velocity / 127., output.velocity(), output.floor());
   // Key follows the written note. A route from Key to the pad can't feed itself.
+  if (!pass) {
+    v.follow_bend(time, live.bend);
+  }
   const double written = key_pitch(v, time.midpoint());
   if (!pass) {
     controllers.apply(v, *loaded, time, written);

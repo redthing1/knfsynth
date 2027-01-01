@@ -234,9 +234,8 @@ test('the opposed phase and sign follow each pad stroke or only the chosen one',
   }
 })
 
-test('a fast glide visits every fret and keeps fixed offsets on tuned oscillators', () => {
+function pitchProbe() {
   const p = build('Slide')
-  Object.assign(p.main, { mode: 2, glide: 25 })
   // A sine on each side, a quarter turn apart, gives the actual phase of the note.
   for (const pan of [-100, 100]) {
     const b = addPart(p, 'osc', 'Root', '', { level: 0, offsetHz: 3 }, { pan, a: 1, d: 1, s: 100 })
@@ -250,6 +249,18 @@ test('a fast glide visits every fret and keeps fixed offsets on tuned oscillator
     })
     tone.follows = b.sources[0].id
   }
+  return p
+}
+
+function pitchAt([sine, cosine]) {
+  const phase = (i) => Math.atan2(sine[i], cosine[i])
+  const turn = 2 * Math.PI
+  return (i) => (48000 * ((phase(i + 1) - phase(i) + turn) % turn)) / turn
+}
+
+test('a fast glide visits every fret and keeps fixed offsets on tuned oscillators', () => {
+  const p = pitchProbe()
+  Object.assign(p.main, { mode: 2, glide: 25 })
   for (const snap of [0, 65, 100]) {
     p.main.glideSnap = snap
     const play = (block) => {
@@ -259,16 +270,37 @@ test('a fast glide visits every fret and keeps fixed offsets on tuned oscillator
       a.on(69, 'b')
       return a.render(1300, block)
     }
-    const [sine, cosine] = play(47)
-    assert.deepEqual(play(128), [sine, cosine])
-    const phase = (i) => Math.atan2(sine[i], cosine[i])
-    const turn = 2 * Math.PI
+    const output = play(47)
+    assert.deepEqual(play(128), output)
+    const hz = pitchAt(output)
     for (let i = 0; i < 1200; ++i) {
-      const speed = (phase(i + 1) - phase(i) + turn) % turn
       const key = math.glideKey((i + 0.5) / 1200, 24, snap)
       const expected = 2 * (110 * 2 ** (key / 12) + 3) - 1
-      assert.ok(Math.abs((48000 * speed) / turn - expected) < 0.01)
+      assert.ok(Math.abs(hz(i) - expected) < 0.01)
     }
+  }
+})
+
+test('a bent attack starts in tune and later readings join smoothly across blocks', () => {
+  const p = pitchProbe()
+  const play = (type, block) => {
+    const a = host(p)
+    const bend = (value) => a.post({ type, id: 'a', value })
+    a.on(57)
+    bend(1)
+    const first = pitchAt(a.render(923, block))
+    assert.ok(Math.abs(first(12) - (440 * 2 ** (1 / 12) + 5)) < 0.01)
+    bend(0)
+    a.render(757, block)
+    bend(2)
+    return a.render(900, block)
+  }
+  const output = play('keyTuning', 47)
+  assert.deepEqual(play('bend', 128), output)
+  const hz = pitchAt(output)
+  for (let i = 0; i < 899; i++) {
+    const progress = Math.min(1, (i + 0.5) / 757)
+    assert.ok(Math.abs(hz(i) - (440 * 2 ** (progress / 6) + 5)) < 0.01)
   }
 })
 

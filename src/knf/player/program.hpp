@@ -192,7 +192,7 @@ struct velocity_ramp {
 struct part_timing {
   // index zero is the direct signal, also the initial mix without groups.
   std::array<double, limits::bus> levels{1.};
-  gain_ramp selection;
+  linear_ramp selection;
   velocity_ramp amp_touch, output_touch;
   dsp::mix_state mix;
   double next_amp{-1.};

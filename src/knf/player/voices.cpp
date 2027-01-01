@@ -95,18 +95,36 @@ unsigned voice::variation_step(const control_values& m) const noexcept {
   }
 }
 
+void voice::follow_bend(const render_time& time, double bend) noexcept {
+  // Start in tune. Ease the first change over 2 ms, then follow the
+  // controller's cadence up to one 60 Hz frame per reading.
+  const auto follow = [&](linear_ramp& motion, double value, frame onset) {
+    if (time.now == onset || motion.start == indefinite) {
+      motion = {time.now, 0, value, value};
+    } else if (value != motion.target) {
+      const double limit = motion.duration ? time.rate / 60 : .002 * time.rate;
+      motion.move(time.now, std::min(double(time.now - motion.start), limit), value);
+    }
+  };
+  follow(wheel, bend, start);
+  follow(finger, playing.tuning, glide_at);
+}
+
 double voice::pitch(double time, double rate) const noexcept {
   if (drum) {
-    return playing.pitch_from(drum->settings.base.note()) + playing.tuning;
+    return playing.pitch_from(drum->settings.base.note()) + playing.tuning +
+           finger.offset(time) + wheel.offset(time);
   }
   const auto [key, tuning] = position(time, rate);
-  return key + tuning;
+  return key + tuning + wheel.offset(time);
 }
 
 std::span<const double> voice::glide(
     const render_time& time, std::span<double> ratios
 ) const noexcept {
-  if (!glide_ms || drum || (time.first - glide_at) * 1000 >= glide_ms * time.rate) {
+  const bool sliding =
+      glide_ms && !drum && (time.first - glide_at) * 1000 < glide_ms * time.rate;
+  if (!sliding && finger.settled(time.first) && wheel.settled(time.first)) {
     return {};
   }
   // Controls read the midpoint of the whole interval. The clocks also
@@ -121,19 +139,20 @@ std::span<const double> voice::glide(
 
 played_pitch voice::position(double time, double rate) const noexcept {
   const double key = playing.trigger.key;
+  const double tuning = playing.tuning + finger.offset(time);
   if (!glide_ms) {
-    return {key, playing.tuning};
+    return {key, tuning};
   }
 
   const double progress = (time - glide_at) * 1000 / rate / glide_ms;
   if (progress >= 1) {
-    return {key, playing.tuning};
+    return {key, tuning};
   }
 
   // Follow the frets with the finger. Per-note expression stays continuous.
   return {
       signal::glide_key(glide_from.key, key, progress, glide_snap),
-      playing.tuning + (glide_from.tuning - playing.tuning) * signal::unit(1 - progress)
+      tuning + (glide_from.tuning - tuning) * signal::unit(1 - progress)
   };
 }
 

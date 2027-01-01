@@ -3,6 +3,7 @@
 #include "knf/player/modulation.hpp"
 #include "knf/player/timeline.hpp"
 
+#include <algorithm>
 #include <array>
 #include <bitset>
 #include <cstdint>
@@ -61,19 +62,23 @@ struct chord {
   }
 };
 
-struct gain_ramp {
+struct linear_ramp {
   frame start{indefinite};
   double duration{}, initial{1}, target{1};
 
-  bool settled(frame now) const noexcept {
-    return start == indefinite || now - start >= duration;
+  bool settled(double now) const noexcept {
+    return !duration || now - start >= duration;
   }
 
-  double level(frame now) const noexcept {
+  double offset(double now) const noexcept {
     if (settled(now)) {
-      return target;
+      return 0;
     }
-    return target + (initial - target) * (1 - (now - start) / duration);
+    return (initial - target) * (1 - std::max(now - start, 0.) / duration);
+  }
+
+  double level(double now) const noexcept {
+    return target + offset(now);
   }
 
   bool ended(frame now) const noexcept {
@@ -88,7 +93,7 @@ struct gain_ramp {
   }
 };
 
-struct voice_fade : gain_ramp {
+struct voice_fade : linear_ramp {
   bool stopping{};
 
   struct touch {
@@ -122,6 +127,7 @@ struct voice {
   frame start{};
   voice_fade fade;
   double energy{};
+  linear_ramp wheel, finger;
   frame glide_at{};
   played_pitch glide_from;
   double glide_ms{}, glide_snap{}, phase{};
@@ -142,6 +148,7 @@ struct voice {
 
   void hold(std::span<const module_spec>, std::span<const held_value>) noexcept;
   unsigned variation_step(const control_values&) const noexcept;
+  void follow_bend(const render_time&, double bend) noexcept;
   double pitch(double time, double rate) const noexcept;
   std::span<const double> glide(const render_time&, std::span<double> ratios) const noexcept;
   played_pitch position(double time, double rate) const noexcept;
