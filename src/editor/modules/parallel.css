@@ -1,7 +1,3 @@
-.rack-strip > .module:is(.parallel, .groups) {
-  flex-basis: 406px;
-  min-height: 198px;
-}
 .knf .division,
 .knf .split-setting {
   gap: 3px;

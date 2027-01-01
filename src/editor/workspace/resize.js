@@ -143,10 +143,10 @@ function resizeSurface(selected) {
   function track() {
     width = editors.clientWidth
     height = editors.clientHeight
-    // Opening Response can itself resize the rack. Keep its graph in view
-    // until the player scrolls down to work on an individual processor.
-    const graph = editors.scrollTop === 0 && $('.combined-response', editors)
-    const node = graph || $('[data-module].current', editors)
+    // When two views have to share one scrollbar, keep the overview
+    // visible until the player scrolls down to a particular editor.
+    const overview = editors.scrollTop === 0 && $('.combined-response, .zone-list', editors)
+    const node = overview || $('[data-module].current', editors)
     anchor = null
     if (!node) return
     const area = editorRegion(node)
@@ -158,7 +158,7 @@ function resizeSurface(selected) {
   editors.addEventListener(
     'scroll',
     (e) => {
-      if (e.target !== editors && !e.target.matches('.focus-row')) return
+      if (e.target !== editors && !e.target.matches('.zone-desk')) return
       // Some hosts clamp scroll positions before the ResizeObserver fires.
       if (width === editors.clientWidth && height === editors.clientHeight) track()
     },

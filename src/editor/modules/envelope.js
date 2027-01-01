@@ -293,13 +293,11 @@ function bends(m, large) {
   return { line, choose }
 }
 
-function controls(m, large) {
+function controls(m, large = true) {
   const amp = m.kind === 'amp'
-  const bend = large || !amp ? bends(m, large) : null
-  const graph = div('display', contour(m, bend?.choose))
-  const faders = row(large || amp ? 'adsr' : 'env-slides', slides(m))
-  if (!large && amp) return row('module-content', graph, faders)
-
+  const bend = bends(m, large)
+  const graph = div('display', contour(m, bend.choose))
+  const faders = row(large ? 'adsr' : 'env-slides', slides(m))
   const timing = amp ? [pair(m, 'length', 'Hold'), duration(m)] : [pair(m, 'wait', 'Delay')]
   const content = large
     ? row(

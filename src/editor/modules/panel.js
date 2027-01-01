@@ -47,7 +47,6 @@ import {
   open,
   openPart,
   openDrawing,
-  zoomModule,
   pin,
   setView
 } from '../workspace/navigation.js'
@@ -142,10 +141,7 @@ function moduleParent(m, b, driver, homePath) {
     else back.dataset.listen = lane.id
     return back
   }
-  if (
-    b &&
-    (editor.view.together || (editor.layout === 'Desk' && b.id !== editor.view.desk.owner))
-  ) {
+  if (b && (editor.view.together || b.id !== editor.view.desk.owner)) {
     const pad = editor.view.together?.multi && editor.session.padFor(m)
     const home = short(
       'See ' + (pad ? pad.name + ' · ' : '') + b.name + ' on Desk',
@@ -207,30 +203,19 @@ function moduleSettings(m, pages, compareType) {
   return settings.childElementCount ? settings : null
 }
 
-function cap(m, big, pages, homePath, compareType) {
+function cap(m, pages, homePath, compareType) {
   const heading = row(
     'module-heading',
     moduleIdentity(m, homePath),
     moduleSettings(m, pages, compareType)
   )
-  const tools = row('module-actions')
-  if (!chain.isMixer(m)) tools.append(tap(m))
-  if (!editor.view.together && editor.layout === 'Ranges') {
-    const more = short(
-      big ? 'Compact ' + m.name : 'Expand ' + m.name,
-      big ? '−' : '↗',
-      () => zoomModule(m),
-      'flat zoom'
-    )
-    more.dataset.zoom = m.id
-    tools.append(more)
-  }
-  tools.append(...moduleTools(m))
+  const tools = row(
+    'module-actions',
+    !chain.isMixer(m) && tap(m),
+    pinButton(m),
+    menu(m.name + ' options', () => moduleActions(m), '', 'plain')
+  )
   return head('module-title', heading, tools)
-}
-
-function moduleTools(m) {
-  return [pinButton(m), menu(m.name + ' options', () => moduleActions(m), '', 'plain')]
 }
 
 function pinButton(m) {
@@ -239,36 +224,21 @@ function pinButton(m) {
   return keep
 }
 
-function lines(m, big) {
-  if (isOscillator(m)) {
-    const ratio = pair(m, 'ratio')
-    if (big) return [tuning(m), ratio, fineTuning(m), phaseSetting(m)]
-    if (m.kind === 'osc') return [tuning(m), ratio, pair(m, 'pulseMix'), pair(m, 'duty')]
-    if (m.kind === 'wave')
-      return [frameSwitch(m), ratio, row('split-row', tap(m, 'band'), pair(m, 'split'))]
-    if (m.kind === 'pulse') return [tuning(m), ratio, pair(m, 'motion')]
-    return [tuning(m), ratio]
-  }
+function lines(m) {
+  if (isOscillator(m)) return [tuning(m), pair(m, 'ratio'), fineTuning(m), phaseSetting(m)]
   switch (m.kind) {
     case 'bank':
-      return big
-        ? [
-            pair(m, 'pitch', 'Tune', true),
-            pair(m, 'cents'),
-            ...(scanDials(m).includes('follow')
-              ? [pair(m, 'root', 'Root', true), pair(m, 'follow')]
-              : [])
-          ]
-        : []
-    case 'take':
-      return sampleFields(m, big)
-    case 'bow':
       return [
         pair(m, 'pitch', 'Tune', true),
-        pair(m, 'ratio'),
-        fineTuning(m),
-        ...(!big ? [pair(m, 'decay')] : [])
+        pair(m, 'cents'),
+        ...(scanDials(m).includes('follow')
+          ? [pair(m, 'root', 'Root', true), pair(m, 'follow')]
+          : [])
       ]
+    case 'take':
+      return sampleFields(m)
+    case 'bow':
+      return [pair(m, 'pitch', 'Tune', true), pair(m, 'ratio'), fineTuning(m)]
     case 'noise':
       return [choice(m, 'color', { arrows: false }), pair(m, 'seed', 'Seed', true)]
     case 'mesh':
@@ -279,8 +249,6 @@ function lines(m, big) {
         pair(m, 'ratio'),
         ...(available(editor.session, m, 'key') ? [pair(m, 'key')] : [])
       ]
-    case 'string':
-      return !big && available(editor.session, m, 'key') ? [pair(m, 'key')] : []
     case 'room':
       return [pair(m, 'time', 'Pre'), pair(m, 'cut'), pair(m, 'width')]
     case 'chorus':
@@ -292,12 +260,47 @@ function lines(m, big) {
   }
 }
 
-function toneDials(m, big) {
+// The Links page keeps a source's shared dials in their Tone positions.
+function driverDials(m) {
+  const linked = (shared, ...extra) => ({ shared, dials: [...shared, ...extra] })
+  switch (m.kind) {
+    case 'bank': {
+      const scan = scanDials(m).filter((key) => key !== 'follow')
+      const levels = ['gain', 'tune', 'air']
+      const shared = [scan[0] ?? 'pitch', ...levels]
+      if (scan.length) scan.push('stagger')
+      return { shared, dials: [...scan, 'stretch', ...levels, 'airWidth'] }
+    }
+    case 'take':
+      return sampleDials(m)
+    case 'bow':
+      return linked(['speed', 'force', 'position', 'damp'], 'decay')
+    case 'noise':
+      return linked(['tone', 'grain'])
+    case 'soundboard':
+      return linked(['shift', 'decay', 'position', 'damp'], 'stiffness')
+    case 'receive':
+      return linked(['size', 'wait', 'root', 'track'])
+    case 'dust':
+      return linked(['rate', 'scatter', 'size'])
+    case 'contact': {
+      const dials = [...contactDials, 'texture']
+      const shared = dials.filter((k) => k !== 'track' && (k !== 'texture' || !val(m, 'clock')))
+      return { shared, dials }
+    }
+    case 'field': {
+      const scan = scanDials(m)
+      const shape = ['ridges', 'tilt', 'shift']
+      const shared = [...scan.slice(0, 1), ...shape]
+      return { shared, dials: [...scan, ...shape, 'focus', 'key'] }
+    }
+  }
+}
+
+function dials(m) {
   switch (m.kind) {
     case 'osc':
-      return big
-        ? ['shape', 'skew', 'charge', 'pulseMix', 'duty', 'sub']
-        : ['shape', 'skew', 'charge', 'sub']
+      return ['shape', 'skew', 'charge', 'pulseMix', 'duty', 'sub']
     case 'table':
       return ['seek', ...(val(m, 'cycles').rows.length > 1 ? ['row'] : []), 'odd', 'warp']
     case 'formant':
@@ -307,60 +310,25 @@ function toneDials(m, big) {
     case 'fmo':
       return ['feedback', 'core']
     case 'wave':
-      return big ? ['morph', 'tilt', 'odd', 'low', 'top'] : ['morph', 'tilt', 'odd']
-    case 'bank': {
-      const scan = scanDials(m, big).filter((key) => key !== 'follow')
-      if (big && scan.length) scan.push('stagger')
-      if (big) scan.push('stretch')
-      else if (!scan.length) scan.push('pitch')
-      return [...scan, 'gain', 'tune', 'air', ...(big ? ['airWidth'] : [])]
-    }
-    case 'take':
-      return sampleDials(m, big)
-    case 'bow':
-      return ['speed', 'force', 'position', 'damp', ...(big ? ['decay'] : [])]
-    case 'noise':
-      return ['tone', 'grain']
-    case 'soundboard':
-      return ['shift', 'decay', 'position', 'damp', ...(big ? ['stiffness'] : [])]
-    case 'receive':
-      return ['size', 'wait', 'root', 'track']
-    case 'dust':
-      return ['rate', 'scatter', 'size']
-    case 'contact':
-      if (!big && val(m, 'clock')) return contactDials(big)
-      return [...contactDials(big), 'texture']
-    case 'field':
-      return [...scanDials(m, big), 'ridges', 'tilt', 'shift', ...(big ? ['focus', 'key'] : [])]
+      return ['morph', 'tilt', 'odd', 'low', 'top']
     case 'pulse':
-      return big
-        ? ['density', 'bend', 'bite', 'core', 'detail', 'drift']
-        : ['density', 'bend', 'bite']
-  }
-}
-
-function dials(m, big) {
-  switch (m.kind) {
+      return ['density', 'bend', 'bite', 'core', 'detail', 'drift']
     case 'amp':
       return ['wait', 'pitch', 'velocityOut', 'pan', ['level', 'Out']]
     case 'sweep':
-      return big ? ['cut', 'q', 'morph', 'band', 'key', 'mix'] : ['cut', 'q', 'morph', 'mix']
+      return ['cut', 'q', 'morph', 'band', 'key', 'mix']
     case 'junction':
-      return big ? ['cut', 'q', 'morph', 'key', 'mix'] : ['cut', 'q', 'morph', 'mix']
+      return ['cut', 'q', 'morph', 'key', 'mix']
     case 'rise':
-      return big ? ['cut', 'q', 'lift', 'key', 'mix'] : ['cut', 'q', 'lift', 'mix']
+      return ['cut', 'q', 'lift', 'key', 'mix']
     case 'edge':
-      return big
-        ? ['cut', 'q', 'load', 'bias', 'clip', 'key', 'mix']
-        : ['cut', 'q', 'load', 'bias', 'clip', 'mix']
+      return ['cut', 'q', 'load', 'bias', 'clip', 'key', 'mix']
     case 'transistor':
-      return big
-        ? ['cut', 'q', 'feedback', 'bias', 'bass', 'key', 'mix']
-        : ['cut', 'q', 'feedback', 'bias', 'key', 'mix']
+      return ['cut', 'q', 'feedback', 'bias', 'bass', 'key', 'mix']
     case 'ladder':
     case 'cascade':
     case 'diode':
-      return big ? ['cut', 'q', 'bass', 'key', 'mix'] : ['cut', 'q', 'key', 'mix']
+      return ['cut', 'q', 'bass', 'key', 'mix']
     case 'filter':
       return ['cut', 'q', 'key', 'mix']
     case 'snare':
@@ -370,13 +338,9 @@ function dials(m, big) {
     case 'comb':
       return ['tune', 'feedback', 'loopDrive', 'damp', 'stretch', 'mix']
     case 'string':
-      return big
-        ? ['tune', 'decay', 'damp', ['stiffness', 'Stiff'], 'position', 'key', 'mix']
-        : ['tune', 'decay', 'damp', ['stiffness', 'Stiff'], 'mix']
+      return ['tune', 'decay', 'damp', ['stiffness', 'Stiff'], 'position', 'key', 'mix']
     case 'body':
-      return big
-        ? ['tune', 'decay', 'damp', 'position', 'stretch', 'key', 'mix']
-        : ['tune', 'decay', 'damp', 'mix']
+      return ['tune', 'decay', 'damp', 'position', 'stretch', 'key', 'mix']
     case 'drive':
       return ['drive', 'tilt', 'tone', 'trim', 'mix']
     case 'compressor':
@@ -406,38 +370,34 @@ function dials(m, big) {
   }
 }
 
-function moduleBody(m, big) {
+function moduleBody(m) {
   if (m.kind === 'soundboard') return soundboardBody(m)
   if (m.kind === 'receive') return receiveBody(m)
   if (m.kind === 'compressor') return compressor(m)
   if (m.kind === 'drive') return driveBody(m)
   if (m.kind === 'lift') return lift(m)
   if (m.kind === 'imprint') return imprint(m)
-  if (m.kind === 'amp') return envelope.controls(m, big)
-  if (filterEngines.includes(m.kind)) return filterBody(m, big)
-  if (m.kind === 'contact') return contactBody(m, big)
-  const graphBlock = m.kind === 'field' ? null : div('display', chart(m)),
-    columns = lines(m, big)
+  if (m.kind === 'amp') return envelope.controls(m)
+  if (filterEngines.includes(m.kind)) return filterBody(m)
+  if (m.kind === 'contact') return contactBody(m)
+  if (m.kind === 'field') return fieldDisplay(m)
+  const graphBlock = div('display', chart(m))
+  const columns = lines(m)
   if (feedbackPaths[m.kind]) graphBlock.append(feedbackPath(m))
-  if (big && m.kind === 'formant') graphBlock.append(tracking(m))
+  if (m.kind === 'formant') graphBlock.append(tracking(m))
   if (m.kind === 'bank') graphBlock.append(bankLink(m))
   if (m.kind === 'table') graphBlock.append(tableLink(m))
-  if (m.kind === 'take') graphBlock.append(takeChooser(m, big))
-  const choices = graphBlock?.firstElementChild?.waveStops
-  if (choices) {
-    const sub = m.kind === 'osc' && companion(m)
-    graphBlock.append(row('cycles', choices, big && sub))
-    if (!big && sub) columns.push(sub)
-  }
-  if (big && isOscillator(m)) columns.push(phaseStart(m))
-  const mid = graphBlock ? row('module-content', graphBlock) : fieldDisplay(m, big)
+  if (m.kind === 'take') graphBlock.append(takeChooser(m))
+  const choices = graphBlock.firstElementChild?.waveStops
+  if (choices) graphBlock.append(row('cycles', choices, m.kind === 'osc' && companion(m)))
+  if (isOscillator(m)) columns.push(phaseStart(m))
+  const mid = row('module-content', graphBlock)
   if (columns.length) {
     const fields = div('parameters', ...columns)
     mid.append(fields)
-    graphBlock?.firstElementChild?.attachFields?.(mid, fields)
+    graphBlock.firstElementChild?.attachFields?.(mid, fields)
   }
-  if (!big && m.kind === 'wave') graphBlock.append(bandRoute(m, true))
-  if (big && m.kind === 'wave')
+  if (m.kind === 'wave')
     graphBlock.append(
       row(
         'split-edit',
@@ -447,17 +407,19 @@ function moduleBody(m, big) {
         bandRoute(m, true)
       )
     )
-  if (big && m.kind === 'pulse') graphBlock.append(pair(m, 'motion'))
+  if (m.kind === 'pulse') graphBlock.append(pair(m, 'motion'))
   return mid
 }
 
-function modulePanel(m, big = false) {
-  const pages = modulePages(m, toneDials)
-  const mid = chain.isMixer(m) || m.kind === 'eq' ? null : moduleBody(m, big)
+function fullEditor(m) {
+  if (m.kind === 'main') return busPanel()
+  const driver = driverDials(m)
+  const pages = modulePages(m, driver?.shared)
+  const mid = chain.isMixer(m) || m.kind === 'eq' ? null : moduleBody(m)
   const homePath = chain.isInsert(m) ? chain.locate(editor.session.p, m).through.at(-1) : null
   const card = panel(
-    'module ' + m.kind + (big ? ' large' : '') + (synths.includes(m.kind) ? ' dotted' : ''),
-    cap(m, big, pages, homePath, mid?.compareType)
+    'module ' + m.kind + ' large' + (synths.includes(m.kind) ? ' dotted' : ''),
+    cap(m, pages, homePath, mid?.compareType)
   )
   card.dataset.module = m.id
   live(card, (n) => n.classList.toggle('bypassed', !val(m, 'on')))
@@ -467,7 +429,8 @@ function modulePanel(m, big = false) {
   if (m.kind === 'eq') return mountEQ(m, card)
   const controls = []
   const tone = source?.readers ?? []
-  const strip = source ? [...toneDials(m, big), ...source.mix] : dials(m, big)
+  const keys = driver?.dials ?? dials(m)
+  const strip = source ? [...keys, ...source.mix] : keys
   if (m.driver) strip.splice(1, 0, ['fm', 'FM'])
   for (const item of strip) {
     const [key, caption, model = m] = typeof item === 'string' ? [item] : item
@@ -533,8 +496,4 @@ function busPanel() {
   return card
 }
 
-function fullEditor(m) {
-  return m.kind === 'main' ? busPanel() : modulePanel(m, true)
-}
-
-export { modulePanel, fullEditor, busPanel, drawingLink }
+export { fullEditor, drawingLink }

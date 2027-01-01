@@ -1,4 +1,4 @@
-import { isAudioDriver, tableTravel, groupPath, followScan, defs } from '../../knf/patch/catalog.js'
+import { tableTravel, groupPath, followScan, defs } from '../../knf/patch/catalog.js'
 import { span, short, pressed } from '../fabric/elements.js'
 import { pagesFor, pageForField } from '../model/pages.js'
 import { separated } from '../model/outlets.js'
@@ -90,13 +90,12 @@ function badge(button, m, id) {
 }
 
 // keep shared dials in place and build each secondary editor on first use.
-export function modulePages(m, toneDials) {
+export function modulePages(m, linkDials) {
   let layout = pagesFor(m)
   if (!layout) return
-  if (isAudioDriver(m)) {
+  if (linkDials) {
     if (!wiresAt(part(m.id), m).length) return
-    // Keep the same compact set of sound controls as the rack.
-    layout = { ...layout, shared: [...layout.shared, ...toneDials(m, false)] }
+    layout = { ...layout, shared: [...layout.shared, ...linkDials] }
   }
   const { pages } = layout
   const state = (editor.view.together || editor.view).pages

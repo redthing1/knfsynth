@@ -26,10 +26,6 @@
 .module.large .kf-row.rotaries {
   padding-inline: 4px;
 }
-.knf .rack-bar .fold {
-  min-width: 28px;
-  flex: 0 1 auto;
-}
 #lower .kit-strip .kf-btn.mix-name {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -57,16 +53,6 @@
 @container editors (height < 282px) {
   .board:not(:has(.combined-response)) > .module {
     min-height: max(var(--one-editor), 100cqh);
-  }
-}
-@container editors (width < 960px) and (width >= 480px) {
-  .rack-strip:has(> :nth-child(4):last-child):not(:has(.large)) > .module {
-    flex-basis: calc(50% - var(--knf-gap));
-  }
-}
-@container editors (width >= 960px) {
-  .rack-strip:not(:has(.large)) > .module {
-    max-width: 60%;
   }
 }
 @container editors (width < 706px) {
@@ -146,9 +132,6 @@
   .knf .module-title {
     gap: 2px;
     padding-inline: 4px;
-  }
-  .knf .module-title .kf-btn.zoom {
-    width: 15px;
   }
 }
 @media (max-width: 1280px) {
@@ -443,22 +426,6 @@
     display: inline-flex;
   }
 }
-@container editors (width >= 1896px) {
-  .rack {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-  }
-  .rack-row:has(.module:nth-child(5)) {
-    grid-column: span 2;
-  }
-}
-@container editors (width >= 2820px) {
-  .rack {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
 @container editors (height <= 470px) {
   .knf .module.large > .kf-row.module-content {
     padding-block: 5px 2px;
@@ -486,16 +453,6 @@
   }
   .knf .module.large .adsr .kf-rail {
     height: 62px;
-  }
-}
-@container editors (width >= 1670px) and (width < 1896px) {
-  .rack {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-  }
-  .rack-row:has(.module:nth-child(4)) {
-    grid-column: span 2;
   }
 }
 @media (height < 572px) and (width > 750px) {
@@ -570,23 +527,13 @@
     height: var(--knf-button);
     touch-action: pan-x;
   }
-  .knf .rack-bar,
   .knf .module-title {
     --knf-button: 28px;
     --module-bar: 34px;
     min-height: var(--module-bar);
   }
-  .knf .rack-bar .kf-btn {
-    min-height: 28px;
-  }
-  .knf :is(.rack-bar, .module-title) .kf-btn:is(.icon, .plain, .zoom) {
+  .knf .module-title .kf-btn:is(.icon, .plain) {
     min-width: 26px;
-  }
-  .rack-strip > .module {
-    min-height: 194px;
-  }
-  .rack-strip:has(> .large) > .module {
-    min-height: 225px;
   }
   #play {
     height: 104px;

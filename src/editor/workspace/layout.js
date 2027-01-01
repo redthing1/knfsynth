@@ -1,10 +1,9 @@
 import { menu } from '../fabric/controls.js'
-import { div, span, row, head, gap, $, $$, icon, short } from '../fabric/elements.js'
-import { symbol } from '../fabric/symbols.js'
+import { span, row, gap, $, $$, icon, short } from '../fabric/elements.js'
 import { contactEditor } from '../modules/contact/editor.js'
 import { bankEditor } from '../modules/partials/editor.js'
 import { tableEditor } from '../modules/table/editor.js'
-import { busPanel, modulePanel, drawingLink } from '../modules/panel.js'
+import { drawingLink } from '../modules/panel.js'
 import { lower } from '../panels/modulation.js'
 import { compareButton } from '../panels/stroke_compare.js'
 import { padTarget, strike, strokeTabs } from '../panels/play.js'
@@ -12,52 +11,19 @@ import { rangeToolbar, rangeView } from '../panels/ranges.js'
 import { refreshStrip } from './strip.js'
 import { timeToolbar, timeline } from '../panels/time.js'
 import { together } from '../panels/together.js'
-import { partActions, moduleActions } from './actions.js'
+import { moduleActions } from './actions.js'
 import { createBoard, deskCard } from './desk/board.js'
 import { get, part, partName, editor } from './context.js'
 import { power } from './controls.js'
 import { devices } from './path/links.js'
 import { replacePath } from './path/map.js'
 import { selected } from './focus.js'
-import { tap as viewTap, solo } from './listening.js'
+import { tap as viewTap } from './listening.js'
 import { refresh } from './live.js'
 import { closeDrawing, visitOrigin, returnFromVisit, selectStroke } from './navigation.js'
 import { read } from './readout.js'
 
 const drawingEditors = { bank: bankEditor, table: tableEditor, contact: contactEditor }
-
-function rackPanel(m) {
-  return m.kind === 'main' ? busPanel() : modulePanel(m, editor.view.detail.has(m.id))
-}
-
-function rackRow(b) {
-  const id = b?.id || 'bus',
-    v = editor.view,
-    folded = v.collapsed.has(id),
-    label = b?.name || 'Shared output'
-  const fold = short(
-    (folded ? 'Expand ' : 'Fold ') + label,
-    label,
-    () => {
-      if (folded) v.collapsed.delete(id)
-      else v.collapsed.add(id)
-      editor.redraw.editors()
-    },
-    'flat fold'
-  )
-  fold.prepend(symbol(folded ? 'right' : 'down'))
-  fold.setAttribute('aria-expanded', !folded)
-  const bar = head('rack-bar', fold, b && solo(b), gap())
-  if (b) bar.append(menu(label + ' options', () => partActions(b), '', 'plain'))
-  const block = div('rack-row', bar)
-  block.dataset.chain = id
-  if (folded) return block
-  const modules = devices(b)
-  const strip = div('rack-strip')
-  for (const m of modules) strip.append(rackPanel(m))
-  block.append(strip)
-  return block
-}
 
 function scopes() {
   const s = editor.session,
@@ -123,7 +89,7 @@ function rememberPaths() {
 
 function swapEditor(id) {
   const { view: v, layout } = editor
-  if (v.drawingId || v.together || layout !== 'Desk') return false
+  if (v.drawingId || v.together || layout === 'Time') return false
   const card = (key) => $('#editors .module[data-module="' + key + '"]')
   if (!card(id)) return false
   const restore = rememberPaths()
@@ -177,13 +143,12 @@ function workspace() {
     return
   }
   surface.dataset.layout = layout
-  if (layout === 'Desk') {
+  if (layout === 'Time') surface.replaceChildren(timeline())
+  else {
     const board = createBoard()
-    surface.replaceChildren(board)
+    surface.replaceChildren(layout === 'Ranges' ? rangeView(board) : board)
     board.fit()
   }
-  if (layout === 'Ranges') surface.replaceChildren(rangeView(rackRow))
-  if (layout === 'Time') surface.replaceChildren(timeline())
   surface.scrollTop = layout === 'Desk' ? v.desk.current.scroll : (v.scroll[layout] ?? old)
   restore()
   selected()

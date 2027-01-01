@@ -17,7 +17,7 @@ function studio(key = 'undertow', switchable = false, update = () => {}) {
   const packets = []
   const U = {
     layout: 'Desk',
-    v: { desk: new Desk(), frames: {}, detail: new Set(), collapsed: new Set() },
+    v: { desk: new Desk(), frames: {}, collapsed: new Set() },
     refresh() {},
     load(slot, { patch, other, second }) {
       this.slot = slot

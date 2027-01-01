@@ -5,17 +5,17 @@
 #instrument[data-theme^='finish-'] {
   background: color-mix(in srgb, var(--kf-deck), black 42%);
 }
-.knf[data-theme^='finish-'] :is(.map-parts, #editors:has(> .rack), .strip-rail) {
+.knf[data-theme^='finish-'] :is(.map-parts, .path-scroll, .strip-rail) {
   background: var(--kf-grain), color-mix(in srgb, var(--kf-deck), black 23%);
-}
-.knf[data-theme^='finish-'] .rack {
-  background: transparent;
 }
 .knf[data-theme^='finish-'] .kf-panel {
   background: var(--kf-grain), var(--kf-brush), var(--kf-roll), var(--knf-panel);
 }
 .knf[data-theme^='finish-'] .kf-panel:nth-child(even) {
-  background-position: 89px 72px, center, center;
+  background-position:
+    89px 72px,
+    center,
+    center;
 }
 .knf[data-theme^='finish-'] .kf-head {
   background: var(--kf-grain), var(--kf-brush), var(--knf-bar);
@@ -34,7 +34,7 @@
 }
 
 /* Controls mounted on the chassis. */
-.knf[data-theme^='finish-'] :is(#top, #sources, #play, .rack-bar, .group-label) {
+.knf[data-theme^='finish-'] :is(#top, #sources, #play, .group-label) {
   --knf-panel: var(--kf-deck);
   --knf-well: color-mix(in srgb, var(--kf-deck), black 22%);
   --knf-bar: var(--knf-well);
@@ -161,9 +161,14 @@
 .knf[data-theme='finish-champagne'] .plot:is(.waveform, .scope) {
   --ink: var(--kf-lamp);
 }
-.knf[data-theme='finish-camellia'] :is(
-  #top .identity, .strip .kf-head, .motion-panel .kf-head, .pattern-head, .module.current > .kf-head
-) {
+.knf[data-theme='finish-camellia']
+  :is(
+    #top .identity,
+    .strip .kf-head,
+    .motion-panel .kf-head,
+    .pattern-head,
+    .module.current > .kf-head
+  ) {
   --knf-ink: #fff9ef;
   --knf-muted: #ffe4e5;
   --knf-label: var(--knf-ink);

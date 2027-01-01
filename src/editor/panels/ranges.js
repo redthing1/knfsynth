@@ -25,7 +25,7 @@ import { choice, number, power, segments, drag } from '../workspace/controls.js'
 import { showZone } from '../workspace/focus.js'
 import { solo } from '../workspace/listening.js'
 import { live, motion, refresh } from '../workspace/live.js'
-import { openPart, setView } from '../workspace/navigation.js'
+import { openPart } from '../workspace/navigation.js'
 import { poke } from './play.js'
 
 const keyMode = () => !editor.session.kit && editor.view.rangeKey
@@ -42,25 +42,6 @@ function domain() {
     at: (x) => clamp(min + Math.floor(x * n), min, 127),
     where: (v) => (v - min + 0.5) / n
   }
-}
-
-function rangeBadge(b) {
-  const btn = short('Edit ' + b.name + ' ranges', '', () => {
-    editor.view.focus = editor.session.editorFor(b)
-    editor.view.rangeKey = !editor.session.kit && ranges.pitched(b)
-    setView('Ranges')
-  })
-  return live(btn, (n) => {
-    const a = val(b, 'velLow'),
-      z = val(b, 'velHigh'),
-      c = val(b, 'keyLow'),
-      d = val(b, 'keyHigh')
-    const vel = a !== 1 || z !== 127 ? 'Vel ' + a + '–' + z : ''
-    const key = !editor.session.kit && (c || d < 127) ? midi(c) + '–' + midi(d) : ''
-    const role = !editor.session.kit && b.keyRole && defs.part.keyRole.options[b.keyRole]
-    n.hidden = !vel && !key && !role
-    n.textContent = [vel, key, role].filter(Boolean).join('   ')
-  })
 }
 
 function play(value) {
@@ -247,7 +228,7 @@ function tests(d) {
   return row('zone-tests', label, check, pick, group)
 }
 
-function rangeView(rackRow) {
+function rangeView(board) {
   const { view: v, session: s } = editor,
     d = domain()
   const old = $('.zone-list')?.scrollTop || 0
@@ -256,9 +237,7 @@ function rangeView(rackRow) {
     ruler(d),
     s.group.map((b) => zoneRow(b, d))
   )
-  const b = s.group.find((t) => t.id === v.part)
-  const detail = div('focus-row', rackRow(b || null))
-  const view = div('range-view', content, tests(d), detail)
+  const view = div('range-view', content, tests(d), div('zone-desk', board))
   requestAnimationFrame(() => {
     if (content.isConnected) {
       content.scrollTop = old
@@ -268,4 +247,4 @@ function rangeView(rackRow) {
   return view
 }
 
-export { rangeToolbar, rangeView, rangeBadge }
+export { rangeToolbar, rangeView }

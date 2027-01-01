@@ -20,12 +20,12 @@ export function sizeBoard(board, cols, count) {
 
 export function backOnDesk() {
   const { layout, view } = editor
-  if (layout !== 'Desk' || view.drawingId || view.together) return false
+  if (layout === 'Time' || view.drawingId || view.together) return false
   const step = view.desk.back()
   if (!step) return false
   open(step.from)
   const surface = $('#editors')
-  surface.scrollTop = step.scroll
+  if (layout === 'Desk') surface.scrollTop = step.scroll
   const card = $('[data-module="' + step.from + '"]', surface)
   if (card && !focusField(card, step.field)) $('.node-title', card)?.focus({ preventScroll: true })
   return true

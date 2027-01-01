@@ -19,7 +19,6 @@ function state(s) {
   return {
     focus: s.group[0].sources[0].id,
     desk: new Desk(),
-    detail: new Set(),
     collapsed: new Set(),
     frames: {},
     strips: new Map(),
@@ -72,7 +71,7 @@ test('Save a comparison with both drum kits, alternate strokes, parked takes, on
   v.focus = m.id
   v.aux = 'Pattern'
   v.desk.kept = [m.id]
-  v.detail.add(m.id)
+  v.desk.current.slots = [m.id, b.amp.id]
   const bytes = comparison(s, capture(s, v, 'Ranges'))
   a.equal(bytes.recordings.length, 9)
   a.equal(new Set(bytes.recordings.map((r) => r.id)).size, 9)
@@ -81,7 +80,7 @@ test('Save a comparison with both drum kits, alternate strokes, parked takes, on
   a.equal(next.s.local, kick.id + 'B')
   a.equal(next.layout, 'Ranges')
   a.deepEqual(next.v.desk.kept, v.desk.kept)
-  a.ok(next.v.detail.has(m.id))
+  a.deepEqual(next.v.desk.current.slots, v.desk.current.slots)
   for (let i = 0; i < 2; i++) {
     const before = s.bank[i].p,
       after = next.s.bank[i].p
@@ -835,7 +834,7 @@ test('Folding a split belongs to the workspace and survives a comparison save', 
     [part.fx[0].id, 'stereo']
   ])
   const folded = [part.fx[0].id, part.fx[0].id + '/direct', split.id, split.lanes[1].id]
-  v.collapsed = new Set([...folded, part.sources[0].id])
+  v.collapsed = new Set([...folded, part.sources[0].id, part.id, 'bus'])
   const restored = read(comparison(s, capture(s, v, 'Desk')))
   a.deepEqual([...restored.v.collapsed], folded)
   // old mixer pages have no effect when the columns live together.

@@ -35,16 +35,16 @@ const outputs = defs.ladder.poles.labels.map((name) => {
   return { name, text: name.split(' ')[0] }
 })
 
-function controls(m, big, compare) {
+function controls(m, compare) {
   const stops = (key, options) => namedStops(m, key, options, compare.stop(key))
   const typeOptions = (options) =>
     choice(m, 'type', {
       ...options,
       inspect: inspectSettings(m, 'type', compare.stop('type'))
     })
-  const common = big ? [pair(m, 'trim')] : []
-  if (m.kind === 'filter') return [typeOptions({ arrows: false }), vowelFields(m), ...common]
-  if (m.kind === 'rise') return [pair(m, 'sense'), pair(m, big ? 'trim' : 'key')]
+  const trim = pair(m, 'trim')
+  if (m.kind === 'filter') return [typeOptions({ arrows: false }), vowelFields(m), trim]
+  if (m.kind === 'rise') return [pair(m, 'sense'), trim]
   if (m.kind === 'edge' || m.kind === 'junction') {
     const type =
       m.kind === 'junction'
@@ -56,7 +56,7 @@ function controls(m, big, compare) {
               { name: 'High pass', text: 'HP 6' }
             ]
           })
-    return [type, pair(m, 'push'), ...(big ? common : [pair(m, 'key')]), circuitMeters(m)]
+    return [type, pair(m, 'push'), trim, circuitMeters(m)]
   }
   if (fields[m.kind].includes('poles')) {
     const poles = stops('poles', outputs)
@@ -65,16 +65,14 @@ function controls(m, big, compare) {
       { name: 'Full range', text: 'Full' },
       { name: 'Lows only', text: 'Lows' }
     ])
-    const boost = big
-      ? [row('pair boost-range', span('pair-name', 'Boost'), range)]
-      : [pair(m, 'bass'), range]
-    return [poles, ...driveStages(m), ...boost, ...common]
+    const boost = row('pair boost-range', span('pair-name', 'Boost'), range)
+    return [poles, ...driveStages(m), boost, trim]
   }
   return [
     stops('morph', ['Low', 'Mid', 'High']),
     stops('band', ['Notch', 'Band']),
     ...driveStages(m),
-    ...common
+    trim
   ]
 }
 
@@ -92,7 +90,7 @@ function models(m, preview) {
   return [group(engine, { inspect }), select(engine, { inspect })]
 }
 
-export function filterBody(m, big) {
+export function filterBody(m) {
   const g = canvas('Cutoff ↔ · Resonance ↕', 'filter')
   const rise = m.kind === 'rise'
   const dynamic = rise || m.kind === 'junction'
@@ -157,13 +155,7 @@ export function filterBody(m, big) {
   const plots = m.kind === 'transistor' ? row('filter-graphs', g, cellCurrent(m)) : g
   const display = div('display', plots)
   const input = filterInput(m)
-  if (big || input) {
-    const types = big && models(m, compare.model)
-    display.append(row('filter-tools', types && div('filter-engines', types), input))
-  }
-  return row(
-    'module-content filter-editor',
-    display,
-    div('parameters', ...controls(m, big, compare))
-  )
+  const types = div('filter-engines', models(m, compare.model))
+  display.append(row('filter-tools', types, input))
+  return row('module-content filter-editor', display, div('parameters', ...controls(m, compare)))
 }

@@ -120,7 +120,7 @@ function strokes(m) {
   return live(g, () => draw())
 }
 
-export function contactBody(m, big) {
+export function contactBody(m) {
   const rake = val(m, 'clock') === 1
   const n = points(m).length
   const button = short('Edit contacts', n === 1 ? 'Edit contact' : 'Edit ' + n + ' contacts', () =>
@@ -132,8 +132,8 @@ export function contactBody(m, big) {
     button,
     rake && choice(m, 'direction', { arrows: false }),
     hitOutput(m),
-    big && gap(),
-    big && available(editor.session, m, 'seed') && pair(m, 'seed')
+    gap(),
+    available(editor.session, m, 'seed') && pair(m, 'seed')
   )
   return row('module-content', div('display', rake ? rakeStrip(m) : strokes(m), bar))
 }

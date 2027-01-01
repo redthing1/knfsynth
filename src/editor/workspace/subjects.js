@@ -3,21 +3,9 @@ import { get } from './context.js'
 
 // the same part or module can have names in the path, a panel and the map.
 export const names =
-  '.node-title, .part-name, .zone-name, .rack-bar .fold, :is(span,button)[data-part], .pad-select, .mix-name'
+  '.node-title, .part-name, .zone-name, :is(span,button)[data-part], .pad-select, .mix-name'
 
-const subjects = [
-  'module',
-  'jump',
-  'lane',
-  'join',
-  'feed',
-  'source',
-  'part',
-  'chain',
-  'zone',
-  'pad',
-  'mix'
-]
+const subjects = ['module', 'jump', 'lane', 'join', 'feed', 'source', 'part', 'zone', 'pad', 'mix']
 const selector = subjects.map((key) => '[data-' + key + ']').join(',')
 
 export function subjectAt(target) {

@@ -151,12 +151,6 @@
     min-width: 28px;
     height: 28px;
   }
-  #editors .rack-strip > .module {
-    min-width: min(100%, 328px);
-  }
-  #editors .rack-strip > .module:not(.large) {
-    min-height: 172px;
-  }
   #editors :is(.source-tools, .module-pages, .page-toggle, .parameters, .mini-fields),
   #editors .module-title .kf-select,
   #editors :is(.parameters, .mini-fields, .extras) .kf-number,
@@ -205,8 +199,7 @@
   }
 
   @media (width < 720px) {
-    #context .scopes .segment,
-    #context .scopes ~ .builders .kf-btn.key {
+    #context .scopes .segment {
       padding-inline: 3px;
     }
     #context .scopes :is(.strike, .compare-strokes) {
@@ -291,9 +284,6 @@
     }
     #context .scopes .kf-group {
       grid-template-columns: repeat(var(--kf-cols), auto);
-    }
-    .builders .kf-btn.key {
-      padding-inline: 4px;
     }
     #context:has(.desk-nav) .scopes {
       flex: auto;

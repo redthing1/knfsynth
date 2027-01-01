@@ -35,11 +35,12 @@
   overflow: auto;
   overscroll-behavior: contain;
   flex: none;
-  max-height: clamp(124px, 53%, 480px);
+  max-height: clamp(125px, min(42%, 100% - 270px), 480px);
   background: var(--knf-well);
 }
-.range-view .focus-row {
+.range-view .zone-desk {
   min-height: 0;
+  container: zones / size;
   overflow: auto;
   flex: 1;
 }
@@ -232,9 +233,9 @@
   }
 }
 
-@container editors (height <= 444px) {
-  .zone-list {
-    max-height: max(130px, 100% - 225px);
+@container zones (height < 416px) {
+  .zone-desk .board.desk {
+    --one-editor: max(212px, 100cqh);
   }
 }
 
@@ -247,8 +248,9 @@
   .zone-list {
     max-height: clamp(130px, 70cqh, 220px);
   }
-  .range-view .focus-row {
+  .range-view .zone-desk {
     flex: none;
     overflow: visible;
+    container-type: inline-size;
   }
 }

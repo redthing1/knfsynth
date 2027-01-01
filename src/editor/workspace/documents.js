@@ -19,7 +19,6 @@ function view(s, preset, pitch) {
     desk: new Desk(),
     frames: {},
     collapsed: new Set(),
-    detail: new Set(),
     pages: new Map(),
     bandPorts: new Set(),
     stepUnits: new Map(),
@@ -106,7 +105,7 @@ export function createDocuments(editor, { change, leave, draw, reveal }) {
     last[editor.session.p.device] = key
     draw()
     editor.audio.program(editor.session.p, editor.session.solo, { restart: true })
-    if (document?.view) reveal(editor.view.focus)
+    if (document?.view) reveal(editor.view.focus, editor.layout === 'Ranges')
     navigate()
   }
 

@@ -79,7 +79,7 @@ function showEditor(node, region) {
 }
 
 function editorRegion(node) {
-  const row = node?.closest('.focus-row')
+  const row = node?.closest('.zone-desk')
   return row && getComputedStyle(row).overflowY === 'auto' ? row : $('#editors')
 }
 

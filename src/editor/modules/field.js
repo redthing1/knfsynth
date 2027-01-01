@@ -24,10 +24,9 @@ const stamp = (m, at) =>
   manual(m)
     ? fmt(at * 100) + ' %'
     : ms(at * val(m, 'time') * scaledTime(editor.session, m, 'time', tempo()))
-function scanDials(m, big = true) {
+function scanDials(m) {
   if (frames(m).length < 2) return []
   if (manual(m)) return ['seek']
-  if (!big) return ['time']
   return m.kind === 'bank' ? ['time', 'seek', 'follow'] : ['time', 'seek']
 }
 
@@ -126,10 +125,7 @@ function relief(map, m) {
 }
 
 function timeMap(m) {
-  const map = canvas(
-    (manual(m) ? 'Position' : 'Time') + ' → · Pitch ↑',
-    'field-time'
-  )
+  const map = canvas((manual(m) ? 'Position' : 'Time') + ' → · Pitch ↑', 'field-time')
   const id = 'field' + serial++ + '-'
   const defs = svg('defs')
   map.svg.append(defs)
@@ -287,16 +283,16 @@ function controls(m) {
   return row('field-transport', sub, label, plus)
 }
 
-function display(m, big) {
+function display(m) {
   const label = live(
     span('frame-index'),
     (n) => (n.textContent = 'Frame ' + (selected(m) + 1) + ' / ' + frames(m).length)
   )
-  const left = div('display', timeMap(m), row('field-foot', big && label, controls(m)))
+  const left = div('display', timeMap(m), row('field-foot', label, controls(m)))
   const right = div(
     'display',
     spectrum(m),
-    row('field-foot', span('', 'Low'), gap(), big && pair(m, 'seed'), gap(), span('', 'High'))
+    row('field-foot', span('', 'Low'), gap(), pair(m, 'seed'), gap(), span('', 'High'))
   )
   return row('module-content fields', left, right)
 }

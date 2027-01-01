@@ -5,6 +5,7 @@ import { captureDrag, dragged } from '../fabric/input.js'
 import { $ } from '../fabric/elements.js'
 import { editor, get, tint } from './context.js'
 import { editorDrop } from './desk/board.js'
+import { editorRegion } from './scroll.js'
 import { insertDrop, showInsertTargets } from './insert_drop.js'
 import { moveAudition } from './move_audition.js'
 
@@ -31,9 +32,9 @@ function modulationDrop(source, target, point) {
 }
 
 function edgeOf(target, x, y) {
-  const region = target?.closest(
-    '[data-paths], .desk-chain, .map-parts, .path-scroll, .focus-row, #editors'
-  )
+  const region =
+    target?.closest('[data-paths], .desk-chain, .map-parts, .path-scroll, .zone-list') ||
+    (target?.closest('#editors') && editorRegion(target))
   if (!region) return
   const across = region.classList.contains('desk-chain')
   const position = across ? 'scrollLeft' : 'scrollTop'

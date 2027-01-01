@@ -20,16 +20,21 @@ import { triggerFields } from './trigger.js'
 const granular = (m) => val(m, 'clock') === grainRead
 const orbit = (m) => val(m, 'clock') === orbitRead
 
-export function sampleDials(m, big) {
-  if (orbit(m)) return big ? ['seek', 'orbitSpan', 'start', 'end'] : ['seek', 'orbitSpan']
-  if (!granular(m)) return ['start', 'end', 'fade']
+export function sampleDials(m) {
+  if (orbit(m)) {
+    const shared = ['seek', 'orbitSpan']
+    return { shared, dials: [...shared, 'start', 'end'] }
+  }
+  if (!granular(m)) {
+    const shared = ['start', 'end', 'fade']
+    return { shared, dials: shared }
+  }
   const gate = val(m, 'gate')
-  const keys = ['seek', 'size', gate ? 'skew' : 'speed', 'spray']
-  if (big) keys.push(gate ? 'speed' : 'density', 'spread')
-  return keys
+  const shared = ['seek', 'size', gate ? 'skew' : 'speed', 'spray']
+  return { shared, dials: [...shared, gate ? 'speed' : 'density', 'spread'] }
 }
 
-export function sampleFields(m, big) {
+export function sampleFields(m) {
   const pitch =
     available(editor.session, m, 'pitchSource') &&
     choice(m, 'pitchSource', {
@@ -37,13 +42,12 @@ export function sampleFields(m, big) {
       icon: 'down',
       inspect: inspectSettings(m, 'pitchSource')
     })
-  const tuning = [pair(m, 'pitch', 'Tune', true), pair(m, 'track', pitch)]
-  if (big) tuning.splice(1, 0, pair(m, 'cents'), pair(m, 'root', 'Root', true))
-  else if (granular(m)) {
-    const gate = val(m, 'gate')
-    tuning.push(pair(m, !gate ? 'density' : gate === 2 ? 'spread' : 'speed'))
-  }
-  return tuning
+  return [
+    pair(m, 'pitch', 'Tune', true),
+    pair(m, 'cents'),
+    pair(m, 'root', 'Root', true),
+    pair(m, 'track', pitch)
+  ]
 }
 
 export function grainTrigger(m) {
@@ -160,7 +164,7 @@ function waveform(m) {
   return display
 }
 
-function takeChooser(m, big) {
+function takeChooser(m) {
   const select = recordingMenu(m)
   const flip = icon('Reverse the cut', 'flip', () => {
     const a = val(m, 'start'),
@@ -170,7 +174,7 @@ function takeChooser(m, big) {
     editor.session.update(m, 'start', b)
     editor.session.finish()
   })
-  const edges = granular(m) && big ? ['start', 'end', 'fade'].map((k) => pair(m, k)) : []
+  const edges = granular(m) ? ['start', 'end', 'fade'].map((k) => pair(m, k)) : []
   return row('take-picker', select, ...edges, flip)
 }
 

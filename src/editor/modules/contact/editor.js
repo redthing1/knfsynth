@@ -169,7 +169,7 @@ export function contactEditor(m) {
   const sound = playback(m)
   const { take, picker } = sound
   const { track, axis } = timeline(m, sound)
-  const dials = contactDials(true).map((key) => [key, knob(m, key)])
+  const dials = contactDials.map((key) => [key, knob(m, key)])
   const controls = row(
     'rotaries',
     dials.map(([, dial]) => dial),

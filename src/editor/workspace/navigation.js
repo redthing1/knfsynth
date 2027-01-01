@@ -33,6 +33,7 @@ function setView(view, keepVisit = false) {
   editor.view.together = null
   if (view !== editor.layout && !keepVisit) editor.view.visit = null
   editor.layout = view
+  if (view === 'Ranges') editor.view.scroll.Ranges = 0
   editor.redraw.toolbar()
   editor.redraw.editors()
   reveal(editor.view.focus, view === 'Ranges')
@@ -259,7 +260,7 @@ function openPart(b, target = editor.session.editorFor(b)) {
     reveal(v.focus)
     return
   }
-  if (layout === 'Desk' && (!b || b.pad === s.pad)) v.desk.enter(s, b?.id || 'bus')
+  if (layout !== 'Time' && (!b || b.pad === s.pad)) v.desk.enter(s, b?.id || 'bus')
   open(target)
 }
 
@@ -361,7 +362,7 @@ function followGroupMember(target) {
   editor.redraw.all({ keepEditors: true })
 }
 
-function open(target, detail = false) {
+function open(target, panel = false) {
   toggleMap(false)
   const { session: s, view: v } = editor
   const id = s.panelId(target)
@@ -390,7 +391,7 @@ function open(target, detail = false) {
   if (v.together?.ids.includes(id)) followGroupMember(target)
   else if (source && s.pad !== source.pad) selectPad(source.pad, '')
   if (v.drawingId) {
-    if (shapes[m.kind]?.editor && !detail) return openDrawing(m)
+    if (shapes[m.kind]?.editor && !panel) return openDrawing(m)
     v.drawingId = null
   }
   if (v.together) {
@@ -423,13 +424,11 @@ function open(target, detail = false) {
   }
 
   selectEditor(target)
-  if (!board && here?.getClientRects().length && !$('.together') && (!detail || v.detail.has(id))) {
+  if (!board && here?.getClientRects().length && !$('.together')) {
     selected()
     reveal(id)
     return
   }
-  v.collapsed.delete(v.part)
-  if (detail) v.detail.add(id)
   if (editor.layout === 'Time' && m.kind !== 'amp') return setView('Desk', true)
   editor.redraw.editors()
   reveal(id)
@@ -475,12 +474,12 @@ export function focusField(area, path) {
   return field
 }
 
-function openField(id, key, detail = true, panel) {
+function openField(id, key, showPanel = true, panel) {
   // a connection can be edited on either oscillator. keep that oscillator focused.
   const node = get(id)
   const wire = node?.kind === 'wire'
   panel ??= wire && node.to && node.to === editor.view.focus ? node.to : editor.session.panelId(id)
-  open(wire ? panel : id, detail)
+  open(wire ? panel : id, showPanel)
   const card = $(':is(#editors, .motions) [data-module="' + panel + '"]')
   if (!card) return
   card.showField?.(key, id)
@@ -537,7 +536,7 @@ function pin(id) {
   const { view: v, session } = editor
   const { desk } = v
   desk.pin(id)
-  if (editor.layout === 'Desk' && !v.together && !v.drawingId) {
+  if (editor.layout !== 'Time' && !v.together && !v.drawingId) {
     if (session.panelId(v.focus) === id && desk.owner !== v.part && !desk.kept.includes(id))
       selectEditor(desk.current.cursor || session.editorFor(get(desk.owner) ?? null))
     editor.redraw.context()
@@ -545,15 +544,6 @@ function pin(id) {
     refresh()
   }
   selected()
-}
-
-function zoomModule(m) {
-  const v = editor.view
-  if (v.detail.has(m.id)) v.detail.delete(m.id)
-  else v.detail.add(m.id)
-  v.focus = m.id
-  editor.redraw.editors()
-  reveal(m.id)
 }
 
 function selectStroke(scope) {
@@ -580,6 +570,5 @@ export {
   highlight,
   selectPad,
   pin,
-  zoomModule,
   selectStroke
 }

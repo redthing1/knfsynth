@@ -34,7 +34,7 @@ const limits = {
 }
 
 function capture(s, v, layout) {
-  const { focus, desk, detail, collapsed, drawingId, together, frames, event, lockMod } = v
+  const { focus, desk, collapsed, drawingId, together, frames, event, lockMod } = v
   const { aux, follow, fold, route } = v.returnTo || v
   const strips = Array.from(v.strips || [], ([scope, { paths }]) => ({ scope, paths }))
   const group = together && {
@@ -62,7 +62,6 @@ function capture(s, v, layout) {
     ...(desk.owner && desk.owner !== v.part ? { owner: desk.owner } : {}),
     kept: [...desk.kept],
     slots: [...desk.current.slots],
-    detail: [...detail],
     ...(v.pages?.size ? { pages: [...v.pages] } : {}),
     ...(v.bandPorts?.size ? { bandPorts: [...v.bandPorts] } : {}),
     collapsed: [...collapsed],
@@ -105,7 +104,6 @@ function apply(s, v, r) {
   v.desk.kept = ids(r.kept)
   v.desk.current.slots = ids(r.slots)
   if (r.owner === 'bus' || s.group.some((b) => b.id === r.owner)) v.desk.enter(s, r.owner)
-  v.detail = new Set(ids(r.detail))
   function pages(view) {
     // older comparisons only remembered the unison tab.
     const entries = view.pages ?? ids(view.stacks).map((id) => [id, 'unison'])
@@ -127,7 +125,7 @@ function apply(s, v, r) {
     array(r.collapsed).filter((id) => {
       if (typeof id !== 'string') return false
       if (id.endsWith('/direct')) return s.byId.get(id.slice(0, -7))?.kind === 'groups'
-      return id === 'bus' || ['part', 'parallel', 'groups', 'lane'].includes(s.byId.get(id)?.kind)
+      return ['parallel', 'groups', 'lane'].includes(s.byId.get(id)?.kind)
     })
   )
   if (panels(s).includes(r.aux)) v.aux = r.aux

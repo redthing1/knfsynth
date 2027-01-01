@@ -53,7 +53,7 @@ export function refreshSources(list = $('#sources .source-palette')) {
   list.replaceChildren(...sources().map((m) => (m.id === 'damp' ? dampingSource(m) : source(m))))
 }
 
-// Tapping the active tab already returns to the rack on a phone.
+// Tapping the active tab already returns to the editors on a phone.
 function foldButton() {
   if (editor.dockMode !== 'single')
     return icon(
@@ -144,7 +144,8 @@ function lower() {
     }
     const scroll = $('.motions', area)
     if (scroll) rememberScroll(scroll, v.scroll, n)
-    if (n === 'Routes' && v.follow.from) into($('[data-source="' + v.follow.from + '"]', list), list)
+    if (n === 'Routes' && v.follow.from)
+      into($('[data-source="' + v.follow.from + '"]', list), list)
   }
   refresh()
 }

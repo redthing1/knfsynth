@@ -8,12 +8,6 @@
   container-type: inline-size;
   isolation: isolate;
 }
-.rack-strip > .module {
-  min-height: 181px;
-}
-.rack-strip:has(> .large) > .module {
-  min-height: 212px;
-}
 .knf .module-title,
 .knf .motion-header {
   padding: 0 6px;
@@ -85,12 +79,6 @@
 }
 .knf.arranging .desk > [data-drop] > .module-title {
   background: var(--knf-pressed);
-}
-.knf .module-title .kf-btn.zoom {
-  font-size: 14px;
-  width: 19px;
-  padding: 0;
-  font-weight: 520;
 }
 .knf .module-title .kf-select {
   --knf-select-width: 76px;
@@ -262,7 +250,7 @@
 .rotaries .kf-knob {
   width: min(var(--knf-width), 100%);
 }
-/* Leave room for both the face and the caption, even on a narrow rack. */
+/* Leave room for both the face and the caption, even on a narrow panel. */
 .module > .rotaries {
   flex-wrap: wrap;
   gap: 10px 3px;
@@ -472,7 +460,6 @@
   flex: none;
   margin-left: 1px;
 }
-.rack-strip > .module > .module-title + .module-content,
 .module.large .module-content {
   min-height: 90px;
 }
@@ -1419,12 +1406,6 @@
   --knf-button: 20px;
   touch-action: none;
 }
-.rack-strip > .module:is(.echo, .room, .trails) {
-  flex-basis: 342px;
-}
-.rack-strip > .module:has(.module-title .path-parent):has(.module-title .kf-select) {
-  flex-basis: 320px;
-}
 @container (width < 390px) {
   .knf .module-title .path-parent:has(.loop-name) {
     min-width: 23px;
@@ -1433,18 +1414,6 @@
   .knf .module-title .loop-name {
     display: none;
   }
-}
-.parameters .split-row {
-  gap: 4px;
-}
-.split-row > .pair {
-  flex: 1;
-}
-.knf .split-row .pair-name {
-  font-size: 10px;
-}
-.knf .split-row .kf-number {
-  --knf-number-width: 34px;
 }
 .knf .kf-btn.band-route {
   --knf-button: 18px;
@@ -2667,16 +2636,16 @@
 .dust .dust-beats {
   stroke: var(--ink);
   stroke-dasharray: 2 4;
-  opacity: .32;
+  opacity: 0.32;
 }
 .dust .dust-stems {
   stroke: var(--ink);
-  opacity: .48;
+  opacity: 0.48;
 }
 .dust .dust-head {
   stroke: var(--knf-lit);
   stroke-width: 1px;
-  opacity: .6;
+  opacity: 0.6;
 }
 .dust .dust-hit {
   stroke: var(--knf-lit);

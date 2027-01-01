@@ -31,7 +31,7 @@
 }
 
 .knf[data-theme='finish-copper'],
-.knf[data-theme^='finish-'] :is(.plot, #top, #sources, #play, .rack-bar, .group-label),
+.knf[data-theme^='finish-'] :is(.plot, #top, #sources, #play, .group-label),
 .knf[data-theme='finish-camellia'] :is(.motion-header, .pattern-head, .current > .kf-head) {
   --knf-blue: #79c5ff;
   --knf-red: #ff8e70;
@@ -163,7 +163,10 @@
 .knf[data-theme^='finish-'] .kf-knob.ivory .kf-dial::before {
   inset: 2%;
   background: var(--kf-face) center / contain no-repeat;
-  box-shadow: 0 1px 1px #16091170, 1px 3px 3px #15091259, 2px 5px 6px #210f1c26;
+  box-shadow:
+    0 1px 1px #16091170,
+    1px 3px 3px #15091259,
+    2px 5px 6px #210f1c26;
 }
 .knf[data-theme^='finish-'] .kf-knob.ivory .kf-dial::after {
   display: none;
@@ -188,8 +191,10 @@
   stroke: var(--knf-focus);
   opacity: 1;
 }
-.knf[data-theme^='finish-'] .setting:is(:hover, :focus-within, :has(.related))
-  .kf-dial:has(.kf-range) .kf-ticks {
+.knf[data-theme^='finish-']
+  .setting:is(:hover, :focus-within, :has(.related))
+  .kf-dial:has(.kf-range)
+  .kf-ticks {
   opacity: 0.18;
 }
 .knf[data-theme^='finish-'] .kf-rail {

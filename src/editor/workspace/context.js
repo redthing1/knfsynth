@@ -227,7 +227,7 @@ export function contactSelection(m) {
   return selected
 }
 
-// Looking at the rack shouldn't save an editor selection.
+// Showing a partial shouldn't save an editor selection.
 const initialPartial = new WeakMap()
 export function partialSelection(m, editing = false) {
   const key = editor.session.frameKey(m, 'partial')

@@ -22,13 +22,7 @@ export const raking = (m) => val(m, 'clock') === 1
 
 export const grain = (m) => ({ seed: val(m, 'seed'), texture: val(m, 'texture') })
 
-export const contactDials = (big) => [
-  ...(big ? ['pitch', 'track'] : ['pitch']),
-  'spacing',
-  'seek',
-  'stretch',
-  'touch'
-]
+export const contactDials = ['pitch', 'track', 'spacing', 'seek', 'stretch', 'touch']
 
 const index = (m) => contactSelection(m).i
 const selected = (m) => contactSelection(m).indices

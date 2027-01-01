@@ -1,6 +1,3 @@
-.rack-strip > .module.compressor {
-  flex-basis: 330px;
-}
 .knf .compressor .compression-plots {
   width: 100%;
   flex: 1;
@@ -73,9 +70,6 @@
   .knf .detector-input .pair {
     margin-inline: 0;
   }
-}
-.rack-strip > .module.imprint {
-  flex-basis: 326px;
 }
 .imprint-plot {
   --grid-x: 100%;
