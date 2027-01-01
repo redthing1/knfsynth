@@ -14,7 +14,7 @@ import { hasTaps, tapLabel, tapPicker } from '../workspace/mod_tap.js'
 import { modPath, modTargets, targetName } from '../workspace/driver.js'
 import { edge } from '../modules/operators.js'
 import { filterLink } from '../modules/filter/input.js'
-import { deskSpace, setColumns } from '../workspace/desk/grid.js'
+import { deskColumns, deskSpace, setColumns } from '../workspace/desk/grid.js'
 import { compactName, part, get, editor, val } from '../workspace/context.js'
 import { reveal, revealPart } from '../workspace/focus.js'
 import { live } from '../workspace/live.js'
@@ -153,16 +153,13 @@ function header(region) {
   for (const [i, id] of group.ids.entries()) {
     const m = get(id)
     const pad = group.multi && editor.session.padFor(m)
+    const motion = modulators.includes(m.kind)
     const owner =
-      m.kind === 'pad'
-        ? 'Kit'
-        : modulators.includes(m.kind)
-          ? 'Motion'
-          : pad?.name || part(id)?.name || 'Shared'
+      m.kind === 'pad' ? 'Kit' : motion ? 'Motion' : pad?.name || part(id)?.name || 'Shared'
     const name = owner + ' · ' + m.name
     const join = joins?.[i - 1]
     if (join) strip.append(span('connector', join === '→' ? '›' : join))
-    const label = input?.links && !group.multi ? compactName(m) : name
+    const label = motion || (input?.links && !group.multi) ? compactName(m) : name
     const b = short('Show ' + name, label, () => open(id), 'node-button')
     b.dataset.jump = id
     strip.append(b)
@@ -206,7 +203,7 @@ function board() {
     group.ids.slice(0, 2).every((id) => modulators.includes(get(id).kind)) &&
     !modulators.includes(get(group.ids[2]).kind)
   n.fit = () => {
-    const { cols } = deskSpace(n.parentNode)
+    const { cols, rows } = deskSpace(n.parentNode)
     if (group.response) {
       const width = Math.min(cols, Math.max(2, group.path.filters.length))
       const span = Math.max(1, width - Number(!!group.path.splits.length))
@@ -225,6 +222,13 @@ function board() {
       columns === 2 &&
       n.parentNode.clientHeight >= 360
     n.classList.toggle('tall-target', tall)
+    // linked controls and the tuning mixer reserve specific cells.
+    const wrap = !tall && !group.links && !mix
+    n.classList.toggle('wrapped', wrap)
+    if (wrap) {
+      setColumns(n, deskColumns({ cols: columns, rows }, count))
+      return
+    }
     const lead = !tall && group.links && count > columns && count % columns === 1 ? columns : 1
     n.firstElementChild.style.gridColumn = 'span ' + lead
     setColumns(n, Math.min(columns, count))

@@ -91,7 +91,7 @@ function mount(board, desk) {
 export function createBoard() {
   const { view, session } = editor
   const { desk } = view
-  const board = div('board desk')
+  const board = div('board desk wrapped')
   const owner = get(desk.owner)
   board.dataset.owner = desk.owner
   const all = devices(owner)

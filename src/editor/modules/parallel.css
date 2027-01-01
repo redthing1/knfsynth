@@ -192,6 +192,9 @@
   min-height: 32px;
   border-bottom: 1px solid var(--knf-divider);
 }
+.knf .returns:has(.feed-strip) .return-strip {
+  min-height: 28px;
+}
 .knf .lane-controls {
   min-width: 0;
   gap: 3px;

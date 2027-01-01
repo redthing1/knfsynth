@@ -369,11 +369,13 @@ body {
 }
 .board.desk {
   --one-editor: 208px;
+}
+.board.wrapped {
   display: flex;
   flex-wrap: wrap;
   align-content: stretch;
 }
-.board.desk > .module {
+.board.wrapped > [data-module] {
   flex: 1 1 calc(100% / var(--desk-columns) - var(--knf-gap));
 }
 .knf .desk-back {
