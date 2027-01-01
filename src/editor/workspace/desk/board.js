@@ -6,17 +6,7 @@ import { devices } from '../path/links.js'
 import { reveal, selected } from '../focus.js'
 import { refresh } from '../live.js'
 import { focusField, open } from '../navigation.js'
-
-export function deskSpace(parent) {
-  const cols = Math.max(1, Math.floor(parent.clientWidth / 384))
-  const rows = Math.max(2, Math.floor(parent.clientHeight / 212))
-  return { cols, rows }
-}
-
-export function sizeBoard(board, cols, count) {
-  board.style.setProperty('--desk-columns', Math.max(1, cols))
-  board.style.maxHeight = Math.ceil(count / cols) * 390 + 'px'
-}
+import { adjacentSlot, deskColumns, deskSpace, setColumns } from './grid.js'
 
 export function backOnDesk() {
   const { layout, view } = editor
@@ -70,14 +60,12 @@ export function deskCard(m) {
   label.dataset.arrange = m.id
   label.title = [label.title, 'Drag to swap editors · Alt + arrows'].filter(Boolean).join(' · ')
   label.addEventListener('keydown', (e) => {
-    if (!e.altKey) return
+    if (!e.altKey || !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return
     const board = card.parentNode
     const columns = Number(board.style.getPropertyValue('--desk-columns'))
-    const delta = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns }[e.key]
-    if (!delta) return
     e.preventDefault()
     const { slots } = editor.view.desk.current
-    const to = slots[slots.indexOf(m.id) + delta]
+    const to = slots[adjacentSlot(slots.indexOf(m.id), slots.length, columns, e.key)]
     if (to) swap(board, m.id, to)
     label.focus({ preventScroll: true })
   })
@@ -130,17 +118,13 @@ export function createBoard() {
       active.addEventListener('lostpointercapture', afterDrag, { once: true })
       return
     }
-    const parent = board.parentNode
-    const { cols, rows } = deskSpace(parent)
+    const space = deskSpace(board.parentNode)
     const focus = session.panelId(view.focus)
-    board.capacity = Math.max(4, cols * rows)
+    board.capacity = space.capacity
     desk.arrange(available, order, focus, board.capacity)
     mount(board, desk)
 
-    const count = desk.current.slots.length
-    const width = Math.min(cols, count === 4 ? 2 : count)
-    sizeBoard(board, width, count)
-    board.classList.toggle('three-editors', count === 3 && width === 2)
+    setColumns(board, deskColumns(space, desk.current.slots.length))
   }
   return board
 }

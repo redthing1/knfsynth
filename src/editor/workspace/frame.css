@@ -357,7 +357,7 @@ body {
 }
 .board {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--desk-columns, 2), minmax(0, 1fr));
   gap: var(--knf-gap);
   --one-editor: 195px;
   grid-auto-rows: minmax(min-content, 1fr);
@@ -369,9 +369,12 @@ body {
 }
 .board.desk {
   --one-editor: 208px;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: stretch;
 }
-.board.three-editors > .module:last-child {
-  grid-column: 1 / -1;
+.board.desk > .module {
+  flex: 1 1 calc(100% / var(--desk-columns) - var(--knf-gap));
 }
 .knf .desk-back {
   width: 18px;

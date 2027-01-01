@@ -14,7 +14,7 @@ import { hasTaps, tapLabel, tapPicker } from '../workspace/mod_tap.js'
 import { modPath, modTargets, targetName } from '../workspace/driver.js'
 import { edge } from '../modules/operators.js'
 import { filterLink } from '../modules/filter/input.js'
-import { deskSpace, sizeBoard } from '../workspace/desk/board.js'
+import { deskSpace, setColumns } from '../workspace/desk/grid.js'
 import { compactName, part, get, editor, val } from '../workspace/context.js'
 import { reveal, revealPart } from '../workspace/focus.js'
 import { live } from '../workspace/live.js'
@@ -211,7 +211,7 @@ function board() {
       const width = Math.min(cols, Math.max(2, group.path.filters.length))
       const span = Math.max(1, width - Number(!!group.path.splits.length))
       n.firstChild.style.gridColumn = 'span ' + span
-      sizeBoard(n, width, group.ids.length + span)
+      setColumns(n, width)
       return
     }
     const count = group.ids.length
@@ -227,7 +227,7 @@ function board() {
     n.classList.toggle('tall-target', tall)
     const lead = !tall && group.links && count > columns && count % columns === 1 ? columns : 1
     n.firstElementChild.style.gridColumn = 'span ' + lead
-    sizeBoard(n, Math.min(columns, count), count + lead - 1)
+    setColumns(n, Math.min(columns, count))
     if (mix) {
       const last = count % columns
       const cell = count > columns && last > 0
@@ -235,7 +235,6 @@ function board() {
       mix.style.gridColumn = cell ? 'span ' + (columns - last) : ''
       n.style.setProperty('--mix-rows', Math.ceil(count / columns))
     }
-    if (count === 3 && columns >= 3) n.style.maxHeight = '510px'
   }
   return n
 }

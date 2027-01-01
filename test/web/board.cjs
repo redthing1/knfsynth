@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict')
 const test = require('node:test')
 const { Desk } = require('../../src/editor/workspace/desk/positions.js')
+const { adjacentSlot, deskColumns, deskSpace } = require('../../src/editor/workspace/desk/grid.js')
 
 const order = ['felt', 'amp', 'vessel', 'lip', 'fire', 'edge']
 const owner = { active: 0, pad: '', scope: '' }
@@ -10,6 +11,28 @@ function open(desk, focus, capacity = 4, path = order) {
   desk.arrange(new Set(path), path, focus, capacity)
   return desk.current.slots
 }
+
+test('The same editors fit a short window across and a taller window in balanced rows', () => {
+  const short = deskSpace({ clientWidth: 1600, clientHeight: 320 })
+  const tall = deskSpace({ clientWidth: 1600, clientHeight: 610 })
+  assert.equal(tall.capacity, short.capacity)
+  assert.equal(deskColumns(short, 3), 3)
+  assert.equal(deskColumns(short, 4), 4)
+  assert.equal(deskColumns(tall, 2), 2)
+  assert.equal(deskColumns(tall, 3), 2)
+  assert.equal(deskColumns(tall, 5), 3)
+  assert.equal(deskColumns(tall, 6), 3)
+  assert.equal(deskColumns(deskSpace({ clientWidth: 380, clientHeight: 750 }), 5), 1)
+})
+
+test('Up and down follow the editors that share the last row', () => {
+  assert.equal(adjacentSlot(1, 3, 2, 'ArrowDown'), 2)
+  assert.equal(adjacentSlot(2, 5, 3, 'ArrowDown'), 4)
+  assert.equal(adjacentSlot(3, 5, 3, 'ArrowUp'), 0)
+  assert.equal(adjacentSlot(4, 5, 3, 'ArrowUp'), 2)
+  assert.equal(adjacentSlot(4, 5, 3, 'ArrowDown'), -1)
+  assert.equal(adjacentSlot(1, 5, 3, 'ArrowUp'), -1)
+})
 
 test('Following two branches replaces only the working editor and preserves the way back', () => {
   const desk = new Desk()
