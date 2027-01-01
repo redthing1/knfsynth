@@ -361,8 +361,10 @@ function listen() {
         if (routeDetail.escape()) return
         if (editor.view.drawingId) return closeDrawing()
         if (editor.view.together) return together.back()
-        if (editor.view.visit) return returnFromVisit()
-        if (backOnDesk()) return
+        const { visit, desk } = editor.view
+        const deeper = visit?.send && desk.previous !== visit.arrival
+        if ((!visit || deeper) && backOnDesk()) return
+        if (visit) return returnFromVisit()
         viewListen('')
         stop()
       }

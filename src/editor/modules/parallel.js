@@ -2,7 +2,7 @@ import { $, div, gap, row, span, short } from '../fabric/elements.js'
 import { menu } from '../fabric/controls.js'
 import { defs } from '../../knf/patch/catalog.js'
 import { groups } from '../model/groups.js'
-import { editor, part, val, sendLabels } from '../workspace/context.js'
+import { editor, part, val, sendName } from '../workspace/context.js'
 import { level, number, power, toggle } from '../workspace/controls.js'
 import { groupInput } from '../workspace/groups.js'
 import { addPathButton, insertButton, laneActions } from '../workspace/insert_actions.js'
@@ -24,13 +24,13 @@ function gain(node) {
 }
 
 function sendRow(m, lane) {
-  const name = sendLabels(m).join(' · ')
+  const name = sendName(m)
   const line = row(
     'feed-strip',
     power(m),
     solo(m),
     editSendButton(m),
-    short('Open ' + name, name, () => openSender(m), 'node-button feed-from'),
+    short('Open ' + name, sendName(m, true), () => openSender(m), 'node-button feed-from'),
     tap(m),
     gain(m),
     menu(name + ' → ' + lane.name + ' options', () => sendActions(m), '', 'plain')

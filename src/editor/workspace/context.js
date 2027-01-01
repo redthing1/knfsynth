@@ -133,14 +133,10 @@ export function partName(b) {
   return partLabels(b).join(' · ')
 }
 
-export function sendLabels(send) {
-  const b = part(send.id)
-  const source = sourceName(send)
-  return source ? [partName(b), source] : partLabels(b)
-}
-
-export function sendName(send) {
-  return sendLabels(send).join(' · ')
+export function sendName(send, brief = false) {
+  const owner = part(send.id)
+  const source = sourceName(send, brief && owner.sources.length === 1)
+  return [partName(owner), source].filter(Boolean).join(' · ')
 }
 
 function strokeLabel(s, scope = s.scope) {

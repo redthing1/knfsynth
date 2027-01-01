@@ -104,7 +104,7 @@ export function sidebar() {
   const old = $('.map-parts', main)?.scrollTop || 0
   const region = div('map-parts', session.group.map(partRow))
   const bar = head(
-    'group-label',
+    'group-label parts-label',
     'Parts',
     gap(),
     menu('Add parallel part', partMenu, '+ Part', 'key')

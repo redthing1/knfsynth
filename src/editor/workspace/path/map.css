@@ -118,9 +118,22 @@
 .path-scroll .inline-send .setting {
   flex: none;
 }
-.path-scroll .inline-send .setting {
+.knf .path-scroll .inline-send {
+  flex-wrap: wrap;
+  row-gap: 1px;
+  padding: 2px 3px 2px 0;
+}
+.send-path,
+.send-amount {
+  min-width: 0;
+  max-width: 100%;
+  gap: 3px;
+}
+.send-path {
+  flex: 1 1 auto;
+}
+.send-amount {
   margin-left: auto;
-  margin-right: 3px;
 }
 .knf .inline-send .send-origin {
   padding-inline: 4px;
@@ -284,8 +297,8 @@
   min-width: 18px;
   flex: 0 1 auto;
   font-size: 10.5px;
-  max-width: 36%;
 }
+.knf .inline-send .send-name,
 .knf .inline-send .send-control .source-name {
   min-width: 0;
   overflow: hidden;
@@ -293,6 +306,6 @@
   text-overflow: ellipsis;
 }
 .knf .path-outputs .send-link {
-  flex: 1 1 40px;
+  flex: 1 1 auto;
   justify-content: flex-start;
 }

@@ -12,17 +12,23 @@ import { pickerButton } from './module_picker.js'
 import { listen, soloAction } from './listening.js'
 import { openPort } from './ports.js'
 import { live } from './live.js'
-import { beginVisit, open } from './navigation.js'
+import { beginVisit, open, returnFromVisit, visitOrigin } from './navigation.js'
 
-export function openSender(send) {
+function visitSend(send, back) {
+  const { view } = editor
   const owner = part(send.id)
-  beginVisit(get(send.to), owner, send)
-  openPort(groups.origin(owner, send), send.outlet === 'band')
+  const lane = get(send.to)
+  const to = back ? owner : lane
+  if (view.visit?.send === send.id && visitOrigin() === to) return returnFromVisit()
+
+  const visit = beginVisit(back ? lane : owner, to, send)
+  if (back) openPort(groups.origin(owner, send), send.outlet === 'band')
+  else open(send.id)
+  visit.arrival = view.desk.previous
 }
 
-function openReturn(send) {
-  beginVisit(part(send.id), get(send.to), send)
-  open(send.id)
+export function openSender(send) {
+  visitSend(send, true)
 }
 
 export function sendAction(parts, origin = {}) {
@@ -70,7 +76,7 @@ export function sendActions(m) {
     cmd((mute ? 'Mute' : 'Enable') + ' send' + scope, () => s.update(m, 'on', mute ? 0 : 1)),
     cmd('Input · ' + (sourceName(m) || 'Part out') + both, (anchor) => editSend(anchor, m)),
     cmd('Open ' + who, () => openSender(m)),
-    cmd('Open ' + lane.name, () => openReturn(m))
+    cmd('Open ' + lane.name, () => visitSend(m, false))
   ]
   if (canMove) items.push(cmd('Move send to…' + both, (anchor) => editSend(anchor, m, 'to')))
   items.push(cmd('Remove send' + both, () => s.edit('Remove send', (p) => remove(p, m))))
@@ -80,18 +86,19 @@ export function sendActions(m) {
 export function sendLink(m, back = false) {
   const lane = get(m.to)
   const name = sendName(m)
+  const owner = part(m.id)
+  const source = sourceName(m, owner.sources.length === 1)
   const link = short(
     back ? 'Open ' + name : name + ' · Send to ' + lane.name,
-    back ? name : lane.name,
-    () => (back ? openSender(m) : openReturn(m)),
+    span('send-name', back ? sendName(m, true) : lane.name),
+    () => visitSend(m, back),
     'node-button send-link'
   )
   link.dataset.feed = m.id
   // Keep the send as the edit target. The two names listen on opposite sides of the FX.
   if (!back) link.dataset.listen = lane.id
   link.title += back ? ' · M to hear the send' : ' · M to hear the return'
-  const single = m.from && part(m.id).sources.length === 1
-  const label = !back && editSendButton(m, sourceName(m, single) || 'Send')
+  const label = !back && editSendButton(m, source || 'Send')
   if (back) link.append(pathMeter(m))
   else {
     label.append(pathMeter(m))
@@ -102,6 +109,6 @@ export function sendLink(m, back = false) {
   const assigned = editor.session.targets.has(address(m, 'level'))
   const mod = assigned && inputButton(m, 'level', level, 'Level').button
   if (mod) mod.classList.add('send-control')
-  const line = row('inline-send', label, link, mod, level)
+  const line = row('inline-send', row('send-path', label, link), row('send-amount', mod, level))
   return live(line, () => link.classList.toggle('bypassed', !val(m, 'on')))
 }

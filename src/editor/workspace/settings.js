@@ -74,7 +74,7 @@ function shortcuts() {
     ...(kit && count <= pads.length
       ? []
       : [['Z · X', kit ? 'Previous · next pads' : 'Octave down · up']]),
-    ['Space · Esc', 'Loop · stop all'],
+    ['Space · Esc', 'Loop · back or stop'],
     [`1 – ${recall.layouts.length}`, recall.layouts.join(' · ')],
     [' /   ·   [ ]', 'Find sound · previous / next'],
     ['⌘ / Ctrl O', 'Open patch'],
@@ -82,6 +82,7 @@ function shortcuts() {
     ['Enter', 'Type value'],
     [touch ? 'Double-tap' : 'Double-click', 'Reset'],
     ['Q', 'Keep control on Strip'],
+    ['Alt + arrows', 'Move focused editor'],
     ['Hold M', 'Listen · ←→ path · ↑↓ rows · Shift input'],
     ['Hold V', 'Show modulation at pointer'],
     ['⌘ / Ctrl Z', 'Undo · add Shift to redo'],

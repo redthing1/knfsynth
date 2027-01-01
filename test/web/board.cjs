@@ -25,6 +25,18 @@ test('Following two branches replaces only the working editor and preserves the 
   assert.equal(desk.back(), undefined)
 })
 
+test('Entering a mixer or a late processor directly leaves no phantom editor behind it', () => {
+  const desk = new Desk()
+  desk.enter(owner, 'bus')
+  desk.arrange(new Set(['mix', ...order]), order, 'mix', 4)
+  assert.deepEqual(desk.current.slots, ['mix', 'felt', 'amp', 'vessel'])
+  assert.equal(desk.back(), undefined)
+
+  desk.enter(owner, 'mallet')
+  assert.ok(open(desk, 'edge').includes('edge'))
+  assert.equal(desk.back(), undefined)
+})
+
 test('Pinning, refocusing, resizing and reordering the signal leave neighbours in place', () => {
   const desk = new Desk()
   const first = [...open(desk, 'vessel')]

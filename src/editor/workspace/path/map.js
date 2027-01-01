@@ -4,7 +4,6 @@ import { groups } from '../../model/groups.js'
 import { editor, get, selectedPort } from '../context.js'
 import { refresh } from '../live.js'
 import { open, openPart } from '../navigation.js'
-import { into } from '../scroll.js'
 import { sendButton, sendLink } from '../sends.js'
 import { addSound } from '../source_picker.js'
 import { browsePath } from './browse.js'
@@ -73,7 +72,12 @@ function revealStep(step, path) {
     if (node.hidden && node.matches('.path-branches,.path-children'))
       $('.path-fold', node.previousElementSibling)?.reveal()
   }
-  into(step, $('.path-scroll', path))
+  const row = step.closest('.inline-send, .path-step') || step
+  const region = $('.path-scroll', path)
+  const bounds = row.getBoundingClientRect()
+  const frame = region.getBoundingClientRect()
+  if (bounds.top < frame.top || bounds.bottom > frame.bottom)
+    region.scrollTop += bounds.top - frame.top - (frame.height - bounds.height) / 2
 }
 
 // The selected part has one path in every view. Following a note or

@@ -42,6 +42,7 @@ function context() {
   const { session: s, view: v, layout } = editor
   const region = $('#context')
   const origin = visitOrigin()
+  $('#map .visit-back')?.remove()
   region.replaceChildren()
   if (v.drawingId) {
     const m = get(v.drawingId)
@@ -66,12 +67,16 @@ function context() {
   if (origin) {
     const name = origin.kind === 'part' ? partName(origin) : origin.name
     const label = span('short-name', '‹ ' + origin.name)
-    region.append(short('Back to ' + name, label, returnFromVisit, 'key visit-back'))
+    const back = short('Back to ' + name, label, returnFromVisit, 'key visit-back')
+    const header = $('#map .parts-label')
+    if (header && !s.kit && layout === 'Desk' && !$('#show-map').offsetWidth)
+      header.lastElementChild.before(back)
+    else region.append(back)
   }
   if (s.kit) region.append(scopes())
-  region.hidden = !s.kit && !origin && layout === 'Desk'
   if (layout === 'Ranges') region.append(gap(), rangeToolbar())
   if (layout === 'Time') region.append(gap(), timeToolbar())
+  region.hidden = !region.childElementCount
 }
 
 // editors can be rebuilt while working on a path beyond the first page.

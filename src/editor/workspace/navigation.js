@@ -253,6 +253,7 @@ function openPart(b, target = editor.session.editorFor(b)) {
   // A part already has a lane in Time. An explicit module jump may
   // leave the timeline, but a click on the surrounding row stays here.
   const { session: s, view: v, layout } = editor
+  if (v.visit?.send) v.visit = null
   if (b && layout === 'Time' && !v.drawingId && !v.together) {
     toggleMap(false)
     selectEditor(target)

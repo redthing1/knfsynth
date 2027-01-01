@@ -170,6 +170,8 @@ function resizeSurface(selected) {
     cancelAnimationFrame(fit)
     fit = requestAnimationFrame(fitDock)
     $('#map .pad-bank')?.fit()
+    if (editor.view.visit && !editor.view.together && !editor.view.drawingId)
+      editor.redraw.context()
     const board = $('.board', editors)
     const saved = anchor
     if (board?.fit) {

@@ -61,7 +61,8 @@ export class Desk {
       if (!slots.includes(id)) slots.push(id)
     }
     this.kept.forEach(add)
-    if (slots.length && slots.length < capacity) add(focus)
+    // Reserve a place for a mixer opened directly, outside the default set.
+    if (slots.length < capacity && (slots.length || !order.includes(focus))) add(focus)
     for (const id of order) {
       if (slots.length >= capacity) break
       add(id)
@@ -73,7 +74,8 @@ export class Desk {
       else {
         const from = slots[index]
         slots[index] = focus
-        room.visits.push({ from, to: focus, field: room.field, scroll: room.scroll })
+        if (room.slots.includes(from))
+          room.visits.push({ from, to: focus, field: room.field, scroll: room.scroll })
       }
     }
     room.slots = slots
