@@ -11,10 +11,14 @@ struct classic_position {
   static constexpr double width_step = .0093;
   double wave{}, width{};
 
+  static constexpr double width_at(double warp) noexcept {
+    return .5 + width_step * (warp - 50);
+  }
+
   static classic_position at(const control_values& m, double lane = 0) noexcept {
     const double wave = std::clamp(m.shape() + lane * m.wave_span(), 0., 4.);
     const double warp = std::clamp(m.skew() + lane * m.warp_span(), 0., 100.);
-    return {wave, .5 + width_step * (warp - 50)};
+    return {wave, width_at(warp)};
   }
 };
 

@@ -70,7 +70,7 @@ export function waveform(m) {
   const g = canvas(a.name + ' ↔ · ' + b.name + ' ↕', 'waveform')
   const scope = drawSource(g, m, { axes: [x, y], cycles: m.kind === 'wrap' ? 1 : 2 })
   axisTargets(g, m, x, y, scope)
-  const bend = m.kind === 'osc' && toneGesture(m, g, scope, math.warpTravel)
+  const bend = m.kind === 'osc' && toneGesture(m, g, scope)
   if (choices[m.kind]) {
     const { key, labels } = choices[m.kind]
     g.compareSetting = (key, value) => {
@@ -173,7 +173,7 @@ export function drawSource(g, m, { axes, wire, cycles = 2, sync, divide, strike 
     scope.caption(fmt(hz) + ' Hz', ' · ' + notes.format(hz))
   }
 
-  function project(frame) {
+  function project(frame, handles = false) {
     const { tone, inputs, layer } = frame
     let { scale } = frame
     const periods = divide ? tone.subTurns : cycles
@@ -197,7 +197,7 @@ export function drawSource(g, m, { axes, wire, cycles = 2, sync, divide, strike 
           inputs.find((node) => node.id === wire.id)
         )
       : null
-    const peaks = g.bends && !coupled ? bends(samples, span, scale, tone) : undefined
+    const peaks = handles && g.bends && !coupled ? bends(samples, span, scale, tone) : undefined
     return {
       path: waveLine(samples, span, scale),
       hz,
@@ -208,7 +208,7 @@ export function drawSource(g, m, { axes, wire, cycles = 2, sync, divide, strike 
       clockHz: wave.clockHz
     }
   }
-  const main = sourceTrace(project)
+  const main = sourceTrace((frame) => project(frame, true))
   const reference = sourceTrace(project)
   const liveWave = motion && sourceTrace(project)
 

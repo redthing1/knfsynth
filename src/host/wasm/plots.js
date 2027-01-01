@@ -642,7 +642,7 @@ export function plots(api) {
       }
     },
     waveSamples,
-    warpTravel: () => api.warp_travel(),
+    triangleBend: (wave, warp) => api.triangle_bend(wave, warp),
     levels,
     transfer,
     filterCurve,

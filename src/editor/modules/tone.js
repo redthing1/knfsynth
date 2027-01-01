@@ -1,33 +1,35 @@
+import { math } from '../../host/wasm/module.js'
 import { plotAxis } from '../fabric/adjustment.js'
 import { param, val } from '../workspace/context.js'
 import { read } from '../workspace/readout.js'
 import { waveHeight } from './source_trace.js'
 
-// Each turn can have a different outline once Divide or a pulse is mixed in.
-// Only mark a peak if both slopes are visible and it isn't a pulse edge.
+// Look only where the triangle bends. A pulse edge, a lower wave or a
+// second voice can be louder, or hide the bend entirely.
 export function bends(samples, span, scale, tone) {
   if (tone.shape < 0.85 || tone.shape > 1.55) return []
   const period = span / tone.subTurns
   const shoulder = Math.max(2, Math.round(period * 0.05))
+  const phase = math.triangleBend(tone.shape, tone.skew) - tone.phase / 100
   const points = []
-  for (let i = 1; i < span - 1; i++) {
-    const peak = samples[i]
-    if (peak < samples[i - 1] || peak <= samples[i + 1]) continue
-    if (peak < 0.15 || Math.abs(samples[i - 1] - samples[i + 1]) > 0.17) continue
-    const left = samples[Math.max(0, i - shoulder)]
-    const right = samples[Math.min(samples.length - 1, i + shoulder)]
-    if (peak - Math.max(left, right) < 0.055) continue
-    const previous = points.at(-1)
-    if (previous && i - previous.at < period * 0.8) {
-      if (samples[previous.at] >= peak) continue
-      points.pop()
+  for (let turn = 0; turn < tone.subTurns; turn++) {
+    const centre = Math.round((turn + (phase - Math.floor(phase))) * period)
+    // The band-limited peak can sit a few samples off the ideal corner.
+    for (let i = Math.max(1, centre - 3); i <= Math.min(span - 1, centre + 3); i++) {
+      const peak = samples[i]
+      if (peak < samples[i - 1] || peak <= samples[i + 1]) continue
+      if (Math.abs(samples[i - 1] - samples[i + 1]) > 0.17) continue
+      const left = samples[Math.max(0, i - shoulder)]
+      const right = samples[Math.min(samples.length - 1, i + shoulder)]
+      if (peak - Math.max(left, right) < 0.055) continue
+      points.push({ x: i / span, y: waveHeight(samples, i, scale) })
+      break
     }
-    points.push({ at: i, x: i / span, y: waveHeight(samples, i, scale) })
   }
   return points
 }
 
-export function toneGesture(m, plot, scope, travel) {
+export function toneGesture(m, plot, scope) {
   const grips = []
   let points = []
   const warp = param(m, 'skew')
@@ -53,19 +55,27 @@ export function toneGesture(m, plot, scope, travel) {
     return hit({ x: (x - left) / w, y: (y - top) / h, w, h })
   }
 
+  function indicate(grip) {
+    if (plot.hasAttribute('data-bend') === grip) return
+    plot.toggleAttribute('data-bend', grip)
+    plot.nextElementSibling.querySelector('.axis-y').textContent = grip ? 'Warp ↔' : 'Warp ↕'
+  }
   const axes = plot.fieldAt
   plot.fieldAt = (point) => (at(point.x, point.y) ? warp : axes(point))
   plot.addEventListener('pointermove', (e) => {
     if (e.buttons || e.pointerType === 'touch') return
-    plot.toggleAttribute('data-bend', at(e.clientX, e.clientY))
+    indicate(at(e.clientX, e.clientY))
   })
-  plot.addEventListener('pointerleave', () => plot.removeAttribute('data-bend'))
+  plot.addEventListener('pointerleave', () => indicate(false))
+  plot.addEventListener('lostpointercapture', () => indicate(false))
 
   return (p) => {
     const grip = hit(p, p.ev.pointerType === 'touch' ? 19 : 11)
-    plot.toggleAttribute('data-bend', grip)
+    indicate(grip)
     if (!grip) return
-    const across = plotAxis(warp, p.w, (p.w * travel()) / val(m, 'subTurns'))
+    const wave = val(m, 'shape')
+    const travel = math.triangleBend(wave, 100) - math.triangleBend(wave, 0)
+    const across = plotAxis(warp, p.w, (p.w * travel) / val(m, 'subTurns'))
     return (q) => {
       across(q.dx, q.travel('x').fine)
       read('Warp', warp.format())
@@ -107,7 +117,6 @@ export function bindTone(card, plot) {
           control.removeEventListener('pointermove', mark)
           delete plot.startLine
           for (const { flag } of fields) plot.removeAttribute(flag)
-          plot.removeAttribute('data-bend')
           plot.reactive()
         },
         { once: true }

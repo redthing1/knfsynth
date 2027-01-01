@@ -6,6 +6,7 @@ const { play, difference } = require('./support/stereo.cjs')
 const { addPart, addMod, replace, route } = require('../../src/editor/model/compose.js')
 const { build } = require('../../src/editor/model/create.js')
 const { Session } = require('../../src/editor/model/session.js')
+const { bends } = require('../../src/editor/modules/tone.js')
 const { media } = require('../../src/editor/model/material.js')
 
 function layer(options) {
@@ -35,6 +36,26 @@ test('A sweep uses the same continuous shape as a saved wave and warp gesture', 
   route(s.p, control, reed, 'shape', 1)
   route(s.p, control, reed, 'skew', 46)
   assert.equal(difference(play(s.p)().samples, reference), 0)
+})
+
+test('Triangle handles follow the rendered bend and skip overlapping pulse edges', () => {
+  const { src } = layer({ shape: 1 })
+  const handles = (fields) => {
+    const tone = { ...src, ...fields }
+    const { samples, span } = math.waveform({ tone, rate: 48000, key: null })
+    return bends(samples, span, 0.36, tone).map((p) => p.x)
+  }
+  assert.deepEqual(handles({}), [0.25, 0.75])
+  assert.deepEqual(handles({ pulseMix: 80, duty: 24 }), [0.25, 0.75])
+  assert.deepEqual(handles({ pulseMix: 80, duty: 50 }), [])
+  assert.deepEqual(handles({ shape: 2 }), [])
+
+  const blend = { shape: 1.32, phase: 7, skew: 62, subTurns: 4, sub: 8 }
+  const turns = handles(blend)
+  assert.equal(turns.length, 4)
+  for (const [i, x] of turns.entries()) {
+    assert.ok(Math.abs(4 * x - i - 0.604) < 0.025)
+  }
 })
 
 test('Subtracting a half-duty pulse from a saw cancels the odd harmonics', () => {

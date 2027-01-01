@@ -1451,9 +1451,12 @@ bool wave_link(node_id from, node_id to, int stop) KNF_EXPORT(wave_link) {
   return wave.connect(from, to, stop, read(module_kind::wire));
 }
 
-// Horizontal travel of the triangle apex over the full Warp range, in turns.
-double warp_travel() KNF_EXPORT(warp_travel) {
-  return 100 * dsp::classic_position::width_step;
+// The triangle is the upper voice below its stop and the lower one above it.
+// Its phase follows the same rotation used in the audio blend.
+double triangle_bend(double wave, double warp) KNF_EXPORT(triangle_bend) {
+  const double width = dsp::classic_position::width_at(warp);
+  const auto turn = dsp::classic_morph::rotation(wave < 1 ? 0 : 1, {width});
+  return width - turn.start * (wave - 1);
 }
 
 double wave_pitch() KNF_EXPORT(wave_pitch) {
