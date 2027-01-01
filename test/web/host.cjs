@@ -560,6 +560,9 @@ function sleepingHost() {
     packets = []
   const surface = {
     navigator: { audioSession: { type: 'auto' } },
+    requestIdleCallback(action) {
+      this.idle = action
+    },
     addEventListener(event, action) {
       this[event] = action
     },
@@ -573,6 +576,9 @@ function sleepingHost() {
       }
       createAnalyser() {
         return { connect() {}, disconnect() {} }
+      }
+      async suspend() {
+        this.state = 'suspended'
       }
       async resume() {
         this.state = 'running'
@@ -601,14 +607,54 @@ function sleepingHost() {
   return { audio, surface, contexts, packets }
 }
 
-test('a quick first touch plays for its original duration after the worklet wakes', async () => {
-  const { audio, contexts, packets } = sleepingHost()
+test('an idle worklet stays silent until the first key chooses the current patch', async () => {
+  const { audio, surface, contexts, packets } = sleepingHost()
+  audio.program(library.get('init').open().patch)
+  const idle = surface.idle()
+  const [context] = contexts
+  context.load.resolve()
+  await idle
+  const patch = library.get('metro').open().patch
+  audio.program(patch, '', { restart: true })
+  audio.loop(false)
+  surface.pointerup()
+  assert.ok(context.node)
+  assert.equal(context.state, 'suspended')
+  assert.equal(surface.navigator.audioSession.type, 'auto')
+  assert.deepEqual(packets, [])
+
+  await audio.hit({ id: 'beat', key: 36, v: 105 })
+  assert.equal(contexts.length, 1)
+  assert.equal(audio.running, true)
+  const expected = []
+  encodeTo((packet) => expected.push(packet))({ type: 'program', patch })
+  assert.deepEqual(packets[0].data, expected[0].data)
+  assert.equal(packets.at(-1).id, 'beat')
+})
+
+test('a failed idle load leaves the first touch free to open audio', async () => {
+  const { audio, surface, contexts, packets } = sleepingHost()
+  audio.program(library.get('init').open().patch)
+  const idle = surface.idle()
+  contexts[0].load.reject(Error('Needs a gesture'))
+  await idle
+  assert.equal(contexts[0].state, 'closed')
+  const first = audio.hit({ id: 'tap', key: 60, v: 94 })
+  contexts[1].load.resolve()
+  await first
+  assert.equal(packets.at(-1).id, 'tap')
+})
+
+test('a quick touch during worklet preparation keeps its original duration', async () => {
+  const { audio, surface, contexts, packets } = sleepingHost()
   const patch = library.get('init').open().patch
   audio.program(patch)
+  const idle = surface.idle()
   const held = audio.hit({ id: 'tap', key: 60, v: 100 })
   audio.off('tap')
+  assert.equal(contexts.length, 1)
   contexts[0].load.resolve()
-  await held
+  await Promise.all([idle, held])
   const start = packets.find((m) => m.type === 'on')
   const end = packets.find((m) => m.type === 'off')
   assert.ok(end.startupFrame >= start.startupFrame)

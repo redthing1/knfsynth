@@ -85,7 +85,7 @@ function host(callbacks, processor, surface = window, script) {
     context.close().catch((e) => callbacks.error(e.message))
   }
 
-  async function setup(player) {
+  async function prepare(player) {
     const { context } = player
     if (!context.audioWorklet || !surface.AudioWorkletNode) throw Error('AudioWorklet is required')
     await context.audioWorklet.addModule(
@@ -96,23 +96,50 @@ function host(callbacks, processor, surface = window, script) {
 
     const node = new surface.AudioWorkletNode(context, 'knf-voice-drum', workletOptions())
     player.node = node
+    node.onprocessorerror = () => {
+      if (current !== player) return
+      close()
+      if (player.ready) callbacks.error('Audio stopped · play a note to restart')
+    }
+  }
+
+  function open() {
+    const player = { context: new surface.AudioContext({ latencyHint: 'interactive' }) }
+    current = player
+    player.prepared = prepare(player)
+    return player
+  }
+
+  async function prime() {
+    if (current || surface.document?.hidden) return
+    // Leave the processor disconnected. The first gesture picks the patch.
+    let player
+    try {
+      player = open()
+      await Promise.all([player.context.suspend(), player.prepared])
+    } catch {
+      // Some browsers need a gesture to open audio. Retry on demand.
+      if (player && current === player && !player.ready) close()
+    }
+  }
+
+  async function connect(player) {
+    await player.prepared
+    if (current !== player) return
+    const { node, context } = player
     const monitor = context.createAnalyser()
     player.monitor = monitor
     monitor.fftSize = controls.scope.length
     monitor.connect(context.destination)
     node.connect(monitor)
-    node.onprocessorerror = () => {
-      if (current !== player) return
-      close()
-      callbacks.error('Audio stopped · play a note to restart')
-    }
     const forward = (m) => node.port.postMessage(m, m.data ? [m.data.buffer] : [])
     player.tables = tableQueue(wasmModule(), script, forward, surface)
     controls.attach(workletPort(node.port, controls.receive, player.tables))
   }
 
   function resume(player) {
-    if (player && player.context.state !== 'running') {
+    // Queue the first resume even if the idle suspend is still in flight.
+    if (!player.ready || player.context.state !== 'running') {
       player.context.resume().catch((e) => {
         if (current === player) callbacks.error(e.message)
       })
@@ -123,16 +150,15 @@ function host(callbacks, processor, surface = window, script) {
     // On touch the first key can lift before the context is allowed to run.
     const key = event?.type === 'on' || event?.type === 'off'
     const at = key && (!controls.info || !controls.running) ? performance.now() : null
-    if (!current) {
+    if (!current?.ready) {
       // iOS silences ambient Web Audio with the ringer.
       const session = surface.navigator?.audioSession
       if (session) session.type = 'playback'
-      current = { context: new surface.AudioContext({ latencyHint: 'interactive' }) }
     }
-    const player = current
+    const player = current ?? open()
     if (at != null) event.startupFrame = Math.round((at * player.context.sampleRate) / 1000)
     resume(player)
-    player.ready ??= setup(player).catch((error) => {
+    player.ready ??= connect(player).catch((error) => {
       if (current !== player) return
       close()
       throw error
@@ -154,13 +180,13 @@ function host(callbacks, processor, surface = window, script) {
         current?.monitor?.getFloatTimeDomainData(buffer)
       },
       get started() {
-        return !!current
+        return !!current?.ready
       },
       get mode() {
         return current?.monitor ? 'AudioWorklet' : ''
       },
       get running() {
-        return current?.context.state === 'running'
+        return !!current?.ready && current.context.state === 'running'
       },
       get sampleRate() {
         return current?.context.sampleRate
@@ -168,8 +194,12 @@ function host(callbacks, processor, surface = window, script) {
     },
     callbacks
   )
+  if (surface.requestIdleCallback) surface.requestIdleCallback(prime)
+  else surface.setTimeout?.(prime)
   // A finger sounds the note on contact. WebKit may grant audio only on release.
-  surface.addEventListener('pointerup', () => resume(current))
+  surface.addEventListener('pointerup', () => {
+    if (current?.ready) resume(current)
+  })
   surface.addEventListener('pagehide', close)
   return controls
 }
