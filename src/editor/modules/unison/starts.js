@@ -14,9 +14,9 @@ import {
 import { editor, stackSelection, val } from '../../workspace/context.js'
 import { fader, number } from '../../workspace/controls.js'
 import { listenAcross } from '../../workspace/listen_path.js'
-import { choose } from './selection.js'
 import { live, motion, refresh } from '../../workspace/live.js'
 import { openField } from '../../workspace/navigation.js'
+import { choose } from './selection.js'
 
 const labels = { main: 'Wave', side: 'Double', sub: 'Divide' }
 const levels = { side: 'width', sub: 'sub' }

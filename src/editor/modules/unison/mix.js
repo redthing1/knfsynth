@@ -8,7 +8,7 @@ import { editor, stackSelection, val } from '../../workspace/context.js'
 import { axisTargets, drag } from '../../workspace/controls.js'
 import { live, activePlot } from '../../workspace/live.js'
 import { read } from '../../workspace/readout.js'
-import { voiceMap, xRadius } from './map.js'
+import { dragging, voiceMap, xRadius } from './map.js'
 
 const floor = 0.77
 const travel = 0.67
@@ -99,6 +99,7 @@ export function voiceMix(m, select) {
       }
     },
     (q, start) => {
+      if (!dragging(q, start)) return
       const { target, origin, width, place } = start
       const { dx, dy, stepX, stepY } = q.travel()
       if (!stepX && !stepY) return

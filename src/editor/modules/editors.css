@@ -2176,13 +2176,19 @@
 }
 @container (width < 470px) {
   .knf .source-tools:has(.port-select) :is(.kf-btn, .module-pages .segment) {
-    padding-inline: 3px;
+    padding-inline: 2px;
   }
   .knf .module .source-tools:has(.port-select) {
     padding-inline: 6px;
+    gap: 2px;
   }
   .knf .source-tools:has(.port-select) .module-pages .segment {
     gap: 2px;
+  }
+}
+@container (366px <= width < 470px) {
+  .knf .source-tools:has(.port-select) {
+    flex-wrap: nowrap;
   }
 }
 .knf .module.large .source-tools ~ .module-content {

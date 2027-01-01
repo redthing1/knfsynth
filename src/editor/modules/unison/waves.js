@@ -8,9 +8,9 @@ import { canvas, curve } from '../../fabric/plot.js'
 import { editor, param, stackSelection, val } from '../../workspace/context.js'
 import { drag, pair } from '../../workspace/controls.js'
 import { listenAcross } from '../../workspace/listen_path.js'
-import { choose } from './selection.js'
 import { live, activePlot, plotChanges } from '../../workspace/live.js'
 import { read } from '../../workspace/readout.js'
+import { choose, preview } from './selection.js'
 
 const fields = [
   'unison',
@@ -117,6 +117,17 @@ export function stackWaves(m) {
     if (!scale.hidden) draw(info)
   })
   listenAcross(plot, m, 'member', { at, current, select, order: () => voices.map((v) => v.slot) })
+  preview(plot, at, (slot) => {
+    const centre = slot === 0 && voices.length > 1
+    for (const [i, path] of paths) {
+      const linked = slot !== undefined && (centre || i !== 0)
+      path.dot.element.classList.toggle('linked', linked)
+      path.line.element.classList.toggle('linked', linked)
+    }
+    for (const [i, control] of controls.entries()) {
+      control.classList.toggle('linked', slot !== undefined && (centre ? i % 2 === 0 : i % 2 !== 0))
+    }
+  })
   waveMenu(plot, m)
   drag(
     plot,

@@ -5,9 +5,9 @@ import { stackOrder, stackField, stackRows } from '../../model/stack.js'
 import { param, val, stackSelection } from '../../workspace/context.js'
 import { fader, number } from '../../workspace/controls.js'
 import { listenAcross } from '../../workspace/listen_path.js'
-import { choose } from './selection.js'
 import { live, refresh } from '../../workspace/live.js'
 import { voiceMix } from './mix.js'
+import { choose } from './selection.js'
 
 function member(m, voice, axis, select) {
   const key = voice[axis]
@@ -75,7 +75,12 @@ export function stackEditor(m) {
       const key = voice[id]
       if (!cells.has(key)) {
         const cell = member(m, voice, id, select)
-        listenAcross(cell, m, 'member', { value: voice, current: () => selected, select })
+        listenAcross(cell, m, 'member', {
+          value: voice,
+          current: () => selected,
+          select,
+          order: () => order
+        })
         cells.set(key, cell)
       }
       const cell = cells.get(key)

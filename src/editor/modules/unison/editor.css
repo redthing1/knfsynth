@@ -36,9 +36,6 @@
   .spread-pairs:has(.pair + .pair) .spread-label {
     display: none;
   }
-  .module:not(.large) .voice-positions .unison :is(.ear, .legend) {
-    display: none;
-  }
 }
 .plot.unison .wanders {
   stroke: var(--knf-gold);
@@ -100,6 +97,16 @@
   border: 1.5px solid var(--knf-curve);
   pointer-events: none;
 }
+.plot.unison .placement.linked {
+  outline: 1px solid var(--knf-signal);
+  outline-offset: 2px;
+}
+.knf .module:has(.unison[data-spread]) [data-knob$='.stereo'] .kf-caption,
+.knf .module:has(.unison[data-spread='spacing']) [data-knob$='.spacing'] .kf-caption,
+.knf .module:has(.unison[data-spread='detune']) [data-knob$='.detune'] .kf-caption,
+.knf .stack-wave-field.linked .pair-name {
+  color: var(--knf-signal);
+}
 .plot.unison .placement.chosen {
   opacity: 1;
   z-index: 1;
@@ -149,6 +156,9 @@
 .knf .stack-balance .voice-weight {
   flex: 1;
   min-height: 0;
+}
+.knf .stack-mode {
+  flex: none;
 }
 .knf .stack-mode .kf-group {
   width: 100%;
@@ -204,6 +214,11 @@
     display: none;
   }
 }
+@container stack (width < 183px) {
+  .knf .stack-offset {
+    display: none;
+  }
+}
 @container stack (width < 160px) {
   .knf .stack-picker .flat {
     width: 42px;
@@ -256,8 +271,37 @@
 .plot.voice-mix .legend {
   white-space: nowrap;
 }
+@container stack (width < 225px) {
+  .knf .voice-positions .unison :is(.ear, .legend) {
+    display: none;
+  }
+}
+@container stack (width < 148px) {
+  .knf .stack-selection .stack-arrange .key:last-child {
+    font-size: 0;
+    width: 22px;
+  }
+  .knf .stack-arrange .key:last-child::after {
+    content: '…';
+    font-size: 12px;
+  }
+}
+@container (width >= 366px) {
+  .knf .module .stack-content .parameters {
+    container: unison / size;
+  }
+}
+@container unison (height < 100px) {
+  .knf .module .stack-content .parameters > *,
+  .knf .module .stack-content .parameters .kf-number {
+    --knf-button: 16px;
+  }
+}
+
 @container (width < 366px) {
   .knf .module .stack-content {
+    flex-basis: auto;
+    min-height: min-content;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: 106px auto;
@@ -413,6 +457,7 @@
   display: none;
 }
 
+.knf .stack-offset,
 .knf .wave-member {
   color: var(--knf-muted);
   min-width: 0;
@@ -428,6 +473,14 @@
 .knf .stack-waves.many .voice-cycle {
   stroke-width: 1;
   opacity: 0.42;
+}
+.knf .stack-waves .voice-cycle.linked {
+  stroke: var(--knf-signal);
+  opacity: 0.72;
+}
+.knf .stack-waves:not(.many) .voice-dot.linked {
+  outline: 1px solid var(--knf-signal);
+  outline-offset: 1px;
 }
 .knf .stack-waves .voice-cycle.chosen {
   stroke: var(--knf-signal);

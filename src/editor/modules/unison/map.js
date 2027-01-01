@@ -5,9 +5,20 @@ import { canvas } from '../../fabric/plot.js'
 import { stackOrder } from '../../model/stack.js'
 import { signal, stackSelection } from '../../workspace/context.js'
 import { listenAcross } from '../../workspace/listen_path.js'
+import { preview } from './selection.js'
 
 const fields = Object.keys(stackControls)
 export const xRadius = 0.43
+
+export function innerLane(voice, settings) {
+  return voice && Math.abs(voice.lane) < 1 && voice.lane !== 0 && settings.detune > 0
+}
+
+// A tiny wobble when picking a handle must not write an edit.
+export function dragging(q, start) {
+  start.moving ||= Math.hypot(q.dx * q.w, q.dy * q.h) > 2
+  return start.moving
+}
 
 export function voiceMap(m, title, height, select, { fullWidth = false } = {}) {
   const plot = canvas(title, 'unison')
@@ -39,12 +50,24 @@ export function voiceMap(m, title, height, select, { fullWidth = false } = {}) {
     current,
     select,
     at: (x, y) => voices[nearest(x, y)]?.slot ?? current(),
-    order: () =>
-      voices
-        .slice()
-        .sort((a, b) => a.x - b.x || a.y - b.y)
-        .map((v) => v.slot)
+    order: () => stackOrder(voices.length).map((v) => v.slot)
   })
+
+  preview(
+    plot,
+    (x, y) => nearest(x, y, 11),
+    (i) => {
+      const target = voices[i]
+      const one = fullWidth || target?.slot === 0
+      const slot = target?.slot ?? current()
+      for (const [j, voice] of voices.entries()) {
+        const moves = one ? voice.slot === slot : voice.slot !== 0
+        markers[j].classList.toggle('linked', i !== undefined && moves)
+      }
+      if (one || i === undefined || voices.length < 2) delete plot.dataset.spread
+      else plot.dataset.spread = innerLane(target, settings) ? 'spacing' : 'detune'
+    }
+  )
 
   function hit(q, placeCurrent = false) {
     const i = nearest(q.x, q.y, 11)

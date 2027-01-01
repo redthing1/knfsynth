@@ -4,11 +4,11 @@ import { div, row, span } from '../../fabric/elements.js'
 import { clamp } from '../../model/patch.js'
 import { editor, signal, val } from '../../workspace/context.js'
 import { axisTargets, pair, drag } from '../../workspace/controls.js'
-import { live, activePlot, cursor, refresh } from '../../workspace/live.js'
-import { choose } from './selection.js'
+import { live, activePlot, cursor } from '../../workspace/live.js'
 import { read } from '../../workspace/readout.js'
 import { scanMap } from '../table/scan.js'
-import { voiceMap, xRadius } from './map.js'
+import { dragging, innerLane, voiceMap, xRadius } from './map.js'
+import { choose } from './selection.js'
 
 const resolution = 0.25
 const pitchScale = Math.log1p(stackControls.detune.max / resolution)
@@ -119,7 +119,7 @@ function gesture(plot, m, drawing) {
       // keep an inner voice under the pointer. a drag in empty space places
       // the outer pair directly. clicking a dot alone leaves the sound intact.
       const { settings, voice, i } = drawing(p)
-      if (!settings) return false
+      if (!settings || (voice?.slot === 0 && settings.unison > 1)) return false
       const offset = {
         detune: val(m, 'detune') - settings.detune,
         stereo: val(m, 'stereo') - settings.stereo,
@@ -127,12 +127,14 @@ function gesture(plot, m, drawing) {
       }
       if (!voice) return { offset }
       const size = math.unison({ ...settings, detune: 1, stereo: 100 })[i]
-      const inner = Math.abs(size.lane) < 1 && size.lane !== 0 && settings.detune > 0
+      const inner = innerLane(size, settings)
       return { voice, size, offset, inner, range: settings.detune }
     },
-    (q, { voice, size, offset, inner, range }) => {
+    (q, start) => {
+      if (!dragging(q, start)) return
+      const { voice, size, offset, inner, range } = start
       const move = q.travel()
-      if (voice && !move.stepX && !move.stepY) return
+      if (!move.stepX && !move.stepY) return
       if (val(m, 'unison') === 1) editor.session.update(m, 'unison', 3)
       const dx = move.dx / xRadius,
         dy = -move.dy / yRadius

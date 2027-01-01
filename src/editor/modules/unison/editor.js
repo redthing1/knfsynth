@@ -1,4 +1,4 @@
-import { waveSpread } from '../../../knf/patch/catalog.js'
+import { stackVoices, waveSpread } from '../../../knf/patch/catalog.js'
 import { cmd, div, gap, row, span } from '../../fabric/elements.js'
 import { onContext, openCommands } from '../../fabric/menu.js'
 import {
@@ -14,7 +14,7 @@ import { editor, val, stackSelection } from '../../workspace/context.js'
 import { choice, fader, number, pair, segments } from '../../workspace/controls.js'
 import { live, refresh } from '../../workspace/live.js'
 import { phaseSetting } from '../tuning.js'
-import { choose, memberPicker } from './selection.js'
+import { choose, memberPicker, memberSettings } from './selection.js'
 import { placement } from './spread.js'
 import { stackStarts, startMenu } from './starts.js'
 import { stackWaves, waveMenu } from './waves.js'
@@ -47,7 +47,13 @@ export function unison(m) {
   const controls = [phaseStart(m), phaseSetting(m), pair(m, 'scatter'), pair(m, 'wanderRate')]
   const fields = div('parameters', row('stack-mode', mode), ...controls)
   const balance = div('stack-balance', voices, weight)
-  const footer = row('stack-selection', memberPicker(m))
+  const interval = live(span('stack-offset'), (node) => {
+    if (node.hidden) return
+    const voice = stackVoices[stackSelection(m).i]
+    const text = val(m, 'unison') > 1 ? memberSettings(m, voice) : ''
+    if (node.textContent !== text) node.textContent = text
+  })
+  const footer = row('stack-selection', memberPicker(m), interval)
   const surface = div('display stack-surface', spread, footer)
   const body = row('module-content stack-content', surface, balance, fields)
   let count
@@ -61,7 +67,7 @@ export function unison(m) {
   live(body, () => {
     if (count !== val(m, 'unison')) pick()
   })
-  const pages = [{ scale: spread, controls }]
+  const pages = [{ scale: spread, controls, extra: interval }]
   const voicesTab = mode.children[1]
   voicesTab.title = 'Tune and mix individual voices'
   live(voicesTab, (tab) => {
