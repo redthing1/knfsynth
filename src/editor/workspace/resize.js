@@ -179,7 +179,7 @@ function resizeSurface(selected) {
   const observe = new ResizeObserver(() => {
     scheduleDockFit()
     $('#map .pad-bank')?.fit()
-    if (editor.view.visit && !editor.view.together && !editor.view.drawingId)
+    if (editor.view?.visit && !editor.view.together && !editor.view.drawingId)
       editor.redraw.context()
     const board = $('.board', editors)
     const saved = anchor
