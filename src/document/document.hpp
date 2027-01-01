@@ -99,12 +99,18 @@ struct drawing_cache {
 };
 
 void stage_drawings(std::string_view batch, const recordings& media, drawing_cache&);
-result prepare(
-    std::string_view packet,
-    const recordings& media,
-    drawing_cache&,
-    double rate = dsp::maximum_rate
-);
+
+// Decoding owns the patch independently of the packet. The worklet can
+// prepare its voices later, while the previous instrument keeps playing.
+struct draft {
+  patch sound;
+  pattern preview;
+
+  const char* decode(std::string_view, const recordings&, drawing_cache&);
+  const char* prepare(std::unique_ptr<player::program>&, double rate = dsp::maximum_rate);
+  const char* validate();
+};
+
 const char* read_phrase(std::string_view, phrase&);
 bool stage_edit(
     drawing_batch&,

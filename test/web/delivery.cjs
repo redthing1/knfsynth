@@ -72,7 +72,9 @@ test('a replacement becomes audible only when its whole recording has arrived', 
     revision: 2,
     restart: false
   })
-  for (let i = 0; i < 2; ++i) {
+  // Two blocks for the first 128k frames. The last chunk shares a block
+  // with decoding, then voices are prepared before the held key moves.
+  for (let i = 0; i < 4; ++i) {
     assert.ok(render().some((x) => x !== 0))
     assert.equal(run.info().revision, 1)
   }
@@ -93,7 +95,7 @@ test('a replacement becomes audible only when its whole recording has arrived', 
   reference.message({ type: 'on', handle: 1, key: 48, v: 96 })
   const left = new Float32Array(128),
     right = left.slice()
-  for (let i = 0; i < 6; i++) reference.render(left, right)
+  for (let i = 0; i < 8; i++) reference.render(left, right)
   reference.render(left, right)
   assert.deepEqual(first, left)
 })
@@ -289,6 +291,36 @@ test('a full cache drops unused audio, keeps live takes and can reload an evicte
   } finally {
     for (const id of ['first', 'shared', 'later']) media.frames.delete(id)
   }
+})
+
+test('a release during a live edit reaches the playing key before the new sound takes over', () => {
+  const { run, send, errors, render } = player()
+  const reference = runtime(wasmModule(), 48000, nodeIds)
+  const direct = encodeTo(reference.message)
+  const left = new Float32Array(128)
+  const right = left.slice()
+  const compare = () => {
+    reference.render(left, right)
+    assert.deepEqual(render(), left)
+  }
+  const patch = library.get('sunroom').open().patch
+  for (const post of [send, direct]) {
+    post({ type: 'program', patch, revision: 1 })
+    post({ type: 'on', id: 'key', key: 55, v: 102 })
+  }
+  for (let i = 0; i < 8; i++) compare()
+  assert.equal(run.info().count, 1)
+  const edit = { type: 'program', patch, revision: 2 }
+  send(edit)
+  compare()
+  for (const post of [send, direct]) post({ type: 'off', id: 'key', cut: true })
+  compare()
+  assert.equal(run.info().revision, 1)
+  direct(edit)
+  for (let i = 0; i < 8; i++) compare()
+  assert.equal(run.info().revision, 2)
+  assert.equal(run.info().count, 0)
+  assert.deepEqual(errors, [])
 })
 
 test('a burst prepares one graph per block and keeps attacks with their new sound', () => {

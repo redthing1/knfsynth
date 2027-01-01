@@ -67,12 +67,14 @@ result read_file(
     if (active) {
       out.drum = string(get(patch, "device")) == "Drum";
     }
-    auto sound = graph.read(patch, play && active, active ? &out : nullptr);
+    draft decoded;
+    graph.read(patch, decoded, active ? &out : nullptr);
     if (graph.error) {
       return {{}, graph.error};
     }
-    if (sound) {
-      out.sound = std::move(sound);
+    const auto* error = play && active ? decoded.prepare(out.sound) : decoded.validate();
+    if (error) {
+      return {{}, error};
     }
   }
   if (media.referenced.size() != media.available.size()) {
@@ -103,20 +105,32 @@ const char* validate(std::string_view bytes, recordings* collected, std::string*
   return read_file(bytes, false, collected, nullptr, {}, converted).error;
 }
 
-result prepare(
-    std::string_view bytes, const recordings& available, drawing_cache& cache, double rate
+const char* draft::decode(
+    std::string_view bytes, const recordings& available, drawing_cache& cache
 ) {
   detail::json packet(bytes);
   const auto root = packet.root();
   detail::assets media{available, {}};
   media.parked_outlets_only = true;
   if (const auto* error = detail::read_tables(detail::get(root, "drawings"), media, cache)) {
-    return {{}, error};
+    return error;
   }
 
   detail::side graph(media);
-  auto sound = graph.read(detail::get(root, "patch"), true, nullptr, rate);
-  return {std::move(sound), graph.error, 0, 1};
+  graph.read(detail::get(root, "patch"), *this);
+  return graph.error;
+}
+
+constexpr auto invalid_routing = "Invalid module or signal routing";
+
+const char* draft::prepare(std::unique_ptr<player::program>& ready, double rate) {
+  ready = player::program::prepare(std::move(sound), std::move(preview), rate);
+  return ready ? nullptr : invalid_routing;
+}
+
+const char* draft::validate() {
+  const bool valid = player::program::validate(std::move(sound), std::move(preview));
+  return valid ? nullptr : invalid_routing;
 }
 
 const char* read_phrase(std::string_view bytes, phrase& out) {

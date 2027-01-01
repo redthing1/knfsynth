@@ -11,7 +11,7 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
   let focus = 0,
     observed,
     signals,
-    revision = 0,
+    revision,
     buffer,
     left,
     right,
@@ -153,9 +153,39 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
     }
   }
 
+  // A live edit can decode, prepare voices and transfer held notes on
+  // separate blocks. The first sound and offline renders are ready at once.
+  function program(m, realtime) {
+    const gradual = realtime && revision != null && !m.restart
+    if (building !== m) {
+      if (m.batches) for (const rows of m.batches) stage(rows)
+      const error = api.decode_program(write(m.data), m.data.length)
+      if (error) throw problem(error)
+      building = m
+      index = 0
+      if (gradual) return false
+    }
+    if (!index) {
+      const error = api.prepare_program()
+      if (error) {
+        building = null
+        throw problem(error)
+      }
+      index = 1
+      if (gradual) return false
+    }
+    building = null
+    writeNumbers(m.phases)
+    const error = api.install(m.restart, m.solo)
+    if (error) throw problem(error)
+    revision = m.revision
+    return true
+  }
+
   // rejected loads and drawings may also grow memory and detach the old views.
   function message(m, realtime = false) {
     try {
+      if (m?.type === 'program') return program(m, realtime)
       if (m?.type === 'drawings' || (m?.type === 'panel' && m.changes.some((c) => c.drawing)))
         return drawings(m, realtime)
       dispatch(m)
@@ -186,15 +216,6 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
       case 'materials':
         for (const item of m.items) upload(item, 0, item[1].samples.length)
         break
-      case 'program': {
-        // offline rendering needs the complete sound on its first frame.
-        if (m.batches) for (const rows of m.batches) stage(rows)
-        writeNumbers(m.phases)
-        const error = api.install(write(m.data), m.data.length, m.restart, m.solo)
-        if (error) throw problem(error)
-        revision = m.revision
-        break
-      }
       case 'phrase': {
         const error = api.phrase(write(m.data), m.data.length)
         if (error) throw problem(error)
@@ -280,7 +301,7 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
     }
   }
 
-  const info = (read = meters.status) => read(numbers, api.status(focus) / 8, revision)
+  const info = (read = meters.status) => read(numbers, api.status(focus) / 8, revision ?? 0)
 
   function trace(packet, spare) {
     if (!observed) return

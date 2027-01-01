@@ -115,6 +115,9 @@ test('drawing batches keep the held sound live and publish the whole graph at on
     assert.equal(live.info().revision, 1)
   }
   for (const program of [banks, filtered]) {
+    // The old sound must still match exactly during decode and preparation.
+    compareBlock()
+    compareBlock()
     reference.message(program)
     compareBlock()
     assert.equal(live.info().revision, program.revision)

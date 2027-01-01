@@ -7,6 +7,7 @@
 #include "knf/math/spectrum.hpp"
 
 #include <algorithm>
+#include <optional>
 #include <utility>
 
 // one wasm instance per instrument. all memory below belongs to that instance.
@@ -29,6 +30,8 @@ struct playback {
   double rate;
   host::monitor meters;
   player::instrument synth;
+  std::optional<document::draft> incoming;
+  std::unique_ptr<player::program> ready;
 
   explicit playback(double rate) : rate(rate), synth(rate, &meters) {}
 };
@@ -119,13 +122,22 @@ void stage_drawings(const char* data, unsigned size) KNF_EXPORT(stage_drawings) 
   document::stage_drawings({data, size}, media, drawings);
 }
 
-const char* install(const char* data, unsigned size, bool restart, node_id solo) KNF_EXPORT(
-    install
-) {
-  auto next = document::prepare({data, size}, media, drawings, audio->rate);
-  if (next.error) {
-    return next.error;
+const char* decode_program(const char* data, unsigned size) KNF_EXPORT(decode_program) {
+  const auto error = audio->incoming.emplace().decode({data, size}, media, drawings);
+  if (error) {
+    audio->incoming.reset();
   }
+  return error;
+}
+
+const char* prepare_program() KNF_EXPORT(prepare_program) {
+  const auto error = audio->incoming->prepare(audio->ready, audio->rate);
+  audio->incoming.reset();
+  return error;
+}
+
+const char* install(bool restart, node_id solo) KNF_EXPORT(install) {
+  auto ready = std::move(audio->ready);
   if (input.size() % 2) {
     return "Invalid phase mapping";
   }
@@ -134,7 +146,7 @@ const char* install(const char* data, unsigned size, bool restart, node_id solo)
   for (unsigned i = 0; i < input.size(); i += 2) {
     phases.push_back({node_id(input[i]), node_id(input[i + 1])});
   }
-  audio->synth.install(std::move(next.sound), restart, phases);
+  audio->synth.install(std::move(ready), restart, phases);
   audio->synth.solo(solo);
   return nullptr;
 }

@@ -125,9 +125,8 @@ function delivery(player, report, recycle) {
         if (apply(command, true) === false) return
         operations = 0
       } else if (command?.type === 'program') {
-        if (installed) return
+        if (installed || apply(command, true) === false) return
         installed = true
-        apply(command)
 
         // expression reaches the old sound immediately. a cold start or
         // restart clears it, so restore the latest values before the next key.

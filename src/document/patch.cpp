@@ -404,23 +404,20 @@ void side::views(value data) {
   });
 }
 
-std::unique_ptr<player::program> side::read(
-    value data, bool playing, result* published, double rate
-) {
+void side::read(value data, draft& decoded, result* published) {
   const auto device = string(get(data, "device"));
   const auto version = integer(get(data, "version"), 1, "Invalid instrument file");
   if (!check(
           version == 1 && (device == "Voice" || device == "Drum"), "Invalid instrument file"
       )) {
-    return {};
+    return;
   }
 
-  patch sound;
-  pattern preview;
+  auto& [sound, preview] = decoded;
   check(!get(data, "echo"), "Invalid delay routing");
   graph(data, sound, published ? &published->automation : nullptr);
   if (error) {
-    return {};
+    return;
   }
 
   auto seq = get(data, "seq");
@@ -440,23 +437,12 @@ std::unique_ptr<player::program> side::read(
       variants(identity, alternatives, sound, movements);
     }
   }
-  if (!check(local.empty(), "Invalid stroke control")) {
-    return {};
-  }
-
-  constexpr auto reason = "Invalid module or signal routing";
-  if (!playing) {
-    check(player::program::validate(std::move(sound), std::move(preview)), reason);
-    return {};
-  }
+  check(local.empty(), "Invalid stroke control");
   if (published && !error) {
     for (const auto& pad : sound.pads) {
       published->pads.push_back({pad.key, slots.at(pad.settings.id).name()});
     }
   }
-  auto ready = player::program::prepare(std::move(sound), std::move(preview), rate);
-  check(bool(ready), reason);
-  return ready;
 }
 
 const char* read_phrase(value data, phrase& out) {
