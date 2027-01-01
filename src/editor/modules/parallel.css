@@ -160,11 +160,10 @@
   height: 10px;
 }
 
-.board > :is(.parallel, .groups) {
-  max-height: max(196px, var(--desk-height));
-}
 .returns {
-  flex: 1 1 auto;
+  /* scroll long mixers inside their editor without sizing the other plots to match. */
+  contain: size;
+  flex: 1;
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
@@ -174,7 +173,7 @@
 .knf .return-strip {
   --knf-number-width: 48px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(90px, 31cqw, 225px) 48px 48px 18px;
+  grid-template-columns: minmax(0, 1fr) clamp(96px, 100cqw - 352px, 225px) 48px 48px 18px;
   gap: 4px;
   padding: 0 5px;
   align-items: center;
@@ -218,7 +217,7 @@
 }
 .knf .return-strip .path-name {
   flex: 0 1 auto;
-  padding-inline: 0 3px;
+  padding-inline: 0;
 }
 .knf .return-strip > .setting {
   min-width: 0;
@@ -287,12 +286,16 @@
 @container (width < 431px) {
   .knf .split-in,
   .knf .return-strip {
-    grid-template-columns: minmax(0, 1fr) clamp(80px, 25cqw, 104px) 44px 44px 16px;
+    grid-template-columns: minmax(0, 1fr) clamp(80px, 100cqw - 308px, 104px) 44px 44px 16px;
     --knf-number-width: 44px;
     gap: 3px;
   }
   .knf .lane-controls {
-    gap: 1px;
+    gap: 2px;
+    --knf-button: 16px;
+  }
+  .knf .return-level {
+    gap: 4px;
   }
   .knf .return-strip .kf-number {
     font-size: 10.5px;

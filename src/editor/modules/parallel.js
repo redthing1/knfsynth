@@ -52,7 +52,7 @@ function branch(stage, lane) {
     power(lane),
     label,
     grouped ? groupInput(lane) : branchInput(lane, stage),
-    !lane.fx.length && insertButton(lane),
+    !lane.fx.length && insertButton(lane, { text: '+' }),
     gap(),
     toggle(lane, 'invert', { style: 'icon polarity', icon: 'polarity' }),
     tap(lane)

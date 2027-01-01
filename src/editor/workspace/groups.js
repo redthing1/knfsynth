@@ -30,7 +30,8 @@ export function groupSources(owner, lane) {
   if (sent.length) names.push(sent.length === 1 ? '1 send' : sent.length + ' sends')
   const summary = names.join(' + ') || 'No input'
   const count = members.length + sent.length
-  const name = summary.length > 20 && names.length > 1 ? names[0] + ' +' + (count - 1) : summary
+  const unit = sent.length ? 'inputs' : owner.sources ? 'sources' : 'parts'
+  const name = summary.length > 20 && names.length > 1 ? count + ' ' + unit : summary
   return { members, sent, name }
 }
 
