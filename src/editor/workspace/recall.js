@@ -16,7 +16,7 @@ import { chainNodes, constituents, dockedTargets, isSource } from '../model/patc
 // Comparison files keep references to controls, never a second set of
 // their values. Rebuild the layout for the receiving window. Leave pixel
 // sizes, the undo stack, held keys, solo and transport state on this machine.
-const layouts = ['Rack', 'Desk', 'Time', 'Ranges']
+const layouts = ['Desk', 'Time', 'Ranges']
 function panels(s) {
   const tabs = ['Motion', 'Routes', 'Strip']
   if (s.p.mods.some((m) => m.kind === 'repeat')) tabs.push('Repeat')
@@ -34,7 +34,7 @@ const limits = {
 }
 
 function capture(s, v, layout) {
-  const { focus, kept, slots, detail, collapsed, drawingId, together, frames, event, lockMod } = v
+  const { focus, desk, detail, collapsed, drawingId, together, frames, event, lockMod } = v
   const { aux, follow, fold, route } = v.returnTo || v
   const strips = Array.from(v.strips || [], ([scope, { paths }]) => ({ scope, paths }))
   const group = together && {
@@ -59,8 +59,8 @@ function capture(s, v, layout) {
     pad: s.pad,
     stroke: s.scope,
     focus,
-    kept,
-    slots,
+    kept: [...desk.kept],
+    slots: [...desk.current.slots],
     detail: [...detail],
     ...(v.pages?.size ? { pages: [...v.pages] } : {}),
     ...(v.bandPorts?.size ? { bandPorts: [...v.bandPorts] } : {}),
@@ -101,8 +101,8 @@ function apply(s, v, r) {
   const ids = (a) => Array.from(new Set(array(a).filter((id) => editors.has(id))))
   v.focus = focus(r.focus)
   v.part = part(v.focus)
-  v.kept = ids(r.kept)
-  v.slots = ids(r.slots)
+  v.desk.kept = ids(r.kept)
+  v.desk.current.slots = ids(r.slots)
   v.detail = new Set(ids(r.detail))
   function pages(view) {
     // older comparisons only remembered the unison tab.

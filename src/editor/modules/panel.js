@@ -141,13 +141,16 @@ function moduleParent(m, b, driver, homePath) {
     else back.dataset.listen = lane.id
     return back
   }
-  if ((editor.layout === 'Desk' || editor.view.together) && b) {
+  if (
+    b &&
+    (editor.view.together || (editor.layout === 'Desk' && editor.session.group.length > 1))
+  ) {
     const pad = editor.view.together?.multi && editor.session.padFor(m)
     const home = short(
-      'See ' + (pad ? pad.name + ' · ' : '') + b.name + ' in Rack',
+      'See ' + (pad ? pad.name + ' · ' : '') + b.name + ' on Desk',
       span('header-name', pad ? pad.name : b.name),
       () => {
-        setView('Rack')
+        setView('Desk')
         open(m.id)
       },
       'flat parent'
@@ -174,9 +177,7 @@ function moduleIdentity(m, homePath) {
       )
     : button(title, () => highlight(m.id), 'flat node-title', caption)
   if (type) label.append(symbol('down'))
-  if (chain.reorderable(m)) label.dataset.insert = m.id
-  if (m.kind === 'amp') label.title = 'Drag to move envelope'
-  else if (title !== patchLabels[m.kind]) label.title = patchLabels[m.kind]
+  if (title !== patchLabels[m.kind]) label.title = patchLabels[m.kind]
   return row('module-identity', power(m), moduleParent(m, b, driver, homePath), label)
 }
 
@@ -213,7 +214,7 @@ function cap(m, big, pages, homePath, compareType) {
   )
   const tools = row('module-actions')
   if (!chain.isMixer(m)) tools.append(tap(m))
-  if (!editor.view.together && (editor.layout === 'Rack' || editor.layout === 'Ranges')) {
+  if (!editor.view.together && editor.layout === 'Ranges') {
     const more = short(
       big ? 'Compact ' + m.name : 'Expand ' + m.name,
       big ? '−' : '↗',
@@ -511,7 +512,7 @@ function busPanel() {
     'module final inset',
     head(
       'module-title',
-      'Output',
+      short('Output', 'Output', () => highlight(p.main.id), 'flat node-title'),
       gap(),
       captureButton(),
       number(p.main, 'tune'),

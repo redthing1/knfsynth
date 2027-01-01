@@ -1,0 +1,108 @@
+// Keep identities only. Undo can replace every object behind the same controls.
+function position() {
+  return { slots: [], cursor: '', visits: [], scroll: 0, field: '' }
+}
+
+export class Desk {
+  #contexts = new Map()
+  #parts = new Map()
+  #key
+  #part
+  kept = []
+  current = position()
+
+  // Pins travel between parts. Each pad, articulation and comparison side
+  // remembers its own set. The first position can come from a saved sound.
+  enter({ active, pad, scope }, part) {
+    const key = [active, pad, scope].join('/')
+    if (this.#key !== key) {
+      if (this.#key !== undefined) {
+        this.#contexts.set(this.#key, { kept: this.kept, parts: this.#parts })
+        const next = this.#contexts.get(key)
+        this.#contexts.delete(key)
+        this.kept = next?.kept ?? []
+        this.#parts = next?.parts ?? new Map()
+        this.current = position()
+      }
+      this.#key = key
+      this.#part = undefined
+    }
+    if (part === this.#part) return
+    const first = this.#parts.size === 0
+    this.#part = part
+    this.current = this.#parts.get(part) ?? (first ? this.current : position())
+    this.#parts.set(part, this.current)
+  }
+
+  pin(id) {
+    const index = this.kept.indexOf(id)
+    if (index < 0) this.kept.push(id)
+    else this.kept.splice(index, 1)
+  }
+
+  select(id) {
+    if (!this.kept.includes(id)) this.current.cursor = id
+  }
+
+  // Reflow preserves every open position. Extra room can disclose more
+  // of the patch without undoing a deliberate replacement.
+  arrange(available, order, focus, capacity) {
+    const room = this.current
+    const pins = new Set(this.kept)
+    const slots = room.slots.filter((id) => available.has(id) || pins.has(id))
+    const add = (id) => {
+      if (!slots.includes(id)) slots.push(id)
+    }
+    this.kept.forEach(add)
+    if (slots.length && slots.length < capacity) add(focus)
+    for (const id of order) {
+      if (slots.length >= capacity) break
+      add(id)
+    }
+
+    if (!slots.includes(focus)) {
+      const index = this.replacement(slots)
+      if (index < 0 || slots.length < capacity) add(focus)
+      else {
+        const from = slots[index]
+        slots[index] = focus
+        room.visits.push({ from, to: focus, field: room.field, scroll: room.scroll })
+      }
+    }
+    room.slots = slots
+    room.visits = room.visits.filter(
+      ({ from, to }) => available.has(from) && available.has(to) && !slots.includes(from)
+    )
+    this.select(focus)
+  }
+
+  replacement(slots = this.current.slots) {
+    const index = slots.indexOf(this.current.cursor)
+    if (index >= 0 && !this.kept.includes(slots[index])) return index
+    return slots.findLastIndex((id) => !this.kept.includes(id))
+  }
+
+  swap(from, to) {
+    const { slots } = this.current
+    const a = slots.indexOf(from)
+    const b = slots.indexOf(to)
+    if (a < 0 || b < 0 || a === b) return
+    slots[a] = to
+    slots[b] = from
+  }
+
+  get previous() {
+    const { visits, slots } = this.current
+    return visits.findLast((step) => slots.includes(step.to) && !this.kept.includes(step.to))
+  }
+
+  back() {
+    const { visits, slots } = this.current
+    const step = this.previous
+    if (!step) return
+    visits.splice(visits.indexOf(step), 1)
+    slots[slots.indexOf(step.to)] = step.from
+    this.select(step.from)
+    return step
+  }
+}

@@ -58,7 +58,7 @@ export function liveSize(node, paint, bounds = node) {
   })
 }
 
-// The Rack may have hundreds of off-screen plots. Keep them editable,
+// Large groups can have hundreds of off-screen plots. Keep them editable,
 // but spend animation time only on instruments visible in the window.
 const visible = new Set(),
   watching = new Set()

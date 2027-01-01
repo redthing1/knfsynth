@@ -8,6 +8,7 @@ const { MidiTake } = require('../../src/editor/model/midi_take.js')
 const { copy, lookup } = require('../../src/editor/model/patch.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { pastePad, copyPad } = require('../../src/editor/model/transfer.js')
+const { Desk } = require('../../src/editor/workspace/desk/positions.js')
 const { client } = require('../../src/host/editor/client.js')
 const { nodeIds } = require('../../src/knf/patch/catalog.js')
 const { dismissPreview } = require('../../src/editor/workspace/preview.js')
@@ -16,7 +17,7 @@ function studio(key = 'undertow', switchable = false, update = () => {}) {
   const packets = []
   const U = {
     layout: 'Desk',
-    v: { frames: {}, detail: new Set(), collapsed: new Set() },
+    v: { desk: new Desk(), frames: {}, detail: new Set(), collapsed: new Set() },
     refresh() {},
     load(slot, { patch, other, second }) {
       this.slot = slot
@@ -154,13 +155,13 @@ test('navigation travels alone without swallowing host automation or repeating a
   host.rememberView()
   assert.deepEqual(types(), [])
   host.poll()
-  U.layout = 'Rack'
+  U.layout = 'Time'
   U.v.frames['n10.mode'] = { mode: 'Ring', i: 4 }
   host.rememberView()
   host.rememberView()
   assert.deepEqual(types(), ['poll', 'view'])
   assert.deepEqual(Object.keys(packets[1]), ['type', 'state'])
-  assert.equal(packets[1].state.layout, 'Rack')
+  assert.equal(packets[1].state.layout, 'Time')
   assert.deepEqual(packets[1].state.frames, U.v.frames)
   host.receive({ rate: 48000, values: [[nodeIds.main, 'level', -5]] })
   const dial = s.param(s.p.main, 'level')

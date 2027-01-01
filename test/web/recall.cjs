@@ -11,14 +11,14 @@ const { copy, read: patchRead } = require('../../src/editor/model/patch.js')
 const { groups } = require('../../src/editor/model/groups.js')
 const { patternFit } = require('../../src/editor/model/pattern_fit.js')
 const { Session } = require('../../src/editor/model/session.js')
+const { Desk } = require('../../src/editor/workspace/desk/positions.js')
 const { recall } = require('../../src/editor/workspace/recall.js')
 const { capture, apply } = recall
 const { comparison, open } = media
 function state(s) {
   return {
     focus: s.group[0].sources[0].id,
-    slots: [],
-    kept: [],
+    desk: new Desk(),
     detail: new Set(),
     collapsed: new Set(),
     frames: {},
@@ -71,7 +71,7 @@ test('Save a comparison with both drum kits, alternate strokes, parked takes, on
   s.p.local[s.p.pads[0].id + 'B'][snare.id + '.asset'] = { id: 'deep' }
   v.focus = m.id
   v.aux = 'Pattern'
-  v.kept = [m.id]
+  v.desk.kept = [m.id]
   v.detail.add(m.id)
   const bytes = comparison(s, capture(s, v, 'Ranges'))
   a.equal(bytes.recordings.length, 9)
@@ -80,7 +80,7 @@ test('Save a comparison with both drum kits, alternate strokes, parked takes, on
   a.equal(next.s.active, 1)
   a.equal(next.s.local, kick.id + 'B')
   a.equal(next.layout, 'Ranges')
-  a.deepEqual(next.v.kept, v.kept)
+  a.deepEqual(next.v.desk.kept, v.desk.kept)
   a.ok(next.v.detail.has(m.id))
   for (let i = 0; i < 2; i++) {
     const before = s.bank[i].p,
@@ -102,22 +102,22 @@ test('A comparison restores intent and the prior selection without window coordi
     delay = [...s.byId.values()].find((m) => m.kind === 'echo'),
     paths = [...s.p.views[0].fields.slice(1), delay.id + '.tapLevel1']
   const old = s.group.at(-1).amp.id
-  v.kept = [old]
-  v.slots = [v.focus, old]
+  v.desk.kept = [old]
+  v.desk.current.slots = [v.focus, old]
   v.aux = 'Strip'
   v.strips.set('0--', { paths, chosen: [paths[1]], record: { start: 20 }, scroll: 501 })
   v.together = { title: 'Distance', paths, previous: { focus: old, width: 2436, height: 1357 } }
   s.setMonitor(old, 'input', 2, { id: v.focus, index: 1 })
-  const snap = capture(s, v, 'Rack')
+  const snap = capture(s, v, 'Desk')
   const data = comparison(s, snap)
   a.ok(!JSON.stringify(data.view).match(/"width"|"height"|"scroll"|"record"|"chosen"/))
   const { s: opened, v: w, layout } = read(data)
-  a.equal(layout, 'Rack')
+  a.equal(layout, 'Desk')
   a.deepEqual(w.strips.get('0--'), { paths, chosen: [], scroll: 0 })
   a.equal(w.together.previous.focus, old)
   a.equal(w.together.previous.part, opened.group.at(-1).id)
   a.deepEqual(w.together.paths, paths)
-  a.deepEqual(w.slots, v.slots)
+  a.deepEqual(w.desk.current.slots, v.desk.current.slots)
   a.equal(w.aux, 'Strip')
   a.equal(opened.monitor, '')
   a.equal(opened.band, '')
@@ -177,7 +177,7 @@ test('a drum comparison keeps the Pitch lane and the pad editor open beside its 
     previous: { focus: v.focus, pad: pad.id }
   }
   v.focus = pad.id
-  const { v: opened } = read(comparison(s, capture(s, v, 'Rack')))
+  const { v: opened } = read(comparison(s, capture(s, v, 'Desk')))
   a.equal(opened.lockMod, 'pitch')
   a.equal(opened.focus, pad.id)
   a.deepEqual(opened.follow, v.follow)
@@ -194,12 +194,12 @@ test('a saved send reopens its own row in the mixer on the current stroke', () =
   const stage = groups.mixer(s.p)
   const v = state(s)
   v.focus = m.id
-  v.slots = [stage.id]
+  v.desk.current.slots = [stage.id]
   v.aux = 'Routes'
   v.follow = { to: m.id, key: 'level' }
   const { s: restored, v: opened } = read(comparison(s, capture(s, v, 'Desk')))
   a.equal(opened.focus, m.id)
-  a.deepEqual(opened.slots, [stage.id])
+  a.deepEqual(opened.desk.current.slots, [stage.id])
   a.deepEqual(opened.follow, v.follow)
   a.equal(opened.part, 'bus')
   a.equal(restored.laneFor(opened.focus).id, lane.id)
@@ -251,7 +251,7 @@ test('A bad second patch fails atomically. Stale presentation preferences can be
   )
   a.equal(t.v.focus, v.focus)
   a.equal(t.v.aux, 'Motion')
-  a.deepEqual(t.v.kept, [])
+  a.deepEqual(t.v.desk.kept, [])
   a.deepEqual(t.s.p, s.p)
 })
 
@@ -261,7 +261,7 @@ test('Opening or saving a comparison keeps edits isolated from its source and th
   const v = state(s)
   const file = comparison(s, capture(s, v, 'Desk'))
   s.p.name = 'Changed since saving'
-  v.kept.push('n1')
+  v.desk.kept.push('n1')
   const play = open(file)
   a.equal(play.patch.name, first)
   a.deepEqual(play.view.kept, [])
@@ -435,12 +435,12 @@ test('a phone can stay on Pattern across a sound change without saving a differe
   a.equal(ui.folded, true)
 })
 
-test('Parallax opens in Rack with Motion and respects an explicit layout link', () => {
+test('Parallax opens in Desk with Motion and respects an explicit layout link', () => {
   const ui = workspace()
   ui.documents.go('relay', 'desk')
   a.equal(ui.view.aux, 'Strip')
   ui.documents.load('parallax')
-  a.equal(ui.layout, 'Rack')
+  a.equal(ui.layout, 'Desk')
   a.equal(ui.view.aux, 'Motion')
   a.ok(recall.panels(ui.session).includes('Repeat'))
 
@@ -474,21 +474,22 @@ test('undo a sound choice back to the Repeat editor, then redo back to the new p
   const s = ui.session
   const rule = s.p.mods.find((m) => m.kind === 'repeat').id
   const focus = s.group[1].sources[0].id
-  Object.assign(ui.view, { aux: 'Repeat', rule, focus, kept: [focus] })
+  Object.assign(ui.view, { aux: 'Repeat', rule, focus })
+  ui.view.desk.pin(focus)
   s.useSound(patternFit(s.p, library.get('undertow').open().patch).build().patch)
   a.equal(ui.view.rule, undefined)
-  a.deepEqual(ui.view.kept, [])
+  a.deepEqual(ui.view.desk.kept, [])
   const pin = s.group[0].amp.id
-  ui.view.kept = [pin]
+  ui.view.desk.kept = [pin]
   ui.view.aux = 'Pattern'
 
   s.undo()
   a.equal(ui.view.aux, 'Repeat')
   a.equal(ui.view.rule, rule)
   a.equal(ui.view.focus, focus)
-  a.deepEqual(ui.view.kept, [focus])
+  a.deepEqual(ui.view.desk.kept, [focus])
   s.undo(true)
-  a.deepEqual(ui.view.kept, [pin])
+  a.deepEqual(ui.view.desk.kept, [pin])
   a.equal(ui.view.aux, 'Pattern')
   a.ok(ui.documents.sources().some((x) => x.title === 'Relay' && !x.current))
 })

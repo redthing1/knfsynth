@@ -8,7 +8,7 @@ import {
   syncControls
 } from '../../knf/patch/catalog.js'
 import { $ } from '../fabric/elements.js'
-import { chain } from '../model/chain.js'
+import { selectEditor } from './desk/selection.js'
 import { controlPath, hitTiming } from '../model/control_path.js'
 import { address, paths, targetTypes } from '../model/patch.js'
 import { get, grainTargets, part, targetPad, editor, playsHits } from './context.js'
@@ -171,8 +171,8 @@ function dockPosition() {
 
 function editorPosition() {
   const { pad, scope, active } = editor.session
-  const { focus, kept, slots, event } = editor.view
-  return { pad, scope, side: active, focus, kept, slots, event }
+  const { focus, event } = editor.view
+  return { pad, scope, side: active, focus, event }
 }
 
 function restorePad(position) {
@@ -255,7 +255,7 @@ function openPart(b) {
   const { session: s, view: v, layout } = editor
   if (b && layout === 'Time' && !v.drawingId && !v.together) {
     toggleMap(false)
-    v.focus = s.editorFor(b)
+    selectEditor(s.editorFor(b))
     selected()
     reveal(v.focus)
   } else open(s.editorFor(b))
@@ -406,18 +406,22 @@ function open(target, detail = false) {
     }
     v.together = null
   }
-  v.focus = target
-  v.part = b?.id || 'bus'
-  // a drawing also carries the module id but cannot reveal the panel's controls.
+  const board = $('#editors .board.desk')
   const here = $('#editors:not([data-layout="Drawing"]) [data-module="' + id + '"]')
-  if (here?.getClientRects().length && (!detail || v.detail.has(id) || editor.layout === 'Desk')) {
-    if (editor.layout === 'Desk') {
-      editor.redraw.context()
-      if (chain.isInsert(m)) {
-        $('#editors .board')?.fit()
-        refresh()
-      }
+  if (board && (here || board.dataset.owner === (b?.id || 'bus'))) {
+    selectEditor(target)
+    if (!here) {
+      board.fit()
+      refresh()
     }
+    editor.redraw.context()
+    selected()
+    reveal(id)
+    return
+  }
+
+  selectEditor(target)
+  if (here?.getClientRects().length && !$('.together') && (!detail || v.detail.has(id))) {
     selected()
     reveal(id)
     return
@@ -487,7 +491,7 @@ function openField(id, key, detail = true, panel) {
 function highlight(id, heldPaths) {
   if (id === editor.view.focus) return
   followGroupMember(id)
-  editor.view.focus = id
+  selectEditor(id)
   if (!editor.view.together && editor.layout === 'Desk') editor.redraw.context()
   if (editor.view.together?.response) {
     editor.redraw.context()
@@ -513,11 +517,6 @@ function selectPad(pad, scope = '', previous) {
     v.focus = previous?.focus ?? s.editorFor()
     v.together = null
     if (v.drawingId) v.drawingId = shapes[get(v.focus)?.kind]?.editor ? v.focus : null
-    const home = previous ?? (v.visit?.pad === pad ? v.visit : null)
-    // Restore the pad's pins, but honour changes to shared pins during a visit.
-    const pins = home?.kept ?? []
-    v.kept = v.visit ? [...pins.filter(part), ...v.kept.filter((id) => !part(id))] : pins
-    v.slots = home?.slots ?? []
     v.event = s.eventFor(previous?.event ?? v.event)?.id
     // only a destination on the previous pad goes out of scope.
     // a source and the full connection list both span the kit.
@@ -533,8 +532,7 @@ function selectPad(pad, scope = '', previous) {
 
 function pin(id) {
   const v = editor.view
-  if (v.kept.includes(id)) v.kept.splice(v.kept.indexOf(id), 1)
-  else v.kept.push(id)
+  v.desk.pin(id)
   if (editor.layout === 'Desk' && !v.together && !v.drawingId) {
     editor.redraw.context()
     $('#editors .board')?.fit()

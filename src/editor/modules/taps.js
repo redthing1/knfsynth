@@ -112,7 +112,7 @@ export function taps(m) {
     y: y(p[axis])
   }))
 
-  // Rack navigation measures this card before its first paint.
+  // Navigation measures this card before its first paint.
   function showFields() {
     for (const p of points) {
       p.solo.hidden = p !== current

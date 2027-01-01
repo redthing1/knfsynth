@@ -4,6 +4,7 @@ import { media } from '../model/material.js'
 import { clamp } from '../model/patch.js'
 import { ranges } from '../model/ranges.js'
 import { Session } from '../model/session.js'
+import { Desk } from './desk/positions.js'
 import { recall } from './recall.js'
 
 const views = recall.layouts
@@ -15,8 +16,7 @@ function view(s, preset, pitch) {
   const v = {
     part: b.id,
     focus: s.editorFor(b),
-    kept: [],
-    slots: [],
+    desk: new Desk(),
     frames: {},
     collapsed: new Set(),
     detail: new Set(),

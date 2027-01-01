@@ -1,6 +1,5 @@
 import { pressed, $, $$ } from '../fabric/elements.js'
 import { chain } from '../model/chain.js'
-import { audioTypes } from '../model/patch.js'
 import { groups } from '../model/groups.js'
 import { part, editor, get, selectedPort } from './context.js'
 import { trackSurface } from './resize.js'
@@ -80,9 +79,6 @@ function selected(heldPaths) {
   // visible when the number of desk columns changes.
   const id = s.panelId(v.focus)
   const focus = get(id)
-  const audio = audioTypes.has(focus?.kind)
-  v.part = audio ? part(id)?.id || 'bus' : ''
-  if (audio) s.rememberEditor(id)
   const shown = visibleEditor(id)
   const through = focus && chain.isInsert(focus) ? chain.locate(s.p, focus).through : []
   revealRoute(through, focus)
@@ -116,10 +112,10 @@ function selected(heldPaths) {
     if (onPath) crumb.setAttribute('aria-current', 'step')
     else crumb.removeAttribute('aria-current')
   }
-  for (const n of $$('[data-keep]')) pressed(n, v.kept.includes(n.dataset.keep))
+  for (const n of $$('[data-keep]')) pressed(n, v.desk.kept.includes(n.dataset.keep))
   for (const n of $$('[data-jump]')) {
     pressed(n, n.dataset.jump === id && (!n.dataset.outlet || n.dataset.outlet === outlet))
-    n.classList.toggle('pinned', v.kept.includes(n.dataset.jump))
+    n.classList.toggle('pinned', v.desk.kept.includes(n.dataset.jump))
     n.classList.toggle(
       'upstream',
       through.some(({ stage }) => stage.id === n.dataset.jump)
@@ -130,16 +126,6 @@ function selected(heldPaths) {
     const current = n.dataset.part === v.part
     n.classList.toggle('current', current)
     $('.part-name', n).setAttribute('aria-current', current)
-  }
-  const strip = $('#context .desk-chain')
-  if (strip) {
-    const current =
-      $(`[data-feed="${v.focus}"],[data-lane="${v.focus}"]`, strip) ||
-      $('[data-jump="' + id + '"][aria-pressed="true"]', strip)
-    const previous = $('[data-follow]', strip)
-    if (previous) delete previous.dataset.follow
-    if (current) current.dataset.follow = ''
-    into(current, strip, 88)
   }
   trackSurface()
 }

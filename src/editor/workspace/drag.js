@@ -4,6 +4,7 @@ import { address, motionSource, spec, targetTypes, title } from '../model/patch.
 import { captureDrag, dragged } from '../fabric/input.js'
 import { $ } from '../fabric/elements.js'
 import { editor, get, tint } from './context.js'
+import { editorDrop } from './desk/board.js'
 import { insertDrop } from './insert_drop.js'
 import { moveAudition } from './move_audition.js'
 
@@ -52,14 +53,15 @@ function edgeOf(target, x, y) {
 export function dragNode(start) {
   if (start.button !== 0 || !start.isPrimary || start.ctrlKey || start.metaKey || start.altKey)
     return
-  const handle = start.target.closest('[data-source],[data-insert]')
+  const handle = start.target.closest('[data-source],[data-insert],[data-arrange]')
   if (!handle) return
   const mod = !!handle.dataset.source
-  const origin = get(handle.dataset.source || handle.dataset.insert)
+  const arrange = !!handle.dataset.arrange
+  const origin = get(handle.dataset.source || handle.dataset.insert || handle.dataset.arrange)
   const node = mod ? motionSource(origin) : origin
   if (!node) return
-  const find = mod ? modulationDrop : insertDrop
-  const mode = mod ? 'assigning' : 'routing'
+  const find = mod ? modulationDrop : arrange ? editorDrop : insertDrop
+  const mode = mod ? 'assigning' : arrange ? 'arranging' : 'routing'
   const root = $('#instrument')
   const tag = $('#drag')
   const listeners = new AbortController()
@@ -75,7 +77,8 @@ export function dragNode(start) {
       moving = true
       root.classList.add(mode)
       captureDrag(handle, event)
-      if (!mod) preview = moveAudition(node, tag, listeners.signal, placeTag, event.shiftKey)
+      if (mode === 'routing')
+        preview = moveAudition(node, tag, listeners.signal, placeTag, event.shiftKey)
       tag.textContent = node.name
       tint(tag, node)
       tag.hidden = false
@@ -102,7 +105,7 @@ export function dragNode(start) {
       if (drop) drop.element.dataset.drop = drop.side || 'into'
       preview?.aim(drop)
     }
-    if (mod) {
+    if (!preview) {
       const label = drop?.label || node.name
       if (tag.textContent !== label) tag.textContent = label
     }

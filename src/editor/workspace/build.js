@@ -36,8 +36,6 @@ function choosePad(d) {
   s.select(d.id)
   v.part = s.group[0].id
   v.focus = s.group[0].sources[0].id
-  v.kept = []
-  v.slots = []
   v.event = null
   v.follow = {}
 }

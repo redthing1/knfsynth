@@ -1,4 +1,3 @@
-import { groups } from '../model/groups.js'
 import { chain } from '../model/chain.js'
 import { menu } from '../fabric/controls.js'
 import {
@@ -18,12 +17,12 @@ import { symbol } from '../fabric/symbols.js'
 import { contactEditor } from '../modules/contact/editor.js'
 import { bankEditor } from '../modules/partials/editor.js'
 import { tableEditor } from '../modules/table/editor.js'
-import { busPanel, modulePanel, fullEditor, drawingLink } from '../modules/panel.js'
+import { busPanel, modulePanel, drawingLink } from '../modules/panel.js'
 import { lower } from '../panels/modulation.js'
 import { newPad, padActions } from '../panels/performance.js'
 import { compareButton } from '../panels/stroke_compare.js'
 import { padTarget, strike, strokeTabs } from '../panels/play.js'
-import { rangeBadge, rangeToolbar, rangeView } from '../panels/ranges.js'
+import { rangeToolbar, rangeView } from '../panels/ranges.js'
 import { ruleButton } from '../panels/repeat.js'
 import { refreshStrip } from './strip.js'
 import { timeToolbar, timeline } from '../panels/time.js'
@@ -33,22 +32,13 @@ import { insertButton, modInsert, sourceEffect } from './insert_actions.js'
 import { addSound } from './source_picker.js'
 import { sendButton } from './sends.js'
 import { partActions, partMenu, moduleActions } from './actions.js'
-import { deskSlots, placeChain, deskOrder, deskSpace, sizeBoard } from './board.js'
-import {
-  get,
-  part,
-  partName,
-  val,
-  editor,
-  contactOwner,
-  harmonicSelection,
-  selectedPort
-} from './context.js'
+import { createBoard, deskCard } from './desk/board.js'
+import { get, part, partName, val, editor, selectedPort } from './context.js'
 import { level, power } from './controls.js'
-import { devices, flow, sharedFlow, focusPath, workingChain } from './flow.js'
+import { devices, flow, sharedFlow } from './flow.js'
 import { selected } from './focus.js'
-import { listen, tap as viewTap, solo, followSelection } from './listening.js'
-import { live, paintControls, refresh } from './live.js'
+import { tap as viewTap, solo } from './listening.js'
+import { live, refresh } from './live.js'
 import {
   closeDrawing,
   visitOrigin,
@@ -199,20 +189,13 @@ function rackRow(b) {
     () => {
       if (folded) v.collapsed.delete(id)
       else v.collapsed.add(id)
-      workspace()
+      editor.redraw.editors()
     },
     'flat fold'
   )
   fold.prepend(symbol(folded ? 'right' : 'down'))
   fold.setAttribute('aria-expanded', !folded)
-  const bar = head(
-    'rack-bar',
-    fold,
-    b && solo(b),
-    b && editor.layout === 'Rack' && rangeBadge(b),
-    gap(),
-    addButtons(b)
-  )
+  const bar = head('rack-bar', fold, b && solo(b), gap(), addButtons(b))
   if (b) bar.append(menu(label + ' options', () => partActions(b), '', 'plain'))
   const block = div('rack-row', bar)
   block.dataset.chain = id
@@ -222,90 +205,6 @@ function rackRow(b) {
   for (const m of modules) strip.append(rackPanel(m))
   block.append(strip)
   return block
-}
-
-// a split belongs to the branch containing it. on Desk one routing
-// panel owns that whole tree, including any pinned nested mixers.
-function panelRoot(id) {
-  const m = get(id)
-  if (!m || !chain.isMixer(m)) return id
-  const { through } = chain.locate(editor.session.p, m)
-  return through[0]?.stage.id || id
-}
-
-function tallMixer(graph) {
-  if (
-    graph.lanes.some((lane) =>
-      lane.fx.some((fx) => chain.isMixer(fx) && !editor.view.collapsed.has(fx.id))
-    )
-  )
-    return true
-  if (graph.kind !== 'groups') return graph.lanes.length > 4
-
-  const owner = part(graph.id) || editor.session.p
-  let rows = graph.lanes.length
-  if (graph === groups.mixer(owner) && groups.members(owner).length) rows++
-  for (const lane of graph.lanes) rows += groups.connections(owner, lane).length
-  return rows > 4
-}
-
-function desk() {
-  const { view, session } = editor
-  const board = div('board')
-  function afterDrag() {
-    if (!board.isConnected) return
-    board.fit()
-    selected()
-    refresh()
-  }
-
-  board.fit = () => {
-    // moving a captured control would cancel the edit mid-drag.
-    const active = board.querySelector('[data-active]')
-    if (active) {
-      active.addEventListener('lostpointercapture', afterDrag, { once: true })
-      return
-    }
-
-    const { cols, rows } = deskSpace(board.parentNode)
-    const panel = session.panelId(view.focus)
-    const focus = panelRoot(panel)
-    const owner = part(focus)
-    const { near, path } = workingChain(view.focus, panel)
-    const panels = (nodes) => nodes.map((m) => panelRoot(m.id))
-    const nodes = owner ? [...devices(owner), ...devices()] : devices()
-    const signal = panels(deskOrder(nodes, path))
-    const candidates = [...panels(near), ...signal, ...panels(session.group.flatMap(devices))]
-    const selected = get(focus)
-    const mixer = chain.isMixer(selected) ? selected : near.find(chain.isMixer)
-    const graph = mixer && get(panelRoot(mixer.id))
-    const wide = cols >= 2 && !!graph && tallMixer(graph)
-    board.style.setProperty('--desk-height', board.parentNode.clientHeight + 'px')
-    const kept = [...new Set([...(graph ? [graph.id] : []), ...view.kept.map(panelRoot)])]
-    const slots = deskSlots(
-      { focus, kept, slots: view.slots },
-      candidates,
-      cols * rows,
-      wide ? 1 : 0
-    )
-
-    // the mixer stays within reach while the other editors follow its branches.
-    const next = placeChain(slots, signal, kept)
-    const mounted = new Map([...board.children].map((node) => [node.dataset.module, node]))
-    for (const [id, node] of mounted) if (!next.includes(id)) node.remove()
-    next.forEach((id, i) => {
-      const node = mounted.get(id) ?? fullEditor(get(id), true)
-      node.classList.toggle('tall-split', wide && id === graph.id)
-      const here = board.children[i]
-      if (here !== node) board.insertBefore(node, here ?? null)
-    })
-
-    view.slots = next
-    const cells = next.length + Number(wide)
-    const count = Math.min(cols, Math.ceil(cells / 2))
-    sizeBoard(board, count, cells)
-  }
-  return board
 }
 
 function scopes() {
@@ -352,29 +251,9 @@ function context() {
     region.append(short('Back to ' + name, label, returnFromVisit, 'key visit-back'))
   }
   if (s.kit) region.append(scopes())
-  if (layout === 'Rack' && !s.kit && !origin) {
-    region.hidden = true
-    return
-  }
-  region.hidden = false
+  region.hidden = !s.kit && !origin && layout === 'Desk'
   if (layout === 'Ranges') region.append(gap(), rangeToolbar())
   if (layout === 'Time') region.append(gap(), timeToolbar())
-  else if (layout === 'Desk') {
-    const b = part(s.panelId(v.focus))
-    const strip = focusPath(b, v.focus)
-    const owner = span('desk-owner', b?.name || 'Shared')
-    if (b) owner.dataset.part = b.id
-    region.append(owner, strip, addButtons(b, s.laneFor(v.focus) || get(v.focus)))
-    // selection scrolls the strip synchronously, including keyboard jumps.
-    paintControls(strip)
-    if (v.kept.length)
-      region.append(
-        short('Release all kept editors', 'Unpin', () => {
-          v.kept = []
-          workspace()
-        })
-      )
-  }
 }
 
 // editors can be rebuilt while working on a path beyond the first page.
@@ -392,7 +271,7 @@ function rememberPaths() {
 
 function swapEditor(id) {
   const { view: v, layout } = editor
-  if (v.drawingId || v.together || (layout !== 'Desk' && layout !== 'Rack')) return false
+  if (v.drawingId || v.together || layout !== 'Desk') return false
   const card = (key) => $('#editors .module[data-module="' + key + '"]')
   if (!card(id)) return false
   const restore = rememberPaths()
@@ -400,13 +279,10 @@ function swapEditor(id) {
   // a swap can change ports, driver names and response plots throughout
   // one part. rebuild that path and leave the other parts mounted.
   const b = part(id)
-  const desk = layout === 'Desk'
   for (const node of devices(b)) {
-    if (desk && panelRoot(node.id) !== node.id) continue
     const previous = card(node.id)
     if (!previous) continue
-    const next = desk ? fullEditor(node, true) : rackPanel(node)
-    if (previous.classList.contains('tall-split')) next.classList.add('tall-split')
+    const next = deskCard(node)
     previous.replaceWith(next)
   }
 
@@ -426,29 +302,11 @@ function swapEditor(id) {
 }
 
 function workspace() {
-  const { session: s, view: v, layout } = editor
+  const { view: v, layout } = editor
   const surface = $('#editors'),
     old = surface.scrollTop
   const restore = rememberPaths()
-  const ok = new Set([...s.group.flatMap(devices), ...devices()].map((x) => x.id))
-  together.refreshGroup()
-  if (!v.together && !ok.has(s.panelId(v.focus))) v.focus = s.editorFor()
-  v.part = part(s.panelId(v.focus))?.id || 'bus'
-  if (!v.together) v.kept = v.kept.filter((id) => ok.has(id))
-  const draw = v.drawingId === v.focus && drawingEditors[get(v.focus)?.kind]
-  if (!draw) v.drawingId = null
-  // a different stroke or undo can change both the selection and its audio outlet.
-  const spectral = s.band === 'harmonics'
-  if (['frame', 'contact', 'partial'].includes(s.band) || spectral) {
-    const owner = s.band === 'contact' ? contactOwner(get(s.monitor))?.id : s.monitor
-    if (
-      !owner ||
-      owner !== v.drawingId ||
-      (spectral && harmonicSelection(get(s.monitor)).v.mode === 'Wave')
-    )
-      listen('')
-    else followSelection(get(s.monitor), s.band)
-  }
+  const draw = v.drawingId && drawingEditors[get(v.drawingId)?.kind]
   context()
   if (draw) {
     surface.dataset.layout = 'Drawing'
@@ -470,15 +328,14 @@ function workspace() {
     return
   }
   surface.dataset.layout = layout
-  if (layout === 'Rack') surface.replaceChildren(div('rack', s.group.map(rackRow), rackRow(null)))
   if (layout === 'Desk') {
-    const board = desk()
+    const board = createBoard()
     surface.replaceChildren(board)
     board.fit()
   }
   if (layout === 'Ranges') surface.replaceChildren(rangeView(rackRow))
   if (layout === 'Time') surface.replaceChildren(timeline())
-  surface.scrollTop = v.scroll[layout] ?? old
+  surface.scrollTop = layout === 'Desk' ? v.desk.current.scroll : (v.scroll[layout] ?? old)
   restore()
   selected()
   refresh()

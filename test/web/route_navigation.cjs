@@ -97,7 +97,7 @@ function sidechain() {
     lane.name = 'Tail'
     return insert(p, lane, 'compressor', { listen: b.id })
   })
-  editor.current = { s, v: { kept: [] } }
+  editor.current = { s, v: { desk: { kept: [] } } }
   return { s, b, comp }
 }
 
@@ -139,7 +139,7 @@ test('a send visit keeps the selected branch through edits and expires when the 
   const send = b.sends[0]
   const lane = s.laneFor(send.id)
   const lip = b.fx.find((m) => m.kind === 'parallel').lanes[1].fx[0]
-  editor.current = { s, v: { focus: lip.id, kept: [] } }
+  editor.current = { s, v: { focus: lip.id, desk: { kept: [] } } }
   editor.redraw = { context() {} }
 
   const visit = beginVisit(b, lane, send)

@@ -159,10 +159,7 @@ class Session {
     const id = this.state.editors.get(b?.id || 'bus')
     if (b) {
       if (this.owners.get(id) === b) return this.panelId(id)
-      // lead with the split on a single-source instrument so the player
-      // can reach each treatment of the same excitation immediately.
-      const split = b.sources.length === 1 && b.fx.find((m) => m.kind === 'parallel')
-      return (split || b.sources[0]).id
+      return b.sources[0].id
     }
     const { bus, main } = this.p
     if (id === main.id || chainNodes(bus).some((m) => m.id === id)) return this.panelId(id)

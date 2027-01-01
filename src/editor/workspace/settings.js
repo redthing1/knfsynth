@@ -75,7 +75,7 @@ function shortcuts() {
       ? []
       : [['Z · X', kit ? 'Previous · next pads' : 'Octave down · up']]),
     ['Space · Esc', 'Loop · stop all'],
-    ['1 – 4', recall.layouts.join(' · ')],
+    [`1 – ${recall.layouts.length}`, recall.layouts.join(' · ')],
     [' /   ·   [ ]', 'Find sound · previous / next'],
     ['⌘ / Ctrl O', 'Open patch'],
     ['Shift + drag', 'Fine adjustment'],

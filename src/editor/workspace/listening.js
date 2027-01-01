@@ -64,6 +64,17 @@ export function validateMonitor() {
   if (s.monitor && !available(get(s.monitor), s.band)) listen('')
 }
 
+// Rebind an isolated selection only when its subject or program changes.
+export function updateDrawingListen() {
+  const { session: s, view } = editor
+  if (!['frame', 'contact', 'partial', 'harmonics'].includes(s.band)) return
+  const source = get(s.monitor)
+  const owner = s.band === 'contact' ? contactOwner(source) : source
+  const wave = s.band === 'harmonics' && source && harmonicSelection(source).v.mode === 'Wave'
+  if (!owner || owner.id !== view.drawingId || wave) listen('')
+  else followSelection(source, s.band)
+}
+
 function monitor(id, band = '', index = 0, strike) {
   const s = editor.session
   const m = get(id)

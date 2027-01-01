@@ -76,6 +76,16 @@
   min-width: 18px;
   justify-content: flex-start;
 }
+.knf [data-arrange] {
+  cursor: grab;
+  touch-action: none;
+}
+.knf.arranging [data-arrange] {
+  cursor: grabbing;
+}
+.knf.arranging .desk > [data-drop] > .module-title {
+  background: var(--knf-pressed);
+}
 .knf .module-title .kf-btn.zoom {
   font-size: 14px;
   width: 19px;

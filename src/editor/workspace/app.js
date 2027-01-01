@@ -10,6 +10,8 @@ import { meterFrame } from '../model/levels.js'
 import { takeFor } from '../model/midi_take.js'
 import { repeat } from '../model/repeat.js'
 import { traceAssignments } from './assignments.js'
+import { backOnDesk } from './desk/board.js'
+import { prepareSelection } from './desk/selection.js'
 import { dragNode } from './drag.js'
 import { lower, peek, refreshSources } from '../panels/modulation.js'
 import { together } from '../panels/together.js'
@@ -42,6 +44,7 @@ import {
   listen as viewListen,
   setSolo,
   validateMonitor,
+  updateDrawingListen,
   listenAlong,
   cancelListen
 } from './listening.js'
@@ -116,14 +119,20 @@ function notify(type, object) {
   // changing to sync bypasses the driver's audio path on both ends of the wire.
   if (m.kind === 'wire' && k === 'link') {
     sidebar()
-    workspace()
+    showEditors()
   } else if (
     (k === 'clock' && ['bank', 'field', 'take', 'contact', 'receive'].includes(m.kind)) ||
     (m.kind === 'take' && k === 'gate') ||
     (m.kind === 'bank' && k === 'window')
   )
-    workspace()
+    showEditors()
   refresh()
+}
+
+function showEditors() {
+  prepareSelection()
+  updateDrawingListen()
+  workspace()
 }
 
 function draw(options) {
@@ -136,6 +145,8 @@ function draw(options) {
   if (s.kit && v.aux === 'Keys') v.aux = 'Kit'
   if (!s.kit && v.aux === 'Kit') v.aux = 'Keys'
   $('#instrument').dataset.instrument = s.p.device
+  prepareSelection()
+  updateDrawingListen()
   renderTop()
   sidebar()
   if (options?.keepEditors) context()
@@ -231,7 +242,9 @@ function listen() {
   $('#editors').addEventListener(
     'scroll',
     (e) => {
-      editor.view.scroll[e.currentTarget.dataset.layout] = e.currentTarget.scrollTop
+      const { layout } = e.currentTarget.dataset
+      if (layout === 'Desk') editor.view.desk.current.scroll = e.currentTarget.scrollTop
+      else editor.view.scroll[layout] = e.currentTarget.scrollTop
     },
     { passive: true }
   )
@@ -242,6 +255,8 @@ function listen() {
       editor.hover = { to, key }
     }
     const field = e.target.closest('[data-control]')
+    if (e.type === 'focusin' && field?.closest('.board.desk'))
+      editor.view.desk.current.field = field.dataset.control
     if (!field || editor.session.pending || $('[data-active]')) return
     const [id, k] = field.dataset.control.split('.'),
       m = get(id)
@@ -307,7 +322,7 @@ function listen() {
       return
     }
     if (e.altKey || e.repeat) return
-    if ($('[data-active]') && ['v', 'm', '?', 'z', 'x', '1', '2', '3', '4', 'q'].includes(k)) return
+    if ($('[data-active]') && (['v', 'm', '?', 'z', 'x', 'q'].includes(k) || views[+k - 1])) return
     if (k === '/' || k === '[' || k === ']') {
       e.preventDefault()
       if (!editor.session.pending && !$('[data-active]')) {
@@ -341,6 +356,7 @@ function listen() {
         if (editor.view.drawingId) return closeDrawing()
         if (editor.view.together) return together.back()
         if (editor.view.visit) return returnFromVisit()
+        if (backOnDesk()) return
         viewListen('')
         stop()
       }
@@ -401,7 +417,7 @@ export const start = (host) => {
   installControls()
   editor.redraw = {
     all: draw,
-    editors: workspace,
+    editors: showEditors,
     context,
     toolbar: renderTop,
     monitor: monitorLabel,

@@ -14,7 +14,7 @@ globalThis.document = buttonDocument(() => ({}))
 function open(t, preset) {
   t.mock.method(globalThis, 'setTimeout', () => {})
   const s = new Session(library.get(preset).open().patch)
-  editor.current = { s, v: { kept: [] } }
+  editor.current = { s, v: { desk: { kept: [] } } }
   return s
 }
 

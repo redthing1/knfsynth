@@ -585,6 +585,28 @@ body {
 .board > .module {
   min-height: var(--one-editor);
 }
+.board.desk {
+  grid-auto-rows: minmax(208px, 1fr);
+}
+.board.three-editors > .module:last-child {
+  grid-column: 1 / -1;
+}
+.knf .desk-back {
+  width: 18px;
+  height: 19px;
+  background: var(--knf-pressed);
+}
+@container editors (width < 768px) {
+  .board.desk {
+    --one-editor: 255px;
+    grid-auto-rows: minmax(var(--one-editor), 1fr);
+  }
+}
+@container editors (width < 455px) {
+  .board.desk {
+    --one-editor: 277px;
+  }
+}
 .rack {
   display: flex;
   gap: 3px;
