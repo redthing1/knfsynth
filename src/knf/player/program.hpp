@@ -172,6 +172,7 @@ struct source_send {
   unsigned destination;
   std::vector<double> levels;
   dsp::phase_match before_amp, after_amp;
+  double peak{};
 
   void reset(unsigned slot) noexcept {
     before_amp.reset(slot);
@@ -211,6 +212,7 @@ struct path {
   unsigned destination{};
   unsigned outputs{};
   std::vector<feed> sends;
+  std::array<double, limits::bus> send_peaks{};
   std::vector<source_send> copies;
   target amp;
   std::vector<part_memory> movements;

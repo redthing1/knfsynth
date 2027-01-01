@@ -240,6 +240,43 @@ test('groups receive only parts and can only precede the shared chain', () => {
   validate(p)
 })
 
+test('send meters follow the played gain independently of the return and other feeds', () => {
+  const { p, a } = chord()
+  p.parts = [a]
+  const lane = groups.add(p, [], 'Chamber')
+  const part = groups.send(p, a, lane, { level: 0 })
+  const raw = groups.send(p, a, lane, { level: 80, from: a.sources[0].id })
+  const throwLevel = addMod(p, 'macro', 'Throw', { value: 0 })
+  route(p, throwLevel, part, 'level', 40)
+  lane.level = 0
+
+  const player = host(p)
+  player.on()
+  player.run(90)
+  const dry = player.info().outlets
+  assert.ok(dry[raw.id][0] > 0.01)
+  assert.equal(dry[part.id], undefined)
+  assert.equal(player.info().outlets[raw.id], undefined)
+
+  player.change(throwLevel, 'value', 100)
+  player.run(100)
+  player.info()
+  player.run(60)
+  const playing = player.info()
+  assert.equal(playing.controls[part.id][1], 40)
+  assert.ok(playing.outlets[part.id][0] > 0.005)
+  assert.ok(Math.abs(playing.outlets[raw.id][0] / playing.outlets[part.id][0] - 2) < 0.001)
+  assert.equal(playing.levels[lane.id].output, 0)
+
+  player.change(raw, 'on', 0)
+  player.run(20)
+  player.info()
+  player.run(60)
+  const wet = player.info().outlets
+  assert.equal(wet[raw.id], undefined)
+  assert.ok(wet[part.id][0] > 0.005)
+})
+
 test('a send taps the stereo part after its own inserts and before its output group', () => {
   const { p, a } = chord()
   p.parts = [a]

@@ -276,6 +276,11 @@ bool program::build_path(part& layer) {
 
 void path::reset() noexcept {
   std::ranges::fill(timing, part_timing{});
+  send_peaks.fill(0);
+  for (auto& copy : copies) {
+    copy.peak = 0;
+  }
+
   for (auto& source : sources) {
     const auto kind = source.controls.spec().kind();
     for (unsigned slot = 0; slot < timing.size(); ++slot) {

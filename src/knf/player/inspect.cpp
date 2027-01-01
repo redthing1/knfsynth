@@ -405,10 +405,24 @@ snapshot instrument::read_meters(meter_sink& sink, node_id pad) noexcept {
       measure(sink, effect, mix.listening().solo ? 1 : 0, true);
     }
 
+    // a short send may already have ended, or belong to a different pad.
+    const auto send_peak = [&](const target& control, double& peak) {
+      if (peak > 0) {
+        sink.outlets(control.spec().id, std::array{std::exchange(peak, 0.)});
+      }
+    };
+
     // the newest note can miss a key split or play only the repeated attack.
     // each layer follows its own most recent sounding voice.
     for (unsigned i = 0; i < loaded->paths.size(); ++i) {
       auto& layer = loaded->paths[i];
+      for (const auto& send : layer.sends) {
+        send_peak(send.controls, layer.send_peaks[send.destination]);
+      }
+      for (auto& copy : layer.copies) {
+        send_peak(copy.controls, copy.peak);
+      }
+
       if (!measured[i] || (pad && layer.data.pad != pad)) {
         continue;
       }

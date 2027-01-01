@@ -10,6 +10,12 @@
 namespace knf::player {
 namespace {
 
+// meter the actual contribution, after note fades and send smoothing.
+// several voices can reach the same wire between two editor frames.
+void include_peak(double& peak, dsp::sample_pair sample) noexcept {
+  peak = std::max({peak, std::abs(sample.left), std::abs(sample.right)});
+}
+
 // each part has at most one post-insert send to a given input. a muted
 // route remains in the output list until its level ramp reaches zero.
 const group_level* part_send(
@@ -274,7 +280,9 @@ double mixer::sum(
   const auto add = [&](stereo_mix& mix, unsigned i, dsp::sample_pair dry) {
     mix.dry.add(i, dry);
     for (const auto& output : outputs) {
-      mix.inputs[output.slot].add(i, sent(output, i, dry));
+      const auto value = sent(output, i, dry);
+      mix.inputs[output.slot].add(i, value);
+      include_peak(layer.send_peaks[output.slot], value);
     }
   };
 
@@ -322,6 +330,7 @@ double mixer::sum(
         const double gain = level_at(i) * send.gain(i * audio.slew);
         const auto value = position(i, copy.left[i] * gain, stereo ? copy.right[i] * gain : 0);
         observe(value);
+        include_peak(layer.copies[j].peak, value);
         full.inputs[send.slot].add(i, value);
         if (include_copy) {
           isolated.inputs[send.slot].add(i, value);
