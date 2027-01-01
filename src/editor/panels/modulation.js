@@ -8,7 +8,7 @@ import { source, segments } from '../workspace/controls.js'
 import { refresh } from '../workspace/live.js'
 import { dockPosition, follow, setDock } from '../workspace/navigation.js'
 import { recall } from '../workspace/recall.js'
-import { resetLower } from '../workspace/resize.js'
+import { resetLower, scheduleDockFit } from '../workspace/resize.js'
 import { into, rememberScroll } from '../workspace/scroll.js'
 import { showPattern } from './pattern.js'
 import { dampingSource } from './damping.js'
@@ -147,6 +147,8 @@ function lower() {
     if (n === 'Routes' && v.follow.from)
       into($('[data-source="' + v.follow.from + '"]', list), list)
   }
+  // changing panels can change the useful height without resizing the desk.
+  scheduleDockFit()
   refresh()
 }
 

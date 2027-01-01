@@ -19,16 +19,27 @@ function dockSpace() {
   const gap = parseFloat(getComputedStyle($('#dock')).rowGap)
   const space = editors.offsetHeight + (lower.hidden ? -gap : lower.offsetHeight)
   // an explicit expansion can borrow the row. leave its heading in reach.
-  const max = Math.max(min, Math.floor(Math.min(space - 52, innerHeight * 0.58)))
-  return { min, max, compact: space < min + row }
+  const layout = lower.firstElementChild?.dockLayout?.(min, gap)
+  const limit = Math.min(space - 52, innerHeight * 0.58, layout?.height ?? Infinity)
+  const max = Math.max(min, Math.floor(limit))
+  return { min, max, compact: space < min + row, columns: layout?.columns }
+}
+
+let dockFrame
+export function scheduleDockFit() {
+  cancelAnimationFrame(dockFrame)
+  dockFrame = requestAnimationFrame(fitDock)
 }
 
 function fitDock() {
   if (!editor.view || !$('#editors').offsetWidth) return
   const dock = $('#dock')
   let mode = 'single'
-  if (!singlePane()) {
-    const { min, max, compact } = dockSpace()
+  if (singlePane()) {
+    dock.style.removeProperty('--dock-columns')
+  } else {
+    const { min, max, compact, columns } = dockSpace()
+    dock.style.setProperty('--dock-columns', columns || '')
     dock.style.setProperty('--max-lower', max + 'px')
     dock.toggleAttribute('data-fixed', min === max)
     mode = compact ? 'compact' : 'split'
@@ -165,10 +176,8 @@ function resizeSurface(selected) {
     { capture: true, passive: true }
   )
   trackSurface = track
-  let fit
   const observe = new ResizeObserver(() => {
-    cancelAnimationFrame(fit)
-    fit = requestAnimationFrame(fitDock)
+    scheduleDockFit()
     $('#map .pad-bank')?.fit()
     if (editor.view.visit && !editor.view.together && !editor.view.drawingId)
       editor.redraw.context()

@@ -167,7 +167,7 @@
 .knf[data-theme='finish-camellia']
   :is(
     #top .identity,
-    .strip .kf-head:not(.strip-tools),
+    .strip-actions > .kf-head,
     .motion-panel .kf-head,
     .pattern-head,
     .module.current > .kf-head

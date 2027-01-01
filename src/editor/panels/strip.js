@@ -193,16 +193,22 @@ function workingCard(c, group, origin) {
 function workingStrip(fields, group) {
   const origin = origins(fields)
   const runs = []
-  let last, row
-  for (const c of fields) {
-    if (last !== c.m) {
-      const go = origin(c, title(editor.session.p, c.m))
-      const bar = head('motion-header', span('strip-owner', go, scopeMark(c.m)))
-      row = div('strip-values')
-      runs.push(panel('strip-module', bar, row))
-      last = c.m
+  let i = 0
+  while (i < fields.length) {
+    const first = fields[i]
+    const cards = []
+    while (fields[i]?.m === first.m) {
+      cards.push(workingCard(fields[i], group, origin))
+      i++
     }
-    row.append(workingCard(c, group, origin))
+    if (cards.length === 1) {
+      runs.push(cards[0])
+      continue
+    }
+
+    const go = origin(first, title(editor.session.p, first.m))
+    const bar = head('motion-header', span('strip-owner', go, scopeMark(first.m)))
+    runs.push(panel('strip-module', bar, div('strip-values', cards)))
   }
   return runs
 }
@@ -257,7 +263,7 @@ function trimBlock(fields) {
   return panel(
     'strip-card inset trim-card',
     h,
-    controlKnob(p, { caption: fields[0].d.name }),
+    controlKnob(p, { face: 'ivory', caption: fields[0].d.name }),
     controlNumber(p)
   )
 }
@@ -328,6 +334,22 @@ function groupTrim(group) {
   return trimBlock(selected.filter((c) => match.has(c.path)))
 }
 
+// neighbours from one module share their header and have no gap.
+// when expanded every control gets its own label and a grid cell.
+function stripLayout(rail, height, gap) {
+  const width = rail.offsetWidth
+  const card = parseFloat(getComputedStyle(rail).getPropertyValue('--card-min'))
+  if (!width || !card) return
+
+  const count = rail.querySelectorAll('.strip-card').length
+  const single = count * card + (rail.childElementCount - 1) * gap
+  if (single <= width) return { height }
+
+  const across = Math.max(1, Math.floor((width + gap) / (card + gap)))
+  const rows = Math.ceil(count / across)
+  return { height: rows * (height + gap) - gap, columns: Math.ceil(count / rows) }
+}
+
 function strip() {
   const w = stripState(),
     current = w.record || w
@@ -356,6 +378,7 @@ function strip() {
       )
     )
   tray.append(rail)
+  tray.dockLayout = (height, gap) => stripLayout(rail, height, gap)
   requestAnimationFrame(() => {
     if (rail.isConnected) rememberScroll(rail, current, 'scroll')
   })
