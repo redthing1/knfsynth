@@ -61,7 +61,10 @@ test('previewing a follower plays the source pad and the part at the end of the 
   const trial = make.hear()
   assert.deepEqual(s.p, original)
   const notes = ranges.preview(trial, 65, 96, false)
-  assert.deepEqual(notes.map((n) => n.pad), [kick.id, bass.id])
+  assert.deepEqual(
+    notes.map((n) => n.pad),
+    [kick.id, bass.id]
+  )
   const audio = engine(48000)
   audio.message({ type: 'program', patch: trial.patch, restart: true })
   for (const n of notes) audio.message({ type: 'on', id: n.pad, ...n, whenIdle: true })
@@ -996,7 +999,8 @@ test('effect paths follow the selected processor and surface immediately after e
   const first = add(inner, 'edge')
   add(inner, 'drive')
 
-  const gap = chain.branchGap(s.p, first)
+  const { owner, index } = chain.locate(s.p, first)
+  const gap = { owner, index: index + 1 }
   const { paths, splits } = chain.insertPaths(s.p, part, gap)
   assert.deepEqual(splits, [
     { owner: split, parent: undefined },
@@ -1130,7 +1134,10 @@ test('changing splits leaves an empty return off, with its fader and assignments
   const link = route(s.p, 'velocity', bite, 'level', -10)
   const before = copy(s.p)
   const paths = chain.movePaths(s.p, filter).filter((p) => p.newLane)
-  assert.deepEqual(paths.map((p) => p.owner), [second])
+  assert.deepEqual(
+    paths.map((p) => p.owner),
+    [second]
+  )
   const choice = moveChoice(s, filter, paths[0])
   const trial = choice.hear()
   assert.deepEqual(s.p, before)

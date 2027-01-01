@@ -173,8 +173,7 @@ export function splitSeries(first, count) {
 }
 
 function placementActions(node, place, room) {
-  const { order, index, through, part } = place
-  const owner = through.at(-1)?.lane || part
+  const { order, index, owner, part } = place
   const gap = (name, at) =>
     cmd(name + '…', (anchor) => chooseFx(anchor, { owner, source: place.source, index: at }, part))
   const add = []
@@ -203,8 +202,7 @@ function placementActions(node, place, room) {
   return add
 }
 
-function orderActions(node, { through, part, source, index, order }) {
-  const owner = through.at(-1)?.lane || part
+function orderActions(node, { owner, source, index, order }) {
   const move = (name, delta) => moveCommand(name, node, { owner, source, index: index + delta })
   const list = []
   const previous = order[index - 1]

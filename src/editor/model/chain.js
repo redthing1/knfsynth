@@ -110,21 +110,15 @@ function locate(p, node) {
   const source = modSource(part, node)
   const root = source?.modFx || part?.fx || p.bus
   const place = find(root, node, [], orderOf(p, root))
-  if (place) return { ...place, part, source, root }
+  if (!place) return
+  const owner = place.through.at(-1)?.lane || part
+  return { ...place, owner, part, source, root }
 }
 
 function path(p, node) {
   const place = locate(p, node)
   if (!place) return []
   return place.lane ? [...place.through, place] : place.through
-}
-
-function branchGap(p, node) {
-  if (node.kind === 'lane') return { owner: node }
-  const place = locate(p, node)
-  if (place?.source) return { owner: place.part, source: place.source, index: place.index + 1 }
-  const lane = place?.through.at(-1)?.lane
-  if (lane) return { owner: lane, index: place.index + 1 }
 }
 
 // leaving a branch lands just after its join, even with more processing downstream.
@@ -271,9 +265,8 @@ function canMoveTo(p, node, path, from = locate(p, node)) {
 }
 
 function movePaths(p, node, place = locate(p, node), scope = '') {
-  const { part } = place
-  if (node.kind === 'amp') return [{ owner: part, index: place.index }]
-  const owner = place.through.at(-1)?.lane || part
+  const { part, owner } = place
+  if (node.kind === 'amp') return [{ owner, index: place.index }]
   const { paths: locations, splits } = insertPaths(p, part, { owner })
   const paths = locations.filter((path) => canMoveTo(p, node, path, place))
 
@@ -445,7 +438,7 @@ function insert(p, owner, kind, options = {}, at) {
 
 function split(p, node, count = 1) {
   if (node.kind === 'groups') throw Error('Groups must come first')
-  const { fx, order, index, through, part, source } = locate(p, node)
+  const { fx, order, index, owner, part, source } = locate(p, node)
   if (source) throw Error('Keep the modulation path in series')
   if (
     count < 1 ||
@@ -457,7 +450,7 @@ function split(p, node, count = 1) {
 
   // a single wrapped processor keeps the sound. spreading a series
   // across the same input starts each return at an equal share.
-  const stage = insert(p, through.at(-1)?.lane || part, 'parallel', {}, index)
+  const stage = insert(p, owner, 'parallel', {}, index)
   const items = editOrder(p, fx, (order) => order.splice(index + 1, count))
   for (const [i, item] of items.entries()) {
     const lane = stage.lanes[i] ?? addPath(p, stage)
@@ -613,7 +606,6 @@ export const chain = {
   split,
   isolate,
   parallelAt,
-  branchGap,
   branchTarget,
   sourceLanes,
   sourceScope,

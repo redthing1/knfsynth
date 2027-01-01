@@ -79,12 +79,18 @@ test('Preview, insert and move point to one modulation path. Sync follows the ra
   assert.equal(move.commit(), filter)
   assert.deepEqual(s.p, preview.patch)
   assert.deepEqual(chain.orderAt(s.p, path), [filter, drive])
-  assert.deepEqual(chain.branchGap(s.p, filter), { ...path, index: 1 })
+  const at = chain.locate(s.p, filter)
+  assert.equal(at.owner, b)
+  assert.equal(at.source, source)
+  assert.equal(at.index, 0)
   assert.equal(available(s, filter, 'fm'), false)
   assert.throws(() => filterInputChoice(s, filter, source))
   const choices = chain.movePaths(s.p, filter)
   const [out] = choices
-  assert.deepEqual(choices.find((m) => m.source), { ...path, index: 0 })
+  assert.deepEqual(
+    choices.find((m) => m.source),
+    { ...path, index: 0 }
+  )
   assert.equal(out.owner, b)
   moveChoice(s, filter, out).commit()
   assert.deepEqual(b.fx, [filter])

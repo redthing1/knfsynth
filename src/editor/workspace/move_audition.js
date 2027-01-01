@@ -8,8 +8,8 @@ import { beginComparison } from './model_comparison.js'
 
 function currentPosition(node) {
   const s = editor.session
-  const { through, part, source, index } = chain.locate(s.p, node)
-  return moveChoice(s, node, { owner: through.at(-1)?.lane || part, source, index })
+  const { owner, source, index } = chain.locate(s.p, node)
+  return moveChoice(s, node, { owner, source, index })
 }
 
 // Cross intermediate gaps freely. Build an audition only for the gap

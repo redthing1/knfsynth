@@ -72,8 +72,7 @@ export function positionOf(node) {
     const [input] = neighbours({ owner: at.lane, index: 0 }, at.part)
     return [input, outputName(at.stage)]
   }
-  const { part, source, index, through, order } = at
-  const owner = through.at(-1)?.lane || part
+  const { part, source, index, owner, order } = at
   return neighbours({ owner, index, source }, part, {
     node,
     order: order.filter((m) => m !== node)

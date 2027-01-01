@@ -34,8 +34,8 @@ export function targets(p, part, start) {
   const ports = part && outlets(part.sources)
 
   function aroundSplit(stage) {
-    const { through, index } = chain.locate(p, stage)
-    const parent = find(through.at(-1)?.lane || part)
+    const { owner, index } = chain.locate(p, stage)
+    const parent = find(owner)
     const choices = stage.lanes.map((lane) => ({ path: find(lane), name: lane.name, lane }))
     return [
       { path: parent, index, name: 'Before' },
