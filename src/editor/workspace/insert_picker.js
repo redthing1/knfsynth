@@ -1,4 +1,3 @@
-import { splitInputs } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { $, cmd, div, gap, row, span } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
@@ -6,62 +5,21 @@ import { browse } from '../library/browser.js'
 import { chain } from '../model/chain.js'
 import { dryBranch, insertOptions } from '../model/choices.js'
 import { groups } from '../model/groups.js'
-import { editor, routeNames, strokeLabel, val } from './context.js'
+import { editor, strokeLabel, val } from './context.js'
 import { segments } from './controls.js'
 import { editGroup } from './group_picker.js'
 import { insertItem, moduleItem, pasteEffects } from './module_items.js'
 import { effectList, showPicker } from './module_picker.js'
 import { open } from './navigation.js'
 import { highlightGap } from './path/gaps.js'
-import { gapControls, neighbour, neighbours, pathNames, signalLine } from './path/preview.js'
+import { fork, placement } from './path/fork.js'
+import { gapControls, neighbours, pathNames, positionOf, signalLine } from './path/preview.js'
 import { targets } from './path/targets.js'
 import { portName } from './ports.js'
 
-const divisions = splitInputs.flatMap(({ ports = [] }, type) =>
-  ports.map((name, i) => ({ type, input: i + 1, name, dry: ports[1 - i] }))
-)
-
-export function divisionOptions(choose, selected) {
-  return divisions.map((pair) => ({
-    ...cmd(pair.name, () => choose(pair)),
-    hint: pair.dry + ' dry',
-    current: selected === pair
-  }))
-}
-
-function inputPicker(options, text) {
-  const share = menu('Send to effect', options, text, 'key fx-source')
-  share.append(symbol('down'))
-  return [share, span('connector', '›')]
-}
-
-function fork({ owner, division, input }, node, choose) {
-  let other, added
-  if (owner?.kind === 'parallel') {
-    other = routeNames(owner) || owner.lanes.length + ' branches'
-    const ports = editor.session.branchInputs(owner)
-    const options = ports.map((name, i) => ({
-      ...cmd(name, () => choose(i)),
-      current: i === input
-    }))
-    const pick = ports.length ? inputPicker(options, ports[input]) : []
-    added = row('fx-added', ...pick, node, span('share', chain.branchLevel + '%'))
-  } else {
-    const half = chain.equalLevel(2) + '%'
-    const options = [
-      { ...cmd('Full', () => choose()), hint: half + ' dry', current: !division },
-      ...divisionOptions(choose, division)
-    ]
-    other = division ? division.dry + ' dry' : 'Dry ' + half
-    const label = division?.name || 'Full ' + half
-    added = row('fx-added', ...inputPicker(options, label), node)
-  }
-  return div('fx-fork', span('unchanged', neighbour(other)), added)
-}
-
-function route(target, ends, position, node, choose) {
+function route(target, ends, position, node, amount, choose) {
   const split = target.parallel || target.owner?.kind === 'parallel'
-  const line = signalLine(ends, split ? fork(target, node, choose) : node)
+  const line = signalLine(ends, split ? fork(target, node, amount, choose) : node)
   if (position) {
     line.prepend(position.earlier, gap())
     line.append(gap(), position.later)
@@ -73,13 +31,14 @@ function effects(target, part, room) {
   const { owner, index, parallel } = target
   const adding = owner?.kind === 'parallel'
   const options = []
-  if (adding) {
+  if (adding || target.beside) {
     const dry = dryBranch(editor.session, target)
     const item = moduleItem('Dry branch', dry, (lane) => open(lane.id))
-    options.push({ ...item, effect: 'Dry branch' })
+    options.push({ ...item, effect: 'Dry branch', dry: true })
   }
   options.push(...insertOptions(part, room, target.source).map((kind) => insertItem(target, kind)))
-  if (parallel) options.push(insertItem({ ...target, parallel: false }, 'parallel'))
+  if (parallel && !target.beside)
+    options.push(insertItem({ ...target, parallel: false }, 'parallel'))
   const items = [...pasteEffects(target, part, room), ...options]
   if (room > 0) items.push(cmd('Borrow FX…', () => browse('fx', target)))
   if (!target.source && !parallel && index == null) {
@@ -122,9 +81,9 @@ export function chooseFx(anchor, place, part) {
   const model = targets(p, part, place)
   let active = model.first
   if (!active) return
-  let parallel = false,
-    division,
-    clearGap
+  let selected = place.beside
+  let parallel = !!selected
+  let division, clearGap
   const location = span('fx-owner')
   const paths = () => model.available.map((path) => pathItem(p, path, active, select))
   const picker =
@@ -137,9 +96,13 @@ export function chooseFx(anchor, place, part) {
     part?.pad && editor.session.local ? span('fx-stroke', strokeLabel(editor.session)) : null
   const header = div('fx-header')
   const slot = span('fx-slot', 'FX')
+  const amount = span('share')
   const { list, replace } = effectList('Effect', (item, playing) => {
-    slot.textContent = item?.effect ? item.name : 'FX'
+    slot.textContent = item?.dry ? 'Dry' : item?.effect ? item.name : 'FX'
     slot.title = slot.textContent
+    const withEffect = item?.dry ? 0 : chain.branchLevel
+    const level = selected ? withEffect : chain.equalLevel(2)
+    amount.textContent = (division ? 100 : level) + '%'
     slot.classList.toggle('listening', playing)
   })
 
@@ -188,20 +151,25 @@ export function chooseFx(anchor, place, part) {
         active.index = index
         show(delta)
       })
+    const neighboursAtGap = order
+      .slice(Math.max(0, at - 1), at + 1)
+      .filter((m) => m.kind !== 'amp' && m.kind !== 'groups')
+    if (!neighboursAtGap.includes(selected)) selected = undefined
+    const beside = parallel && selected
     const name = pathNames(active).join(' › ')
     location.textContent = name
-    const ends = neighbours(active, part)
-    const split = division ? division.name + ' → FX' : 'Dry + FX'
+    const ends = beside ? positionOf(beside) : neighbours(active, part)
+    const split = (beside?.name || 'Dry') + ' + FX'
     const type = branch ? chain.branchName(p, owner) : parallel ? split : 'FX'
     const target = { ...active, name: name + ' · ' + [ends[0], type, ends[1]].join(' › ') }
     if (target.index === order.length) delete target.index
-    if (parallel) Object.assign(target, { parallel, division })
+    if (parallel) Object.assign(target, { parallel, beside, division })
     if (branch) target.input ??= 0
 
     picker.title = target.name
     clearGap?.()
-    clearGap = highlightGap(p, active)
-    const preview = route(target, ends, nav, slot, (next) => {
+    clearGap = highlightGap(p, active, beside)
+    const preview = route(target, ends, nav, slot, amount, (next) => {
       if (branch) active.input = next
       else division = next
       show()
@@ -210,6 +178,13 @@ export function chooseFx(anchor, place, part) {
     const nearby = choices.length > 1 && positionChoices(choices, active, at, select)
     header.replaceChildren(top)
     if (nearby) header.append(nearby)
+    if (parallel && neighboursAtGap.length)
+      header.append(
+        placement(neighboursAtGap, beside, (next) => {
+          selected = next
+          show()
+        })
+      )
     header.append(preview)
 
     const options = effects(target, part, room - (parallel ? chain.splitSlots : 0))

@@ -1,6 +1,5 @@
 import { groupSources, inputActions } from './groups.js'
 import { cmd, short } from '../fabric/elements.js'
-import { openCommands } from '../fabric/menu.js'
 import { chain } from '../model/chain.js'
 import { moveChoice } from '../model/choices.js'
 import { groups } from '../model/groups.js'
@@ -12,7 +11,7 @@ import { changeOrder, rename } from './commands.js'
 import { bindGap, destination } from './path/gaps.js'
 import { editor, part, strokeLabel } from './context.js'
 import { sourceTarget } from './path/targets.js'
-import { chooseFx, divisionOptions } from './insert_picker.js'
+import { chooseFx } from './insert_picker.js'
 import { pickerButton } from './module_picker.js'
 import { listen } from './listening.js'
 import { say } from './messages.js'
@@ -199,15 +198,7 @@ function placementActions(node, place, room) {
     }
   }
   add.push(
-    cmd('Split input…', (anchor) => {
-      const scope = editor.session.scopeFor(node)
-      openCommands(anchor, 'Send to ' + node.name, [
-        { ...cmd('Dry branch', () => splitSeries(node, 1)), hint: '100 / 0' },
-        ...divisionOptions((pair) =>
-          edit('Split ' + node.name, (p) => chain.isolate(p, node, pair, scope))
-        )
-      ])
-    })
+    cmd('Parallel…', (anchor) => chooseFx(anchor, { owner, index: index + 1, beside: node }, part))
   )
   return add
 }

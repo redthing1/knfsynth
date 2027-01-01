@@ -466,6 +466,23 @@ function insertTarget(p, owner, part, { source, band }) {
   return node
 }
 
+function addBeside(s, p, owner, { beside, division }, make) {
+  const original = lookup(p, beside.id)
+  if (!chain.orderAt(p, { owner }).includes(original))
+    throw Error('Choose a processor on this path')
+
+  // The other stroke must keep hearing the original at full level.
+  // Only the new branch and an optional input split belong to this stroke.
+  const scope = s.scopeFor(beside)
+  const stage = division
+    ? chain.isolate(p, original, { type: division.type, input: 3 - division.input }, scope)
+    : chain.split(p, original)
+  const lane = stage.lanes[1]
+  const added = make(p, lane)
+  if (!division && added !== lane) write(p, lane, 'level', chain.branchLevel, scope)
+  return added
+}
+
 function processorChoice(s, target, action, place, make) {
   const owner = s.owners.get(target?.id)
   const { index, band, parallel, division, source, pin } = place
@@ -476,6 +493,7 @@ function processorChoice(s, target, action, place, make) {
       const lane = s.localize(chain.branch(p, at, place.input), owner?.pad, p)
       return make(p, lane, index)
     }
+    if (place.beside) return addBeside(s, p, at, place, make)
     if (parallel) {
       // bypass the whole split on the other stroke, even if one return is later muted.
       const split = insert(p, at, 'parallel', { type: division?.type ?? 0 }, index)

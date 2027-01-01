@@ -1329,6 +1329,65 @@ test('a split audition and a borrowed effect put only the chosen input through F
   }
 })
 
+test('Comparing a dry or driven branch beside an existing filter leaves its bindings intact', () => {
+  const s = sound('init')
+  const part = s.group[0]
+  const filter = insertChoice(s, part, 'filter', { index: 0 }).commit()
+  const link = route(s.p, 'velocity', filter, 'cut', 12)
+  const original = copy(s.p)
+  const place = { owner: part, beside: filter, parallel: true, index: 1 }
+
+  const dry = dryBranch(s, place).hear()
+  const pair = dry.patch.parts[0].fx[0].lanes
+  assert.deepEqual(
+    pair.map((l) => l.level),
+    [100, 0]
+  )
+  assert.deepEqual(pair[1].fx, [])
+  const effect = insertChoice(s, part, 'drive', place)
+  const preview = effect.hear()
+  assert.deepEqual(s.p, original)
+  const added = effect.commit()
+  const [first, second] = part.fx[0].lanes
+  assert.equal(first.fx[0], filter)
+  assert.equal(s.byId.get(link.to), filter)
+  assert.equal(second.fx[0], added)
+  assert.deepEqual([first.level, second.level], [100, chain.branchLevel])
+  assert.deepEqual(preview.patch, s.p)
+  s.undo()
+  assert.deepEqual(s.p, original)
+})
+
+test('A parallel processor on one stroke keeps the full input on the other', () => {
+  for (const division of [undefined, { type: 2, input: 1 }]) {
+    const s = sound('kit')
+    const part = s.p.parts.find((b) => b.name === 'Wires')
+    const filter = insertChoice(s, part, 'filter').commit()
+    s.select(part.pad, 'B')
+    const original = copy(s.p)
+    const place = { beside: filter, parallel: true, division }
+    const choice = insertChoice(s, part, 'drive', place)
+    const preview = choice.hear()
+    const effect = choice.commit()
+    const stage = chain.locate(s.p, effect).through.at(-1).stage
+    const levels = () => stage.lanes.map((lane) => s.val(lane, 'level'))
+
+    assert.deepEqual(s.p, preview.patch)
+    assert.equal(stage.lanes[0].fx[0], filter)
+    assert.deepEqual(levels(), [100, division ? 100 : chain.branchLevel])
+    if (division)
+      assert.deepEqual(
+        stage.lanes.map((lane) => s.val(lane, 'input')),
+        [2, 1]
+      )
+    s.select(part.pad, 'A')
+    assert.equal(s.val(stage, 'type'), 0)
+    assert.deepEqual(levels(), [100, 0])
+    s.undo()
+    assert.deepEqual(s.p, original)
+  }
+})
+
 test('an existing processor can hear only the body on one stroke without moving its links', () => {
   const s = sound('kit')
   const wires = s.p.parts.find((b) => b.name === 'Wires')

@@ -59,7 +59,11 @@ export function insertItem(place, option) {
   if (option === 'parallel') {
     const pair = splitInputs[place.division?.type]?.ports
     const title = pair ? pair.join(' + ') : 'Two dry branches'
-    return { ...cmd(title, () => acceptChoice(() => choice, show)), hint: pair ? '' : '50 / 50' }
+    return {
+      ...cmd(title, () => acceptChoice(() => choice, show)),
+      hint: pair ? '' : '50 / 50',
+      dry: true
+    }
   }
   const item = moduleItem(name, choice, show)
   if (option.processor) item.hint = labels[option.processor.kind]

@@ -39,7 +39,15 @@ function contributors(key) {
   ]
 }
 
-export function highlightGap(p, place) {
+export function highlightGap(p, place, beside) {
+  if (beside) {
+    const peers = $$('.path-step > [data-jump="' + beside.id + '"]')
+    const rows = peers.map((peer) => peer.parentNode)
+    for (const row of rows) row.dataset.carries = ''
+    return () => {
+      for (const row of rows) delete row.dataset.carries
+    }
+  }
   const slots = $$('[data-gap="' + address(p, place) + '"]')
   const inputs = slots.flatMap(contributors)
   for (const key of slots) key.dataset.placing = ''
