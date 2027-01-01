@@ -336,12 +336,11 @@ function groupTrim(group) {
 
 // neighbours from one module share their header and have no gap.
 // when expanded every control gets its own label and a grid cell.
-function stripLayout(rail, height, gap) {
+function stripLayout(rail, count, height, gap) {
   const width = rail.offsetWidth
   const card = parseFloat(getComputedStyle(rail).getPropertyValue('--card-min'))
   if (!width || !card) return
 
-  const count = rail.querySelectorAll('.strip-card').length
   const single = count * card + (rail.childElementCount - 1) * gap
   if (single <= width) return { height }
 
@@ -356,19 +355,19 @@ function strip() {
   const add = menu('Pick a control on the selected module', addMenu, '+ Control')
   const rail = div('strip-rail')
   const tray = div('strip')
+  const items = w.record?.points ?? stripItems()
   if (w.record) {
     tray.classList.add('learning')
-    const fields = w.record.points.map((point) => ({ point, c: S.captured(editor.session, point) }))
+    const fields = items.map((point) => ({ point, c: S.captured(editor.session, point) }))
     tray.append(captureBar(w, fields, add))
     const origin = origins(fields.map((f) => f.c).filter(Boolean))
     rail.append(...fields.map((f) => captureCard(f, origin, w.record.stops.length)))
   } else {
-    const fields = stripItems()
-    const group = new Set(fields.map((c) => c.path))
-    tray.append(workingBar(fields, add))
+    const group = new Set(items.map((c) => c.path))
+    tray.append(workingBar(items, add))
     const trim = groupTrim(group)
     if (trim) tray.append(trim)
-    rail.append(...workingStrip(fields, group))
+    rail.append(...workingStrip(items, group))
   }
   if (!rail.childElementCount)
     rail.append(
@@ -378,7 +377,8 @@ function strip() {
       )
     )
   tray.append(rail)
-  tray.dockLayout = (height, gap) => stripLayout(rail, height, gap)
+  const count = items.length
+  tray.dockLayout = (height, gap) => stripLayout(rail, count, height, gap)
   requestAnimationFrame(() => {
     if (rail.isConnected) rememberScroll(rail, current, 'scroll')
   })
