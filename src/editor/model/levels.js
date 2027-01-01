@@ -36,6 +36,10 @@ export function meterFrame(earlier, next) {
   }
 }
 
+export function meterScale(peak) {
+  return peak > 0.001 ? clamp(1 + Math.log10(peak) / 3) : 0
+}
+
 // Fall through 60 dB in a third of a second, independent of frame rate.
 export function outletMeter(m, count) {
   const levels = new Float32Array(count)
@@ -46,8 +50,7 @@ export function outletMeter(m, count) {
     last = info.seconds
     const peaks = info.outlets?.[m.id]
     for (let i = 0; i < count; i++) {
-      const peak = peaks?.[i]
-      const next = peak > 0.001 ? 100 * clamp(1 + Math.log10(peak) / 3) : 0
+      const next = 100 * meterScale(peaks?.[i])
       levels[i] = Math.max(next, dt < 0 ? 0 : levels[i] - dt * 300)
     }
     return levels

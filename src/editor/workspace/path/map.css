@@ -275,3 +275,29 @@
   white-space: nowrap;
   pointer-events: none;
 }
+
+.knf .inline-send :is(.send-link, .send-origin),
+.knf .path-step .path-lane {
+  position: relative;
+}
+.knf :is(.inline-send, .path-step) .path-meter {
+  inset: auto 1px 0;
+  height: 2px;
+  pointer-events: none;
+}
+.knf .inline-send .send-control {
+  gap: 3px;
+  padding: 0 4px;
+  min-width: 18px;
+  flex: 0 1 auto;
+  font-size: 10.5px;
+}
+.knf .inline-send .send-control .source-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.knf .path-outputs .send-link {
+  flex: 1 1 40px;
+  justify-content: flex-start;
+}

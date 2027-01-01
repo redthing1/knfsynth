@@ -5,7 +5,6 @@ import { $, div, gap, row, span, short } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
 import { labels, defs } from '../../knf/patch/catalog.js'
 import { groups } from '../model/groups.js'
-import { clamp } from '../model/patch.js'
 import { chain } from '../model/chain.js'
 import { pathControls } from '../model/pages.js'
 import { editor, part, val, sendLabels } from '../workspace/context.js'
@@ -15,29 +14,19 @@ import { level, power, toggle } from '../workspace/controls.js'
 import { shortcut, outputLevel } from '../workspace/path/links.js'
 import { insertButton, insertGap, addPathButton, laneActions } from '../workspace/insert_actions.js'
 import { listenOnHold, solo, tap } from '../workspace/listening.js'
-import { live, motion, refresh } from '../workspace/live.js'
+import { pathMeter } from '../workspace/path/meters.js'
+import { live, refresh } from '../workspace/live.js'
 import { open } from '../workspace/navigation.js'
 import { branchInput, divisionPlot } from './division.js'
 
-function meters(lane) {
-  const before = span('before')
-  const after = span('after')
-  const bar = span('path-meter', before, after)
-  const scale = (peak) => 'scaleX(' + (peak ? clamp(1 + Math.log10(peak) / 3) : 0) + ')'
-  return motion(bar, (info) => {
-    const peaks = info.levels?.[lane.id]
-    before.style.transform = scale(peaks?.input)
-    after.style.transform = scale(peaks?.output)
-  })
-}
-
 function strip(node, key) {
   const control = level(node, key, 'return-level')
-  if (node.kind === 'lane') {
-    control.dataset.pathControl = key
+  if (node.kind === 'lane') control.dataset.pathControl = key
+  if (key === 'level') {
     const rail = $('.kf-rail', control)
-    rail.append(meters(node))
-    rail.parentNode.title += ' · Signal before and after level'
+    rail.append(pathMeter(node))
+    rail.parentNode.title +=
+      node.kind === 'feed' ? ' · Sent signal' : ' · Signal before and after level'
   }
   return control
 }

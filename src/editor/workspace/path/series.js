@@ -6,6 +6,7 @@ import { groups } from '../../model/groups.js'
 import { branchInput } from '../../modules/division.js'
 import { editor, val } from '../context.js'
 import { number } from '../controls.js'
+import { pathMeter } from './meters.js'
 import { shortcut } from './links.js'
 import { insertButton, addPathButton } from '../insert_actions.js'
 import { listenOnHold, tap } from '../listening.js'
@@ -84,6 +85,7 @@ function branch(b, stage, lane, inputs) {
     () => open(lane.id),
     'flat path-lane'
   )
+  label.append(pathMeter(lane))
   label.dataset.lane = lane.id
   label.dataset.listen = lane.id
   listenOnHold(label)

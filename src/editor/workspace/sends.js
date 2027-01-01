@@ -1,8 +1,11 @@
 import { cmd, row, short, span } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
+import { address } from '../model/patch.js'
 import { remove } from '../model/compose.js'
 import { groups } from '../model/groups.js'
 import { editor, get, partName, part, strokeLabel, val, sendName, sourceName } from './context.js'
+import { pathMeter } from './path/meters.js'
+import { inputButton } from './assignments.js'
 import { number } from './controls.js'
 import { chooseSend, editSend } from './send_picker.js'
 import { pickerButton } from './module_picker.js'
@@ -63,9 +66,7 @@ export function sendActions(m) {
   const who = sendName(m)
   const items = [
     soloAction(m),
-    cmd(s.monitor === m.id ? 'Stop listening' : 'Listen before ' + lane.name, () =>
-      listen(m.id)
-    ),
+    cmd(s.monitor === m.id ? 'Stop listening' : 'Listen before ' + lane.name, () => listen(m.id)),
     cmd((mute ? 'Mute' : 'Enable') + ' send' + scope, () => s.update(m, 'on', mute ? 0 : 1)),
     cmd('Input · ' + (sourceName(m) || 'Part out') + both, (anchor) => editSend(anchor, m)),
     cmd('Open ' + who, () => openSender(m)),
@@ -91,6 +92,16 @@ export function sendLink(m, back = false) {
   link.title += back ? ' · M to hear the send' : ' · M to hear the return'
   const single = m.from && part(m.id).sources.length === 1
   const label = !back && editSendButton(m, sourceName(m, single) || 'Send')
-  const line = row('inline-send', label, link, number(m, 'level'))
+  if (back) link.append(pathMeter(m))
+  else {
+    label.append(pathMeter(m))
+    link.append(pathMeter(lane))
+  }
+
+  const level = number(m, 'level')
+  const assigned = editor.session.targets.has(address(m, 'level'))
+  const mod = assigned && inputButton(m, 'level', level, 'Level').button
+  if (mod) mod.classList.add('send-control')
+  const line = row('inline-send', label, link, mod, level)
   return live(line, () => link.classList.toggle('bypassed', !val(m, 'on')))
 }
