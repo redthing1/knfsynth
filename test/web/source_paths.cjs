@@ -8,16 +8,19 @@ const { addWire } = require('../../src/editor/model/oscillators.js')
 const { groups } = require('../../src/editor/model/groups.js')
 const { chain } = require('../../src/editor/model/chain.js')
 const { build } = require('../../src/editor/model/create.js')
+const { Session } = require('../../src/editor/model/session.js')
+const { insertChoice, moveChoice, moveToGap } = require('../../src/editor/model/choices.js')
 const {
   addPart,
   addSource,
   insert,
+  publish,
   remove,
   replace,
   route
 } = require('../../src/editor/model/compose.js')
 const { copyParts, copySource, paste, pasteSource } = require('../../src/editor/model/transfer.js')
-const { validate } = require('../../src/editor/model/material.js')
+const { media, validate } = require('../../src/editor/model/material.js')
 const { bank } = require('../../src/editor/model/bank.js')
 const { branch } = require('../../src/editor/model/branch.js')
 const { copy } = require('../../src/editor/model/patch.js')
@@ -123,6 +126,155 @@ test('a filtered stack and its dry sibling line up through a delayed amp', () =>
   assert.equal(low.output, undefined)
   assert.equal(upper.output, path.id)
   assert.deepEqual(render(p).samples, full.samples)
+})
+
+test('compare a filter on either oscillator or the sum using the same identity and assignments', () => {
+  const { p, b } = bass()
+  const filter = insert(p, b, 'filter', { cut: 650 }, 0)
+  route(p, 'velocity', filter, 'cut', 12)
+  publish(p, filter, 1, 'cut')
+  const s = new Session(p)
+  const [part] = s.group
+  const [low, upper] = part.sources
+  const [fx] = part.fx
+  const move = (owner) => {
+    const path = chain.movePaths(s.p, fx).find((path) => path.owner === owner)
+    assert.ok(chain.canMoveTo(s.p, fx, path))
+    const before = copy(s.p)
+    const choice = moveChoice(s, fx, path)
+    const trial = choice.hear().patch
+    assert.deepEqual(s.p, before)
+    assert.equal(choice.commit(), fx)
+    assert.deepEqual(s.p, trial)
+    assert.deepEqual(s.p.links, p.links)
+    assert.deepEqual(s.p.automation, p.automation)
+    return render(trial).samples
+  }
+
+  const combined = render(p).samples
+  const top = move(upper)
+  const [lane] = groups.lanes(part)
+  assert.deepEqual(lane.fx, [fx])
+  assert.equal(upper.output, lane.id)
+  assert.equal(low.output, undefined)
+  assert.ok(difference(top, combined) > 1e-4)
+
+  const { paths } = chain.insertPaths(s.p, part, { owner: low })
+  assert.equal(paths.find((path) => path.owner === part).index, 1)
+  assert.ok(paths.some((path) => path.owner === lane))
+  assert.ok(!paths.some((path) => path.owner === upper))
+
+  const bottom = move(low)
+  assert.equal(low.output, lane.id)
+  assert.equal(upper.output, undefined)
+  assert.ok(difference(top, bottom) > 1e-4)
+
+  assert.deepEqual(move(part), combined)
+  assert.equal(low.output, undefined)
+  assert.deepEqual(part, b)
+  s.undo()
+  assert.deepEqual(render(s.p).samples, bottom)
+  s.undo(true)
+  assert.deepEqual(s.group[0], b)
+})
+
+test('an untouched single-source path behaves the same after saving, undo and redo', () => {
+  const initial = new Session(bass().p)
+  const [, upper] = initial.group[0].sources
+  const fx = insertChoice(initial, upper, 'filter').commit()
+  const s = new Session(media.open(media.pack(initial.p)).patch)
+  const join = () => {
+    const [part] = s.group
+    const path = chain.sourcePath(s.p, part)
+    assert.equal(path.source.id, upper.id)
+    assert.equal(path.lane.fx[0].id, fx.id)
+    moveToGap(s, s.byId.get(fx.id), { owner: part, index: 1 }).commit()
+    assert.equal(groups.mixer(part), null)
+    assert.equal(part.fx[0].id, fx.id)
+  }
+  join()
+  s.undo()
+  s.undo(true)
+  assert.equal(groups.mixer(s.group[0]), null)
+  s.undo()
+  join()
+})
+
+test('moving past Amp or leaving an edited path keeps the source mixer', () => {
+  for (const keep of ['manual', 'level', 'name', 'panel', 'depth', 'input', 'after']) {
+    const { p, b, upper } = bass()
+    if (keep === 'manual') groups.addSources(p, b, [upper], 'Edge')
+    const s = new Session(p)
+    const [part] = s.group
+    const owner = groups.lanes(part)[0] || part.sources[1]
+    const fx = insertChoice(s, owner, 'filter').commit()
+    const [lane] = groups.lanes(part)
+    if (keep === 'level') s.update(lane, 'level', 75)
+    if (keep === 'name') lane.name = 'Bass'
+    if (keep === 'panel') s.p.views = [{ name: 'Mix', pad: '', fields: [lane.id + '.level'] }]
+    if (keep === 'depth') route(s.p, 'velocity', lane, 'level', -20)
+    if (keep === 'input') groups.assign(part, [part.sources[0]], lane)
+    const index = keep === 'after' ? 2 : 1
+    const back = moveToGap(s, fx, { owner: part, index })
+    const trial = back.hear().patch
+    back.commit()
+    assert.deepEqual(s.p, trial)
+    assert.equal(s.byId.get(upper.id).output, lane.id, keep)
+    assert.deepEqual(s.byId.get(lane.id).fx, [], keep)
+    assert.equal(s.group[0].fx.at(-1).id, fx.id, keep)
+  }
+})
+
+test('an untouched path can switch sources at capacity, with no new slot or silent redirection', () => {
+  const { p, b } = bass()
+  while (chain.freeSlots(p, b) > 2) insert(p, b, 'drive')
+  const s = new Session(p)
+  const [part] = s.group
+  const [low, upper] = part.sources
+  const [fx, other] = part.fx
+  const move = (owner) => moveToGap(s, fx, { owner, index: 0 }).commit()
+  move(upper)
+  assert.equal(chain.freeSlots(s.p, part), 0)
+  const dest = { owner: low, index: 0 }
+  assert.ok(chain.canMoveTo(s.p, fx, dest))
+  assert.ok(!chain.canMoveTo(s.p, other, dest))
+  assert.ok(!chain.canMoveTo(s.p, part.amp, dest))
+  assert.ok(!chain.canMoveTo(s.p, fx, { owner: upper, index: 0 }))
+  assert.ok(!chain.canMoveTo(s.p, fx, { owner: part, index: 0 }))
+  const serial = s.p.serial
+  move(low)
+  assert.equal(s.p.serial, serial)
+  assert.equal(groups.destination(part, low).fx[0], fx)
+  assert.equal(upper.output, undefined)
+  s.update(groups.destination(part, low), 'level', 70)
+  assert.ok(!chain.movePaths(s.p, fx).some((path) => path.owner === upper))
+})
+
+test('a split source keeps its band routing when moving an effect back to the join', () => {
+  for (const dry of [true, false]) {
+    const { p, b, upper } = bass()
+    groups.addSources(p, b, [upper], 'Tone')
+    if (dry) groups.assignBand(b, upper, null)
+    const filter = insert(p, b, 'filter')
+    const s = new Session(p)
+    const [part] = s.group
+    const source = part.sources[1]
+    const fx = s.byId.get(filter.id)
+    const gap = { owner: source, band: true, index: 0 }
+    const { paths } = chain.insertPaths(s.p, part, gap)
+    assert.ok(paths.some((path) => path.owner === source && path.band))
+    const effect = moveToGap(s, fx, gap)
+    const preview = effect.hear().patch
+    effect.commit()
+    assert.deepEqual(s.p, preview)
+    const band = groups.destination(part, source, 'band')
+    assert.equal(band.fx[0], fx)
+    assert.equal(source.output, upper.output)
+    moveToGap(s, fx, { owner: part, index: 1 }).commit()
+    assert.equal(groups.destination(part, source, 'band'), band)
+    assert.deepEqual(band.fx, [])
+    assert.equal(part.fx[1], fx)
+  }
 })
 
 test('a pre-amp filter can sustain after excitation and closes with the note', () => {

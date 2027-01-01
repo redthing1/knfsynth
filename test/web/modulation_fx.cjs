@@ -55,9 +55,9 @@ test('Preview, insert and move point to one modulation path. Sync follows the ra
   const source = b.sources[1]
   const [filter] = b.fx
   const current = { owner: b, index: 1 }
-  assert.deepEqual(chain.movePaths(s.p, filter), [current])
-  const [main, path] = chain.movePaths(s.p, filter, undefined, s.local)
-  assert.deepEqual(main, current)
+  const audio = b.sources.map((owner) => ({ owner, index: 0 }))
+  assert.deepEqual(chain.movePaths(s.p, filter), [current, ...audio])
+  const path = chain.movePaths(s.p, filter, undefined, s.local).find((m) => m.source)
   assert.deepEqual(path, { owner: b, source })
   assert.deepEqual(chain.orderAt(s.p, path), [])
   assert.deepEqual(insertOptions(b, 1, source), modEffects)
@@ -82,8 +82,9 @@ test('Preview, insert and move point to one modulation path. Sync follows the ra
   assert.deepEqual(chain.branchGap(s.p, filter), { ...path, index: 1 })
   assert.equal(available(s, filter, 'fm'), false)
   assert.throws(() => filterInputChoice(s, filter, source))
-  const [out, here] = chain.movePaths(s.p, filter)
-  assert.deepEqual(here, { ...path, index: 0 })
+  const choices = chain.movePaths(s.p, filter)
+  const [out] = choices
+  assert.deepEqual(choices.find((m) => m.source), { ...path, index: 0 })
   assert.equal(out.owner, b)
   moveChoice(s, filter, out).commit()
   assert.deepEqual(b.fx, [filter])

@@ -1,4 +1,12 @@
-import { separated, bandName, connectBand, reunite } from './outlets.js'
+import {
+  bandName,
+  connectBand,
+  reunite,
+  savedBands,
+  separated,
+  sourceLaneName,
+  sourceMixerName
+} from './outlets.js'
 import { labels, limits } from '../../knf/patch/catalog.js'
 import { chain } from './chain.js'
 import { clean } from './cleanup.js'
@@ -26,15 +34,6 @@ function destination(owner, node, port) {
 const members = (p, lane) => children(p).filter((b) => (b.output || '') === (lane?.id || ''))
 const bandMembers = (b, lane) =>
   (b.sources || []).filter((m) => separated(m) && m.bandOutput === (lane?.id || ''))
-
-// a saved engine owns its second outlet until that engine is restored.
-function savedBands(owner, lane) {
-  const outputs = []
-  for (const node of owner.sources || [])
-    for (const saved of Object.values(node.variants || {}))
-      if (saved.bandOutput === lane.id) outputs.push({ node, saved })
-  return outputs
-}
 
 function assignBand(b, m, lane) {
   check(b, [m], lane)
@@ -166,12 +165,13 @@ function add(p, parts, name, options = {}) {
   check(owner, [...parts, ...copies, ...bands])
   const fx = owner.fx || owner.bus
   if (!stage) {
-    const title = end ? 'Returns' : owner === p ? labels.groups : 'Sources'
+    const title = end ? 'Returns' : owner === p ? labels.groups : sourceMixerName
     stage = create('groups', uid(p), unique(chainNodes(fx), title))
     fx.splice(end ? fx.length : 0, 0, stage)
   } else if (!fx.includes(stage) || stage.kind !== 'groups') throw Error('Unknown mixer')
-  const prefix = owner === p ? 'Group ' : 'Path '
-  const lane = chain.addPath(p, stage, name || prefix + (stage.lanes.length + 1), 100)
+  const index = stage.lanes.length + 1
+  const label = owner === p ? 'Group ' + index : sourceLaneName(index)
+  const lane = chain.addPath(p, stage, name || label, 100)
   setMembers(p, lane, parts, copies, bands)
   return lane
 }

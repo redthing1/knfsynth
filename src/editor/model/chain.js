@@ -13,9 +13,18 @@ import { clean } from './cleanup.js'
 import { modCount, modOutputs, modPrefix, modTaps, modTargets, storedInputs } from './mod_path.js'
 import { inputTree, sourceReferences } from './oscillators.js'
 import {
+  bandName,
+  outlets,
+  savedBands,
+  separated,
+  sourceLaneName,
+  sourceMixerName
+} from './outlets.js'
+import {
   chainNodes,
   usesControls,
   flattenStroke,
+  groupMixer,
   insertNodes,
   modulationNodes,
   parkedOutput,
@@ -120,12 +129,12 @@ function branchGap(p, node) {
 
 // leaving a branch lands just after its join, even with more processing downstream.
 function insertPaths(p, part, place) {
-  const root = part?.fx || p.bus
   const target = place.owner?.kind === 'parallel' ? part : place.owner
-  if (place.source || (target && !target.fx) || !root.some((m) => pathsOf(m).length))
+  const direct = part?.sources.includes(target)
+  if (place.source || (target && !direct && !target.fx))
     return { paths: [{ ...place }], splits: [] }
 
-  const nested = target && target !== part
+  const nested = target && target !== part && !direct
   const through = nested ? path(p, target) : []
   const joins = new Map(through.map(({ fx, index }) => [fx, index + 1]))
   if (feedbackPaths[target?.kind]) {
@@ -137,14 +146,28 @@ function insertPaths(p, part, place) {
   function visit(owner, stage, parent) {
     const fx = owner?.fx || p.bus
     const index = owner === target ? place.index : joins.get(fx)
-    paths.push({ owner, stage, parent, index })
+    paths.push(stage ? { owner, stage, parent, index } : { owner, index })
     const container = stage ? owner : undefined
     for (const m of fx) {
       if (m.kind === 'parallel') splits.push({ owner: m, parent: container })
       for (const lane of pathsOf(m)) visit(lane, m, container)
     }
   }
-  visit(nested ? part : target)
+  if (direct) joins.set(part.fx, Number(!!groupMixer(part)))
+  visit(direct || nested ? part : target)
+
+  // An assigned outlet already has a lane in the tree. An untreated
+  // outlet needs a lane only if the player accepts the edit.
+  if (part) {
+    const ports = outlets(part.sources)
+    if (direct || ports.length > 1) {
+      for (const { node, band, output } of ports) {
+        if (!output) paths.push(band ? { owner: node, band, index: 0 } : { owner: node, index: 0 })
+      }
+    }
+    if (direct && place.band && bandName(target) && !separated(target))
+      paths.push({ owner: target, band: true, index: 0 })
+  }
   return { paths, splits }
 }
 
@@ -189,12 +212,66 @@ function branchTarget(p, node, stage, scope, from = locate(p, node)) {
   }
 }
 
+const defaultsMatch = (m, initial) =>
+  Object.entries(initial).every(([key, value]) => m[key] === value)
+
+// A neutral path is just one processor on one whole source. Derive this
+// from the patch so a reload or undo gives the same routing choices.
+function sourcePath(p, part) {
+  if (!part?.sources) return
+  const stage = groupMixer(part)
+  if (stage?.lanes.length !== 1 || stage.name !== sourceMixerName) return
+  const [lane] = stage.lanes
+  if (lane.fx.length !== 1 || lane.name !== sourceLaneName(1)) return
+  if (!defaultsMatch(stage, defaults('groups')) || !defaultsMatch(lane, defaults('lane'))) return
+
+  const routed = outlets(part.sources).filter((port) => port.output === lane.id)
+  if (routed.length !== 1 || separated(routed[0].node) || savedBands(part, lane).length) return
+  if (usesControls(p, new Set([stage.id, lane.id]))) return
+  return { source: routed[0].node, lane }
+}
+
+// Only a change of scope between individual sources and their join can
+// carry this path. A move farther down the chain leaves the mixer intact.
+function sourceScope(p, part, node, { owner, index, band, source }) {
+  if (!part || band || source) return
+  const direct = part.sources.includes(owner) && !owner.output && !separated(owner)
+  const join = owner === part && index === 1
+  if (!direct && !join) return
+  const path = sourcePath(p, part)
+  if (path?.lane.fx[0] === node) return path.lane
+}
+
+// The menu, insertion marks and pointer drops share the same admissible
+// destinations. An existing effect only needs space for a new path.
+function canMoveTo(p, node, path, from = locate(p, node)) {
+  if (!from || !reorderable(node)) return false
+  const { owner, source, index, band } = path
+  if (owner?.kind === 'parallel') return !!branchTarget(p, node, owner, '', from)
+  const target = owner && partOf(p, owner.id)
+  const direct = target?.sources.includes(owner)
+  if (direct) {
+    if (source || (band && !bandName(owner)) || (band ? owner.bandOutput : owner.output)) return false
+  } else if (owner && !owner.fx) return false
+
+  const fx = stagesAt(p, path)
+  if (index != null && (!Number.isInteger(index) || index < 0 || index > orderAt(p, path).length))
+    return false
+  if (node.kind === 'amp' && fx !== from.fx) return false
+  if (fx[0]?.kind === 'groups' && index === 0) return false
+  if (contains(node, fx)) return false
+
+  const reuse = direct && sourceScope(p, from.part, node, path)
+  const extra = reuse ? 0 : extraSlots(owner, target)
+  return fits(p, target, node, { from: from.part, source, extra })
+}
+
 function movePaths(p, node, place = locate(p, node), scope = '') {
   const { part } = place
   if (node.kind === 'amp') return [{ owner: part, index: place.index }]
   const owner = place.through.at(-1)?.lane || part
   const { paths: locations, splits } = insertPaths(p, part, { owner })
-  const paths = locations.filter((path) => !contains(node, stagesAt(p, path)))
+  const paths = locations.filter((path) => canMoveTo(p, node, path, place))
 
   // Keep a split's new destination beside its existing branches, including
   // when the final branch contains a split of its own.
@@ -475,8 +552,6 @@ function contains(node, target) {
 // own menu still offers an explicit removal for more involved routings.
 function equalBranches(p, stage) {
   if (stage.kind !== 'parallel' || stage.lanes.some((l) => l.fx.length !== 1)) return false
-  const defaultsMatch = (m, initial) =>
-    Object.entries(initial).every(([key, value]) => m[key] === value)
   if (!defaultsMatch(stage, defaults('parallel'))) return false
   const lane = { ...defaults('lane'), level: equalLevel(stage.lanes.length) }
   const ids = new Set([stage.id])
@@ -500,6 +575,7 @@ function flatten(p, stage, keep = stage.lanes) {
 const isMixer = (node) => mixers.includes(node.kind)
 const isInsert = (node) => isMixer(node) || effects.includes(node.kind)
 const movable = (node) => isInsert(node) && node.kind !== 'groups'
+const reorderable = (node) => node.kind === 'amp' || movable(node)
 
 export const chain = {
   modCount,
@@ -535,6 +611,9 @@ export const chain = {
   parallelAt,
   branchGap,
   branchTarget,
+  sourcePath,
+  sourceScope,
+  canMoveTo,
   insertPaths,
   movePaths,
   move,
@@ -543,7 +622,7 @@ export const chain = {
   isInsert,
   isMixer,
   movable,
-  reorderable: (node) => node.kind === 'amp' || movable(node),
+  reorderable,
   stereoOnly
 }
 export { insert }

@@ -34,6 +34,7 @@ const {
   insertOptions,
   dryBranch,
   insertChoice,
+  moveToGap,
   moveChoice
 } = require('../../src/editor/model/choices.js')
 const { media } = require('../../src/editor/model/material.js')
@@ -1371,6 +1372,31 @@ test('a split on a single source can belong to one drum stroke', () => {
   const [split] = groups.destination(wires, wires.sources[0]).fx
   assert.equal(split.on, 0)
   assert.deepEqual(split.lanes[1].fx, [body])
+})
+
+test('A stroke-only processor keeps its response when moved onto one source', () => {
+  const p = build('Pair', 'Drum')
+  const pad = addPad(p, 'Rim', 48)
+  const b = addPart(p, 'osc', 'Shell', pad.id)
+  addSource(p, b, 'noise')
+  const s = new Session(p)
+  s.select(pad.id, 'B')
+  const [part] = s.group
+  const [, noise] = part.sources
+  const filter = insertChoice(s, part, 'filter', { index: 0 }).commit()
+  s.update(filter, 'cut', 420)
+  const original = copy(s.p)
+  const hit = (patch, alt) => renderNote(patch, { keys: [pad.key], pad: pad.id, alt, frames: 3600 })
+  const move = moveToGap(s, filter, { owner: noise, index: 0 })
+  const proposed = move.hear().patch
+  assert.deepEqual(hit(proposed, false), hit(original, false))
+  assert.notDeepEqual(hit(proposed, true), hit(original, true))
+  move.commit()
+  assert.deepEqual(s.p, proposed)
+  assert.deepEqual(s.p.local, original.local)
+  assert.equal(groups.destination(part, noise).fx[0], filter)
+  assert.equal(read(s.p, filter, 'on', pad.id + 'A'), 0)
+  assert.equal(s.val(filter, 'cut'), 420)
 })
 
 test('audition a processor on the partial group and keep the new path in a single edit', () => {

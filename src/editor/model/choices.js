@@ -452,12 +452,17 @@ export function feedChoice(s, source, target, { mode, move, depth } = {}) {
   return result
 }
 
-function insertTarget(p, owner, source) {
+function insertTarget(p, owner, part, { source, band }) {
   if (source && !owner?.sources?.includes(source)) throw Error('Choose a source in this part')
   const target = source || owner
   if (!target) return
   const node = lookup(p, target.id)
   if (!node) throw Error('Choose an insert path')
+  if (part?.sources.includes(owner)) {
+    if (band ? node.bandOutput : node.output) throw Error('Choose the existing source path')
+    const b = lookup(p, part.id)
+    return band ? groups.addBand(p, b, node) : groups.addSources(p, b, [node])
+  }
   return node
 }
 
@@ -466,14 +471,10 @@ function processorChoice(s, target, action, place, make) {
   const { index, band, parallel, division, source, pin } = place
   const apply = (p) => {
     if (source && (parallel || band)) throw Error('Keep the modulation path in series')
-    let at = insertTarget(p, target, source)
+    const at = insertTarget(p, target, owner, place)
     if (at?.kind === 'parallel') {
       const lane = s.localize(chain.branch(p, at, place.input), owner?.pad, p)
       return make(p, lane, index)
-    }
-    if (owner?.sources.includes(target)) {
-      const b = lookup(p, owner.id)
-      at = band ? groups.addBand(p, b, at) : groups.addSources(p, b, [at])
     }
     if (parallel) {
       // bypass the whole split on the other stroke, even if one return is later muted.
@@ -760,9 +761,18 @@ export function moveChoice(s, node, path) {
   const gap = () => (original >= 0 && original < path.index ? path.index + 1 : path.index)
   const apply = (p) => {
     if (current()) return
-    const target = insertTarget(p, path.owner, path.source)
+    const part = s.owners.get(node.id)
+    const scope = chain.sourceScope(s.p, part, node, path)
+    const lane = scope && lookup(p, scope.id)
+    if (lane && path.owner !== part) {
+      groups.setMembers(p, lane, [lookup(p, path.owner.id)])
+      return lookup(p, node.id)
+    }
+
+    const target = insertTarget(p, path.owner, owner, path)
     const to = path.source ? target : target?.fx || p.bus
     const moved = chain.move(p, lookup(p, node.id), to, gap(), s.local)
+    if (lane) groups.remove(p, lane)
     if (path.pin) setTap(lookup(p, path.pin.id), moved.id)
     return moved
   }
