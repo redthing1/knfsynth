@@ -20,6 +20,7 @@ const {
   blend,
   duplicateRow,
   smooth,
+  smoothRange,
   transition,
   insertAt,
   addFrame,
@@ -198,6 +199,20 @@ test('adding an in-between frame preserves the sweep and moving it only changes 
   validate(p)
   frames[i].at = frames[i - 1].at
   assert.throws(() => validate(p))
+})
+
+test('a local smoothing stroke preserves the join, mean and headroom', () => {
+  const wave = Array.from({ length: 256 }, (_, i) => (i % 2 ? 1.2 : -0.6))
+  const result = smoothRange(wave, 32, 180, 12)
+  assert.deepEqual(result, smoothRange(wave, 180, 32, 12))
+  assert.deepEqual(result.slice(0, 33), wave.slice(0, 33))
+  assert.deepEqual(result.slice(180), wave.slice(180))
+  const sum = (a) => a.reduce((x, y) => x + y, 0)
+  assert.ok(Math.abs(sum(result) - sum(wave)) < 1e-9)
+  assert.ok(sum(result.map((x) => x * x)) < sum(wave.map((x) => x * x)))
+  assert.ok(Math.abs(result[95] - result[96]) < 0.001)
+  assert.deepEqual(smoothRange(wave, 0, 256, 0), wave)
+  assert.deepEqual(smoothRange(wave, 100, 100, 4), wave)
 })
 
 test('transition previews stay inside the selected pair and insert exactly what was heard', () => {

@@ -219,7 +219,7 @@ export function frameActions(m) {
     cmd('Replace with…', (anchor) => openCommands(anchor, 'Replace frame', replacements(m))),
     cmd('Invert', () => transform(m, (a) => a.map((x) => -x))),
     cmd('Reverse', () => transform(m, (a) => a.map((_, i) => a[(a.length - i) % a.length]))),
-    cmd('Smooth', () => transform(m, smooth)),
+    cmd('Smooth whole frame', () => transform(m, smooth)),
     cmd('Normalize', () => transform(m, normalize)),
     cmd('Clear frame', () => transform(m, (a) => a.map(() => 0)))
   )

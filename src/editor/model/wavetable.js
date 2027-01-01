@@ -175,6 +175,28 @@ function normalize(samples) {
   return samples.map((v) => (peak < 1e-7 ? 0 : level((v - mean) / peak)))
 }
 
+// Exchange equal amounts between pairs at successively wider spacings.
+// Each pass preserves the mean and cannot add energy. Tapering both ends
+// keeps the join intact without rescaling any samples outside the stroke.
+export function smoothRange(samples, a, b, radius) {
+  const first = Math.min(a, b)
+  const end = Math.max(a, b)
+  let out = samples.slice()
+  for (let step = 1; step < radius * 2 && step < end - first; step *= 2) {
+    const before = out
+    out = before.slice()
+    const strength = 0.25 * clamp((radius * 2) / step - 1)
+    for (let i = first + 1; i + step < end; ++i) {
+      const j = i + step
+      const weight = Math.min(1, (i - first) / step, (end - j) / step)
+      const transfer = (before[j] - before[i]) * strength * weight
+      out[i] += transfer
+      out[j] -= transfer
+    }
+  }
+  return out
+}
+
 function smooth(samples) {
   const { length } = samples
   const value = (i) => samples[(i + length) % length]

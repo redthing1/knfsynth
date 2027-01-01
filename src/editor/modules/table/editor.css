@@ -170,6 +170,15 @@
   gap: 5px;
   padding-inline: 9px;
 }
+.knf .cycle-edit .cycle-tools {
+  height: auto;
+  min-height: 29px;
+  flex-wrap: wrap;
+  padding-block: 4px;
+}
+.knf .cycle-edit .cycle-tools .kf-group {
+  flex: none;
+}
 .knf .cycle-tools .key {
   padding: 0 6px;
   font-size: 10.9px;
@@ -206,6 +215,21 @@
 .plot.cycle-pencil {
   --grid-x: 6.25%;
   --grid-y: 12.5%;
+}
+.plot.cycle-pencil .smooth-region {
+  position: absolute;
+  inset-block: 0;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--knf-signal) 10%, transparent);
+  border-inline: 1px solid var(--knf-signal);
+}
+.knf .cycle-pencil .stroke-original {
+  stroke: var(--knf-signal);
+  opacity: 0.56;
+  stroke-width: 1.1;
+}
+.knf .cycle-pencil:has(.smooth-region:not([hidden])) .main-line {
+  stroke: var(--knf-ink);
 }
 .plot.cycle-pencil[data-active] {
   cursor: crosshair;
@@ -309,12 +333,6 @@
     gap: 3px;
     padding-inline: 5px;
   }
-  .knf .cycle-edit .cycle-tools {
-    height: auto;
-    min-height: 29px;
-    flex-wrap: wrap;
-    padding-block: 4px;
-  }
 }
 @container editors (width <= 500px) {
   .cycle-work {
@@ -333,12 +351,7 @@
   }
 }
 
-@container cycle (max-width:605px) {
-  .knf .cycle-tools .cycle-smooth {
-    display: none;
-  }
-}
-@container cycle (max-width:551px) {
+@container cycle (max-width:636px) {
   .knf .cycle-tools .cycle-shapes {
     display: none;
   }

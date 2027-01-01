@@ -1,29 +1,13 @@
 import { menu } from '../../fabric/controls.js'
-import {
-  $,
-  div,
-  span,
-  row,
-  head,
-  panel,
-  gap,
-  icon,
-  short,
-  pressed,
-  mark
-} from '../../fabric/elements.js'
-import { canvas } from '../../fabric/plot.js'
-import { openCommands, onContext } from '../../fabric/menu.js'
-import { clamp } from '../../model/patch.js'
-import { line, moveFrame, smooth, cycleScale } from '../../model/wavetable.js'
+import { $, div, span, row, head, panel, gap, icon, short, mark } from '../../fabric/elements.js'
+import { moveFrame } from '../../model/wavetable.js'
 import { quickWire } from '../../model/oscillators.js'
 import { editor, val, part, betweenFrames } from '../../workspace/context.js'
-import { drag, knob, pair, segments } from '../../workspace/controls.js'
-import { audioDrop } from '../../workspace/audio_file.js'
+import { knob, pair, segments } from '../../workspace/controls.js'
 import { tap } from '../../workspace/listening.js'
 import { live } from '../../workspace/live.js'
 import { drawingNumber } from '../drawing.js'
-import { cycleTrace } from './spectrum.js'
+import { pencil } from './pencil.js'
 import { harmonics, harmonicView } from './harmonics.js'
 import { transitionEditor } from './between.js'
 import { filmstrip } from './frames.js'
@@ -35,8 +19,6 @@ import {
   select,
   replacements,
   frameActions,
-  loadCycle,
-  transform,
   remove,
   setPosition
 } from './actions.js'
@@ -46,85 +28,7 @@ import { waveform } from '../waveform.js'
 
 const frame = (m) => frameData(m)[current(m)]
 
-function pencil(m, v) {
-  const plot = canvas('Shift for a line · Alt to rotate', 'cycle-pencil bipolar')
-  let scale = 1,
-    prior
-  const zoom = short(
-    'Fit quiet frames',
-    '',
-    () => {
-      v.fullScale = !v.fullScale
-      prior = null
-      plot.reactive()
-    },
-    'key cycle-zoom'
-  )
-  const previous = cycleTrace(plot, 'cycle-guide')
-  const next = cycleTrace(plot, 'cycle-guide')
-  const draw = cycleTrace(plot)
-  const cursor = plot.handle('', 'cycle-cursor')
-  cursor(-1, 0)
-  const point = (p) => ({
-    index: Math.round(p.x * frame(m).samples.length),
-    value: clamp((0.5 - p.y) / 0.46, -1, 1)
-  })
-  drag(
-    plot,
-    'Draw cycle',
-    (p) => ({
-      index: current(m),
-      original: frame(m).samples.slice(),
-      last: point(p),
-      shift: p.ev.shiftKey,
-      rotate: p.ev.altKey
-    }),
-    (p, stroke) => {
-      const dest = point(p)
-      cursor(p.x, p.y)
-      editor.session.reshape(m, (frames) => {
-        const f = frameData(m, frames)[stroke.index]
-        if (stroke.rotate) {
-          const { length } = stroke.original
-          const offset = Math.round(p.dx * length)
-          f.samples = stroke.original.map(
-            (_, i) => stroke.original[(((i - offset) % length) + length) % length]
-          )
-        } else {
-          f.samples = (stroke.shift ? stroke.original : f.samples).slice()
-          line(f.samples, stroke.last, dest, scale)
-          if (!stroke.shift) stroke.last = dest
-        }
-      })
-    },
-    () => cursor(-1, 0)
-  )
-  audioDrop(plot, (file) => loadCycle(m, file))
-  onContext(plot, (_, point) => openCommands(plot, 'Frame', frameActions(m), point))
-  live(plot, () => {
-    const data = frameData(m),
-      i = current(m)
-    // keep the vertical ruler fixed under the pen, including the two guides.
-    if (!plot.hasAttribute('data-active') && prior !== data[i].samples) {
-      prior = data[i].samples
-      const fit = cycleScale(prior, true)
-      scale = v.fullScale ? Math.max(1, fit) : fit
-      zoom.hidden = fit >= 1
-      if (!zoom.hidden) {
-        zoom.textContent = '×' + 1 / scale
-        mark(zoom, v.fullScale ? 'Fit quiet frames' : 'Show full scale')
-        pressed(zoom, !v.fullScale)
-      }
-      plot.text(scale > 1.001 ? '±' + scale.toFixed(2) : '')
-    }
-    previous(data[i - 1]?.samples, scale)
-    next(data[i + 1]?.samples, scale)
-    draw(data[i].samples, scale)
-  })
-  return { plot, zoom }
-}
-
-function tools(m, v, zoom, transition) {
+function tools(m, v, wave, transition) {
   const shape = v.mode === 'Wave'
   const modes = ['Wave', 'Harmonics']
   if (frameData(m).length > 1) modes.push('Between')
@@ -174,11 +78,10 @@ function tools(m, v, zoom, transition) {
     location,
     tap(m, 'frame'),
     mode,
-    zoom,
+    wave?.zoom,
     gap(),
     shape && row('cycle-shapes', choices),
-    shape &&
-      short('Smooth selected frame', 'Smooth', () => transform(m, smooth), 'key cycle-smooth'),
+    wave?.tool,
     clear,
     menu('Frame actions', () => frameActions(m), '', 'plain')
   )
@@ -239,7 +142,7 @@ export function tableEditor(m) {
   const wave = shape && pencil(m, view.v)
   const edit = panel(
     'cycle-edit',
-    tools(m, view.v, wave?.zoom, transition),
+    tools(m, view.v, wave, transition),
     transition ? transition.body : shape ? div('cycle-window', wave.plot) : harmonics(m, view)
   )
   const page = div(
