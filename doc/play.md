@@ -22,10 +22,12 @@ In REAPER, open the instrument and choose **Param → FX parameter list → Show
 
 ## Shape a sound
 
-Use **Rack** to follow the signal path, **Desk** to group modules, **Time** to align attacks and **Ranges** to set key and velocity zones.
+Follow the sound down the left side. Select a name to open its controls on **Desk**. Pin an editor to keep it in place while you visit other modules or parts.
+
+Drag an editor title onto another to swap their positions. With the title focused, **Alt + arrows** does the same. **Esc** returns from a visit. Use **Time** to align attacks and **Ranges** to set key and velocity zones above the same editors.
 
 - On touchscreens, hold a dial to type a value or reset it. Slide sideways, then drag up or down for finer control.
-- Hold the headphones beside a module to hear it alone.
+- Hold the headphones beside a module to hear it alone. Slide across names to listen along the path.
 - Hold **M** over a beat division and use the arrow keys to try other timings. **Shift** recalls the original. **Enter** keeps the choice.
 - Move a dial, then click its modulation mark or right-click the dial. Hold **M** over **Keep as Contour** to hear the movement. Click to keep it. Right-click a plot after a diagonal drag to keep both axes.
 - Drag a modulation source onto a control. Select its mark to adjust depth. The assignment menu offers **Draw response**, **Smooth** and **Sample & Hold**.
@@ -74,13 +76,13 @@ In **Unison → Tune**, drag a voice by semitones. Hold Shift for fine tuning or
 
 ## Route effects
 
-Use **+ FX** to process a source before the amp. **Series** adds the next effect. **Split here** starts parallel paths and **+ Branch** adds another. **Join** mixes the paths back together.
+Click **+** beside a source to process it alone. With two sources, choose **Both** to process their sum. For separate harmonic bands, choose the outlet to process.
 
-On a split source, select an outlet beside its destination. **+ FX** follows that path. Hold **M** and step with ← → to compare.
+Choose **Series** to add the next effect or **Parallel** to split the signal. Right-click an effect and choose **Parallel…** to put a branch beside it. Use **+ Branch** to add more. The split name opens the mixer. Effects after **Join** hear the sum.
 
-Drag an effect or **Amp** to a new position. Hold **M** to hear it there and **Shift** to compare the original. Drop to keep the move or press **Esc** to cancel.
+Drag an effect or **Amp** in the path to change signal order. Hold **M** to hear the new position and **Shift** to compare the original. Drop to keep the move or press **Esc** to cancel.
 
-Use **Shared** to process all playing notes together.
+**Shared** processes all playing notes together. Use **+ Send** to feed a return. Follow its gold name to see every input. **Esc** takes you back.
 
 In **SVF → Vowel**, slide from **oo** to **ee** or drag either peak sideways to tune it and vertically to change the balance. **Cutoff** moves both together.
 

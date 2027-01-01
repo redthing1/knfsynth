@@ -4,7 +4,7 @@ A modular synthesizer for keys and drums. Crafted for flexible sound design!
 
 [Try now!](https://redthing1.github.io/knfsynth/) · [Guide](doc/play.md) · [Build](doc/build.md)
 
-![KNF Voice playing Parallax in Flower Gold, with Current, Flint and Chime in the Rack and Motion open below](doc/parallax.png)
+![KNF Voice playing Parallax, with editors from three parts on Desk and Motion below](doc/parallax.png)
 
 Runs standalone, as a plugin, or in the browser!
 

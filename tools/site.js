@@ -31,7 +31,7 @@ export function webPages(html, output, assets) {
     <meta property="og:image" content="${Bun.escapeHTML(preview)}" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="KNF Voice playing the three parts of Parallax with the Rack and Motion panels open" />
+    <meta property="og:image:alt" content="KNF Voice playing Parallax with editors from three parts on Desk and Motion below" />
     <meta name="twitter:card" content="summary_large_image" />`
   const favicon = `
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,${mark}" />`
