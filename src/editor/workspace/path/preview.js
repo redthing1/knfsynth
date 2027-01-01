@@ -2,10 +2,10 @@ import { feedbackPaths } from '../../../knf/patch/catalog.js'
 import { button, row, span } from '../../fabric/elements.js'
 import { chain } from '../../model/chain.js'
 import { outlets } from '../../model/outlets.js'
-import { editor, sendName, val } from '../context.js'
+import { editor, routeNames, sendName, val } from '../context.js'
 import { modOutput } from '../driver.js'
 import { groupSources } from '../groups.js'
-import { portName } from '../ports.js'
+import { inputPorts, portName } from '../ports.js'
 
 function origin(part) {
   if (!part) return 'Dry sum'
@@ -18,10 +18,19 @@ function outputName(node) {
   return node && chain.isMixer(node) ? node.name + ' join' : node?.name
 }
 
+function incoming(node, part) {
+  if (!node || !chain.isMixer(node)) return node?.name
+  if (node.kind === 'groups') {
+    if (chain.sourceLanes(editor.session.p, part)) return origin(part)
+    if (inputPorts(part || editor.session.p).some((port) => !port.output)) return outputName(node)
+  }
+  return routeNames(node) || outputName(node)
+}
+
 function splitInput(p, stage, moving) {
   const { order, index, through, part } = chain.locate(p, stage)
   const prior = moving && order[index - 1] === moving ? order[index - 2] : order[index - 1]
-  return outputName(prior) || through.at(-1)?.lane.name || origin(part)
+  return incoming(prior, part) || through.at(-1)?.lane.name || origin(part)
 }
 
 // name the two sides of the gap as the player hears them.
@@ -39,8 +48,7 @@ function neighbours(place, part, moving) {
     return [order[gap - 1]?.name || source.name, order[gap]?.name || modOutput(source, pin)]
   const lane = owner?.kind === 'lane'
   const input = order[gap - 1]
-  const sources = chain.sourceLanes(p, part)
-  let left = input?.kind === 'groups' && sources ? origin(part) : outputName(input) || origin(part)
+  let left = incoming(input, part) || origin(part)
   if (feedbackPaths[owner?.kind]) return [input ? left : owner.name, order[gap]?.name || 'Feedback']
   if (lane && !input) {
     const { stage } = chain.locate(p, owner)
@@ -54,7 +62,7 @@ function neighbours(place, part, moving) {
     }
   }
   const end = lane
-    ? sources?.has(owner)
+    ? chain.sourceLanes(p, part)?.has(owner)
       ? origin(part)
       : owner.name + ' level'
     : part

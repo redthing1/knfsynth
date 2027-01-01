@@ -152,7 +152,12 @@
   --knf-button: 17px;
   font-size: 10.5px;
 }
+.path-destination {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .knf .path-step .path-join {
+  flex: 0 1 auto;
   display: inline-flex;
   align-items: center;
   gap: 5px;

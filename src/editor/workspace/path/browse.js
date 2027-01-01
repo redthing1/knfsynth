@@ -3,7 +3,7 @@ import { editor, get, part } from '../context.js'
 import { showPath } from '../readout.js'
 import { pathNames, pathStep } from '../subjects.js'
 import { into } from '../scroll.js'
-import { destination } from './gaps.js'
+import { destination, highlightInputs } from './gaps.js'
 import { neighbours, positionOf, signalLine } from './preview.js'
 
 function focus(tree, key) {
@@ -41,28 +41,25 @@ function navigate(event, tree) {
 }
 
 function hint(key, board) {
-  if (key.dataset.gap) {
-    const place = destination(key)
-    if (place) {
-      const ends = neighbours(place, part(place.owner?.id))
-      return showPath(
-        signalLine(
-          ends,
-          span('control-value', place.owner?.kind === 'parallel' ? '+ Branch' : 'FX')
-        )
-      )
-    }
-    return
-  }
-
-  const { jump, lane, join } = key.dataset
-  const node = get(editor.session.panelId(jump || lane || join))
-  if (!node) return
+  const { jump, lane, join, gap } = key.dataset
+  const node = !gap && get(editor.session.panelId(jump || lane || join))
   const subject = get(lane) || node
-  const ends = positionOf(subject)
-  const restore = ends && showPath(signalLine(ends, span('control-value', subject.name)))
 
-  const id = board?.destination(node.id)
+  let ends, name, clear
+  if (gap || join) {
+    const tail = key.closest('.path-tail')
+    const place = destination(gap ? key : $('.add-insert', tail))
+    if (!place) return
+    ends = neighbours(place, part(place.owner?.id))
+    name = join ? 'Join' : place.owner?.kind === 'parallel' ? '+ Branch' : 'FX'
+    if (tail) clear = highlightInputs([key])
+  } else if (subject) {
+    ends = positionOf(subject)
+    name = subject.name
+  }
+  const restore = ends && showPath(signalLine(ends, span('control-value', name)))
+
+  const id = node && board?.destination(node.id)
   const title = id && $('[data-module="' + id + '"] > .module-title', board)
   const label = title && $('.node-title', title)
   if (title) title.dataset.preview = ''
@@ -78,6 +75,7 @@ function hint(key, board) {
     }
   }
   return () => {
+    clear?.()
     restore?.()
     cue?.remove()
     if (title) delete title.dataset.preview

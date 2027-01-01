@@ -6,6 +6,7 @@ import { groups } from '../../model/groups.js'
 import { branchInput } from '../../modules/division.js'
 import { editor, val } from '../context.js'
 import { number } from '../controls.js'
+import { neighbours } from './preview.js'
 import { pathMeter } from './meters.js'
 import { shortcut } from './links.js'
 import { insertButton, addPathButton } from '../insert_actions.js'
@@ -30,8 +31,7 @@ export function sequence(owner, source) {
     const after = to?.name || (source ? 'Mod' : owner?.kind === 'lane' ? 'Level' : 'Out')
     const title = (from ? 'After ' + before : 'Before ' + after) + ' · ' + scope
     const button = insertButton(owner, { source, index, text, name: title })
-    const start = from && chain.isMixer(from) ? before + ' join' : before
-    button.title = start + ' → FX → ' + after
+    if (!button.disabled) button.title = before + ' → FX → ' + after
     if (to) {
       if (text === '+') button.dataset.between = ''
       button.dataset.listen = to.id
@@ -114,7 +114,7 @@ function branch(b, stage, lane, inputs) {
   return live(block, (n) => n.classList.toggle('muted', !val(lane, 'on')))
 }
 
-function split(b, stage, next, inputs, enclosing) {
+function split(b, stage, next, inputs) {
   const branches = div('path-branches')
   if (stage.kind === 'groups' && groups.mixer(b || editor.session.p) === stage) {
     const direct = inputs()
@@ -138,9 +138,11 @@ function split(b, stage, next, inputs, enclosing) {
     moduleLink(stage, b),
     addPathButton(stage)
   )
+  const [from, to] = neighbours(next.destination, b)
+  if (!next.disabled) next.title = from + ' → FX → ' + to
   const join = short(
-    'Open ' + stage.name + ' mixer',
-    [symbol('merge'), enclosing ? 'Join → ' + enclosing.name : 'Join'],
+    'Open ' + stage.name + ' mixer · ' + from + ' → ' + to,
+    [symbol('merge'), span('path-destination', 'Join → ' + to)],
     () => open(stage.id),
     'flat path-join'
   )
@@ -159,7 +161,7 @@ export function steps(b, path, { start = 0, inputs, root = false } = {}) {
     const end = index + 1 === path.order.length
     const next = path.at(index + 1, root && end ? '+ FX' : '+')
     if (chain.isMixer(m)) {
-      block.append(split(b, m, next, inputs, !root && path.owner))
+      block.append(split(b, m, next, inputs))
       continue
     }
 
