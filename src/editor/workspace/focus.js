@@ -109,6 +109,7 @@ function reveal(id, overview = false) {
   const region = n?.closest('.motions') || editorRegion(n)
   if (!overview || region !== $('#editors')) showEditor(n, region)
   if (editor.layout === 'Ranges') showZone(editor.view.part)
+  if (id === editor.session.panelId(editor.view.focus)) editor.redraw.path(true)
   if (n && n.closest('#editors') && !editor.view.drawingId)
     editor.view.scroll[$('#editors').dataset.layout] = $('#editors').scrollTop
   if (editor.view.together) into($('#context [data-jump="' + id + '"]'), $('#context .desk-chain'))

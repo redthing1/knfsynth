@@ -2,7 +2,7 @@ import { $, $$, div, gap, head, short, span } from '../../fabric/elements.js'
 import { symbol } from '../../fabric/symbols.js'
 import { groups } from '../../model/groups.js'
 import { editor, get, part, selectedPort } from '../context.js'
-import { paintControls } from '../live.js'
+import { refresh } from '../live.js'
 import { open, openPart } from '../navigation.js'
 import { into } from '../scroll.js'
 import { sendButton, sendLink } from '../sends.js'
@@ -43,15 +43,28 @@ export function pathView(b) {
   return frame
 }
 
-export function replacePath(b) {
-  const next = pathView(b)
-  const previous = $('#map .signal-path')
+// Capture before detaching the old tree. Once detached it reports zero
+// scroll, even if the player was halfway through a long branch.
+export function rememberPath(previous) {
+  if (!previous) return () => {}
   const tree = $('.path-scroll', previous)
   tree.clearPreview()
-  const scroll = tree.scrollTop
+  const { focus, owner } = previous.dataset
+  const top = tree.scrollTop
+  return (next) => {
+    if (next.dataset.owner !== owner) return
+    if (focus) next.dataset.focus = focus
+    $('.path-scroll', next).scrollTop = top
+  }
+}
+
+export function replacePath(b) {
+  const previous = $('#map .signal-path')
+  const restore = rememberPath(previous)
+  const next = pathView(b)
   previous.replaceWith(next)
-  paintControls(next)
-  if (next.dataset.owner === previous.dataset.owner) $('.path-scroll', next).scrollTop = scroll
+  restore(next)
+  refresh()
   return next
 }
 
@@ -65,7 +78,7 @@ function revealStep(step, path) {
 
 // The selected part has one path in every view. Following a note or
 // listening to a branch does not change the selection.
-export function syncPath() {
+export function syncPath(locate = false) {
   const { session, view } = editor
   const id = session.panelId(view.focus)
   const b = part(id)
@@ -74,7 +87,14 @@ export function syncPath() {
   if (path.dataset.owner !== (b?.id || 'bus')) path = replacePath(b)
   const outlet = selectedPort(get(id))
   const focus = view.focus + '/' + outlet
-  if (path.dataset.focus === focus) return
+  const changed = path.dataset.focus !== focus
+  if (!changed) {
+    const current = $('[data-selected]', path)
+    if (current) {
+      if (locate) revealStep(current, path)
+      return
+    }
+  }
   path.dataset.focus = focus
   const lane = session.laneFor(view.focus)
   const feed = $('[data-feed="' + view.focus + '"]', path)
@@ -87,5 +107,5 @@ export function syncPath() {
   for (const n of $$('[data-selected]', path)) delete n.dataset.selected
   if (!current) return
   current.dataset.selected = ''
-  revealStep(current, path)
+  if (changed || locate) revealStep(current, path)
 }

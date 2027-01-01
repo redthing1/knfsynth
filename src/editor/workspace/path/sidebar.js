@@ -13,7 +13,7 @@ import { live } from '../live.js'
 import { openField, openPart, selectPad } from '../navigation.js'
 import { resizeRail } from '../resize.js'
 import { into } from '../scroll.js'
-import { pathView } from './map.js'
+import { pathView, rememberPath } from './map.js'
 
 function partRow(b) {
   const name = short('Edit ' + b.name, b.name, () => openPart(b), 'flat part-name')
@@ -109,13 +109,11 @@ export function sidebar() {
     gap(),
     menu('Add parallel part', partMenu, '+ Part', 'key')
   )
-  const previous = $('.signal-path', main)
-  if (previous) $('.path-scroll', previous).clearPreview()
+  const restore = rememberPath($('.signal-path', main))
   const path = pathView(part(session.panelId(view.focus)))
   const kit = session.kit && padList(main)
   main.replaceChildren(...(kit ? [kit] : []), bar, region, path, resizeRail())
-  if (previous?.dataset.owner === path.dataset.owner)
-    $('.path-scroll', path).scrollTop = $('.path-scroll', previous).scrollTop
-  region.scrollTop = old
   if (kit) kit.fit()
+  restore(path)
+  region.scrollTop = old
 }

@@ -21,7 +21,7 @@ function inlay() {
   const attack = s.p.links.find((l) => l.to === bloom.id)
   const v = { aux: 'Strip', follow: {}, focus: cutoff.to, linkScroll: 47 }
   editor.current = { s, v }
-  editor.redraw = { dock() {} }
+  editor.redraw = { dock() {}, path() {} }
 
   const opened = []
   function visit({ to, key, from, id }) {

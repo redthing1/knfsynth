@@ -442,7 +442,7 @@ export function openControl(m, key) {
   if (m.kind === 'route') {
     const mode = key === 'amount' || key === 'on' ? '' : 'Details'
     follow({ to: m.to, key: m.key, mode }, m.id)
-    return focusField($('#lower'), m, key)
+    return focusField($('#lower'), address(m, key))
   }
   if (m.kind === 'part' && key === 'on') {
     openPart(m)
@@ -457,7 +457,7 @@ export function openControl(m, key) {
     if (editor.layout === 'Ranges' && !editor.view.drawingId && !editor.view.together)
       editor.redraw.editors()
     else setView('Ranges')
-    return focusField($(m.kind === 'part' ? '#editors' : '#context'), m, key)
+    return focusField($(m.kind === 'part' ? '#editors' : '#context'), address(m, key))
   }
   const shape = shapes[m.kind]
   if (shape?.editor && shape.key === key) return openDrawing(m)
@@ -468,8 +468,9 @@ export function openControl(m, key) {
   openField(m.id, key)
 }
 
-function focusField(area, m, key) {
-  const field = area.querySelector('[data-control="' + address(m, key) + '"]')
+export function focusField(area, path) {
+  if (!path) return
+  const field = area.querySelector('[data-control="' + path + '"]')
   const selector = '.kf-edit,button:not([tabindex="-1"])'
   const control = field?.matches(selector) ? field : field?.querySelector(selector)
   control?.focus({ preventScroll: true })
@@ -488,12 +489,12 @@ function openField(id, key, detail = true, panel) {
   // opening a drawing replaces the card and its controls.
   const drawing = editor.view.drawingId === panel
   const area = drawing ? $('#editors') : card.querySelector('[data-wire="' + id + '"]') || card
-  const field = focusField(area, node, key)
+  const field = focusField(area, address(node, key))
   if (drawing && field) into(field, area)
 }
 
 function highlight(id, heldPaths) {
-  if (id === editor.view.focus) return
+  if (id === editor.view.focus) return editor.redraw.path(true)
   followGroupMember(id)
   selectEditor(id)
   if (!editor.view.together && editor.layout === 'Desk') editor.redraw.context()

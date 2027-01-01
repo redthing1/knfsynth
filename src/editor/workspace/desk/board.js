@@ -5,7 +5,7 @@ import { editor, get } from '../context.js'
 import { devices } from '../path/links.js'
 import { reveal, selected } from '../focus.js'
 import { refresh } from '../live.js'
-import { open } from '../navigation.js'
+import { focusField, open } from '../navigation.js'
 
 export function deskSpace(parent) {
   const cols = Math.max(1, Math.floor(parent.clientWidth / 384))
@@ -26,11 +26,8 @@ export function backOnDesk() {
   open(step.from)
   const surface = $('#editors')
   surface.scrollTop = step.scroll
-  const field = step.field && $('[data-control="' + step.field + '"]', surface)
-  if (field) {
-    const control = field.matches('button') ? field : $('.kf-edit,button', field)
-    control?.focus({ preventScroll: true })
-  }
+  const card = $('[data-module="' + step.from + '"]', surface)
+  if (card && !focusField(card, step.field)) $('.node-title', card)?.focus({ preventScroll: true })
   return true
 }
 

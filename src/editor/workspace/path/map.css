@@ -44,6 +44,8 @@
 .knf .path-step .path-module {
   background: var(--knf-panel);
 }
+.knf .path-branch-head:has(+ [hidden] [data-selected]) > .path-lane,
+.knf .path-split:has(+ [hidden] [data-selected]) > .path-module,
 .knf .path-scroll :is(.path-module, .path-lane, .send-link)[data-selected] {
   background: var(--knf-pressed);
   color: var(--knf-ink);
