@@ -1,0 +1,215 @@
+#map {
+  container: path / inline-size;
+}
+#map .map-parts {
+  flex: 0 1 auto;
+  max-height: 31%;
+  min-height: 38px;
+}
+#map .pad-bank {
+  max-height: 28%;
+  min-height: 56px;
+}
+#map .pads {
+  grid-auto-rows: 23px;
+}
+#map .map-entry {
+  padding-block: 4px;
+}
+#map .map-parts:has(> :nth-child(2)) .map-entry {
+  padding-block: 3px;
+}
+#map .part-top .setting {
+  flex: none;
+  --knf-number-width: 52px;
+  --knf-button: 17px;
+}
+#map .part-top .setting .kf-number {
+  font-size: 10.5px;
+}
+#map .map-entry.muted .part-top .setting {
+  opacity: 0.5;
+}
+#map .map-return {
+  padding-block: 4px;
+}
+.signal-path {
+  flex: 1 1 132px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--knf-gap);
+}
+.path-title,
+.path-step .kf-btn,
+.path-outputs .kf-btn {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.path-scroll {
+  --step-height: 22px;
+  --guide: color-mix(in srgb, var(--knf-off) 62%, transparent);
+  flex: 1;
+  padding: 4px 6px;
+  background: var(--knf-tray);
+  border-radius: var(--knf-corner);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.knf .path-step,
+.knf .path-scroll .inline-send {
+  position: relative;
+  min-height: var(--step-height);
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 625;
+}
+.knf .path-step .path-module,
+.knf .path-step .path-lane {
+  flex: 1 1 36px;
+  justify-content: flex-start;
+  line-height: 19px;
+  height: 19px;
+  font-size: 11px;
+  font-weight: 620;
+  padding-inline: 5px;
+}
+.knf .path-step .path-module {
+  background: var(--knf-panel);
+}
+.knf .path-scroll :is(.path-module, .path-lane, .send-link)[data-selected] {
+  background: var(--knf-pressed);
+  color: var(--knf-ink);
+}
+.knf .path-step .add-insert {
+  height: 18px;
+  padding: 0 5px;
+}
+.knf .path-step .add-insert,
+.knf .path-step .monitor {
+  flex: none;
+}
+.knf .path-step .monitor {
+  width: 17px;
+  height: 18px;
+}
+.knf .path-step .monitor:not(:hover):not([aria-pressed='true']) {
+  color: var(--knf-off);
+}
+.knf .path-step .add-insert:not(:hover, :focus-visible, [data-drop], [data-placing]) {
+  color: var(--knf-muted);
+  background: var(--knf-divider);
+  box-shadow: none;
+}
+.path-children,
+.path-branches,
+.path-inputs .path-branch > .path-series {
+  margin-left: 7px;
+  padding-left: 7px;
+  border-left: 1px solid var(--guide);
+}
+.path-branches {
+  padding-left: 4px;
+}
+.path-branch-head::before,
+.path-children > .path-series > .path-step::before,
+.path-inputs .path-branch .path-processor::before {
+  position: absolute;
+  content: '';
+  top: 50%;
+  left: -7px;
+  width: 6px;
+  background: var(--guide);
+  height: 1px;
+}
+.path-branch-head::before {
+  left: -4px;
+  width: 4px;
+}
+.knf .path-step .path-fold,
+.path-indent {
+  flex: none;
+  padding: 0;
+  width: 14px;
+  height: 18px;
+}
+.path-fold .kf-icon {
+  width: 10px;
+  height: 10px;
+}
+.path-fold[aria-expanded='true'] .kf-icon {
+  transform: rotate(90deg);
+}
+.knf .path-step .path-lane {
+  padding-left: 0;
+  color: var(--knf-label);
+}
+.path-step .setting,
+.path-scroll .inline-send .setting {
+  flex: none;
+}
+.path-scroll .inline-send .setting {
+  margin-left: auto;
+}
+.path-step .kf-number,
+.knf .path-scroll .inline-send .kf-number {
+  --knf-number-width: 47px;
+  --knf-button: 17px;
+  font-size: 10.5px;
+}
+.knf .path-step .path-join {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding-inline: 1px;
+  color: var(--knf-muted);
+  font-size: 11px;
+}
+.path-dry,
+.path-loop {
+  color: var(--knf-muted);
+  font-weight: 540;
+}
+.path-branch.muted > .path-children {
+  opacity: 0.58;
+}
+.path-drivers,
+.path-outputs {
+  padding-block: 3px;
+}
+.path-drivers {
+  border-bottom: 1px solid var(--knf-divider);
+  margin-bottom: 3px;
+}
+.path-outputs {
+  border-top: 1px solid var(--knf-divider);
+  margin-top: 4px;
+}
+.knf .path-step .output-link {
+  padding-left: 0;
+  gap: 4px;
+  background: transparent;
+}
+@container path (width < 224px) {
+  .knf .path-step .path-lane {
+    padding-inline: 0;
+  }
+  .path-children .path-branches {
+    margin-left: 3px;
+  }
+}
+.module-picker .fx-locations {
+  padding: 3px;
+  gap: 2px;
+  flex-wrap: wrap;
+}
+.knf .fx-locations .kf-btn {
+  min-width: 0;
+  flex: 1 1 auto;
+  padding-inline: 6px;
+  font-size: var(--knf-compact);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

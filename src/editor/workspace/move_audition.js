@@ -1,7 +1,7 @@
 import { chain } from '../model/chain.js'
 import { moveChoice } from '../model/choices.js'
 import { editor } from './context.js'
-import { moveLabel } from './insert_picker.js'
+import { moveLabel } from './move_picker.js'
 import { cancelListen } from './listening.js'
 import { beginComparison } from './model_comparison.js'
 

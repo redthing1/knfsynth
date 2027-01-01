@@ -3,7 +3,7 @@ import { pressed, row, short, span } from '../fabric/elements.js'
 import { pressLatch } from '../fabric/input.js'
 import { editor } from '../workspace/context.js'
 import { insertButton } from '../workspace/insert_actions.js'
-import { shortcut } from '../workspace/flow.js'
+import { shortcut } from '../workspace/path/links.js'
 import { tap } from '../workspace/listening.js'
 import { live, motion } from '../workspace/live.js'
 

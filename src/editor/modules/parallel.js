@@ -1,7 +1,7 @@
 import { audioGraph } from '../model/oscillators.js'
 import { group, menu, select } from '../fabric/controls.js'
 import { Parameter } from '../fabric/parameter.js'
-import { $, div, gap, icon, row, span, short } from '../fabric/elements.js'
+import { $, div, gap, row, span, short } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
 import { labels, defs } from '../../knf/patch/catalog.js'
 import { groups } from '../model/groups.js'
@@ -12,12 +12,12 @@ import { editor, part, val, sendLabels } from '../workspace/context.js'
 import { sendActions, openSender, editSendButton } from '../workspace/sends.js'
 import { groupInput, directInputs } from '../workspace/groups.js'
 import { level, power, toggle } from '../workspace/controls.js'
-import { shortcut, outputLevel } from '../workspace/flow.js'
+import { shortcut, outputLevel } from '../workspace/path/links.js'
 import { insertButton, insertGap, addPathButton, laneActions } from '../workspace/insert_actions.js'
 import { listenOnHold, solo, tap } from '../workspace/listening.js'
 import { live, motion, refresh } from '../workspace/live.js'
 import { open } from '../workspace/navigation.js'
-import { branchInput, divider, divisionPlot } from './division.js'
+import { branchInput, divisionPlot } from './division.js'
 
 function meters(lane) {
   const before = span('before')
@@ -59,32 +59,6 @@ function sendRow(m, lane) {
   return live(line, (n) => n.classList.toggle('bypassed', !val(m, 'on')))
 }
 
-function foldButton(m, lane, child) {
-  const { collapsed } = editor.view
-  const toggle = () => {
-    if (collapsed.has(m.id)) {
-      collapsed.delete(m.id)
-      open(m.id)
-    } else {
-      collapsed.add(m.id)
-      open(lane.id)
-    }
-  }
-  const key = icon('Show branches', 'down', toggle, 'flat path-fold')
-  function sync() {
-    const folded = collapsed.has(m.id)
-    if (child.hidden === folded && key.hasAttribute('aria-expanded')) return
-    child.hidden = folded
-    key.setAttribute('aria-expanded', String(!folded))
-    key.title = (folded ? 'Expand ' : 'Fold ') + m.name + ' on ' + lane.name
-    key.setAttribute('aria-label', key.title)
-    key.replaceChildren(symbol(folded ? 'right' : 'down'))
-  }
-  child.syncFold = sync
-  sync()
-  return live(key, sync)
-}
-
 function processor(m, b) {
   const n = shortcut(m, b)
   if (!chain.isMixer(m)) {
@@ -98,19 +72,6 @@ function processor(m, b) {
     n.append(detail)
   }
   return n
-}
-
-function continuation(stage) {
-  const join = short(
-    'Back to ' + stage.name,
-    'Join',
-    () => open(stage.id),
-    'flat join signal-label'
-  )
-  join.prepend(symbol('merge'))
-  join.dataset.join = stage.id
-  join.dataset.side = 'after'
-  return join
 }
 
 function pathFaders(stage, card) {
@@ -161,7 +122,7 @@ function pathFaders(stage, card) {
   }
 }
 
-function branch(lane, stage, tools, fader) {
+function branch(lane, stage, fader) {
   const b = part(lane.id)
   const grouped = stage.kind === 'groups'
   const label = short('Select ' + lane.name, lane.name, () => open(lane.id), 'flat path-name')
@@ -174,9 +135,8 @@ function branch(lane, stage, tools, fader) {
     grouped && !b ? groups.connections(editor.session.p, lane).map((m) => sendRow(m, lane)) : []
   path.append(...sends)
 
-  let current = line
-  let steps = row('path-sequence')
-  current.append(row('path-chain', steps))
+  const steps = row('path-sequence')
+  line.append(row('path-chain', steps, insertButton(lane)))
   if (grouped) steps.append(groupInput(lane))
   if (!grouped) {
     steps.append(branchInput(lane, stage))
@@ -185,27 +145,9 @@ function branch(lane, stage, tools, fader) {
   }
 
   for (const [index, m] of lane.fx.entries()) {
-    const next = row('flow-step', insertGap(lane, index, m), processor(m, b))
-    steps.append(next)
-    if (!tools || !chain.isMixer(m)) continue
-
-    // the next processor hears the sum. place it below all the branches
-    // instead of asking the player to jump back to a row above them.
-    const child = nestedSplit(m, tools)
-    next.append(foldButton(m, lane, child))
-    current.classList.add('into-split')
-    current.dataset.insertGap = index
-    current.dataset.owner = lane.id
-    current.append(tap(m, 'input'), row('split-tools', ...tools(m)))
-    steps = row('path-sequence')
-    current = row('return-strip continued', continuation(m), row('path-chain', steps))
-    current.dataset.lane = lane.id
-    path.append(child, current)
+    steps.append(row('flow-step', insertGap(lane, index, m), processor(m, b)))
   }
-  current.insertTarget = insertButton(lane)
-  steps.after(current.insertTarget)
-  if (current !== line) current.append(span('return-to', lane.name))
-  current.append(
+  line.append(
     toggle(lane, 'invert', { style: 'icon polarity', icon: 'polarity' }),
     tap(lane),
     fader(lane),
@@ -216,25 +158,6 @@ function branch(lane, stage, tools, fader) {
 
 function mixer(stage, output = addPathButton(stage)) {
   return row('return-mix', output, gap(), span('mix-name', 'Mix'), strip(stage, 'mix'), tap(stage))
-}
-
-function lanes(stage, tools, fader) {
-  return stage.lanes.map((lane) => branch(lane, stage, tools, fader))
-}
-
-function nestedSplit(m, tools) {
-  const box = div('nested-split parallel')
-  const { tabs, fader } = pathFaders(m, box)
-  const header = divider(m)
-  header.append(gap(), tabs)
-  box.append(
-    header,
-    divisionPlot(m),
-    div('returns nested-paths', lanes(m, tools, fader)),
-    mixer(m)
-  )
-  box.dataset.module = m.id
-  return live(box, (n) => n.classList.toggle('bypassed', !val(m, 'on')))
 }
 
 function connection(place, input) {
@@ -281,16 +204,16 @@ function endpoint(stage, place, input) {
     ...(input ? [connected, arrow(), add] : [add, arrow(), connected])
   )
   link.dataset.join = stage.id
-  link.insertTarget = add
   return link
 }
 
-export function mountParallel(card, stage, tools) {
+export function mountParallel(card, stage) {
   const { tabs, fader } = pathFaders(stage, card)
   const place = chain.locate(editor.session.p, stage)
   const grouped = stage.kind === 'groups'
   const first = grouped && place.index === 0
-  const paths = div('returns', lanes(stage, tools, fader), first && directInputs(place.part))
+  const lanes = stage.lanes.map((lane) => branch(lane, stage, fader))
+  const paths = div('returns', lanes, first && directInputs(place.part))
   paths.dataset.paths = stage.id
   const input = first
     ? row(

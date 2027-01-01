@@ -8,8 +8,8 @@ import { filterPath } from '../model/filter_path.js'
 import { controlJoins } from '../model/control_path.js'
 import { responsePanel } from '../modules/filter/path.js'
 import { menu } from '../fabric/controls.js'
-import { focusPath, shortcut, series } from '../workspace/flow.js'
-import { modInsert } from '../workspace/insert_actions.js'
+import { shortcut } from '../workspace/path/links.js'
+import { insertGap, modInsert } from '../workspace/insert_actions.js'
 import { hasTaps, tapLabel, tapPicker } from '../workspace/mod_tap.js'
 import { modPath, modTargets, targetName } from '../workspace/driver.js'
 import { edge } from '../modules/operators.js'
@@ -115,7 +115,8 @@ function inputStrip(plug, { source, target, mode }) {
   const b = part(source.id)
   const strip = row('desk-items', shortcut(source, b))
   if (!mode.clock) {
-    strip.append(...series(modPath(source, plug), b, true))
+    for (const [index, m] of modPath(source, plug).entries())
+      strip.append(insertGap(b, index, m, source), shortcut(m, b))
     strip.append(modInsert(source, { plug }))
     if (hasTaps(source, plug)) strip.append(tapPicker(source, plug, true))
   }
@@ -145,11 +146,6 @@ function header(region) {
       span('desk-owner', part(input.source.id).name),
       inputStrip(get(group.receiver), input)
     )
-    return
-  }
-  if (group.response) {
-    const id = editor.view.focus
-    region.append(backButton, span('desk-owner', group.title), focusPath(part(id), id))
     return
   }
   const strip = row('desk-items')
@@ -224,7 +220,10 @@ function board() {
     const columns = count <= 3 || group.links ? Math.max(cols, compact) : cols
     // At two across, stack the player and its movement beside the destination.
     const tall =
-      (twoInputs || !!group.links) && count === 3 && columns === 2 && n.parentNode.clientHeight >= 360
+      (twoInputs || !!group.links) &&
+      count === 3 &&
+      columns === 2 &&
+      n.parentNode.clientHeight >= 360
     n.classList.toggle('tall-target', tall)
     const lead = !tall && group.links && count > columns && count % columns === 1 ? columns : 1
     n.firstElementChild.style.gridColumn = 'span ' + lead

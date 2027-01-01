@@ -733,12 +733,6 @@
 .knf.routing [data-insert] {
   cursor: grabbing;
 }
-.knf.routing [data-drop='before'] {
-  box-shadow: inset 2px 0 var(--knf-gold);
-}
-.knf.routing [data-drop='after'] {
-  box-shadow: inset -2px 0 var(--knf-gold);
-}
 .knf.routing [data-drop='into'] {
   background: color-mix(in srgb, var(--knf-gold) 18%, var(--knf-panel));
 }

@@ -9,12 +9,14 @@ import { audibleItem } from './audition.js'
 import { captureBalance } from './strip.js'
 import { editGroup } from './group_picker.js'
 import { changeOrder, rename } from './commands.js'
+import { bindGap, destination } from './path/gaps.js'
 import { editor, part, strokeLabel, outputName } from './context.js'
-import { chooseFx, chooseMove, divisionOptions } from './insert_picker.js'
+import { chooseFx, divisionOptions } from './insert_picker.js'
 import { pickerButton } from './module_picker.js'
 import { listen } from './listening.js'
 import { say } from './messages.js'
 import { copyModule, pasteDrawing } from './module_items.js'
+import { chooseMove } from './move_picker.js'
 import { open } from './navigation.js'
 import { chooseTaps, hasTapPatterns, tapTitle } from './tap_picker.js'
 
@@ -48,16 +50,12 @@ function insertButton(owner, { name, index, text, band, source, pin } = {}) {
     (branch ? 'Add branch to ' + owner.name : 'Insert into ' + (owner?.name || 'shared output'))
   const caption = text || (branch ? '+ Branch' : '+ FX')
   const place = { owner, index, band, source, pin }
-  const show = (anchor) => chooseFx(anchor, place, parent, room)
-  const button = pickerButton(label, caption, show, 'key add-insert')
-  if (branch) button.dataset.newLane = owner.id
-  if (index != null || (!branch && !parent?.sources.includes(owner))) {
-    if (source) button.dataset.modSource = source.id
-    if (pin) button.dataset.modPin = pin.id
-    button.dataset.insertGap = index ?? chain.orderAt(editor.session.p, place).length
-    button.dataset.owner = owner?.id || ''
+  const show = (anchor) => {
+    const target = destination(anchor)
+    if (target) chooseFx(anchor, target, parent)
   }
-  return limit(button, room + Number(branch))
+  const button = pickerButton(label, caption, show, 'key add-insert')
+  return limit(bindGap(button, place), room + Number(branch))
 }
 
 // an arrow, a drop target and a listening point all refer to the same gap.
@@ -176,14 +174,12 @@ function placementActions(node, place, room) {
   const { order, index, through, part } = place
   const owner = through.at(-1)?.lane || part
   const gap = (name, at) =>
-    cmd(name + '…', (anchor) =>
-      chooseFx(anchor, { owner, source: place.source, index: at }, part, room)
-    )
+    cmd(name + '…', (anchor) => chooseFx(anchor, { owner, source: place.source, index: at }, part))
   const add = []
   if (room) {
     add.push(gap('Insert before', index), gap('Insert after', index + 1))
     if (node.kind === 'parallel')
-      add.push(cmd('Add branch…', (anchor) => chooseFx(anchor, { owner: node }, part, room - 1)))
+      add.push(cmd('Add branch…', (anchor) => chooseFx(anchor, { owner: node }, part)))
   }
   if (place.source || node.kind === 'amp' || room < chain.splitSlots) return add
   if (!chain.isMixer(node)) {

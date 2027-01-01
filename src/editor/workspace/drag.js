@@ -31,7 +31,9 @@ function modulationDrop(source, target, point) {
 }
 
 function edgeOf(target, x, y) {
-  const region = target?.closest('[data-paths], .desk-chain, .map-parts, .focus-row, #editors')
+  const region = target?.closest(
+    '[data-paths], .desk-chain, .map-parts, .path-scroll, .focus-row, #editors'
+  )
   if (!region) return
   const across = region.classList.contains('desk-chain')
   const position = across ? 'scrollLeft' : 'scrollTop'

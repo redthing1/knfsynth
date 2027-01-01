@@ -2,6 +2,7 @@ import { pressed, $, $$ } from '../fabric/elements.js'
 import { chain } from '../model/chain.js'
 import { groups } from '../model/groups.js'
 import { part, editor, get, selectedPort } from './context.js'
+import { syncPath } from './path/map.js'
 import { trackSurface } from './resize.js'
 import { into, editorRegion, showEditor } from './scroll.js'
 
@@ -58,20 +59,6 @@ function visibleEditor(target) {
     : id
 }
 
-function revealRoute(through, focus) {
-  const { view, layout } = editor
-  if (layout !== 'Desk' || !focus || !view.collapsed.size) return
-  let changed = false
-  for (const m of [...through.map((x) => x.stage), focus]) {
-    if (m.kind !== 'parallel' || !view.collapsed.delete(m.id)) continue
-    $('.nested-split[data-module="' + m.id + '"]')?.syncFold()
-    changed = true
-  }
-  // a press can start a drag. give the control a chance to capture
-  // before the mixer takes back a second row on the desk.
-  if (changed) requestAnimationFrame(() => $('#editors .board')?.fit())
-}
-
 function selected(heldPaths) {
   const { view: v, session: s } = editor
   if (!v) return
@@ -79,9 +66,9 @@ function selected(heldPaths) {
   // visible when the number of desk columns changes.
   const id = s.panelId(v.focus)
   const focus = get(id)
+  syncPath()
   const shown = visibleEditor(id)
   const through = focus && chain.isInsert(focus) ? chain.locate(s.p, focus).through : []
-  revealRoute(through, focus)
   // a lane may continue below a nested split. reveal the row containing
   // the actual processor, without scrolling first to every ancestor.
   const outlet = selectedPort(focus)
@@ -101,16 +88,11 @@ function selected(heldPaths) {
       !!hit ||
       !!direct
     row.classList.toggle('current', current)
-    if (hit || (current && !row.classList.contains('continued'))) {
+    if (current) {
       // the lane header may be far above the control under the pointer.
       const paths = row.closest('[data-paths]')
       if (paths !== heldPaths) into(row, paths)
     }
-  }
-  for (const crumb of $$('.path-crumb')) {
-    const onPath = crumb.dataset.lane === (lane?.id || immediate || v.focus)
-    if (onPath) crumb.setAttribute('aria-current', 'step')
-    else crumb.removeAttribute('aria-current')
   }
   for (const n of $$('[data-keep]')) pressed(n, v.desk.kept.includes(n.dataset.keep))
   for (const n of $$('[data-jump]')) {

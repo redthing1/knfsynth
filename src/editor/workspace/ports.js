@@ -1,6 +1,6 @@
 import { hasPeakBand } from '../../knf/patch/catalog.js'
 import { groups } from '../model/groups.js'
-import { separated } from '../model/outlets.js'
+import { outlets, separated } from '../model/outlets.js'
 import { revealBand } from '../modules/table/harmonic_range.js'
 import { editor, harmonicSelection, hasBand, offerBand, outputName, part, val } from './context.js'
 import { selected } from './focus.js'
@@ -20,12 +20,10 @@ export function portLink(button, m, band) {
 }
 
 export function inputPorts(owner) {
-  return groups.children(owner).flatMap((node) => {
-    const main = { node, name: portName(node), output: node.output }
-    if (!separated(node)) return [main]
-    const band = { node, name: portName(node, true), band: true, output: node.bandOutput }
-    return [main, band]
-  })
+  return outlets(groups.children(owner)).map((port) => ({
+    ...port,
+    name: portName(port.node, port.band)
+  }))
 }
 
 export function sendPorts(b) {

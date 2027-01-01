@@ -39,7 +39,8 @@ import { save, openFile, installFileDrop } from './files.js'
 import { browse } from '../library/browser.js'
 import { reveal, toggleMap, selected, markFocus, restoreFocus } from './focus.js'
 import { shortcuts } from './settings.js'
-import { swapEditor, workspace, sidebar, context } from './layout.js'
+import { swapEditor, workspace, context } from './layout.js'
+import { sidebar } from './path/sidebar.js'
 import {
   listen as viewListen,
   setSolo,

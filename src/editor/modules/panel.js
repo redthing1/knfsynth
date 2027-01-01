@@ -232,10 +232,6 @@ function moduleTools(m) {
   return [pinButton(m), menu(m.name + ' options', () => moduleActions(m), '', 'plain')]
 }
 
-function splitTools(m) {
-  return [power(m), ...moduleTools(m)]
-}
-
 function pinButton(m) {
   const keep = icon('Keep ' + m.name + ' on Desk', 'pin', () => pin(m.id), 'icon pin')
   keep.dataset.keep = m.id
@@ -454,7 +450,7 @@ function moduleBody(m, big) {
   return mid
 }
 
-function modulePanel(m, big = false, tree = false) {
+function modulePanel(m, big = false) {
   const pages = modulePages(m, toneDials)
   const mid = chain.isMixer(m) || m.kind === 'eq' ? null : moduleBody(m, big)
   const homePath = chain.isInsert(m) ? chain.locate(editor.session.p, m).through.at(-1) : null
@@ -464,7 +460,7 @@ function modulePanel(m, big = false, tree = false) {
   )
   card.dataset.module = m.id
   live(card, (n) => n.classList.toggle('bypassed', !val(m, 'on')))
-  if (chain.isMixer(m)) return mountParallel(card, m, tree ? splitTools : null)
+  if (chain.isMixer(m)) return mountParallel(card, m)
   const source = synths.includes(m.kind) && sourceStrip(m, pages)
   if (source) card.append(source.tools)
   if (homePath?.stage.kind === 'groups' && homePath.lane.fx[0] === m && !part(m.id))
@@ -538,8 +534,8 @@ function busPanel() {
   return card
 }
 
-function fullEditor(m, tree = false) {
-  return m.kind === 'main' ? busPanel() : modulePanel(m, true, tree)
+function fullEditor(m) {
+  return m.kind === 'main' ? busPanel() : modulePanel(m, true)
 }
 
 export { modulePanel, fullEditor, busPanel, drawingLink }

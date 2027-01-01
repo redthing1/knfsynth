@@ -11,7 +11,7 @@ body {
 }
 #instrument {
   --ink: var(--knf-curve);
-  --parts-width: clamp(184px, var(--parts-size, clamp(194px, 16vw, 240px)), min(415px, 32vw));
+  --parts-width: clamp(184px, var(--parts-size, clamp(219px, 18.5vw, 278px)), min(415px, 32vw));
   --drawer: clamp(140px, 16vh, 240px);
   --min-lower: 140px;
   --one-editor: 212px;

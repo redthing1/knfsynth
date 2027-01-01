@@ -112,7 +112,8 @@
   }
   #map .pad-bank,
   #map .map-parts,
-  #map .map-return .quick-flow {
+  #map .signal-path,
+  #map .path-scroll {
     flex: none;
     max-height: none;
     overflow: visible;
@@ -136,8 +137,8 @@
   #map .part-name {
     font-size: 13px;
   }
-  #map .map-parts {
-    flex-grow: 1;
+  #map .path-scroll {
+    --step-height: 37px;
   }
   #map .node-button {
     padding-inline: 7px;
