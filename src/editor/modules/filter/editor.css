@@ -283,8 +283,8 @@
   cursor: ew-resize;
 }
 .knf .filter-editor .vowel-strip [aria-pressed='true'] {
-  color: var(--knf-selected, var(--knf-ink));
-  background: var(--knf-segment, var(--knf-pressed));
+  color: var(--knf-selected);
+  background: var(--knf-segment);
 }
 .knf .filter-editor .kf-group {
   width: 100%;

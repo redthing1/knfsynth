@@ -5,8 +5,11 @@
 #instrument[data-theme^='finish-'] {
   background: color-mix(in srgb, var(--kf-deck), black 42%);
 }
-.knf[data-theme^='finish-'] :is(.map-parts, .path-scroll, .strip-rail) {
+.knf[data-theme^='finish-'] :is(.map-parts, .strip-rail) {
   background: var(--kf-grain), color-mix(in srgb, var(--kf-deck), black 23%);
+}
+.knf[data-theme^='finish-'] .path-scroll {
+  background: var(--kf-grain), var(--kf-brush), var(--knf-tray);
 }
 .knf[data-theme^='finish-'] .kf-panel {
   background: var(--kf-grain), var(--kf-brush), var(--kf-roll), var(--knf-panel);
@@ -164,7 +167,7 @@
 .knf[data-theme='finish-camellia']
   :is(
     #top .identity,
-    .strip .kf-head,
+    .strip .kf-head:not(.strip-tools),
     .motion-panel .kf-head,
     .pattern-head,
     .module.current > .kf-head
@@ -174,6 +177,7 @@
   --knf-label: var(--knf-ink);
   --knf-quiet: var(--knf-muted);
   --knf-off: var(--knf-muted);
+  --knf-playing: var(--knf-ink);
   --knf-key: #80163b;
   --knf-row: var(--knf-key);
   --knf-hover: #fff2;

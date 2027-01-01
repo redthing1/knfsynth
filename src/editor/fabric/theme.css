@@ -22,6 +22,8 @@
   --knf-bar: #292a2d;
   --knf-key: #414246;
   --knf-pressed: #52555c;
+  --knf-segment: var(--knf-pressed);
+  --knf-selected: var(--knf-ink);
   --knf-ink: #f0f0f2;
   --knf-muted: #ccced2;
   --knf-off: #acafb5;

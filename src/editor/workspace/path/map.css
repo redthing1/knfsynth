@@ -67,7 +67,7 @@
 }
 .knf .path-step .add-insert:not(:hover, :focus-visible, [data-drop], [data-placing]) {
   color: var(--knf-muted);
-  background: var(--knf-divider);
+  background: var(--knf-hover);
   box-shadow: none;
 }
 .path-children,
@@ -165,11 +165,11 @@
   padding-block: 3px;
 }
 .path-drivers {
-  border-bottom: 1px solid var(--knf-divider);
+  border-bottom: 1px solid var(--knf-edge);
   margin-bottom: 3px;
 }
 .path-outputs {
-  border-top: 1px solid var(--knf-divider);
+  border-top: 1px solid var(--knf-edge);
   margin-top: 4px;
 }
 .knf .path-step .output-link {

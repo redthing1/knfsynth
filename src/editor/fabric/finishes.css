@@ -32,7 +32,8 @@
 
 .knf[data-theme='finish-copper'],
 .knf[data-theme^='finish-'] :is(.plot, #top, #sources, #play, .group-label),
-.knf[data-theme='finish-camellia'] :is(.motion-header, .pattern-head, .current > .kf-head) {
+.knf[data-theme='finish-camellia']
+  :is(.motion-header:not(.strip-tools), .pattern-head, .current > .kf-head) {
   --knf-blue: #79c5ff;
   --knf-red: #ff8e70;
   --knf-green: #68d8ae;

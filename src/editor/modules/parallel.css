@@ -281,7 +281,7 @@
 }
 .knf .feed-strip .send-origin {
   flex: none;
-  color: var(--knf-gold);
+  color: var(--knf-playing);
 }
 
 @container (width < 431px) {

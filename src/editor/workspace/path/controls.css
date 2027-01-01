@@ -96,13 +96,13 @@
   background: var(--knf-subtle);
 }
 .path-meter .after {
-  background: var(--knf-green);
+  background: var(--knf-signal);
 }
 
 .knf .group-input,
 .knf .node-button.output-link {
   padding-inline: 4px;
-  color: var(--knf-green);
+  color: var(--knf-label);
   font-size: var(--knf-compact);
   font-weight: 620;
   overflow: hidden;
@@ -140,7 +140,7 @@
 
 .knf .group-input.sends-only,
 .knf .node-button.send-link {
-  color: var(--knf-gold);
+  color: var(--knf-playing);
   font-size: var(--knf-compact);
 }
 
@@ -224,12 +224,9 @@
 .knf .group-member .kf-btn {
   min-width: 56px;
 }
-.knf .group-member .kf-btn[aria-pressed='true'] {
-  color: var(--knf-green);
-  background: var(--knf-row);
-}
-.knf .group-member .kf-btn:last-child[aria-pressed='true'] {
-  color: var(--knf-gold);
+.knf .group-member .kf-btn.key[aria-pressed='true'] {
+  background: var(--knf-segment);
+  color: var(--knf-selected);
 }
 .knf .send-ports {
   margin: 1px 0 3px 12px;

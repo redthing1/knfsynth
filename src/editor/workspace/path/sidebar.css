@@ -44,7 +44,7 @@
   --knf-panel: inherit;
 }
 .knf #map [data-part].current {
-  --knf-panel: var(--knf-current);
+  --knf-panel: var(--knf-pressed);
 }
 .knf #map .part-name[aria-current='true'] {
   color: var(--knf-ink);

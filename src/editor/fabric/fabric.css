@@ -81,6 +81,10 @@
     outline: 1px solid Highlight;
   }
 }
+.knf ::selection {
+  background-color: var(--knf-segment);
+  color: var(--knf-selected);
+}
 .knf [hidden] {
   display: none !important;
 }
@@ -570,8 +574,8 @@
   box-shadow: inset 0 0.5px var(--knf-hover);
 }
 .knf .kf-btn.segment[aria-checked='true'] {
-  background: var(--knf-segment, var(--knf-pressed));
-  color: var(--knf-selected, var(--knf-ink));
+  background: var(--knf-segment);
+  color: var(--knf-selected);
   box-shadow: inset 0 0.5px var(--knf-grid);
 }
 .knf .kf-group.shapes {

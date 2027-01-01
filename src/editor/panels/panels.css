@@ -1126,7 +1126,7 @@
   color: var(--knf-muted);
 }
 .macro-trail .stops {
-  stroke: var(--knf-green);
+  stroke: var(--knf-signal);
   stroke-width: 3.5px;
   stroke-linecap: round;
 }
@@ -1147,7 +1147,7 @@
   color: var(--knf-ink);
 }
 .strip-card.changed :is(.kf-caption, .kf-number) {
-  color: var(--knf-green);
+  color: var(--knf-playing);
 }
 .knf .strip-card .dial-value {
   --knf-width: 74px;
@@ -1206,12 +1206,13 @@
   .strip-values .strip-card + .strip-card {
     border-left: 1px solid var(--knf-grid);
   }
-  .knf .strip .strip-tools {
+  .knf .strip .strip-card .strip-tools {
     position: absolute;
     top: 2px;
     padding: 0 2px;
     height: 18px;
     background: none;
+    box-shadow: none;
     pointer-events: none;
   }
   .knf .strip-tools .kf-btn {
