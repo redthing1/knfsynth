@@ -101,6 +101,7 @@ export function sidebar() {
     null
   )
   const previous = $('.signal-path', main)
+  if (previous) $('.path-scroll', previous).clearPreview()
   const path = pathView(part(s.panelId(v.focus)))
   main.replaceChildren(...(s.kit ? [padList()] : []), bar, region, path, bus, resizeRail())
   if (previous?.dataset.owner === path.dataset.owner)

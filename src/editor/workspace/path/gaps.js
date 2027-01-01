@@ -25,10 +25,27 @@ export function destination(button) {
   if (button.dataset.gap === address(editor.session.p, place)) return place
 }
 
+// Show which signals meet at this point. At a nested join the set stops
+// at the split that owns it, even if a branch contains another mixer.
+function contributors(key) {
+  const step = key.closest('.path-step')
+  if (!step) return []
+  if (!step.matches('.path-tail')) return [step]
+  const fork = step.parentElement
+  if (fork.matches('.path-inputs')) return $$('.path-source', fork)
+  return [
+    ...$$(':scope > .path-branches > .path-branch > .path-branch-head', fork),
+    ...$$(':scope > .path-branches > .path-direct > .path-source', fork)
+  ]
+}
+
 export function highlightGap(p, place) {
   const slots = $$('[data-gap="' + address(p, place) + '"]')
+  const inputs = slots.flatMap(contributors)
   for (const key of slots) key.dataset.placing = ''
+  for (const step of inputs) step.dataset.carries = ''
   return () => {
     for (const key of slots) delete key.dataset.placing
+    for (const step of inputs) delete step.dataset.carries
   }
 }

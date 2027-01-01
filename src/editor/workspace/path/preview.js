@@ -64,6 +64,22 @@ function neighbours(place, part, moving) {
   return [left, next?.kind === 'parallel' ? next.name + ' split' : next?.name || end]
 }
 
+export function positionOf(node) {
+  const { p } = editor.session
+  const at = chain.locate(p, node)
+  if (!at) return
+  if (at.lane) {
+    const [input] = neighbours({ owner: at.lane, index: 0 }, at.part)
+    return [input, outputName(at.stage)]
+  }
+  const { part, source, index, through, order } = at
+  const owner = through.at(-1)?.lane || part
+  return neighbours({ owner, index, source }, part, {
+    node,
+    order: order.filter((m) => m !== node)
+  })
+}
+
 function neighbour(name) {
   const text = span('fx-neighbour', name)
   text.title = name

@@ -5,7 +5,7 @@ import { captureDrag, dragged } from '../fabric/input.js'
 import { $ } from '../fabric/elements.js'
 import { editor, get, tint } from './context.js'
 import { editorDrop } from './desk/board.js'
-import { insertDrop } from './insert_drop.js'
+import { insertDrop, showInsertTargets } from './insert_drop.js'
 import { moveAudition } from './move_audition.js'
 
 function modulationDrop(source, target, point) {
@@ -79,8 +79,10 @@ export function dragNode(start) {
       moving = true
       root.classList.add(mode)
       captureDrag(handle, event)
-      if (mode === 'routing')
+      if (mode === 'routing') {
+        showInsertTargets(node, listeners.signal)
         preview = moveAudition(node, tag, listeners.signal, placeTag, event.shiftKey)
+      }
       tag.textContent = node.name
       tint(tag, node)
       tag.hidden = false
@@ -125,7 +127,11 @@ export function dragNode(start) {
       if (bounds.top > height + 8) top = bounds.top - height - 6
       else if (bounds.bottom + height + 8 < innerHeight) top = bounds.bottom + 6
     }
-    const left = Math.min(innerWidth - tag.offsetWidth - 2, x + 13)
+    const rail = mode === 'routing' && drop?.element.closest('.signal-path')
+    const edge = rail?.getBoundingClientRect().right
+    const room = innerWidth - tag.offsetWidth - 2
+    const left = edge && edge + 6 < room ? edge + 6 : Math.min(room, x + 13)
+    if (edge && left > edge) top = Math.max(2, y - height / 2)
     tag.style.left = Math.max(2, left) + 'px'
     tag.style.top = top + 'px'
   }

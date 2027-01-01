@@ -1,6 +1,7 @@
 import { chain } from '../model/chain.js'
 import { moveChoice } from '../model/choices.js'
 import { editor } from './context.js'
+import { highlightGap } from './path/gaps.js'
 import { moveLabel } from './move_picker.js'
 import { cancelListen } from './listening.js'
 import { beginComparison } from './model_comparison.js'
@@ -16,7 +17,7 @@ function currentPosition(node) {
 export function moveAudition(node, tag, signal, position, shift) {
   const options = { signal, capture: true }
   const start = currentPosition(node)
-  let trial, drop, timer, original, shown
+  let trial, drop, timer, original, shown, clear
 
   function show() {
     const choice = trial && (original || !drop) ? start : drop?.choice
@@ -75,13 +76,16 @@ export function moveAudition(node, tag, signal, position, shift) {
   window.addEventListener('keyup', key, options)
   return {
     aim(next) {
+      clear?.()
       drop = next
+      clear = drop && highlightGap(editor.session.p, drop.choice.gap)
       show()
       if (!trial || original) return
       clearTimeout(timer)
       timer = setTimeout(play, 60)
     },
     finish() {
+      clear?.()
       stop()
       delete tag.dataset.compare
     }

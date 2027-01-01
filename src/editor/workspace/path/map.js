@@ -7,6 +7,7 @@ import { open, openPart } from '../navigation.js'
 import { into } from '../scroll.js'
 import { sendButton, sendLink } from '../sends.js'
 import { addSound } from '../source_picker.js'
+import { browsePath } from './browse.js'
 import { signalPath } from './inputs.js'
 import { line, moduleLink } from './series.js'
 
@@ -34,6 +35,7 @@ export function pathView(b) {
   const name = b ? (editor.session.group.length > 1 ? b.name : 'Per note') : 'Shared'
   const title = head('group-label', span('path-title', name), gap(), b && addSound(b))
   const tree = div('path-scroll', signalPath(b), output(b))
+  browsePath(tree)
   const frame = div('signal-path', title, tree)
   frame.dataset.owner = b?.id || 'bus'
   return frame
@@ -42,7 +44,9 @@ export function pathView(b) {
 export function replacePath(b) {
   const next = pathView(b)
   const previous = $('#map .signal-path')
-  const scroll = $('.path-scroll', previous).scrollTop
+  const tree = $('.path-scroll', previous)
+  tree.clearPreview()
+  const scroll = tree.scrollTop
   previous.replaceWith(next)
   paintControls(next)
   if (next.dataset.owner === previous.dataset.owner) $('.path-scroll', next).scrollTop = scroll

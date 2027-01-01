@@ -3,6 +3,7 @@ import { chain } from '../model/chain.js'
 import { audioTypes, clamp } from '../model/patch.js'
 import { liveInput, receivePaths } from '../model/receive.js'
 import { editor, get, hasBand, part } from './context.js'
+import { pathStep } from './path/browse.js'
 import { names, subjectAt } from './subjects.js'
 import { editorRegion, into } from './scroll.js'
 
@@ -199,7 +200,7 @@ export function followPath(press, hear, cancel, shift = press?.shiftKey) {
   function move(e) {
     if (press && press.pointerId !== e.pointerId) return
     // A dragged processor will take over M. Don't strike the passing node first.
-    if (!press && (e.buttons & 1) && current?.label.closest('[data-insert]')) return
+    if (!press && e.buttons & 1 && current?.label.closest('[data-insert]')) return
     visit(pointAt(press ? document.elementFromPoint(e.clientX, e.clientY) : e.target, e))
   }
 
@@ -214,7 +215,9 @@ export function followPath(press, hear, cancel, shift = press?.shiftKey) {
     const detail = focus?.detail
     if (e.key === 'Enter') {
       const target = focus?.label
-      const opens = target?.matches('button:is(.path-name,[data-jump],[data-join])')
+      const opens = target?.matches(
+        'button:is(.path-name,[data-jump],[data-join],[data-lane],.send-link)'
+      )
       if (!opens && !detail?.accept) return
       e.preventDefault()
       e.stopPropagation()
@@ -256,6 +259,17 @@ export function followPath(press, hear, cancel, shift = press?.shiftKey) {
       return
     }
 
+    const row = current && pathStep(current.label, direction)
+    if (row) {
+      e.preventDefault()
+      e.stopPropagation()
+      if (row.target) {
+        visit(pointAt(row.target))
+        into(row.target, row.strip)
+        row.target.focus({ preventScroll: true })
+      }
+      return
+    }
     const path = current && (across ? acrossBranches : adjacent)(current, direction)
     if (!path) return
     e.preventDefault()

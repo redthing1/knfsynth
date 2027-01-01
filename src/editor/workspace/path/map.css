@@ -218,3 +218,60 @@
   padding-left: 5px;
   font-weight: var(--knf-weight);
 }
+
+.knf .path-step:not(:hover, :focus-within) [data-between]:not([data-placing], [data-receives]) {
+  opacity: 0;
+}
+.knf .path-step[data-carries] > :is(.path-module, .path-lane, .path-join) {
+  color: var(--knf-gold);
+}
+.knf.routing .path-step [data-gap]:not([data-receives]) {
+  opacity: 0.16;
+}
+.knf.routing .path-step [data-receives]:not([data-drop]) {
+  color: var(--knf-gold);
+  background: color-mix(in srgb, var(--knf-gold) 9%, var(--knf-tray));
+}
+.knf.routing [data-lifted] {
+  opacity: 0.38;
+}
+.path-step:has(> [data-placing])::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  background: var(--knf-gold);
+  pointer-events: none;
+}
+@media (hover: none) {
+  .knf .path-step:not(:hover, :focus-within) [data-between]:not([data-placing], [data-receives]) {
+    opacity: 0.72;
+  }
+}
+
+.readout .fx-route {
+  max-width: 100%;
+  gap: 7px;
+  color: var(--knf-muted);
+}
+.readout .fx-route .fx-neighbour {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.knf .desk .module > .module-title[data-preview] {
+  background: color-mix(in srgb, var(--knf-pressed) 60%, var(--knf-panel));
+}
+.knf .desk .node-title:has(.path-cue) {
+  position: relative;
+  overflow: visible;
+}
+.path-cue {
+  position: absolute;
+  left: calc(100% + 4px);
+  overflow: hidden;
+  color: var(--knf-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}

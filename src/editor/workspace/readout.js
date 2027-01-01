@@ -50,6 +50,18 @@ function read(name, value, scope, follow) {
   }
 }
 
+// A route uses the same space as a parameter readout. Leave a newer
+// value alone if the musician starts editing while the pointer is here.
+export function showPath(line) {
+  const n = $('#value')
+  if (!n) return
+  n.follow = null
+  n.replaceChildren(line)
+  return () => {
+    if (line.parentNode === n) read()
+  }
+}
+
 // the scope selector belongs to the pad. motion sources and the mix
 // stay shared even when a route into that pad changes for one stroke.
 function editScope(m) {

@@ -32,12 +32,13 @@ export function sequence(owner, source) {
     const start = from && chain.isMixer(from) ? before + ' join' : before
     button.title = start + ' → FX → ' + after
     if (to) {
+      if (text === '+') button.dataset.between = ''
       button.dataset.listen = to.id
       button.dataset.band = 'input'
     } else if (owner) button.dataset.listen = owner.id
     return button
   }
-  return { order, at }
+  return { owner, order, at }
 }
 
 export function moduleLink(m, part, band) {
@@ -111,7 +112,7 @@ function branch(b, stage, lane, inputs) {
   return live(block, (n) => n.classList.toggle('muted', !val(lane, 'on')))
 }
 
-function split(b, stage, next, inputs, nested) {
+function split(b, stage, next, inputs, enclosing) {
   const branches = div('path-branches')
   if (stage.kind === 'groups' && groups.mixer(b || editor.session.p) === stage) {
     const direct = inputs()
@@ -127,7 +128,7 @@ function split(b, stage, next, inputs, nested) {
   )
   const join = short(
     'Open ' + stage.name + ' mixer',
-    [symbol('merge'), nested ? stage.name + ' join' : 'Join'],
+    [symbol('merge'), enclosing ? 'Join → ' + enclosing.name : 'Join'],
     () => open(stage.id),
     'flat path-join'
   )
@@ -146,7 +147,7 @@ export function steps(b, path, { start = 0, inputs, root = false } = {}) {
     const end = index + 1 === path.order.length
     const next = path.at(index + 1, root && end ? '+ FX' : '+')
     if (chain.isMixer(m)) {
-      block.append(split(b, m, next, inputs, !root))
+      block.append(split(b, m, next, inputs, !root && path.owner))
       continue
     }
 

@@ -120,6 +120,13 @@ export function createBoard() {
     refresh()
   }
 
+  board.destination = (id) => {
+    const { slots } = desk.current
+    if (slots.includes(id)) return id
+    if (!available.has(id) || slots.length < board.capacity) return
+    return slots[desk.replacement()]
+  }
+
   board.fit = () => {
     const active = $('[data-active]', board)
     if (active) {
@@ -129,7 +136,8 @@ export function createBoard() {
     const parent = board.parentNode
     const { cols, rows } = deskSpace(parent)
     const focus = session.panelId(view.focus)
-    desk.arrange(available, order, focus, Math.max(4, cols * rows))
+    board.capacity = Math.max(4, cols * rows)
+    desk.arrange(available, order, focus, board.capacity)
     mount(board, desk)
 
     const count = desk.current.slots.length
