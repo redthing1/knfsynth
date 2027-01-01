@@ -25,6 +25,7 @@
 .part-browser {
   flex: 1;
   --part-height: 24px;
+  --part-control: calc(var(--part-height) - 4px);
 }
 /* the pad bank can take space left over by a short part and its path. */
 .pad-bank ~ .part-browser {
@@ -32,6 +33,9 @@
   height: calc(100% - var(--pad-space) - var(--knf-head) - 2 * var(--knf-gap));
 }
 .map-parts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--knf-gap);
   overflow: auto;
   overscroll-behavior: contain;
   min-height: var(--part-height);
@@ -42,10 +46,12 @@
   position: relative;
   border-radius: 2px;
   --knf-panel: var(--knf-row);
-  padding: 2px 6px;
-}
-.knf .map-entry + .map-entry {
-  margin-top: var(--knf-gap);
+  /* give up the vertical padding before scrolling. keep every hit area. */
+  display: flex;
+  align-items: center;
+  flex: 0 1 var(--part-height);
+  min-height: var(--part-control);
+  padding: 0 6px;
 }
 .knf #map [data-part]:hover {
   --knf-panel: inherit;
@@ -58,7 +64,8 @@
 }
 .map-entry .part-top {
   gap: 3px;
-  height: calc(var(--part-height) - 4px);
+  width: 100%;
+  height: var(--part-control);
 }
 .knf .part-top .part-name {
   display: block;
@@ -79,6 +86,10 @@
 }
 #map .part-top .kf-number {
   font-size: 10.5px;
+}
+#map .part-top .mod-mark {
+  bottom: -2px;
+  right: 0;
 }
 #map .setting:has(> .kf-number) > :is(.exception-tag, .restore) {
   position: relative;

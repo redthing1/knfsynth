@@ -11,7 +11,7 @@
 }
 @supports (height: round(nearest, 1px, 1px)) {
   .signal-path {
-    height: calc(100% - round(nearest, var(--list-share), var(--part-height) + var(--knf-gap)));
+    height: calc(100% - round(nearest, var(--list-share), var(--part-control) + var(--knf-gap)));
   }
 }
 .path-title,
