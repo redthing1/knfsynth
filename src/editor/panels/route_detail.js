@@ -357,7 +357,8 @@ function open(node, { add, path, quick } = {}) {
       if (view.routeBack) return view.routeBack.restore()
       return follow()
     }
-    follow(origin.target)
+    const back = returnDock({ show: () => anchor(origin)?.focus({ preventScroll: true }) })
+    follow(origin.target, '', back)
     if (node.hasAttribute('data-keyboard'))
       $('#lower .control-trace')?.focus({ preventScroll: true })
     return

@@ -1,3 +1,18 @@
+.link-header .route-return {
+  color: var(--knf-muted);
+  gap: 2px;
+}
+.link-header .route-return span {
+  max-width: 95px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@container (width < 770px) {
+  .link-header .route-return span {
+    display: none;
+  }
+}
 .link-header .where {
   white-space: nowrap;
   overflow: hidden;

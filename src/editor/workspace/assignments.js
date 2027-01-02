@@ -6,6 +6,7 @@ import { incoming } from '../model/patch.js'
 import { reach } from '../model/assignment.js'
 import { editor, get, getSource, tint, val, color } from './context.js'
 import { live, motion } from './live.js'
+import { showPath } from './readout.js'
 
 export function routeMeter(link, node) {
   const gauge = indicator(node)
@@ -60,6 +61,26 @@ export function inputButton(m, key, field, label, inlineMacro = false) {
   return { button, source, macro }
 }
 
+function describeInputs(button, control, labels) {
+  const inputs = labels.join(' · ')
+  button.setAttribute('aria-description', inputs)
+  let restore
+  function describe(event) {
+    if (event.buttons || editor.session.pending) return
+    const count = labels.length + (labels.length === 1 ? ' input' : ' inputs')
+    restore = showPath(
+      span(
+        'input-path',
+        span('input-target', control + ' ·'),
+        span('input-count', count),
+        span('input-names', inputs)
+      )
+    )
+  }
+  button.onpointerenter = button.onfocus = describe
+  button.onpointerleave = button.onblur = () => restore?.()
+}
+
 export function assignmentMark(m, key, node, control) {
   const links = incoming(editor.session.p, m.id, key)
   const button = short(
@@ -86,6 +107,7 @@ export function assignmentMark(m, key, node, control) {
     const via = getSource(link.via)
     labels.push(via ? from.name + ' × ' + via.name : from.name)
   }
+  describeInputs(button, control, labels)
   const description = labels.join(' · ') + ' → ' + control
   button.title = description
   live(button, (n) => {

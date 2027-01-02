@@ -194,13 +194,13 @@ function restorePad(position) {
 
 function returnDock(detail) {
   const { view: v, session } = editor
-  if (!detail) {
+  const target = detail?.target
+  if (!target) {
     if (v.returnTo) return null
     if (v.aux === 'Routes') return v.routeBack
   }
 
   const previous = dockPosition()
-  const target = detail?.target
   const parent = previous.routeBack?.target
   // go back through actual inputs. changing sources in the palette or
   // reopening a Base dial must not stack visits to the same control.
@@ -222,8 +222,8 @@ function returnDock(detail) {
     side: position.side,
     restore() {
       Object.assign(editor.view, previous)
-      if (!detail || !restorePad(position)) editor.redraw.dock()
-      if (detail && get(position.focus)) highlight(position.focus)
+      if (!target || !restorePad(position)) editor.redraw.dock()
+      if (target && get(position.focus)) highlight(position.focus)
       detail?.show?.()
     }
   }

@@ -1,18 +1,6 @@
 import { modulators } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
-import {
-  div,
-  span,
-  row,
-  head,
-  panel,
-  gap,
-  $,
-  short,
-  cmd,
-  icon,
-  pressed
-} from '../fabric/elements.js'
+import { div, span, row, head, panel, gap, $, short, cmd, pressed } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
 import { voiceLinks } from '../model/variation.js'
 import { hasMotion } from '../model/route_motion.js'
@@ -82,10 +70,18 @@ function linkRow(l, columns, focus, meter) {
 
 function inputRow(l, go, focus, meter) {
   const visit = (from) => {
-    const back = focus
-      ? returnDock({ target: focus, title: patchTitle(editor.session.p, get(l.to), l.key) })
-      : editor.view.routeBack
+    if (!focus) return follow({ from }, l.id, editor.view.routeBack)
+    const button = from === l.from ? '.source' : '.via'
+    const keyboard = document.activeElement?.hasAttribute('data-keyboard')
+    const back = returnDock({
+      target: focus,
+      title: patchTitle(editor.session.p, get(l.to), l.key),
+      show() {
+        $('#lower [data-route="' + l.id + '"] ' + button)?.focus({ preventScroll: true })
+      }
+    })
     follow({ from }, l.id, back)
+    if (keyboard) $('#lower .route-return')?.focus({ preventScroll: true })
   }
   const parts = routeControls(l, visit, { focused: !!focus })
   if (focus) {
@@ -162,7 +158,11 @@ function routeTable() {
       : 'All connections'
   const top = head('link-header')
   const back = editor.view.routeBack
-  if (back) top.append(icon('Return to ' + back.title, 'left', back.restore))
+  if (back) {
+    const label = back.title.split(' · ').at(-1)
+    const content = [symbol('prev'), span('', label)]
+    top.append(short('Return to ' + back.title, content, back.restore, 'flat route-return'))
+  }
   if (f.from || f.to) top.append(short('Show all connections', 'All', allRoutes), symbol('right'))
   const source = f.from && getSource(f.from)
   const own = assignments(f)

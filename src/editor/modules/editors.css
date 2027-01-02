@@ -380,8 +380,12 @@
 .mod-mark .stripe.is-off {
   opacity: 0.4;
 }
-.mod-mark .stripe:nth-child(n + 4) {
-  display: none;
+.knf .mod-mark:has(.stripe:nth-child(4)) {
+  max-width: 100%;
+  gap: 1px;
+}
+.mod-mark:has(.stripe:nth-child(4)) .stripe {
+  width: 7px;
 }
 .mod-mark .mark-add {
   opacity: 0;

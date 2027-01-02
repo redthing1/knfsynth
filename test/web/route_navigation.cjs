@@ -48,6 +48,24 @@ test('walk from Cutoff through Bloom Attack to Fingers and back one assignment a
   assert.deepEqual(opened, ['a', 'cut'])
 })
 
+test('a Desk visit restores the row first and then the control that opened the dock', () => {
+  const { v, cutoff, opened } = inlay()
+  const { to, key, from, id } = cutoff
+  const target = { to, key }
+  const origin = returnDock({ show: () => opened.push('dial') })
+  follow(target, id, origin)
+  follow({ from }, id, returnDock({ target, show: () => opened.push('row') }))
+
+  v.routeBack.restore()
+  assert.equal(v.routeBack, origin)
+  assert.equal(v.route, id)
+  assert.deepEqual(opened, ['row'])
+  v.routeBack.restore()
+  assert.equal(v.aux, 'Strip')
+  assert.equal(v.linkScroll, 47)
+  assert.deepEqual(opened, ['row', 'dial'])
+})
+
 test('return from a source to the selected input, then to the original control', () => {
   const { v, cutoff, opened } = inlay()
   const { to, key, from, id } = cutoff

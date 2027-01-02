@@ -208,6 +208,32 @@ body {
 .readout span {
   white-space: nowrap;
 }
+.readout .input-path {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 6px;
+}
+.readout .input-path span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.readout .input-target {
+  max-width: 40%;
+  flex: none;
+}
+.readout .input-count {
+  flex: none;
+  color: var(--knf-focus);
+}
+.readout .input-names {
+  color: var(--knf-muted);
+}
+@container (width < 225px) {
+  .readout .input-names {
+    display: none;
+  }
+}
 .readout .played-value {
   color: var(--knf-playing);
 }
