@@ -35,6 +35,12 @@
   width: 10px;
   flex: none;
 }
+.timeline:has(.layer-only:is([aria-pressed='true'], [data-heard]))
+  .time-row:has(.layer-only:not([aria-pressed='true'], [data-heard]))
+  .time-graph,
+.time-row:has(.layer-without:is([aria-pressed='true'], [data-heard])) .time-graph {
+  opacity: 0.35;
+}
 .layer-values {
   display: flex;
   flex-direction: column;

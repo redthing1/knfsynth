@@ -529,10 +529,21 @@
   text-align: left;
 }
 .knf .time-amp .kf-btn.flat {
-  white-space: normal;
-  height: auto;
-  max-height: 2.2em;
-  line-height: 1.1;
+  display: flex;
+  gap: 4px;
+  min-height: var(--knf-button);
+}
+.time-amp .layer-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.time-amp .flat::before {
+  content: '›';
+  order: 1;
+  color: var(--knf-quiet);
+}
+.time-amp .flat:is(:hover, :focus-visible)::before {
+  color: inherit;
 }
 .time-amp .kf-number {
   --knf-number-width: 52px;

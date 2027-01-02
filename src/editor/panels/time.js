@@ -16,7 +16,7 @@ import { part, val, tint, editor, tempo } from '../workspace/context.js'
 import { pair, number, power, source } from '../workspace/controls.js'
 import { solo, tap } from '../workspace/listening.js'
 import { live, timed, trackScan } from '../workspace/live.js'
-import { openDrawing, open, setView } from '../workspace/navigation.js'
+import { openDrawing, open, openFromTime } from '../workspace/navigation.js'
 import { timeGraph } from './time_graph.js'
 
 const ranges = [60, 125, 250, 500, 1000, 2000, 4000, 8000]
@@ -107,11 +107,8 @@ function timeRow(m, b, layers) {
     ? source(m)
     : short(
         'Open ' + b.name + ' in Desk',
-        b.name,
-        () => {
-          setView('Desk')
-          open(m.id)
-        },
+        span('layer-name', b.name),
+        () => openFromTime(m.id),
         'flat'
       )
   if (!mod) name.dataset.part = b.id
@@ -171,8 +168,7 @@ function fieldRow(m, b) {
     m.name,
     () => {
       if (m.kind === 'bank') return openDrawing(m)
-      setView('Desk')
-      open(m.id)
+      openFromTime(m.id)
     },
     'flat'
   )

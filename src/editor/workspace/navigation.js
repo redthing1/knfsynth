@@ -37,6 +37,8 @@ function setView(view, keepVisit = false) {
   editor.redraw.toolbar()
   editor.redraw.editors()
   reveal(editor.view.focus, view === 'Ranges')
+  if (view === 'Time')
+    $('#editors .time-row.current .timeline-name .flat')?.focus({ preventScroll: true })
   editor.documents.navigate()
 }
 
@@ -407,6 +409,13 @@ function followGroupMember(target) {
   s.select(pad)
   v.event = s.eventFor(v.event)?.id
   editor.redraw.all({ keepEditors: true })
+}
+
+// choose the layer before mounting the desk, including keyboard jumps from another row.
+export function openFromTime(id) {
+  selectEditor(id)
+  setView('Desk')
+  $('#editors .module.current .node-title')?.focus({ preventScroll: true })
 }
 
 function open(target, panel = false) {

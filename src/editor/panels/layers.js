@@ -15,6 +15,7 @@ export function layerKeys(s) {
       key: index,
       label: label + ' · ' + stroke,
       text: [symbol('right'), text],
+      style: !part ? 'key' : omit ? 'key layer-without' : 'key layer-only',
       part,
       omit
     })
