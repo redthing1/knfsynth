@@ -1216,8 +1216,25 @@
 .plot.envelope:is([data-stage='s'], [data-stage$='Bend'], [data-stage='curve']) {
   cursor: ns-resize;
 }
+.plot.envelope .sustain-grip {
+  width: 12px;
+  height: 4px;
+  border: 0;
+  border-radius: 1px;
+}
+.plot.envelope .node.highlight {
+  box-shadow: 0 0 0 2px var(--knf-well);
+  background: var(--knf-signal);
+  outline: 1px solid var(--knf-signal);
+  outline-offset: 2px;
+}
+.knf :is(.adsr, .env-slides) .setting.highlight .kf-caption {
+  color: var(--knf-signal);
+}
 .plot.envelope .node.bend-point {
-  border-color: var(--ink);
+  border: 2px solid var(--knf-signal);
+  width: 9px;
+  height: 9px;
   background: var(--knf-well);
   box-shadow: none;
 }
@@ -1237,11 +1254,11 @@
   color: var(--knf-ink);
   pointer-events: none;
 }
-.plot.envelope[data-active] .legend {
+.plot.envelope[data-stage] .legend {
   display: block;
 }
 .plot.envelope .legend.right {
-  inset: auto 0 0 auto;
+  inset: 0 0 auto auto;
 }
 .plot .locator {
   position: absolute;

@@ -4,6 +4,10 @@ import { releasePosition } from './playhead.js'
 
 export const top = 0.075
 export const bottom = 1 - top
+export const stageBend = { a: 'attackBend', d: 'curve', r: 'releaseBend' }
+export const bendStage = Object.fromEntries(
+  Object.entries(stageBend).map(([stage, bend]) => [bend, stage])
+)
 const span = { a: 0.24, d: 0.28, r: 0.22 }
 
 export const bendFields = {
@@ -26,9 +30,22 @@ export function envelopeShape(point, value) {
   return {
     a: 0.025 + span.a * point('a'),
     d: 0.085 + span.d * point('d'),
-    s: bottom - (bottom - top) * point('s'),
+    s: envelopeY(point('s')),
     r: 0.055 + span.r * point('r'),
     ...envelopeBends(value)
+  }
+}
+
+export const envelopeY = (level) => bottom - (bottom - top) * level
+
+export function envelopeGrips(shape) {
+  const { a, d, r, s } = shape
+  const gate = releasePosition(shape)
+  return {
+    a: [a, top],
+    d: [a + d, s],
+    s: [(a + d + gate) / 2, s],
+    r: [gate + r, bottom]
   }
 }
 
@@ -65,13 +82,16 @@ export function envelopeTrace(shape, visit, gate = releasePosition(shape)) {
 }
 
 export function stageAt(shape, { x, y, w, h }) {
-  const { a, d, s, r } = shape
+  const { a, d, r } = shape
   const pivot = releasePosition(shape)
   const distance = (u, v) => Math.hypot((x - u) * w, (y - v) * h)
-  const attack = distance(a, top)
-  const decay = distance(a + d, s)
-  const release = distance(pivot + r, bottom)
+  const grips = envelopeGrips(shape)
+  const attack = distance(...grips.a)
+  const decay = distance(...grips.d)
+  const release = distance(...grips.r)
   const nearest = Math.min(attack, decay, release)
+  const sustain = distance(...grips.s)
+  if (sustain < nearest && sustain < 8 && x > a + d && x < pivot) return 's'
   // leave the middle of short, nearly flat stages available to bend.
   const length = x < a ? a : x < a + d ? d : pivot - a - d
   const pixels = w * (nearest === release ? r : length)
@@ -85,12 +105,13 @@ export function stageAt(shape, { x, y, w, h }) {
   return x >= a + d ? 's' : 'curve'
 }
 
-// Reserve room to edit short stages even on a small plot.
+// grips follow the pointer where there is room. pulling the curve itself
+// gives short stages a longer throw for precise timing.
 export function envelopeDrag(key, width, height, touch = false) {
-  const duration = { attackBend: 'a', curve: 'd', releaseBend: 'r' }[key]
+  const duration = bendStage[key]
   const time = duration || key
-  const horizontal = Math.max(136, width * (span[time] || 0))
-  const vertical = Math.max(96, height * (bottom - top))
+  const horizontal = Math.max(duration ? 136 : 76, width * (span[time] || 0))
+  const vertical = Math.max(duration ? 96 : 64, height * (bottom - top))
   const motion = relativeMotion()
   let direction
 

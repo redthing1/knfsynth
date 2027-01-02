@@ -181,10 +181,6 @@ function pair(m, k, label, steps = false) {
   )
 }
 
-function keys(m) {
-  return ['a', 'd', 's', 'r'].map((k) => fader(m, k, { caption: k.toUpperCase(), length: 48 }))
-}
-
 // a graph edits the same fields as the surrounding controls. context
 // actions and exact entry should reach those fields from either place.
 // the same assignment can be reached on its dial or on the signal path.
@@ -370,6 +366,5 @@ export {
   segments,
   source,
   pair,
-  keys as slides,
   drag
 }

@@ -11,6 +11,7 @@ const {
   stageAt,
   top,
   bottom,
+  envelopeGrips,
   envelopeShape,
   envelopeTrace,
   envelopeDrag
@@ -142,6 +143,34 @@ test('flat stages stay bendable on a narrow graph with sub-millisecond times', (
   assert.equal(hit(shape.a + shape.d, top), 'd')
 })
 
+test('grips follow the pointer on a wide plot and stay distinct on a short sustain', () => {
+  const wide = 660,
+    h = 120
+  const edit = { a: 0.4, d: 0.5, s: 0.6, r: 0.3 }
+  const shape = () =>
+    envelopeShape(
+      (key) => edit[key],
+      () => 0
+    )
+  for (const key of ['a', 'd', 's', 'r']) {
+    const from = envelopeGrips(shape())[key]
+    const update = envelopeDrag(key, wide, h)
+    const across = key === 's' ? 0 : 14
+    const down = key === 's' ? 12 : 0
+    update(across + (key === 'd' ? 2 : 0), down, false, (field, n) => (edit[field] += n))
+    const to = envelopeGrips(shape())[key]
+    assert.ok(Math.abs((to[0] - from[0]) * wide - across) < 1e-6)
+    assert.ok(Math.abs((to[1] - from[1]) * h - down) < 1e-6)
+  }
+  const narrow = envelopeShape(
+    () => 1,
+    () => 0
+  )
+  for (const [key, [x, y]] of Object.entries(envelopeGrips(narrow))) {
+    assert.equal(stageAt(narrow, { x, y, w: 164, h: 68 }), key)
+  }
+})
+
 test('compact envelope edits have fine travel and decay and sustain can move together or alone', () => {
   const diagram = envelopeShape(
     () => 0.5,
@@ -161,9 +190,9 @@ test('compact envelope edits have fine travel and decay and sustain can move tog
   const adjust = (key, n) => moves.push([key, n])
   const corner = envelopeDrag('d', w, h)
   corner(0, 0, false, adjust)
-  corner(19, 1, false, adjust)
+  corner(11.5, 1, false, adjust)
   assert.deepEqual(moves, [['d', 0.125]])
-  corner(19, 26, false, adjust)
+  corner(11.5, 2 + (h * (bottom - top)) / 4, false, adjust)
   assert.deepEqual(moves.at(-1), ['s', -0.25])
   corner(2, 2, false, adjust)
   assert.deepEqual(moves.slice(-2), [
@@ -183,9 +212,9 @@ test('compact envelope edits have fine travel and decay and sustain can move tog
   assert.deepEqual(moves.at(-1), ['r', -0.125])
 
   const tail = envelopeDrag('r', w, h)
-  tail(34, 0, false, adjust)
-  tail(34, 0, true, adjust)
-  tail(68, 0, true, adjust)
+  tail(19, 0, false, adjust)
+  tail(19, 0, true, adjust)
+  tail(38, 0, true, adjust)
   assert.deepEqual(moves.slice(-2), [
     ['r', 0.25],
     ['r', 0.275]
