@@ -11,7 +11,7 @@ import { power, segments } from '../workspace/controls.js'
 import { destination, targetPath } from './route_target.js'
 import { live } from '../workspace/live.js'
 import { compareAlias } from '../fabric/choice_hold.js'
-import { listenInputs } from '../model/choices.js'
+import { listenRoute } from '../model/choices.js'
 import { comparisonButtons, inspectRoutes } from '../workspace/model_comparison.js'
 import { follow, allRoutes, returnDock } from '../workspace/navigation.js'
 import { into } from '../workspace/scroll.js'
@@ -130,40 +130,49 @@ function routeModes(source, count, positions) {
   return motion ? ['Depths', 'Travel', 'Curves'] : ['Depths', 'Curves']
 }
 
-function inputComparison(links, field) {
+// Keep the last auditioned destination as the reference, including its pad.
+function routeComparison(links, field, source) {
+  const s = editor.session
+  const name = field || source.name
+  const reference = field ? 'Base' : '− ' + name
+  const description = field ? field + ' without modulation' : 'without ' + name
   const choices = [
-    { key: 'full', label: 'Hear ' + field + ' as played', text: [symbol('right'), 'Full'] },
-    { key: 'base', label: 'Hear ' + field + ' without modulation', text: [symbol('right'), 'Base'] }
+    { key: 'full', label: 'Hear ' + name + ' as played', text: [symbol('right'), 'Full'] },
+    {
+      key: 'base',
+      label: 'Hear ' + description,
+      text: [symbol('right'), span('short-name', reference)]
+    }
   ]
   for (const [index, link] of links.entries()) {
-    const name = getSource(link.from).name
-    choices.push({
-      key: index,
-      label: 'Hear only ' + name + ' at ' + field,
-      text: symbol('headphones'),
-      style: 'icon hear'
-    })
+    const label = field
+      ? 'Hear only ' + getSource(link.from).name + ' at ' + field
+      : 'Hear ' + name + ' on ' + patchTitle(s.p, get(link.to), link.key) + ' alone'
+    choices.push({ key: index, label, text: symbol('headphones'), style: 'icon hear' })
   }
 
-  const s = editor.session
-  let input = links[0]
+  let last
   function hear(key) {
-    if (typeof key === 'number') {
-      input = links[key]
-      return listenInputs(s, input, 'only')
-    }
-    return listenInputs(s, input, key)
+    const solo = typeof key === 'number'
+    if (solo) last = links[key]
+    const link = last ?? links.find((l) => l.id === editor.view.route) ?? links[0]
+    return listenRoute(s, link, source?.id, solo ? 'only' : key)
   }
 
-  const [full, base, ...buttons] = comparisonButtons(choices, hear, { live: true })
+  const [full, base, ...buttons] = comparisonButtons(choices, hear, {
+    live: true,
+    sustain: !!field && !s.kit
+  })
   return {
     header: row('comparison-keys input-keys', full, base),
     connect(lane, i) {
-      const source = $('.source', lane)
+      const label = $(field ? '.source' : '.destination', lane)
       const button = buttons[i]
-      source.before(button)
-      source.title += ' · Hold or M to hear this input alone'
-      compareAlias(source, button)
+      label.before(button)
+      label.title += field
+        ? ' · Hold or M to hear this input alone'
+        : ' · Hold or M to hear this target alone'
+      compareAlias(label, button)
     }
   }
 }
@@ -204,7 +213,6 @@ function routeTable() {
     const content = [symbol('prev'), span('', label)]
     top.append(short('Return to ' + back.title, content, back.restore, 'flat route-return'))
   }
-  if (f.from || f.to) top.append(short('Show all connections', 'All', allRoutes), symbol('right'))
   const source = f.from && getSource(f.from)
   const own = assignments(f)
   const aligned = source?.kind === 'variation' ? voiceLinks(editor.session, source) : []
@@ -216,17 +224,26 @@ function routeTable() {
   const links = voices ? aligned : own
   const columns =
     source && links.length && mode !== 'Curves' && depths(source, links, mode === 'Travel', voices)
-  top.append(f.to ? destination(f, { header: true }) : voices?.title || span('where', title))
-  if (columns?.factor) top.append(columns.factor)
-  if (links.length && !voices && !f.to) top.append(span('route-count', String(links.length)))
-  const compare = field && links.length && inputComparison(links, field)
+  const shared = source && !voices && links.length > 1
+  const compare = (shared || (field && links.length)) && routeComparison(links, field, source)
+  if (f.from || f.to) {
+    const label = shared ? [symbol('links'), span('', 'All routes')] : 'All'
+    top.append(short('Show all connections', label, allRoutes, 'key route-list'))
+    if (!shared) top.append(symbol('right'))
+  }
+  if (!shared)
+    top.append(f.to ? destination(f, { header: true }) : voices?.title || span('where', title))
   if (compare) top.append(compare.header)
+  if (columns?.factor) top.append(columns.factor)
+  if (links.length && !voices && !f.to && !shared)
+    top.append(span('route-count', String(links.length)))
   top.append(gap())
   if (modes.length) {
+    const choose = (mode) => follow({ ...f, mode }, editor.view.route, back)
+    const options = () => modes.map((name) => cmd(name, () => choose(name)))
     top.append(
-      segments('Edit assignments', modes, mode, (mode) =>
-        follow({ ...f, mode }, editor.view.route, back)
-      )
+      segments('Edit assignments', modes, mode, choose),
+      menu('Edit assignments', options, [mode, symbol('down')], 'key route-mode')
     )
   }
   const list = div('link-list')
@@ -268,7 +285,7 @@ function routeTable() {
   }
   if (columns) list.classList.add('depths')
   const inputs = !f.from && !compare && inspectRoutes(links)
-  const outputs = !f.to && !voices && inspectRoutes(links, f)
+  const outputs = !f.to && !voices && !compare && inspectRoutes(links, f)
   links.forEach((link, i) => {
     const row = linkRow(link, columns, f.to && f, inputsView?.meters[i].element)
     if (compare) compare.connect(row, i)

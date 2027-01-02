@@ -4,6 +4,7 @@ const { insert } = require('../../src/editor/model/chain.js')
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { library } = require('./setup.cjs')
+const { play, difference } = require('./support/stereo.cjs')
 const {
   connectionChoice,
   listenRoute,
@@ -184,6 +185,46 @@ test('hearing one destination leaves its inputs and the unscaled motion elsewher
   ])
   assert.deepEqual(s.p, p)
   assert.equal(s.hasHistory, false)
+})
+
+test('full, without and single destinations sound distinct without editing the shared envelope', () => {
+  const s = new Session(library.get('sunroom').open().patch)
+  const before = copy(s.p)
+  const strike = s.p.mods.find((m) => m.name === 'Strike')
+  const links = s.p.links.filter((l) => l.from === strike.id)
+  const trial = (link, mode) => listenRoute(s, link, strike.id, mode).patch
+  const full = trial(links[0], 'full')
+  const without = trial(links[0], 'base')
+  assert.deepEqual(full, before)
+  for (const l of before.links) {
+    const heard = without.links.find((other) => other.id === l.id)
+    assert.deepEqual(heard, l.from === strike.id ? { ...l, on: 0 } : l)
+  }
+  const patches = [full, without, ...links.map((l) => trial(l, 'only'))]
+  const hits = patches.map((p) => play(p)(9600).samples)
+  for (const [i, hit] of hits.entries()) {
+    for (const other of hits.slice(i + 1)) assert.ok(difference(hit, other) > 1e-4)
+  }
+  assert.deepEqual(s.p, before)
+  assert.equal(s.hasHistory, false)
+})
+
+test('removing a controller from a stroke leaves the underlying envelope and other stroke alone', () => {
+  const p = library.get('emptyKit').open().patch
+  const part = p.parts[0]
+  const env = addMod(p, 'env')
+  const scaled = route(p, env, part.amp, 'level', -8, 'pressure')
+  const direct = route(p, 'pressure', part.amp, 'r', 12)
+  const s = new Session(p)
+  s.select(part.pad, 'B')
+  const heard = listenRoute(s, scaled, 'pressure', 'base')
+  const stroke = (link, key, suffix) => read(heard.patch, link, key, part.pad + suffix)
+  assert.equal(stroke(scaled, 'on', 'B'), 1)
+  assert.equal(stroke(scaled, 'viaAmount', 'B'), 0)
+  assert.equal(stroke(scaled, 'viaAmount', 'A'), scaled.viaAmount)
+  assert.equal(stroke(direct, 'on', 'B'), 0)
+  assert.equal(stroke(direct, 'on', 'A'), 1)
+  assert.equal(heard.pad.id, part.pad)
 })
 
 test('new depth follows a short stroke and accepts pitch movement in cents', () => {

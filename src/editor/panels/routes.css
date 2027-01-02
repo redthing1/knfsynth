@@ -169,11 +169,49 @@
 .link-title .kf-flag {
   flex: none;
 }
-.knf .link-title .hear {
+.knf .connections .hear {
   touch-action: none;
 }
-.input-lane:has(.hear:is([aria-pressed='true'], [data-heard])) {
+:is(.input-lane, .depth-column, .link-row):has(.hear:is([aria-pressed='true'], [data-heard])) {
   background: color-mix(in srgb, var(--ink) 18%, var(--knf-panel));
+}
+.knf .link-header .route-mode,
+.knf .link-header .route-list .kf-icon {
+  display: none;
+}
+@container (width < 610px) {
+  .knf .link-header .route-list .kf-icon {
+    display: block;
+    width: 13px;
+  }
+  .knf .link-header .route-list span {
+    display: none;
+  }
+}
+@container (width < 410px) {
+  .knf .link-header .add-target span {
+    display: none;
+  }
+  .knf .link-header .add-target {
+    min-width: var(--knf-button);
+  }
+}
+.link-header .input-keys {
+  flex: none;
+}
+.input-keys .short-name {
+  max-width: clamp(64px, 14cqw, 106px);
+}
+@container (width < 560px) {
+  .knf .link-header .kf-group {
+    display: none;
+  }
+  .knf .link-header .route-mode {
+    display: inline-flex;
+  }
+  .knf .link-header .route-mode .kf-icon {
+    width: 9px;
+  }
 }
 .knf .input-keys .kf-icon {
   width: 10px;
@@ -501,10 +539,6 @@
     flex-wrap: wrap;
     gap: 4px;
     padding: 4px 6px;
-  }
-  .connections .link-header .kf-group {
-    order: 1;
-    width: 100%;
   }
   .knf .link-row {
     min-height: 78px;

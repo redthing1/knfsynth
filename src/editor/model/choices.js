@@ -586,15 +586,17 @@ export function listenInputs(s, link, mode) {
   })
 }
 
-export function listenRoute(s, link, from) {
-  if (!from) return listenInputs(s, link, 'only')
+export function listenRoute(s, link, from, mode = 'only') {
+  if (!from) return listenInputs(s, link, mode)
 
-  // removing a multiplier must leave the movement underneath it playing.
+  // Keep dependencies of an isolated target. Removing a multiplier
+  // leaves the movement underneath it playing at its unscaled depth.
   return previewRoute(s, link, (p, set) => {
-    const required = upstream(p, [link.from, link.via])
+    if (mode === 'full') return
+    const required = mode === 'only' && upstream(p, [link.from, link.via])
     for (const l of paths(p, from)) {
-      if (required.has(l.to)) continue
-      const keep = l.id === link.id
+      if (required && required.has(l.to)) continue
+      const keep = mode === 'only' && l.id === link.id
       if (!keep && l.from !== from) set(l, 'viaAmount', 0)
       else set(l, 'on', keep ? 1 : 0)
     }

@@ -174,7 +174,12 @@ export function sources() {
 }
 
 export function targetMenu(from, name, select) {
-  return menu('Assign ' + name, () => destinations(from, select), '+ Target', 'key add-target')
+  return menu(
+    'Assign ' + name,
+    () => destinations(from, select),
+    ['+', span('', 'Target')],
+    'key add-target'
+  )
 }
 
 function destinations(from, select) {
