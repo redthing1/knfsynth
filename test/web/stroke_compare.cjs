@@ -5,11 +5,47 @@ const { library } = require('./setup.cjs')
 const { addPart, insert } = require('../../src/editor/model/compose.js')
 const { address, read } = require('../../src/editor/model/patch.js')
 const { Session } = require('../../src/editor/model/session.js')
-const { strokeCommands, strokeGroups, strokeValue } = require('../../src/editor/model/stroke_compare.js')
+const {
+  StrokeFocus,
+  strokeCommands,
+  strokeGroups,
+  strokeValue
+} = require('../../src/editor/model/stroke_compare.js')
 const { copyParts } = require('../../src/editor/model/transfer.js')
 
 const patch = (key) => library.get(key).open().patch
 const pair = (s, m, key) => ['A', 'B'].map((side) => strokeValue(s, m, key, s.pad + side))
+
+test('each pad keeps its last control through playback, restoring shared values and undo', () => {
+  const s = new Session(patch('metro'))
+  const pad = s.padData
+  const focus = new StrokeFocus()
+  const { node: amp, key } = focus.current(s)
+  assert.equal(key, 'd')
+  const [hit] = s.p.seq.events.filter((e) => e.pad === pad.id)
+  hit.alt = true
+  s.select(pad.id, 'A')
+  focus.select(s, amp, 'pitch')
+  s.param(amp, 'pitch').set(4)
+  s.select(pad.id)
+  s.param(amp, 'pitch').set(-2)
+  assert.deepEqual(pair(s, amp, 'pitch'), ['4 st', '1.5 st'])
+
+  s.select(s.p.pads[1].id)
+  const other = focus.current(s)
+  assert.equal(s.padFor(other.node).id, s.pad)
+  assert.equal(focus.select(s, amp, 'pitch'), false)
+  s.select(pad.id, 'A')
+  s.clearLocal(amp, 'pitch')
+  assert.deepEqual(pair(s, amp, 'pitch'), ['-2 st', '1.5 st'])
+  s.undo()
+  const next = focus.current(s)
+  assert.equal(next.node, s.byId.get(amp.id))
+  assert.equal(next.key, 'pitch')
+  assert.deepEqual(pair(s, next.node, next.key), ['4 st', '1.5 st'])
+  assert.equal(s.scope, 'A')
+  assert.ok(s.eventFor(hit.id).alt)
+})
 
 test('the comparison follows parts and restores just one setting from Shared', () => {
   const s = new Session(patch('bloodMoon'))

@@ -3,6 +3,7 @@ import { defaultPresets, library } from '../model/library.js'
 import { media } from '../model/material.js'
 import { clamp } from '../model/patch.js'
 import { ranges } from '../model/ranges.js'
+import { StrokeFocus } from '../model/stroke_compare.js'
 import { Session } from '../model/session.js'
 import { Desk } from './desk/positions.js'
 import { recall } from './recall.js'
@@ -20,6 +21,7 @@ function view(s, preset, pitch) {
     frames: {},
     collapsed: new Set(),
     pages: new Map(),
+    strokeFocus: new StrokeFocus(),
     bandPorts: new Set(),
     stepUnits: new Map(),
     zoom: preset.zoom ?? (s.kit ? 500 : 1000),

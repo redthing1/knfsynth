@@ -1,12 +1,11 @@
 import { menu } from '../fabric/controls.js'
-import { span, row, gap, $, $$, icon, short } from '../fabric/elements.js'
+import { span, gap, $, $$, short } from '../fabric/elements.js'
 import { contactEditor } from '../modules/contact/editor.js'
 import { bankEditor } from '../modules/partials/editor.js'
 import { tableEditor } from '../modules/table/editor.js'
 import { drawingLink } from '../modules/panel.js'
 import { lower } from '../panels/modulation.js'
-import { compareButton } from '../panels/stroke_compare.js'
-import { padTarget, strike, strokeTabs } from '../panels/play.js'
+import { scopes } from '../panels/stroke.js'
 import { rangeToolbar, rangeView } from '../panels/ranges.js'
 import { refreshStrip } from './strip.js'
 import { timeToolbar, timeline } from '../panels/time.js'
@@ -20,23 +19,10 @@ import { replacePath } from './path/map.js'
 import { selected } from './focus.js'
 import { tap as viewTap } from './listening.js'
 import { refresh } from './live.js'
-import { closeDrawing, visitOrigin, returnFromVisit, selectStroke } from './navigation.js'
+import { closeDrawing, visitOrigin, returnFromVisit } from './navigation.js'
 import { read } from './readout.js'
 
 const drawingEditors = { bank: bankEditor, table: tableEditor, contact: contactEditor }
-
-function scopes() {
-  const s = editor.session,
-    pad = s.padData
-  const scope = strokeTabs(pad, s.scope, selectStroke, true)
-  const play = icon(
-    'Hear ' + (s.scope === 'B' ? pad.alt : pad.main),
-    'right',
-    () => strike(pad, s.scope === 'B'),
-    'key strike'
-  )
-  return row('scopes', padTarget(span('pad-name', pad.name), pad), scope, play, compareButton(pad))
-}
 
 function context() {
   const { session: s, view: v, layout } = editor
@@ -65,15 +51,20 @@ function context() {
     return
   }
   if (origin) {
-    const name = origin.kind === 'part' ? partName(origin) : origin.name
-    const label = span('short-name', '‹ ' + origin.name)
+    const stroke = v.visit.destination && v.visit.scope
+    const name = stroke
+      ? origin.name + ' · ' + (stroke === 'A' ? origin.main : origin.alt)
+      : origin.kind === 'part'
+        ? partName(origin)
+        : origin.name
+    const label = span('short-name', '‹ ' + (stroke ? name : origin.name))
     const back = short('Back to ' + name, label, returnFromVisit, 'key visit-back')
     const header = $('#map .parts-label')
     if (header && !s.kit && layout === 'Desk' && !$('#show-map').offsetWidth)
       header.lastElementChild.before(back)
     else region.append(back)
   }
-  if (s.kit) region.append(scopes())
+  if (s.kit) region.append(scopes(layout === 'Desk' && !origin))
   if (layout === 'Ranges') region.append(gap(), rangeToolbar())
   if (layout === 'Time') region.append(gap(), timeToolbar())
   region.hidden = !region.childElementCount

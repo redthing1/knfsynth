@@ -102,6 +102,7 @@ function notify(type, object) {
     return
   }
   if (type === 'shape') {
+    editor.view.strokeFocus.select(s, object.node, object.key)
     editor.audio.value(object.node, object.key, object.value, object.scope)
     if (object.key === 'cycles') updateDrawingListen(object.node)
     refresh()
@@ -117,6 +118,7 @@ function notify(type, object) {
     refreshSources()
   } else editor.audio.value(m, k, scope && !s.has(m, k) ? null : ctl.value, scope)
   if (k === 'unison' && s.band === 'member') validateMonitor()
+  editor.view.strokeFocus.select(s, m, k)
   showParam(ctl)
   // changing to sync bypasses the driver's audio path on both ends of the wire.
   if (m.kind === 'wire' && k === 'link') {
@@ -266,6 +268,18 @@ function listen() {
       m = get(id)
     if (m && spec(editor.session.p, m, k)) showParam(param(m, k))
   }
+
+  // keep the comparison stable when crossing a dial on the way to the audition keys.
+  function selectField(e) {
+    if (!editor.session?.kit) return
+    const path = e.target.closest('[data-control]')?.dataset.control
+    if (!path) return
+    const [id, key] = path.split('.')
+    if (editor.view.strokeFocus.select(editor.session, get(id), key)) refresh()
+  }
+
+  $('#instrument').addEventListener('pointerdown', selectField, true)
+  $('#instrument').addEventListener('focusin', selectField)
   $('#instrument').addEventListener('pointerover', describe)
   $('#instrument').addEventListener('focusin', describe)
   $('#instrument').addEventListener('pointerdown', dragNode)

@@ -6,6 +6,41 @@ import { media } from './material.js'
 import { address, constituents, read, spec, title } from './patch.js'
 import { ranges } from './ranges.js'
 
+// Remember only identities. Undo and model swaps can replace the whole pad.
+export class StrokeFocus {
+  fields = new Map()
+
+  accepts(s, node, key) {
+    return (
+      node &&
+      s.padFor(node)?.id === s.pad &&
+      (spec(s.p, node, key) || shapes[node.kind]?.key === key)
+    )
+  }
+
+  select(s, node, key) {
+    if (!s.kit || !this.accepts(s, node, key)) return false
+    const current = this.fields.get(s.active + s.pad)
+    if (current?.id === node.id && current.key === key) return false
+    this.fields.set(s.active + s.pad, { id: node.id, key })
+    return true
+  }
+
+  // Start with the first difference, then stay on a control even after rejoining.
+  current(s) {
+    const saved = this.fields.get(s.active + s.pad)
+    if (saved) {
+      const node = s.byId.get(saved.id)
+      if (this.accepts(s, node, saved.key)) return { node, key: saved.key }
+    }
+    const first = strokeGroups(s, s.padData)[0]
+    if (!first) return
+    const { node, fields } = first
+    this.select(s, node, fields[0].key)
+    return { node, key: fields[0].key }
+  }
+}
+
 // Keep signal order. A route belongs with its receiver, even for a shared source.
 export function strokeGroups(s, pad) {
   const edits = new Map()
@@ -17,6 +52,7 @@ export function strokeGroups(s, pad) {
     }
   }
 
+  if (!edits.size) return []
   const groups = []
   for (const part of s.p.parts) {
     if (part.pad !== pad.id) continue

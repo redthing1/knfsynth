@@ -11,7 +11,7 @@
   }
 }
 .knf .kf-popup:has(> .stroke-compare) {
-  width: min(382px, 100vw - 16px);
+  width: min(476px, 100vw - 16px);
   max-width: none;
   max-height: min(80dvh, 590px);
   overflow-x: hidden;
@@ -29,12 +29,22 @@
 }
 .stroke-compare .stroke-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.75fr) repeat(2, minmax(0, 1fr));
   align-items: center;
   gap: 3px;
 }
 .stroke-compare .stroke-row > span {
   padding-left: 7px;
+}
+.stroke-compare .stroke-shared {
+  text-align: right;
+  padding-inline-end: 5px;
+}
+.stroke-compare .stroke-reset > span {
+  grid-column: span 2;
+}
+.knf .stroke-compare .stroke-cell.shared {
+  grid-template-columns: minmax(0, 1fr);
 }
 .stroke-section .stroke-row:hover {
   background: var(--knf-hover);
@@ -71,7 +81,7 @@
   justify-content: flex-end;
 }
 .knf .stroke-cell.own .flat {
-  color: var(--knf-ink);
+  color: var(--knf-gold);
   background: var(--knf-key);
 }
 .knf .stroke-cell .flat:hover {
@@ -81,5 +91,109 @@
 @media (pointer: coarse) {
   .stroke-compare {
     --knf-button: 32px;
+  }
+}
+
+#context .stroke-desk {
+  width: 100%;
+  justify-content: space-between;
+}
+#context .scopes {
+  font-size: var(--knf-compact);
+  font-variant-numeric: tabular-nums;
+}
+#context .stroke-edit,
+#context .stroke-hear,
+#context .stroke-base {
+  gap: 4px;
+}
+#context .stroke-edit {
+  flex: none;
+}
+#context .stroke-edit .edit-label,
+#context .stroke-base {
+  color: var(--knf-quiet);
+}
+#context .stroke-edit .stroke-name,
+#context .pad-key span:first-of-type {
+  max-width: 78px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#context .stroke-readout {
+  gap: 6px;
+  container: stroke / inline-size;
+  flex: 1;
+  min-width: min(136px, 43%);
+  justify-content: flex-end;
+}
+#context .pad-key {
+  padding: 0 6px;
+  gap: 4px;
+  font-size: inherit;
+}
+#context .stroke-listen {
+  gap: 1px;
+  flex: none;
+  width: 144px;
+}
+#context .stroke-listen .pad-key {
+  flex: 1;
+}
+#context .stroke-listen .icon {
+  width: 18px;
+  color: var(--knf-gold);
+}
+#context .stroke-field {
+  flex: 0 1 auto;
+  padding-inline: 3px;
+}
+#context .stroke-base {
+  flex: none;
+  padding-inline-end: 5px;
+  max-width: 150px;
+}
+#context .stroke-value {
+  color: var(--knf-ink);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#context .pad-key .stroke-value {
+  margin-left: auto;
+  padding-left: 2px;
+  max-width: 68px;
+}
+#context .stroke-value.own {
+  color: var(--knf-gold);
+}
+#context .lit .stroke-value {
+  color: inherit;
+}
+@container stroke (width < 510px) {
+  #context .stroke-base {
+    display: none;
+  }
+}
+@container stroke (width < 396px) {
+  #context .stroke-listen {
+    width: auto;
+  }
+  #context .stroke-listen :is(.stroke-value, .icon),
+  #context .stroke-field {
+    display: none;
+  }
+}
+@media (width < 720px) {
+  #context .edit-label {
+    display: none;
+  }
+  #context .scopes.stroke-desk .stroke-edit {
+    flex: 0 1 auto;
+  }
+  #context .scopes .pad-key {
+    padding-inline: 3px;
   }
 }

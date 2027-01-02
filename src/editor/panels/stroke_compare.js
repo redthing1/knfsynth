@@ -34,7 +34,14 @@ export function compareButton(d) {
   })
 }
 
-function hearButtons(pad, sides) {
+export function strokeSides(pad) {
+  return [
+    { side: 'A', name: pad.main, scope: pad.id + 'A' },
+    { side: 'B', name: pad.alt, scope: pad.id + 'B' }
+  ]
+}
+
+export function hearButtons(pad, sides, focus = false) {
   const hear = (side) => strike(pad, side === 'B')
   const pair = { begin: () => ({ visit: hear, finish() {} }) }
   return sides.map(({ name, side, scope }) => {
@@ -46,7 +53,7 @@ function hearButtons(pad, sides) {
     })
     b.title += ' · Hold M and move between strokes'
     b.dataset.trigger = scope
-    b.autofocus = side === (editor.session.scope || 'A')
+    b.autofocus = focus && side === (editor.session.scope || 'A')
     holdChoice(b, side, pair)
     return b
   })
@@ -60,20 +67,23 @@ function cell(group, field, column, edit) {
   const label = column.name + ' · ' + group.name + ' · ' + name
   const text = span('')
   const value = short('Edit ' + label, text, () => edit(side, node, key), 'flat')
-  const link = icon('Restore ' + label, 'links', () => {
-    s.clearLocal(node, key, scope)
-    value.focus({ preventScroll: true })
-  })
-  onContext(value, (_, point) =>
-    openCommands(value, label, strokeCommands(s, node, key, scope), point)
-  )
-  return live(row('stroke-cell', value, link), (n) => {
-    const own = s.has(node, key, scope)
+  const link =
+    side &&
+    icon('Restore ' + label, 'links', () => {
+      s.clearLocal(node, key, scope)
+      value.focus({ preventScroll: true })
+    })
+  if (side)
+    onContext(value, (_, point) =>
+      openCommands(value, label, strokeCommands(s, node, key, scope), point)
+    )
+  return live(row(side ? 'stroke-cell' : 'stroke-cell shared', value, link), (n) => {
+    const own = !!side && s.has(node, key, scope)
     const current = strokeValue(s, node, key, scope)
     n.classList.toggle('own', own)
-    link.hidden = !own
+    if (link) link.hidden = !own
     text.textContent = current
-    mark(value, 'Edit ' + label + ' · ' + current + (own ? '' : ' · Shared'))
+    mark(value, 'Edit ' + label + ' · ' + current + (!side || own ? '' : ' · Shared'))
     if (own) mark(link, 'Restore ' + label + ' to shared · ' + strokeValue(s, node, key))
   })
 }
@@ -81,13 +91,16 @@ function cell(group, field, column, edit) {
 export function compareStrokes(anchor, pad) {
   const s = editor.session
   if (s.pending) return
-  const sides = [
-    { side: 'A', name: pad.main, scope: pad.id + 'A' },
-    { side: 'B', name: pad.alt, scope: pad.id + 'B' }
-  ]
+  const sides = strokeSides(pad)
   const close = icon('Close comparison', 'close', () => dialog.close())
   const title = row('stroke-title', close, span('', pad.name))
-  const names = div('stroke-row stroke-hear', title, hearButtons(pad, sides))
+  const shared = { name: 'Shared', side: '', scope: '' }
+  const names = div(
+    'stroke-row stroke-hear',
+    title,
+    span('stroke-shared', 'Shared'),
+    hearButtons(pad, sides, true)
+  )
   const body = div('stroke-compare', names)
 
   function edit(side, node, key) {
@@ -95,6 +108,7 @@ export function compareStrokes(anchor, pad) {
       'close',
       () => {
         selectPad(pad.id, side)
+        editor.view.strokeFocus.select(s, node, key)
         openControl(node, key)
       },
       { once: true }
@@ -113,7 +127,7 @@ export function compareStrokes(anchor, pad) {
     const section = div('stroke-section', head('stroke-owner', name, hear))
     body.append(section)
     for (const field of group.fields) {
-      const cells = sides.map((column) => cell(group, field, column, edit))
+      const cells = [shared, ...sides].map((column) => cell(group, field, column, edit))
       section.append(div('stroke-row', span('', field.name), cells))
     }
   }

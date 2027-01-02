@@ -197,7 +197,7 @@
     #context .scopes .segment {
       padding-inline: 3px;
     }
-    #context .scopes :is(.strike, .compare-strokes) {
+    #context .scopes .compare-strokes {
       padding-inline: 3px;
       min-width: 24px;
     }
