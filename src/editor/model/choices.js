@@ -636,6 +636,15 @@ export function listenPosition(s, source, key, value = source[key]) {
   })
 }
 
+// keep the strike identical across a pad comparison. in particular, a
+// missing velocity layer must not send the remaining layers a louder note.
+export function listenLayer(s, part, omit = false) {
+  const trial = preview(s, part, (patch, owner) => {
+    if (omit) pin(patch, owner, 'on', 0)
+  })
+  return { ...trial, parts: [], solo: part && !omit ? part.id : trial.pad.id }
+}
+
 export function listenAlone(s, target, values) {
   const trial = listenFixed(s, target, values)
   return { ...trial, monitor: target.id, band: '', index: 0 }

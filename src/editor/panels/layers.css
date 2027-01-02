@@ -1,0 +1,117 @@
+.layered.timeline {
+  min-width: 0;
+}
+.layered .time-row {
+  grid-template-columns: clamp(129px, 12vw, 160px) minmax(0, 1fr) clamp(280px, 25vw, 324px);
+  gap: 10px;
+}
+.timeline.layered .time-row:not(.axis, .field-row) {
+  min-height: 65px;
+}
+.knf .timeline.layered .time-amp {
+  gap: 5px;
+}
+.timeline .axis .layer-keys {
+  align-self: center;
+}
+.knf .comparison-keys.layer-keys .kf-btn.key {
+  padding-inline: 4px;
+  min-width: 0;
+  height: 20px;
+  gap: 3px;
+  flex: 1;
+  touch-action: none;
+  font-size: var(--knf-compact);
+}
+.knf .time-amp .layer-keys .kf-btn.key:last-child {
+  flex: 1.5;
+}
+.knf .layer-keys .kf-btn.key span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.knf .layer-keys .kf-btn.key .kf-icon {
+  width: 10px;
+  flex: none;
+}
+.layer-values {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+}
+.layer-values > .kf-row {
+  justify-content: space-between;
+  gap: 4px;
+}
+.knf .layer-value {
+  font-size: var(--knf-compact);
+  color: var(--knf-muted);
+  gap: 3px;
+  --knf-number-width: clamp(46px, 4.25vw, 57px);
+}
+.knf .layer-value .kf-number {
+  font-size: 10.6px;
+}
+@container editors (width < 706px) {
+  .layered .time-row {
+    grid-template-columns: 110px minmax(0, 1fr) 257px;
+    gap: 7px;
+  }
+  .knf .layer-value {
+    --knf-number-width: 44px;
+  }
+}
+@container editors (width <610px) {
+  .timeline.layered .time-row {
+    grid-template-columns: 112px minmax(0, 1fr);
+    gap: 2px 9px;
+  }
+}
+@container editors (width <850px) {
+  .knf .layered .time-amp .layer-keys .kf-icon {
+    display: none;
+  }
+}
+
+.plot.time-graph .node.hold-point {
+  background: var(--knf-subtle);
+  width: 11px;
+  height: 9px;
+  border: none;
+  border-radius: 0;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.plot.time-graph.spent:not([data-handle='length']) :is(.gate-line, .hold-point) {
+  opacity: 0.32;
+}
+.plot.time-graph.fixed-hold .gate-line {
+  stroke: var(--knf-signal);
+  opacity: 0.55;
+}
+.plot.time-graph.fixed-hold .hold-point,
+.plot.time-graph[data-handle='length'] .hold-point {
+  background: var(--knf-signal);
+}
+.plot.time-graph[data-handle='length'] {
+  cursor: ew-resize;
+}
+.plot.time-graph[data-handle='length'] .gate-line {
+  opacity: 1;
+  stroke: var(--knf-signal);
+  stroke-width: 1.8;
+}
+.time-row:has(.time-graph[data-handle='length']) .layer-value:has([data-control$='.length']) {
+  color: var(--knf-signal);
+}
+
+.plot.time-graph .hold-remainder {
+  display: none;
+  stroke: var(--knf-signal);
+  stroke-dasharray: 2 3;
+}
+.plot.time-graph[data-handle='length'] .hold-remainder,
+.time-row:has(.layer-value:is(:hover, :focus-within) [data-control$='.length']) .hold-remainder {
+  display: block;
+}

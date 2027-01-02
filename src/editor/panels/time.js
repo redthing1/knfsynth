@@ -5,18 +5,19 @@ import { menu } from '../fabric/controls.js'
 import { div, span, row, head, panel, gap, pressed, short, cmd } from '../fabric/elements.js'
 import { fmt, ms } from '../fabric/parameter.js'
 import { canvas, curve, fill } from '../fabric/plot.js'
-import { read, paths } from '../model/patch.js'
-import { envelopeTimes, scaledTime } from '../model/timing.js'
+import { paths } from '../model/patch.js'
+import { scaledTime } from '../model/timing.js'
+import { layerKeys } from './layers.js'
 import { envelope } from '../modules/envelope.js'
 import { fieldTime, fieldControls } from '../modules/field.js'
 import { partMenu, addMod } from '../workspace/actions.js'
 import { beatMenu } from '../modules/beats.js'
-import { part, val, param, tint, editor, tempo } from '../workspace/context.js'
-import { pair, number, power, source, drag } from '../workspace/controls.js'
+import { part, val, tint, editor, tempo } from '../workspace/context.js'
+import { pair, number, power, source } from '../workspace/controls.js'
 import { solo, tap } from '../workspace/listening.js'
 import { live, timed, trackScan } from '../workspace/live.js'
 import { openDrawing, open, setView } from '../workspace/navigation.js'
-import { read as viewRead } from '../workspace/readout.js'
+import { timeGraph } from './time_graph.js'
 
 const ranges = [60, 125, 250, 500, 1000, 2000, 4000, 8000]
 function timeToolbar() {
@@ -55,7 +56,7 @@ function timeToolbar() {
   )
 }
 
-function axis() {
+function axis(layers) {
   const scale = div('ruler')
   for (let i = 0; i <= 8; i++) {
     const t = span('tick', i === 0 ? '0' : ms((editor.view.zoom * i) / 8))
@@ -64,104 +65,10 @@ function axis() {
   }
   return row(
     'time-row axis',
-    span('timeline-name', 'At trigger'),
+    layers?.all ?? span('timeline-name', 'At trigger'),
     scale,
     span('time-values', 'Base envelope')
   )
-}
-
-function events(m, scope) {
-  return envelopeTimes(m, (key) => read(editor.session.p, m, key, scope), editor.view.hold)
-}
-
-function pointing(m) {
-  const points = events(m, editor.session.scopeFor(m))
-  const { wait, a, d, s, r, gate } = points
-  const cv = (x) => x / editor.view.zoom
-  return {
-    delay: [cv(wait), 0.91],
-    a: [cv(wait + a), 0.09],
-    d: [cv(wait + a + d), 0.91 - s * 0.0082],
-    r: [cv(gate + r), 0.91]
-  }
-}
-
-function track(m, b) {
-  const s = editor.session,
-    v = editor.view,
-    n = canvas('Move the start, reshape the handles or drag between them', 'time-graph')
-  const ref = n.trace('base-line'),
-    area = n.trace('shade'),
-    line = n.trace(),
-    gateLine = n.trace('gate-line')
-  const handles = ['delay', 'a', 'd', 'r'].map((k) => [k, n.handle(k, 'node ' + k)])
-  const path = (points) =>
-    math.traceEnvelope(points, (sample) => {
-      // Include the exact onset, peak and gate even for subpixel attacks.
-      const { wait, a, d, gate, r } = points,
-        axis = editor.view.zoom
-      const times = [0, wait, wait + a, wait + a + d, gate, gate + r, axis]
-        .filter((t) => t <= axis)
-        .sort((a, b) => a - b)
-      let dstr = ''
-      for (let i = 1; i < times.length; i++) {
-        const t0 = times[i - 1],
-          t1 = times[i]
-        if (t0 === t1) continue
-        const seg = curve(88, (x) => 0.91 - 0.82 * sample(x * axis, gate), t0 / axis, t1 / axis)
-        dstr += dstr ? seg.replace('M', 'L') : seg
-      }
-      return dstr
-    })
-  live(n, () => {
-    const settings = events(m, s.scopeFor(m)),
-      points = pointing(m),
-      d = path(settings)
-    const x = (settings.gate / editor.view.zoom) * 360
-    gateLine(x < 360 ? 'M' + x + ' 0v100' : '')
-    line(d)
-    area(fill(d))
-    ref(s.scopeFor(m) ? path(events(m, '')) : '')
-    for (const [key, place] of handles) {
-      const [x, y] = points[key]
-      const hidden =
-        (key === 'r' &&
-          settings.s === 0 &&
-          settings.wait + settings.a + settings.d < settings.gate) ||
-        (['a', 'd'].includes(key) && x * editor.view.zoom > settings.gate)
-      place(hidden ? -1 : x, y)
-    }
-  })
-  envelope.track(n, m, (age) => age / editor.view.zoom)
-  drag(
-    n,
-    'Time · ' + (b?.name || m.name),
-    (q) => {
-      const p = pointing(m),
-        original = events(m, s.scopeFor(m))
-      const decayEnd = original.wait + original.a + original.d
-      const candidates = Object.entries(p).filter(
-        ([k, [a]]) =>
-          a <= 1 &&
-          (k === 'r'
-            ? original.s > 0 || decayEnd >= original.gate
-            : k === 'delay' || a * v.zoom <= original.gate)
-      )
-      const near = candidates
-        .map(([k, [x, y]]) => [Math.hypot((x - q.x) * q.w, (y - q.y) * q.h), k])
-        .sort((a, b) => a[0] - b[0])[0]
-      return { p, original, k: near?.[0] <= 14 ? near[1] : 'delay' }
-    },
-    (q, { original, k }) => {
-      const { dx, dy } = q.travel(k === 'd' ? undefined : 'x')
-      const key = k === 'delay' ? 'wait' : k
-      const factor = k === 'delay' ? 1 : original.factor
-      s.update(m, key, (original[key] + dx * v.zoom) / factor)
-      if (k === 'd') s.update(m, 's', original.s - dy / 0.0082)
-      viewRead((b?.name || m.name) + ' · ' + param(m, key).name, ms(val(m, key) * factor))
-    }
-  )
-  return n
 }
 
 function contourTime(m) {
@@ -194,7 +101,7 @@ function contourTime(m) {
   return plot
 }
 
-function timeRow(m, b) {
+function timeRow(m, b, layers) {
   const mod = envelopes.includes(m.kind)
   const name = mod
     ? source(m)
@@ -210,23 +117,14 @@ function timeRow(m, b) {
   if (!mod) name.dataset.part = b.id
   const title = mod
     ? div('timeline-name time-env', row('', power(m), name), envelope.start(m))
-    : div('timeline-name time-amp', row('', power(b), name, gap(), solo(b)), envelope.duration(m))
-  const contour = m.kind === 'contour'
-  const fields = contour
-    ? div('time-values', contourControls(m))
-    : row(
-        'time-values',
-        ...['wait', 'a', 'd', 's', 'r'].map((k) =>
-          div(
-            'time-value',
-            span('', k === 'wait' ? 'Start' : k.toUpperCase()),
-            number(m, k, {
-              format: (v) => (k === 's' ? fmtP(v) : v < 100 ? fmt(v) + ' ms' : ms(v))
-            })
-          )
-        )
+    : div(
+        'timeline-name time-amp',
+        row('', power(b), name, gap(), solo(b)),
+        layers?.forPart(b) ?? envelope.duration(m)
       )
-  const r = panel('time-row', title, contour ? contourTime(m) : track(m, b), fields)
+  const contour = m.kind === 'contour'
+  const values = contour ? div('time-values', contourControls(m)) : timeValues(m, layers)
+  const r = panel('time-row', title, contour ? contourTime(m) : timeGraph(m, b), values)
   r.dataset.module = m.id
   if (mod) tint(r, m)
   if (contour)
@@ -236,7 +134,35 @@ function timeRow(m, b) {
   return r
 }
 
-const fmtP = (v) => Math.round(v) + '%'
+function timeValues(m, layers) {
+  const field = (key) =>
+    number(m, key, {
+      format: (v) => (key === 's' ? Math.round(v) + '%' : v < 100 ? fmt(v) + ' ms' : ms(v))
+    })
+  const stages = ['a', 'd', 's', 'r']
+  if (!layers)
+    return row(
+      'time-values',
+      ['wait', ...stages].map((k) =>
+        div('time-value', span('', k === 'wait' ? 'Start' : k.toUpperCase()), field(k))
+      )
+    )
+  const cell = (label, n) => row('layer-value', span('', label), n)
+  return div(
+    'time-values layer-values',
+    row(
+      '',
+      cell('Start', field('wait')),
+      cell('Hold', number(m, 'length', { format: (v) => (v ? ms(v) : 'Auto') })),
+      cell('Scale', number(m, 'duration'))
+    ),
+    row(
+      '',
+      stages.map((k) => cell(k.toUpperCase(), field(k)))
+    )
+  )
+}
+
 // An unlooped noise field has a natural position under its amplitude
 // envelope. Frame positions and the original frequency editor share data.
 function fieldRow(m, b) {
@@ -267,8 +193,8 @@ function fieldRow(m, b) {
   return r
 }
 
-const rows = (b) => [
-  timeRow(b.amp, b),
+const rows = (b, layers) => [
+  timeRow(b.amp, b, layers),
   ...b.sources
     .filter(
       (m) =>
@@ -281,8 +207,14 @@ function timeline() {
   const s = editor.session,
     down = s.group.filter((b) => !val(b.amp, 'gate')),
     up = s.group.filter((b) => val(b.amp, 'gate'))
-  const block = div('timeline', axis(), ...down.flatMap(rows))
-  if (up.length) block.append(head('time-sub', 'On release'), ...up.flatMap(rows))
+  const layers = s.kit && s.group.length > 1 ? layerKeys(s) : undefined
+  const partRows = (b) => rows(b, layers)
+  const block = div(
+    layers ? 'timeline layered' : 'timeline',
+    axis(layers),
+    ...down.flatMap(partRows)
+  )
+  if (up.length) block.append(head('time-sub', 'On release'), ...up.flatMap(partRows))
   if (editor.view.showMod) {
     const envs = s.p.mods.filter((m) => {
       if (!envelopes.includes(m.kind)) return false
