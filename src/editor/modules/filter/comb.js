@@ -89,7 +89,7 @@ export function comb(m) {
             point.up.format()
     }
   })
-  pickupPlot(plot, m, handles, controls, (values, rate, key, heard) => {
+  const { holdPitch } = pickupPlot(plot, m, handles, controls, (values, rate, key, heard) => {
     const model = heard === loop ? { ...values, tap: 0 } : values
     const tuning = math.filterPitches(model, key, rate)
     const points = combPoints(tuning, model, rate, key)
@@ -124,7 +124,10 @@ export function comb(m) {
       const target = hit(p)
       if (!target) return filterDrag({ m, cut: loop.across, q: loop.up, axis }, p)
       inspect.hold(target)
-      if (target.order) return teeth.grab(target, p)
+      if (target.order) {
+        holdPitch(true)
+        return teeth.grab(target, p)
+      }
       const { across, up } = target
       const span = Math.log(across.max / across.min) / Math.log(axis.max / axis.min)
       const move = plotAxis(across, p.w, span * p.w)
@@ -139,6 +142,7 @@ export function comb(m) {
     () => {
       inspect.hold()
       handles.position()
+      holdPitch(false)
     }
   )
 }

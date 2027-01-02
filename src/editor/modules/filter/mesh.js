@@ -134,7 +134,7 @@ export function meshBody(m) {
     }
   })
 
-  const compare = pickupPlot(
+  const { compare } = pickupPlot(
     plot,
     m,
     handles,

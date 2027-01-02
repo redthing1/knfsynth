@@ -20,9 +20,9 @@ export function pickupPlot(plot, m, handles, points, draw, labelWidth) {
     draw(model, rate, key, heard, comparison)
   })
 
-  let playing, view, comparison
+  let playing, view, comparison, heldPitch
   function update(info) {
-    const key = soundingPitch(owner, info)
+    const key = heldPitch ?? soundingPitch(owner, info)
     const band = comparison || editor.view.spectrum === m.id ? '' : hearing()
     if (!view || view.key !== key || view.band !== band) view = { key, band }
     paint(info, view)
@@ -35,10 +35,21 @@ export function pickupPlot(plot, m, handles, points, draw, labelWidth) {
     playing = info
     update(info)
   })
-  return (choice) => {
+  function compare(choice) {
     if (comparison === choice) return
     comparison = choice
     view = null
     update(playing)
   }
+
+  // A played resonance can move an octave when a key is released.
+  // Keep the gesture in the register where the player picked it up.
+  function holdPitch(held) {
+    if (held) heldPitch = view?.key
+    else if (heldPitch != null) {
+      heldPitch = undefined
+      update(playing)
+    }
+  }
+  return { compare, holdPitch }
 }
