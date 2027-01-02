@@ -5,7 +5,14 @@ const { library } = require('./setup.cjs')
 const { Session } = require('../../src/editor/model/session.js')
 const { paths } = require('../../src/editor/model/patch.js')
 const { listenRoute } = require('../../src/editor/model/choices.js')
-const { groupRoute, routeGroups } = require('../../src/editor/model/route_groups.js')
+const {
+  editorChoice,
+  editorGroups,
+  editorSelection,
+  groupRoute,
+  routeGroups,
+  routePath
+} = require('../../src/editor/model/route_groups.js')
 const { nearbyRoute } = require('../../src/editor/workspace/route_selection.js')
 const { separateSource } = require('../../src/editor/panels/connection.js')
 const { throughSend } = require('../../src/editor/workspace/listen_path.js')
@@ -13,6 +20,7 @@ const { editor } = require('../../src/editor/workspace/context.js')
 const { partActions, moduleActions } = require('../../src/editor/workspace/actions.js')
 const {
   beginVisit,
+  groupTargets,
   follow,
   returnDock,
   visitOrigin,
@@ -296,4 +304,61 @@ test('Voice targets follow part order and resolve the same control only when uni
   const first = b.links.find((l) => l !== target)
   const ambiguous = { links: [first, target, { ...target, id: 'other' }] }
   assert.equal(groupRoute(s, ambiguous, current), first)
+})
+
+function choices(s, name) {
+  editor.current = { s, v: {} }
+  const source = s.p.mods.find((m) => m.name === name)
+  const links = paths(s.p, source.id)
+  const { fields } = groupTargets(links.map(routePath))
+  return editorGroups(s, routeGroups(s, links), fields)
+}
+
+test('a whole pad opens matching editors together and keeps the exact hit in focus', () => {
+  const s = new Session(library.get('ghosts').open().patch)
+  const before = structuredClone(s.p)
+  const groups = choices(s, 'Hand')
+  const hit = groups.find((g) => g.part.name === 'Second drag')
+  const tilt = hit.links.find((l) => l.key === 'tilt')
+  const { active, pad } = editorChoice(s, groups, tilt)
+  assert.equal(active, hit)
+  assert.equal(active.ids.size, 3)
+  assert.equal(pad.length, 2)
+  const all = editorSelection(s, groups, tilt)
+  assert.deepEqual(
+    all.paths,
+    groups.flatMap((g) => g.links.map(routePath))
+  )
+
+  const selection = editorSelection(s, pad, tilt)
+  assert.equal(selection.route, tilt)
+
+  const { ids } = groupTargets(selection.paths)
+  assert.equal(ids.length, 6)
+  assert.deepEqual(
+    ids.slice(0, 2),
+    pad.map((g) => g.links.find((l) => l.key === 'tilt').to)
+  )
+  assert.deepEqual(s.p, before)
+
+  s.select(hit.pad.id, 'B')
+  const local = choices(s, 'Hand')
+  assert.deepEqual(
+    local.map((g) => g.part),
+    pad.map((g) => g.part)
+  )
+  assert.equal(groupTargets(editorSelection(s, local, tilt).paths).multi, false)
+})
+
+test('a mixed selection keeps part order and excludes unselected fields', () => {
+  const s = new Session(library.get('crowded').open().patch)
+  const selected = choices(s, 'Tide').slice(-3)
+  const current = selected.at(-1).links[0]
+  const { paths, route } = editorSelection(s, selected, current)
+  assert.equal(route, current)
+  assert.equal(groupTargets(paths).ids.length, 4)
+  assert.deepEqual(
+    paths,
+    selected.flatMap((g) => g.links.map(routePath))
+  )
 })
