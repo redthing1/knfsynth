@@ -84,6 +84,22 @@ test('The display moves between packets and stops if the audio clock stalls', ()
   assert.equal(clock.elapsed(510), 0)
 })
 
+test('an early packet preserves the remaining travel between redraws', () => {
+  const clock = new Playhead()
+  const at = (t) => clock.last + clock.sampled(t)
+  clock.hear(0.01, 0, true)
+  at(16)
+  clock.hear(0.044, 32, true)
+  assert.equal(at(32), 26)
+  clock.hear(0.076, 48, true)
+  assert.equal(at(48), 42)
+  assert.equal(at(64), 58)
+  assert.equal(at(80), 74)
+  assert.equal(at(96), 76)
+  clock.hear(0, 100, true)
+  assert.equal(at(100), 0)
+})
+
 test('a short attack never forecasts a peak past a key-up between packets', () => {
   const clock = new Playhead()
   const times = { a: 70, d: 1300, r: 1630 }

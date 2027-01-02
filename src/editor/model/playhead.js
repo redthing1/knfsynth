@@ -11,10 +11,11 @@ export class Playhead {
     const time = seconds * 1000
     const origin = now - time
 
-    // start each measured interval at the previous paint so the first
-    // frame advances. cap the delay for large host blocks.
+    // an early packet can arrive while the last one is still on screen.
+    // keep the unpainted time so the head does not jump ahead and stall.
     const interval = active && this.running && time > this.last ? time - this.last : 0
-    this.due = Math.min(now + 25, (this.frame ?? now) + interval)
+    const start = Math.max(this.due ?? now, this.frame ?? now)
+    this.due = interval ? Math.min(now + 34, start + interval) : now
 
     if (!this.running || time <= this.last || Math.abs(origin - this.origin) > 60)
       this.origin = origin
