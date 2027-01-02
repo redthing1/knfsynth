@@ -768,7 +768,9 @@
 }
 .depths {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  /* Keep a pair side by side on a narrow dock. Leave room for the
+     part and field names before adding more columns beyond that. */
+  grid-template-columns: repeat(auto-fit, minmax(clamp(150px, 50cqw - 6px, 196px), 1fr));
   grid-auto-rows: minmax(112px, auto);
   align-content: start;
   scrollbar-gutter: stable;

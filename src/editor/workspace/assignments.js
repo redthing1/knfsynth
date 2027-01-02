@@ -81,6 +81,12 @@ function describeInputs(button, control, labels) {
   button.onpointerleave = button.onblur = () => restore?.()
 }
 
+function inputName(link) {
+  const source = getSource(link.from)
+  const via = getSource(link.via)
+  return via ? source.name + ' × ' + via.name : source.name
+}
+
 export function assignmentMark(m, key, node, control) {
   const links = incoming(editor.session.p, m.id, key)
   const button = short(
@@ -104,8 +110,7 @@ export function assignmentMark(m, key, node, control) {
     stripe.dataset.assignment = link.id
     live(stripe, (n) => n.classList.toggle('is-off', !val(link, 'on')))
     button.append(stripe)
-    const via = getSource(link.via)
-    labels.push(via ? from.name + ' × ' + via.name : from.name)
+    labels.push(inputName(link))
   }
   describeInputs(button, control, labels)
   const description = labels.join(' · ') + ' → ' + control
@@ -122,18 +127,20 @@ export function assignmentMark(m, key, node, control) {
   return button
 }
 
-function describeOutputs(id, links) {
+function describeOutputs(name, links) {
   const owners = new Set(links.map((link) => part(link.to)))
   const targets = links.slice(0, 3).map((link) => {
     const title = controlTitle(editor.session.p, get(link.to), link.key)
-    return owners.size > 1 ? title.name : title.field
+    const pad = get(part(link.to)?.pad)
+    if (pad && part(link.to).name !== pad.name) return pad.name + ' · ' + title.name
+    return owners.size > 1 || links.length === 1 ? title.name : title.field
   })
   if (links.length > targets.length) targets.push('+' + (links.length - targets.length))
   return showPath(
     span(
       'input-path',
-      span('input-target', getSource(id).name),
-      span('input-count', '→ ' + links.length),
+      span('input-target', name),
+      span('input-count', links.length === 1 ? '→' : '→ ' + links.length),
       span('input-names', targets.join(' / '))
     )
   )
@@ -183,7 +190,10 @@ export function traceAssignments(root) {
       ? paths(editor.session.p, from)
       : editor.session.p.links.filter((l) => l.id === id || (l.to === id && l.key === key))
     if (!related.length) return
-    if (from && !field && !editor.session.pending) restore = describeOutputs(from, related)
+    if (!field && !editor.session.pending) {
+      if (from) restore = describeOutputs(getSource(from).name, related)
+      else if (route && m?.kind === 'route') restore = describeOutputs(inputName(m), [m])
+    }
     const links = new Set(related.map((r) => r.id))
     const inputs = new Set(from ? [from] : related.flatMap((r) => [r.from, r.via]))
     const targets = new Set(related.map((l) => address(get(l.to), l.key)))

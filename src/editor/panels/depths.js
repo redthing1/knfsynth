@@ -51,15 +51,18 @@ function captions(links) {
       owners.size > 1 && b?.name,
       m.kind === 'feed' ? get(m.to).name : compactName(m)
     ].filter((word, i, all) => word && all.indexOf(word) === i)
-    const key = path[0] + ' · ' + field
-    names.set(l, { key, path })
-    if (!targets.has(key)) targets.set(key, m.id)
-    else if (targets.get(key) !== m.id) targets.set(key, null)
+    const captions = path.map((_, i) => path.slice(0, i + 1).join(' · '))
+    names.set(l, { field, captions })
+    for (const label of captions) {
+      const key = label + ' · ' + field
+      if (!targets.has(key)) targets.set(key, m.id)
+      else if (targets.get(key) !== m.id) targets.set(key, null)
+    }
   }
 
   return (l) => {
-    const { key, path } = names.get(l)
-    return targets.get(key) ? path[0] : path.join(' · ')
+    const { field, captions } = names.get(l)
+    return captions.find((label) => targets.get(label + ' · ' + field)) || captions.at(-1)
   }
 }
 
