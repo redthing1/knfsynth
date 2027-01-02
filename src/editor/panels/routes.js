@@ -10,7 +10,9 @@ import { get, getSource, val, tint, editor, clipboard } from '../workspace/conte
 import { power, segments } from '../workspace/controls.js'
 import { destination, targetPath } from './route_target.js'
 import { live } from '../workspace/live.js'
-import { inspectRoutes } from '../workspace/model_comparison.js'
+import { compareAlias } from '../fabric/choice_hold.js'
+import { listenInputs } from '../model/choices.js'
+import { comparisonButtons, inspectRoutes } from '../workspace/model_comparison.js'
 import { follow, allRoutes, returnDock } from '../workspace/navigation.js'
 import { into } from '../workspace/scroll.js'
 import {
@@ -128,6 +130,44 @@ function routeModes(source, count, positions) {
   return motion ? ['Depths', 'Travel', 'Curves'] : ['Depths', 'Curves']
 }
 
+function inputComparison(links, field) {
+  const choices = [
+    { key: 'full', label: 'Hear ' + field + ' as played', text: [symbol('right'), 'Full'] },
+    { key: 'base', label: 'Hear ' + field + ' without modulation', text: [symbol('right'), 'Base'] }
+  ]
+  for (const [index, link] of links.entries()) {
+    const name = getSource(link.from).name
+    choices.push({
+      key: index,
+      label: 'Hear only ' + name + ' at ' + field,
+      text: symbol('headphones'),
+      style: 'icon hear'
+    })
+  }
+
+  const s = editor.session
+  let input = links[0]
+  function hear(key) {
+    if (typeof key === 'number') {
+      input = links[key]
+      return listenInputs(s, input, 'only')
+    }
+    return listenInputs(s, input, key)
+  }
+
+  const [full, base, ...buttons] = comparisonButtons(choices, hear, { live: true })
+  return {
+    header: row('comparison-keys input-keys', full, base),
+    connect(lane, i) {
+      const source = $('.source', lane)
+      const button = buttons[i]
+      source.before(button)
+      source.title += ' · Hold or M to hear this input alone'
+      compareAlias(source, button)
+    }
+  }
+}
+
 function destinationInputs(focus, links, list) {
   const { strip, meters } = controlHistory(get(focus.to), focus.key, links, { focus, owner: list })
   const labels = ['Source', 'Played', 'Depth', 'Response'].map((name) => span('', name))
@@ -151,8 +191,9 @@ function destinationInputs(focus, links, list) {
 
 function routeTable() {
   const f = editor.view.follow
+  const field = f.to && spec(editor.session.p, get(f.to), f.key).name
   const title = f.to
-    ? targetPath(get(f.to)) + ' · ' + spec(editor.session.p, get(f.to), f.key).name
+    ? targetPath(get(f.to)) + ' · ' + field
     : f.from
       ? getSource(f.from).name
       : 'All connections'
@@ -178,6 +219,8 @@ function routeTable() {
   top.append(f.to ? destination(f, { header: true }) : voices?.title || span('where', title))
   if (columns?.factor) top.append(columns.factor)
   if (links.length && !voices && !f.to) top.append(span('route-count', String(links.length)))
+  const compare = field && links.length && inputComparison(links, field)
+  if (compare) top.append(compare.header)
   top.append(gap())
   if (modes.length) {
     top.append(
@@ -224,10 +267,11 @@ function routeTable() {
     if (editors) top.insertBefore(editors, top.lastChild)
   }
   if (columns) list.classList.add('depths')
-  const inputs = !f.from && inspectRoutes(links)
+  const inputs = !f.from && !compare && inspectRoutes(links)
   const outputs = !f.to && !voices && inspectRoutes(links, f)
   links.forEach((link, i) => {
     const row = linkRow(link, columns, f.to && f, inputsView?.meters[i].element)
+    if (compare) compare.connect(row, i)
     if (inputs) inputs($('.source', row), i)
     if (outputs) outputs($('.destination', row), i)
     list.append(row)

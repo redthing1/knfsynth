@@ -1,9 +1,21 @@
 import { $$ } from './elements.js'
 import { onHold } from './input.js'
 
-const target = (node) =>
-  node?.closest?.('[data-model-choice]') ||
-  node?.closest?.('.kf-option')?.querySelector('[data-model-choice]')
+function target(node) {
+  const button = node?.closest?.('[data-model-choice],[data-compare-alias]')
+  return (
+    button?.compareAlias ||
+    button ||
+    node?.closest?.('.kf-option')?.querySelector('[data-model-choice]')
+  )
+}
+
+// the name and its listen button share a single keyboard stop during comparison.
+export function compareAlias(name, button) {
+  name.dataset.compareAlias = ''
+  name.compareAlias = button
+  onHold(name, (_, press) => compare(button, press))
+}
 
 function pressTarget(node) {
   return target(node) || node?.closest?.('[data-compare-select]')

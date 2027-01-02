@@ -165,6 +165,20 @@
 .link-title .kf-flag {
   flex: none;
 }
+.knf .link-title .hear {
+  touch-action: none;
+}
+.input-lane:has(.hear:is([aria-pressed='true'], [data-heard])) {
+  background: color-mix(in srgb, var(--ink) 18%, var(--knf-panel));
+}
+.knf .input-keys .kf-icon {
+  width: 10px;
+}
+@container (width < 610px) {
+  .link-header .input-keys .kf-icon {
+    display: none;
+  }
+}
 .knf .link-title :is(.source, .via) {
   min-width: 0;
   flex-shrink: 1;

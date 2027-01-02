@@ -560,27 +560,45 @@ export function pin(p, node, key, value, scope) {
   for (const fields of Object.values(p.local)) delete fields[address(node, key)]
 }
 
-// At a dial, hear one input. At a source, hear one destination.
-// Removing a multiplier must leave the movement underneath it playing.
-export function listenRoute(s, link, from) {
+function previewRoute(s, link, edit) {
   return preview(
     s,
     s.owners.get(link.to),
     (p) => {
-      const peers = from ? paths(p, from) : incoming(p, link.to, link.key)
-      const required = from ? upstream(p, [link.from, link.via]) : null
-      for (const l of peers) {
-        if (required?.has(l.to)) continue
+      const set = (l, key, value) => {
         const pad = s.scope && s.padFor(l)
-        const scope = pad && pad.id + s.scope
-        const keep = l.id === link.id
-        if (!keep && from && l.from !== from) pin(p, l, 'viaAmount', 0, scope)
-        else pin(p, l, 'on', keep ? 1 : 0, scope)
+        pin(p, l, key, value, pad && pad.id + s.scope)
       }
+      edit(p, set)
       return lookup(p, link.id)
     },
     destination(s, s.byId.get(link.to))
   )
+}
+
+// Keep the same player and detector path for the reference and isolated input.
+export function listenInputs(s, link, mode) {
+  return previewRoute(s, link, (p, set) => {
+    if (mode === 'full') return
+    for (const l of incoming(p, link.to, link.key)) {
+      set(l, 'on', mode === 'only' && l.id === link.id ? 1 : 0)
+    }
+  })
+}
+
+export function listenRoute(s, link, from) {
+  if (!from) return listenInputs(s, link, 'only')
+
+  // removing a multiplier must leave the movement underneath it playing.
+  return previewRoute(s, link, (p, set) => {
+    const required = upstream(p, [link.from, link.via])
+    for (const l of paths(p, from)) {
+      if (required.has(l.to)) continue
+      const keep = l.id === link.id
+      if (!keep && l.from !== from) set(l, 'viaAmount', 0)
+      else set(l, 'on', keep ? 1 : 0)
+    }
+  })
 }
 
 export function listenSettings(s, target, settings) {

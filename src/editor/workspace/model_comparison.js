@@ -156,12 +156,12 @@ export function comparisonButtons(
     sustain,
     live
   })
-  return options.map(({ key, label, text }, i) => {
+  return options.map(({ key, label, text, style = 'key' }, i) => {
     const trial = audition(
       () => prepare(key),
       (error) => say(error.message),
       label,
-      { style: 'key', text }
+      { style, text }
     )
     trial.live = live
     if (show) trial.draw = (info) => show(info ? playing : undefined)

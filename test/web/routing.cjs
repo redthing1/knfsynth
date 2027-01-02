@@ -7,6 +7,7 @@ const { library } = require('./setup.cjs')
 const {
   connectionChoice,
   listenRoute,
+  listenInputs,
   feedChoice,
   sourceChoice,
   modulationChoice
@@ -138,6 +139,28 @@ test('hearing one input changes only that control on the selected stroke', () =>
   assert.equal(heard.scope, 'B')
   assert.equal(heard.parts[0].id, part.id)
   assert.deepEqual(heard.patch.links, [quiet, other, release])
+  assert.deepEqual(s.p, before)
+  assert.equal(s.hasHistory, false)
+})
+
+test('Full and Base keep the same pad and leave other controls and strokes intact', () => {
+  const p = library.get('emptyKit').open().patch
+  const part = p.parts[0]
+  const level = route(p, 'pressure', part.amp, 'level', -8)
+  route(p, 'key', part.amp, 'level', 3)
+  route(p, 'key', part.amp, 'r', 40)
+  const s = new Session(p)
+  s.select(part.pad, 'B')
+  const before = copy(s.p)
+  const base = listenInputs(s, level, 'base')
+  const full = listenInputs(s, level, 'full')
+  assert.equal(base.pad.id, full.pad.id)
+  assert.equal(base.scope, 'B')
+  const enabled = (stroke) =>
+    base.patch.links.map((l) => read(base.patch, l, 'on', part.pad + stroke))
+  assert.deepEqual(enabled('A'), [1, 1, 1])
+  assert.deepEqual(enabled('B'), [0, 0, 1])
+  assert.deepEqual(full.patch, before)
   assert.deepEqual(s.p, before)
   assert.equal(s.hasHistory, false)
 })
