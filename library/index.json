@@ -35,6 +35,8 @@
     "undertow": { "category": "Bass", "style": "Reed bass", "first": 24 },
     "updraft": { "category": "Bass", "style": "Vowel bass", "first": 36 },
     "slag": { "category": "Bass", "style": "Industrial bass", "first": 24, "dock": "Strip", "zoom": 1000, "hold": 620 },
+    "wax": { "category": "Bass", "style": "Liquid acid", "first": 24, "dock": "Strip", "zoom": 1000, "hold": 620 },
+    "suede": { "category": "Bass", "style": "Muted bass", "first": 24, "dock": "Strip", "zoom": 1000, "hold": 680 },
     "rosin": { "category": "Leads", "style": "Bowed string", "first": 36, "dock": "Motion", "hold": 1270 },
     "stave": { "category": "Leads", "style": "Reed stack", "first": 48, "dock": "Strip", "hold": 1150 },
     "kite": { "category": "Leads", "style": "Reed lead", "first": 48, "dock": "Strip", "hold": 1280 },
@@ -125,6 +127,9 @@
     "stairwell": { "category": "Keys & chords", "style": "Industrial piano", "first": 36, "dock": "Strip", "zoom": 2500, "hold": 1800 },
     "sodium": { "category": "Keys & chords", "style": "Darksynth brass", "first": 36, "dock": "Strip", "zoom": 2500, "hold": 2100 },
     "flue": { "category": "Keys & chords", "style": "Industrial organ", "first": 36, "dock": "Strip", "zoom": 3000, "hold": 2500 },
+    "suitcase": { "category": "Keys & chords", "style": "Suitcase EP", "first": 36, "dock": "Strip", "zoom": 2000, "hold": 1650 },
+    "amber": { "category": "Keys & chords", "style": "Fusion synth", "first": 36, "dock": "Strip", "zoom": 2500, "hold": 1850 },
+    "silk": { "category": "Keys & chords", "style": "Soul chords", "first": 36, "dock": "Strip", "zoom": 2500, "hold": 2100 },
     "bronze": {
       "category": "Plucks & bells",
       "style": "Mallets",
@@ -165,6 +170,7 @@
     "beryl": { "category": "Plucks & bells", "style": "Glass pipes", "first": 48, "hold": 1650 },
     "cobalt": { "category": "Plucks & bells", "style": "Shoegaze bell", "first": 36, "dock": "Strip", "zoom": 2000, "hold": 1500 },
     "ratchet": { "category": "Plucks & bells", "style": "Industrial pluck", "first": 36, "dock": "Strip", "zoom": 1000, "hold": 420 },
+    "saffron": { "category": "Plucks & bells", "style": "Vibraphone", "first": 48, "dock": "Strip", "zoom": 3000, "hold": 2000 },
     "rime": { "category": "Textures", "style": "Glass choir", "first": 36, "hold": 2200 },
     "frost": { "category": "Textures", "style": "Noise shimmer", "first": 36, "hold": 900 },
     "rain": {
@@ -290,6 +296,7 @@
     "corkscrew": { "category": "Breakbeats", "style": "Dub Funk", "pad": "n11", "dock": "Pattern", "velocity": 112 },
     "lift": { "category": "Breakbeats", "style": "Electro", "velocity": 112 },
     "velvetCrush": { "category": "Breakbeats", "style": "Shoegaze", "pad": "n9", "dock": "Pattern", "velocity": 112 },
+    "brukAcid": { "category": "Breakbeats", "style": "Broken beat", "pad": "n10", "dock": "Pattern", "velocity": 114 },
     "tailfin": { "category": "Electronic", "style": "Synthwave", "pad": "n10", "dock": "Pattern", "velocity": 112 },
     "redline": { "category": "Electronic", "style": "Synthwave", "pad": "n10", "dock": "Pattern", "velocity": 112 },
     "afterglow": { "category": "Electronic", "style": "Synthwave", "pad": "n12", "dock": "Pattern", "velocity": 112 },
@@ -333,6 +340,7 @@
       "hold": 490,
       "velocity": 108
     },
+    "nightcap": { "category": "Jazz & Pop", "style": "Neo-soul", "pad": "n12", "dock": "Pattern", "velocity": 112 },
     "parasol": { "category": "Jazz & Pop", "style": "Jazz", "pad": "n11", "dock": "Pattern", "velocity": 112 },
     "splitPea": { "category": "Jazz & Pop", "style": "Jazz", "pad": "n11", "dock": "Pattern", "velocity": 112 },
     "daybreak": { "category": "Jazz & Pop", "style": "J-Pop", "pad": "n12", "dock": "Pattern", "velocity": 112 },
