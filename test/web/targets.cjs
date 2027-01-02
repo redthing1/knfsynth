@@ -1,6 +1,10 @@
 'use strict'
 const assert = require('node:assert/strict')
 const test = require('node:test')
+const { library } = require('./setup.cjs')
+const { editor } = require('../../src/editor/workspace/context.js')
+const { Session } = require('../../src/editor/model/session.js')
+const { neighbours, positionOf, splitInput } = require('../../src/editor/workspace/path/preview.js')
 const { chain } = require('../../src/editor/model/chain.js')
 const { addPart, addSource, insert, route } = require('../../src/editor/model/compose.js')
 const { build } = require('../../src/editor/model/create.js')
@@ -93,4 +97,36 @@ test('a nested split compares its own branches and rejoins inside its parent', (
   assert.equal(choices.at(-2).path, model.first)
   joined.path.index = joined.index
   assert.equal(model.nearby(joined.path), choices)
+})
+
+test('nested mixer labels trace the source through a group and a full-band branch', () => {
+  const p = library.get('ferro').open().patch
+  const s = new Session(p)
+  editor.current = { s }
+  const part = s.p.parts[0]
+  const pickup = part.fx[0].lanes[0]
+  const split = pickup.fx[0]
+  const reed = split.lanes[0]
+  const input = part.sources[0].name
+  assert.equal(splitInput(s.p, split), input)
+  assert.equal(positionOf(reed)[0], input)
+  assert.deepEqual(neighbours({ owner: reed, index: 0 }, part), [input, reed.fx[0].name])
+  assert.deepEqual(neighbours({ owner: reed }, part), [reed.fx.at(-1).name, reed.name + ' level'])
+})
+
+test('the closest processor or divider supplies a nested split even when moving an effect', () => {
+  const p = build('Branches')
+  const part = addPart(p, 'osc', 'Signal')
+  const outer = insert(p, part, 'parallel', { type: 1 })
+  const lane = outer.lanes[1]
+  const processor = insert(p, lane, 'drive')
+  const inner = insert(p, lane, 'parallel')
+  const s = new Session(p)
+  editor.current = { s }
+  assert.equal(splitInput(p, inner), processor.name)
+  const port = s.branchInputs(outer)[lane.input]
+  assert.ok(port)
+  assert.equal(splitInput(p, inner, processor), port)
+  lane.input = 0
+  assert.equal(splitInput(p, inner, processor), part.amp.name)
 })

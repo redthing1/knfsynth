@@ -27,10 +27,30 @@ function incoming(node, part) {
   return routeNames(node) || outputName(node)
 }
 
+function laneInput(p, part, stage, lane) {
+  if (stage.kind === 'parallel') {
+    const input = val(lane, 'input')
+    return input ? editor.session.branchInputs(stage)[input] : undefined
+  }
+  if (stage.kind !== 'groups') return stage.name
+  const { members, sent, name } = groupSources(part || p, lane)
+  return !members.length && sent.length === 1 ? sendName(sent[0]) : name
+}
+
+// a split at the head of a full-band branch inherits its parent's input.
 function splitInput(p, stage, moving) {
-  const { order, index, through, part } = chain.locate(p, stage)
-  const prior = moving && order[index - 1] === moving ? order[index - 2] : order[index - 1]
-  return incoming(prior, part) || through.at(-1)?.lane.name || origin(part)
+  let step = chain.locate(p, stage)
+  const { through, part } = step
+  for (let i = through.length - 1; ; i--) {
+    const { order, index } = step
+    const skip = moving && order[index - 1] === moving
+    const prior = order[index - (skip ? 2 : 1)]
+    if (prior) return incoming(prior, part)
+    if (i < 0) return origin(part)
+    step = through[i]
+    const source = laneInput(p, part, step.stage, step.lane)
+    if (source) return source
+  }
 }
 
 // name the two sides of the gap as the player hears them.
@@ -52,14 +72,7 @@ function neighbours(place, part, moving) {
   if (feedbackPaths[owner?.kind]) return [input ? left : owner.name, order[gap]?.name || 'Feedback']
   if (lane && !input) {
     const { stage } = chain.locate(p, owner)
-    if (stage.kind === 'parallel') {
-      const input = val(owner, 'input')
-      const port = input && editor.session.branchInputs(stage)[input]
-      left = port || splitInput(p, stage, moving?.node)
-    } else {
-      const { members, sent, name } = groupSources(part || p, owner)
-      left = !members.length && sent.length === 1 ? sendName(sent[0]) : name
-    }
+    left = laneInput(p, part, stage, owner) || splitInput(p, stage, moving?.node)
   }
   const end = lane
     ? chain.sourceLanes(p, part)?.has(owner)
