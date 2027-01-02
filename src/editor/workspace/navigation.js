@@ -16,6 +16,7 @@ import { toggleMap, revealPart, reveal, selected } from './focus.js'
 import { linkMode, modPath, receiving } from './driver.js'
 import { listen } from './listening.js'
 import { refresh } from './live.js'
+import { locateRoute, nearbyRoute } from './route_selection.js'
 import { into, rememberViewport } from './scroll.js'
 
 export function showWorkspace() {
@@ -233,6 +234,8 @@ function returnDock(detail) {
 
 function follow(f = {}, route = '', back = returnDock()) {
   editor.view.routeBack = back
+  const s = editor.session
+  if (f.from && !route) route = nearbyRoute(f.from, s.recentPart, s.pad)?.id ?? ''
   editor.view.route = route
   editor.view.linkScroll = 0
   editor.view.follow = f
@@ -263,6 +266,13 @@ function openPart(b, target) {
   showWorkspace()
   const { session: s, view: v, layout } = editor
   if (v.visit?.send) v.visit = null
+  if (b && v.aux === 'Routes' && v.follow.from) {
+    const link = nearbyRoute(v.follow.from, b)
+    if (link) {
+      v.route = link.id
+      locateRoute($('#lower .link-list'), v.route)
+    }
+  }
   const focus = target ?? s.editorFor(b)
   const inLayout = !v.drawingId && !v.together
 
@@ -564,6 +574,10 @@ function selectPad(pad, scope = '', previous) {
   if (changed) {
     if (!v.visit) listen('')
     v.focus = previous?.focus ?? s.editorFor()
+    if (!previous && v.aux === 'Routes' && v.follow.from) {
+      const link = nearbyRoute(v.follow.from, s.recentPart, pad)
+      if (link) v.route = link.id
+    }
     v.together = null
     if (v.drawingId) v.drawingId = shapes[get(v.focus)?.kind]?.editor ? v.focus : null
     v.event = s.eventFor(previous?.event ?? v.event)?.id

@@ -36,19 +36,24 @@ function captions(links) {
   const s = editor.session
   const owners = new Set(links.map((l) => part(l.to)))
   const pads = new Set([...owners].map((b) => b?.pad))
+  const layered = new Set()
+  for (const b of owners) {
+    if (b?.pad && s.p.parts.some((other) => other !== b && other.pad === b.pad)) layered.add(b.pad)
+  }
   const names = new Map()
   const targets = new Map()
 
-  // In a kit, start with the pad. Inside a pad or a Voice sound,
-  // start with the part. Expand shared labels to distinguish the knobs.
+  // Lead with the part on layered pads, so the distinguishing name
+  // survives truncation. Expand only the labels that still collide.
   for (const l of links) {
     const m = get(l.to)
     const b = part(l.to)
     const pad = get(b?.pad)
     const field = spec(s.p, m, l.key).name
+    const owner = owners.size > 1 && b?.name
+    const kit = pad && (pads.size > 1 || s.pad !== pad.id) && pad.name
     const path = [
-      pad && (pads.size > 1 || s.pad !== pad.id) && pad.name,
-      owners.size > 1 && b?.name,
+      ...(pad && layered.has(pad.id) ? [owner, kit] : [kit, owner]),
       m.kind === 'feed' ? get(m.to).name : compactName(m)
     ].filter((word, i, all) => word && all.indexOf(word) === i)
     const captions = path.map((_, i) => path.slice(0, i + 1).join(' · '))

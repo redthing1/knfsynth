@@ -14,7 +14,8 @@ import { compareAlias } from '../fabric/choice_hold.js'
 import { listenRoute } from '../model/choices.js'
 import { comparisonButtons, inspectRoutes } from '../workspace/model_comparison.js'
 import { follow, allRoutes, returnDock } from '../workspace/navigation.js'
-import { into } from '../workspace/scroll.js'
+import { groupRoute, routeGroups } from '../model/route_groups.js'
+import { markRoute, locateRoute } from '../workspace/route_selection.js'
 import {
   routeControls,
   pasteResponse,
@@ -38,19 +39,21 @@ function assignments({ from, to, key }) {
   return p.links
 }
 
-function markRoute(list, id) {
-  const selected = $('.selected', list)
-  if (selected?.dataset.route === id) return selected
-  selected?.classList.remove('selected')
-  const row = $('[data-route="' + id + '"]', list)
-  row?.classList.add('selected')
-  return row
-}
-
-function locateRoute(list, id) {
-  if (!id) return
-  const row = markRoute(list, id)
-  if (row) into(row, list)
+function targetJump(groups, count, list, besideSource) {
+  const choices = () =>
+    groups.map((group) => {
+      const { part, pad, links } = group
+      const current = get(editor.view.route)
+      const name = [...new Set([pad?.name, part?.name].filter(Boolean))].join(' · ') || 'Shared'
+      const jump = () => {
+        editor.view.route = groupRoute(editor.session, group, current).id
+        const row = locateRoute(list, editor.view.route)
+        if (row) $('.destination', row)?.focus({ preventScroll: true })
+      }
+      return { name, action: jump, hint: String(links.length), current: links.includes(current) }
+    })
+  const text = besideSource ? ['→ ' + count] : [String(count), span('', 'targets')]
+  return menu('Jump to target', choices, [...text, symbol('down')], 'key target-jump')
 }
 
 function showLink(link, { created } = {}) {
@@ -131,7 +134,7 @@ function routeModes(source, count, positions) {
 }
 
 // Keep the last auditioned destination as the reference, including its pad.
-function routeComparison(links, field, source) {
+function routeComparison(links, field, source, list) {
   const s = editor.session
   const name = field || source.name
   const reference = field ? 'Base' : '− ' + name
@@ -151,11 +154,13 @@ function routeComparison(links, field, source) {
     choices.push({ key: index, label, text: symbol('headphones'), style: 'icon hear' })
   }
 
-  let last
   function hear(key) {
     const solo = typeof key === 'number'
-    if (solo) last = links[key]
-    const link = last ?? links.find((l) => l.id === editor.view.route) ?? links[0]
+    if (solo) {
+      editor.view.route = links[key].id
+      markRoute(list, editor.view.route)
+    }
+    const link = links.find((l) => l.id === editor.view.route) ?? links[0]
     return listenRoute(s, link, source?.id, solo ? 'only' : key)
   }
 
@@ -221,11 +226,13 @@ function routeTable() {
   const modes = routeModes(source, own.length, positions)
   const mode = modes.includes(f.mode) ? f.mode : modes[0]
   const voices = positions && mode === positions && voiceEditor(source, aligned, f, name)
-  const links = voices ? aligned : own
+  const list = div('link-list')
+  const groups = source && !voices && own.length > 3 ? routeGroups(editor.session, own) : []
+  const links = groups.length > 1 ? groups.flatMap((g) => g.links) : voices ? aligned : own
   const columns =
     source && links.length && mode !== 'Curves' && depths(source, links, mode === 'Travel', voices)
   const shared = source && !voices && links.length > 1
-  const compare = (shared || (field && links.length)) && routeComparison(links, field, source)
+  const compare = (shared || (field && links.length)) && routeComparison(links, field, source, list)
   if (f.from || f.to) {
     const label = shared ? [symbol('links'), span('', 'All routes')] : 'All'
     top.append(short('Show all connections', label, allRoutes, 'key route-list'))
@@ -233,6 +240,9 @@ function routeTable() {
   }
   if (!shared)
     top.append(f.to ? destination(f, { header: true }) : voices?.title || span('where', title))
+  const besideSource = modulators.includes(source?.kind) && source.kind !== 'macro'
+  const jump = groups.length > 1 ? targetJump(groups, links.length, list, besideSource) : null
+  if (jump && !besideSource) top.append(jump)
   if (compare) top.append(compare.header)
   if (columns?.factor) top.append(columns.factor)
   if (links.length && !voices && !f.to && !shared)
@@ -246,7 +256,6 @@ function routeTable() {
       menu('Edit assignments', options, [mode, symbol('down')], 'key route-mode')
     )
   }
-  const list = div('link-list')
   const inputsView = f.to && links.length ? destinationInputs(f, links, list) : null
   if (f.to) {
     if (inputsView) top.append(inputsView.details)
@@ -309,9 +318,9 @@ function routeTable() {
   if (voices) return div('route-focus voice-focus', voices.picker, out)
   if (source?.id === 'damp') return div('route-focus', dampingEditor(source), out)
   if (modulators.includes(source?.kind)) {
-    return div('route-focus', sourceEditor(source), out)
+    return div('route-focus', sourceEditor(source, false, jump), out)
   }
   return out
 }
 
-export { routeTable, locateRoute }
+export { routeTable }

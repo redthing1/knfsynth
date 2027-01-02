@@ -28,12 +28,15 @@ import { repeatPreview } from './repeat.js'
 import { stepDestination } from './step_controls.js'
 import { stepRow } from './step_row.js'
 
-function modHead(m, units) {
+function useCount(m) {
   const count = paths(editor.session.p, m.id).length
   const show = (link) => follow({ from: m.id }, link?.id)
-  const n = count
+  return count
     ? short('See where ' + m.name + ' goes', '→ ' + count, () => show(), 'flat use-count')
     : m.kind !== 'repeat' && targetMenu(m.id, m.name, show)
+}
+
+function modHead(m, units, jump) {
   return head(
     'motion-header',
     source(m),
@@ -43,7 +46,7 @@ function modHead(m, units) {
     m.kind === 'follower' ? choice(m, 'type', { arrows: false }) : null,
     m.kind === 'hold' || m.kind === 'steps' ? launchControl(m) : null,
     units,
-    n,
+    jump ?? useCount(m),
     m.kind !== 'macro' && power(m),
     menu(m.name + ' actions', () => modActions(m), '', 'plain')
   )
@@ -114,11 +117,11 @@ function macroEditor(section, m, links) {
   }
 }
 
-function modPanel(m, large = false) {
+function modPanel(m, large = false, jump) {
   const path = large ? editor.view.together?.links : undefined
   const links = large ? visibleLinks(m, path) : []
   const steps = stepSources.includes(m.kind) && stepDestination(m, path)
-  const h = modHead(m, steps?.picker),
+  const h = modHead(m, steps?.picker, jump),
     section = panel('motion-panel inset', h)
   tint(section, m)
   section.dataset.module = m.id
@@ -234,8 +237,8 @@ function quickAdd() {
   )
 }
 
-function sourceEditor(m, large = false) {
-  return m.kind === 'macro' && !large ? macros([m]) : modPanel(m, large)
+function sourceEditor(m, large = false, jump) {
+  return m.kind === 'macro' && !large ? macros([m]) : modPanel(m, large, jump)
 }
 
 export { modHead, sourceEditor, motions }

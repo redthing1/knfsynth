@@ -3,6 +3,10 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { library } = require('./setup.cjs')
 const { Session } = require('../../src/editor/model/session.js')
+const { paths } = require('../../src/editor/model/patch.js')
+const { listenRoute } = require('../../src/editor/model/choices.js')
+const { groupRoute, routeGroups } = require('../../src/editor/model/route_groups.js')
+const { nearbyRoute } = require('../../src/editor/workspace/route_selection.js')
 const { separateSource } = require('../../src/editor/panels/connection.js')
 const { throughSend } = require('../../src/editor/workspace/listen_path.js')
 const { editor } = require('../../src/editor/workspace/context.js')
@@ -225,4 +229,71 @@ test('a private envelope or multiplier keeps the other destinations on the origi
     s.undo()
     assert.deepEqual(s.p, before)
   }
+})
+
+test('a shared gesture keeps each hit together, including late connections and multipliers', () => {
+  const s = new Session(library.get('ghosts').open().patch)
+  const hand = s.p.mods.find((m) => m.name === 'Hand')
+  const drag = s.p.pads.find((d) => d.name === 'Drag')
+  const before = structuredClone(s.p)
+  const links = paths(s.p, hand.id)
+  const groups = routeGroups(s, links)
+  const hits = groups.filter((group) => group.pad === drag)
+  assert.deepEqual(
+    hits.map((g) => g.part.name),
+    ['First drag', 'Second drag']
+  )
+  assert.deepEqual(
+    groups
+      .flatMap((g) => g.links)
+      .map((l) => l.id)
+      .sort(),
+    links.map((l) => l.id).sort()
+  )
+  for (const hit of hits) {
+    assert.deepEqual(
+      hit.links,
+      links.filter((l) => s.partFor(l) === hit.part)
+    )
+    assert.ok(hit.links.some((l) => l.via === hand.id))
+  }
+
+  const [first, second] = hits
+  assert.ok(second.links.some((l) => l.from === hand.id))
+  const tilt = second.links.find((l) => l.key === 'tilt')
+  const v = { route: tilt.id }
+  editor.current = { s, v }
+  assert.equal(nearbyRoute(hand.id, first.part, drag.id), tilt)
+  assert.equal(
+    nearbyRoute(hand.id, first.part),
+    first.links.find((l) => l.key === 'tilt')
+  )
+  assert.equal(groupRoute(s, second, tilt), tilt)
+  for (const mode of ['full', 'base', 'only']) {
+    const candidate = listenRoute(s, tilt, hand.id, mode)
+    assert.equal(candidate.pad.id, drag.id)
+    assert.deepEqual(
+      candidate.parts.map((b) => b.id),
+      [second.part.id]
+    )
+  }
+  assert.deepEqual(s.p, before)
+})
+
+test('Voice targets follow part order and resolve the same control only when unique', () => {
+  const s = new Session(library.get('crowded').open().patch)
+  const tide = s.p.mods.find((m) => m.name === 'Tide')
+  const links = paths(s.p, tide.id)
+  const groups = routeGroups(s, links.reverse())
+  assert.deepEqual(
+    groups.map((g) => g.part),
+    s.p.parts
+  )
+  const [a, b] = groups.filter((g) => g.links.length > 1)
+  const current = a.links.find((l) => l.key === 'cut')
+  const target = b.links.find((l) => l.key === current.key)
+  assert.equal(groupRoute(s, b, current), target)
+  const first = b.links.find((l) => l !== target)
+  const ambiguous = { links: [first, target, { ...target, id: 'other' }] }
+  assert.equal(groupRoute(s, ambiguous, current), first)
 })

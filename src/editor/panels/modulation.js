@@ -18,7 +18,8 @@ import { mixer, playingControls } from './performance.js'
 import { repeatEditor } from './repeat.js'
 import { updateStripTab } from '../workspace/strip.js'
 import { strip } from './strip.js'
-import { routeTable, locateRoute } from './routes.js'
+import { routeTable } from './routes.js'
+import { locateRoute } from '../workspace/route_selection.js'
 
 function peek(on) {
   const v = editor.view
