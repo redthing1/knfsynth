@@ -33,6 +33,7 @@ import {
   sources,
   targetMenu
 } from './connection.js'
+import { controlHistory } from './control_trace.js'
 import { dampingEditor } from './damping.js'
 import { depths } from './depths.js'
 import { voiceEditor } from './voices.js'
@@ -68,10 +69,10 @@ function showLink(link, { created } = {}) {
   locateRoute($('#lower .link-list'), link.id)
 }
 
-function linkRow(l, columns, focus) {
+function linkRow(l, columns, focus, meter) {
   const target = get(l.to)
   const go = !focus && destination(l, { caption: columns && columns.caption(l) })
-  const r = columns ? columns.column(l, target, go) : inputRow(l, go, focus)
+  const r = columns ? columns.column(l, target, go) : inputRow(l, go, focus, meter)
   tint(r, getSource(l.from))
   r.dataset.route = l.id
   return live(r, (n) =>
@@ -79,21 +80,25 @@ function linkRow(l, columns, focus) {
   )
 }
 
-function inputRow(l, go, focus) {
+function inputRow(l, go, focus, meter) {
   const visit = (from) => {
     const back = focus
       ? returnDock({ target: focus, title: patchTitle(editor.session.p, get(l.to), l.key) })
       : editor.view.routeBack
     follow({ from }, l.id, back)
   }
-  const compact = focus && focus.mode !== 'Details'
-  const parts = routeControls(l, visit, { focused: !!focus, compact })
-  if (compact) {
+  const parts = routeControls(l, visit, { focused: !!focus })
+  if (focus) {
+    const count = paths(editor.session.p, l.from).length
+    if (count > 1) parts.input.append(span('route-count', '→ ' + count))
     return div(
-      'link-card',
-      row('link-title', power(l), parts.input, parts.multiplier, gap(), parts.options),
+      'input-lane',
+      row('link-title', power(l), parts.input, l.via && parts.multiplier),
+      meter,
+      row('link-amount', parts.amount, parts.depth),
+      row('input-scaling', !l.via && parts.multiplier, parts.viaLevel, parts.scale, parts.follow),
       parts.curve,
-      row('link-amount', parts.amount, parts.depth)
+      parts.options
     )
   }
   return row(
@@ -125,6 +130,27 @@ function routeModes(source, count, positions) {
   const motion = hasMotion(source)
   if (count === 1) return motion ? ['Travel', 'Curve'] : []
   return motion ? ['Depths', 'Travel', 'Curves'] : ['Depths', 'Curves']
+}
+
+function destinationInputs(focus, links, list) {
+  const { strip, meters } = controlHistory(get(focus.to), focus.key, links, { focus, owner: list })
+  const labels = ['Source', 'Played', 'Depth', 'Response'].map((name) => span('', name))
+  const lanes = div('input-lanes', div('input-head', labels), list)
+  const body = div('target-routes', strip, lanes)
+
+  // Keep the same faders and the selected instant when exposing scaling.
+  const details = short('Show response settings', 'Details', () => {
+    focus.mode = focus.mode === 'Details' ? '' : 'Details'
+    settings()
+    locateRoute(list, editor.view.route)
+  })
+  function settings() {
+    const show = focus.mode === 'Details'
+    pressed(details, show)
+    body.classList.toggle('link-settings', show)
+  }
+  settings()
+  return { body, meters, details }
 }
 
 function routeTable() {
@@ -160,13 +186,10 @@ function routeTable() {
       )
     )
   }
+  const list = div('link-list')
+  const inputsView = f.to && links.length ? destinationInputs(f, links, list) : null
   if (f.to) {
-    if (links.length) {
-      const detailed = f.mode === 'Details'
-      const toggle = () =>
-        follow({ to: f.to, key: f.key, mode: detailed ? '' : 'Details' }, editor.view.route, back)
-      top.append(pressed(short('Show response settings', 'Details', toggle), detailed))
-    }
+    if (inputsView) top.append(inputsView.details)
     const keep = keepButton(get(f.to), f.key)
     if (keep) top.append(keep)
     if (clipboard.response)
@@ -185,7 +208,6 @@ function routeTable() {
         '+ Route'
       )
     )
-  const list = div('link-list')
   const select = (e) => {
     const id = e.target.closest('[data-route]')?.dataset.route
     if (!id) return
@@ -202,12 +224,10 @@ function routeTable() {
     if (editors) top.insertBefore(editors, top.lastChild)
   }
   if (columns) list.classList.add('depths')
-  if (f.to && links.length)
-    list.classList.add(f.mode === 'Details' ? 'link-settings' : 'link-cards')
   const inputs = !f.from && inspectRoutes(links)
   const outputs = !f.to && !voices && inspectRoutes(links, f)
   links.forEach((link, i) => {
-    const row = linkRow(link, columns, f.to && f)
+    const row = linkRow(link, columns, f.to && f, inputsView?.meters[i].element)
     if (inputs) inputs($('.source', row), i)
     if (outputs) outputs($('.destination', row), i)
     list.append(row)
@@ -224,7 +244,7 @@ function routeTable() {
         )
       )
   }
-  const out = panel('connections inset', top, list)
+  const out = panel('connections inset', top, inputsView?.body ?? list)
   if (voices) return div('route-focus voice-focus', voices.picker, out)
   if (source?.id === 'damp') return div('route-focus', dampingEditor(source), out)
   if (modulators.includes(source?.kind)) {

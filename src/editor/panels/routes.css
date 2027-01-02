@@ -15,7 +15,7 @@
   min-height: 38px;
   border-bottom: 1px solid var(--knf-hover);
 }
-:is(.link-row, .link-card, .depth-column).selected {
+:is(.link-row, .input-lane, .depth-column).selected {
   background: color-mix(in srgb, var(--ink) 12%, var(--knf-panel));
 }
 #lower.tall .link-row {
@@ -73,32 +73,79 @@
 .link-row.muted .link-output:not(:has([data-heard])) {
   opacity: 0.53;
 }
-/* With one destination, compare the sources side by side. */
 .knf .link-header .destination {
   flex: 0 1 auto;
   min-width: 0;
 }
-.link-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(154px, 100%), 1fr));
-  grid-auto-rows: minmax(104px, 1fr);
+.target-routes {
+  min-height: 0;
+  display: flex;
+  flex: 1;
 }
-.link-card {
-  container-type: inline-size;
+.target-routes .trace-strip {
+  flex: 0 0 clamp(240px, 25cqw, 430px);
   display: grid;
-  grid-template-rows: auto 1fr auto;
-  justify-items: center;
+  grid-template: minmax(24px, 1fr) auto / 1fr auto 1fr;
   gap: 4px;
-  padding: 5px 8px;
   border-right: 1px solid var(--knf-edge);
-  border-bottom: 1px solid var(--knf-edge);
 }
-.link-card > * {
-  width: min(100%, 420px);
+.target-routes .plot.control-trace {
+  outline: none;
+  grid-area: 1/1/2/-1;
+  height: 100%;
+}
+.target-routes .trace-mode {
+  align-self: end;
+  gap: 1px;
+}
+.target-routes .plot.control-trace:focus-visible {
+  box-shadow: inset 0 -1px var(--knf-focus);
+}
+.target-routes .trace-reading {
+  width: 100%;
+  max-width: 81px;
+  justify-self: center;
+}
+.target-routes .trace-strip .kf-btn {
+  align-self: end;
+}
+.input-lanes {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.input-head {
+  font-size: 10px;
+  color: var(--knf-quiet);
+  height: 16px;
+  flex: none;
+  font-weight: 600;
+}
+.link-settings .input-head {
+  display: none;
+}
+.target-routes .link-list {
+  min-height: 0;
+  flex: 1;
+  display: grid;
+  grid-auto-rows: minmax(24px, 1fr);
+}
+:is(.input-head, .input-lane) {
+  display: grid;
+  grid-template-columns:
+    minmax(172px, 1.1fr) minmax(125px, 1.7fr) minmax(142px, 1.4fr) minmax(60px, 0.7fr)
+    20px;
+  align-items: center;
+  padding: 1px 6px;
+  column-gap: 12px;
+  border-bottom: 1px solid var(--knf-hover);
+}
+.input-lane > * {
   min-width: 0;
 }
 .link-title {
-  gap: 2px;
+  gap: 3px;
 }
 .link-title .kf-flag {
   flex: none;
@@ -115,12 +162,135 @@
   text-overflow: ellipsis;
   font-size: var(--knf-compact);
 }
-.link-card .route-curve {
+.link-title .route-count {
+  white-space: nowrap;
+}
+.input-lane.muted > :not(.link-title, :last-child) {
+  opacity: 0.5;
+}
+.input-lane .route-contribution {
   height: 100%;
+  max-height: 110px;
+}
+.input-lane .route-change {
+  width: 60px;
+  flex: none;
+  font-size: var(--knf-compact);
+  white-space: nowrap;
+}
+.input-lane .input-history {
+  height: 100%;
+  --grid-y: 50%;
+  cursor: ew-resize;
+}
+.input-history .trace-cursor {
+  stroke: var(--knf-ink);
+  stroke-width: 1px;
+}
+.input-lane .route-curve {
+  height: 100%;
+  max-height: 110px;
   overflow: visible;
 }
-.link-card.muted :is(.route-curve, .link-amount) {
-  opacity: 0.5;
+.link-amount {
+  gap: 6px;
+  --knf-number-width: 65px;
+}
+.knf .link-amount :is(.setting:has(.kf-fader), .kf-fader) {
+  flex: 1;
+  min-width: 0;
+}
+.knf .input-scaling {
+  --knf-select-width: 76px;
+  gap: 5px;
+}
+.knf .target-routes:not(.link-settings) .input-scaling,
+.knf .link-settings :is(.route-contribution, .trace-strip) {
+  display: none;
+}
+.link-settings .input-lane {
+  grid-template-columns: minmax(150px, 1fr) minmax(115px, 1fr) auto 1fr 20px;
+}
+@container (width < 996px) {
+  :is(.input-head, .input-lane) {
+    column-gap: 5px;
+    grid-template-columns: 153px minmax(102px, 1.2fr) minmax(105px, 1fr) minmax(46px, 0.52fr) 18px;
+    padding-inline: 3px;
+  }
+  .link-amount {
+    --knf-number-width: 55px;
+  }
+  .input-lane .route-change {
+    width: 51px;
+  }
+  .link-title .route-count {
+    display: none;
+  }
+  .knf .input-scaling {
+    --knf-select-width: 63px;
+  }
+  .knf .input-scaling .via {
+    max-width: 78px;
+    overflow: hidden;
+  }
+}
+@container (width < 725px) {
+  .target-routes {
+    flex-direction: column;
+  }
+  .input-head {
+    display: none;
+  }
+  .input-lanes {
+    min-height: 0;
+  }
+  .target-routes .trace-strip {
+    display: flex;
+    flex: 0 0 46px;
+  }
+  .target-routes .trace-mode {
+    align-self: center;
+  }
+  .target-routes .trace-reading {
+    width: 68px;
+  }
+  .target-routes .control-trace {
+    min-width: 24px;
+  }
+}
+@container (width < 580px) {
+  .target-routes .link-list {
+    grid-auto-rows: minmax(57px, 1fr);
+  }
+  .target-routes .input-lane {
+    grid-template-columns: minmax(132px, 1fr) minmax(80px, 1fr) 20px;
+    row-gap: 3px;
+  }
+  .input-lane .route-contribution {
+    grid-area: 2/1;
+  }
+  .input-lane .route-curve {
+    grid-area: 2/2/3/4;
+  }
+  .knf .link-settings .input-lane {
+    grid-template-columns: minmax(140px, 1fr) minmax(93px, 1fr) 20px;
+  }
+  .input-scaling {
+    grid-area: 2/1;
+  }
+}
+@media (pointer: coarse) {
+  .target-routes .link-list {
+    grid-auto-rows: minmax(39px, 1fr);
+  }
+  .link-amount .kf-fader {
+    min-height: 28px;
+  }
+  @container (width < 580px) {
+    .target-routes .link-list {
+      grid-auto-rows: minmax(75px, 1fr);
+    }
+  }
 }
 .response-point {
   position: absolute;
@@ -130,44 +300,6 @@
   background: var(--ink);
   border-radius: 50%;
   pointer-events: none;
-}
-.link-amount {
-  gap: 6px;
-  --knf-number-width: 60px;
-}
-.knf :is(.link-amount, .link-settings .link-output) :is(.setting:has(.kf-fader), .kf-fader) {
-  flex: 1;
-  min-width: 0;
-}
-.link-settings .link-input {
-  flex: 2;
-}
-.knf .link-settings .link-input .route-curve {
-  flex: 1;
-  min-width: 36px;
-  max-width: none;
-}
-@media (pointer: coarse) {
-  .knf .link-card {
-    --knf-button: 28px;
-    padding: 2px 6px;
-    gap: 2px;
-  }
-  .knf .link-title .icon {
-    min-width: 26px;
-  }
-  .link-amount .kf-fader {
-    min-height: 28px;
-  }
-}
-@container (width <= 170px) {
-  .knf .link-title .source {
-    font-size: var(--knf-compact);
-    padding-inline: 1px;
-  }
-  .link-title:has(.via) .kf-gem {
-    display: none;
-  }
 }
 .quick-sources {
   padding: 12px;
@@ -553,7 +685,7 @@
 .route-item .step-editor:has(.trigger-fields:not([hidden])) {
   height: 152px;
 }
-.knf .mod-mark[aria-expanded='true'] {
+.knf .mod-mark:is(.docked, [aria-expanded='true']) {
   background: var(--knf-pressed);
 }
 

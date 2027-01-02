@@ -354,13 +354,10 @@ function responseControls(l, visit, plot = plotRoute) {
   }
 }
 
-function routeControls(l, visit, { visitVia = visit, focused = false, compact = false } = {}) {
+function routeControls(l, visit, { visitVia = visit, focused = false } = {}) {
   const src = getSource(l.from)
-  const showScale = l.via || editor.session.targets.get(l.to + '.' + l.key)?.length === 1
   return {
-    ...(compact
-      ? { multiplier: showScale && scaling(l, visitVia), curve: plotRoute(l, true) }
-      : responseControls(l, visitVia)),
+    ...responseControls(l, visitVia, (link) => plotRoute(link, focused)),
     input: source(src, 'source', src.name, () => visit(src.id)),
     depth: number(l, 'amount', { format: signedDepth(l) }),
     amount: focused
