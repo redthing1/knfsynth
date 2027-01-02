@@ -13,6 +13,7 @@ const {
   SpectrumHistory
 } = require('../../src/editor/model/spectrum.js')
 const { plotHandles } = require('../../src/editor/modules/handles.js')
+const { moveRing } = require('../../src/editor/modules/filter/teeth.js')
 const { combPoints } = require('../../src/editor/modules/filter/comb.js')
 const { meshPoints } = require('../../src/editor/modules/filter/mesh.js')
 const { editor } = require('../../src/editor/workspace/context.js')
@@ -375,6 +376,24 @@ test('Comb stretches the return above the played pitch and leaves the tap in pla
     assert.equal(tap[1], 750)
     assert.equal(tap[2], 1500)
     verify([m], [root / 2, hz[1] / 2, 891, 3371])
+  }
+})
+
+test('dragging the first tooth tunes the played ring across both loop polarities', () => {
+  const p = build('Ring')
+  for (const feedback of [-95, 95]) {
+    const m = insert(p, addPart(p), 'comb', { tune: 519, feedback, key: 75 })
+    const key = 67
+    const { ring } = math.filterPitches(m, key)
+    assert.equal(moveRing(m.tune, ring, 0, false), 519)
+    const moved = moveRing(m.tune, ring, 0.25, false)
+    const note = 69 + Math.round(12 * Math.log2(ring / 440)) + 3
+    const heard = math.filterPitches({ ...m, tune: moved }, key)
+    assert.ok(Math.abs(heard.ring - math.hz(note)) < 0.001)
+    const fine = moveRing(m.tune, ring, 0.003, true)
+    assert.ok(
+      Math.abs(math.filterPitches({ ...m, tune: fine }, key).ring - ring * 2 ** 0.003) < 0.001
+    )
   }
 })
 

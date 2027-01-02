@@ -157,7 +157,7 @@ export function probe(plot, target, { handle, height = responseHeight, pitches }
   const mark = plot.trace('reading')
   const value = span('plot-reading')
   plot.append(value)
-  let grid, levels, delays, pointer, over, cursor
+  let grid, levels, delays, pointer, over, cursor, held
   const spectrum =
     target &&
     spectrumOverlay(plot, target, pitches, paint, (x) => {
@@ -170,10 +170,11 @@ export function probe(plot, target, { handle, height = responseHeight, pitches }
     const x = listening ? cursor : pointer
     const hidden = x == null || !grid || x > grid.x.at(-1)
     const measuring = spectrum?.(value, hidden ? null : x)
-    if (over && !listening) {
+    const target = held ?? over
+    if (target && !listening) {
       value.hidden = false
-      value.classList.toggle('left', x > 0.6)
-      value.textContent = handle.text(over)
+      value.classList.toggle('left', (held?.grip?.x ?? held?.x ?? x) > 0.6)
+      value.textContent = handle.text(target)
       return mark('')
     }
     value.hidden = hidden && !measuring
@@ -211,10 +212,15 @@ export function probe(plot, target, { handle, height = responseHeight, pitches }
   }
   plot.addEventListener('pointerleave', hide)
   plot.addEventListener('pointerdown', hide)
-  return (points, data, delay) => {
+  function inspect(points, data, delay) {
     grid = points
     levels = data
     delays = delay
     paint()
   }
+  inspect.hold = (target) => {
+    held = target
+    paint()
+  }
+  return inspect
 }

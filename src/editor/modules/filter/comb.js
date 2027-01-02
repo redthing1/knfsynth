@@ -2,7 +2,7 @@ import { math } from '../../../host/wasm/module.js'
 import { defs, effectTaps } from '../../../knf/patch/catalog.js'
 import { plotAxis } from '../../fabric/adjustment.js'
 import { resetGesture } from '../../fabric/input.js'
-import { freq, Parameter } from '../../fabric/parameter.js'
+import { Parameter } from '../../fabric/parameter.js'
 import { canvas, plotPoint } from '../../fabric/plot.js'
 import { param } from '../../workspace/context.js'
 import { drag, plotField } from '../../workspace/controls.js'
@@ -10,6 +10,7 @@ import { showParam } from '../../workspace/readout.js'
 import { plotHandles } from '../handles.js'
 import { filterDrag, frequencyGrid, probe, responsePlot } from './curve.js'
 import { pitchLabel } from './pitch.js'
+import { loopTeeth } from './teeth.js'
 import { pickupPlot } from './pickups.js'
 
 export function combPoints(tuning, model, rate, key) {
@@ -32,46 +33,9 @@ export function combPoints(tuning, model, rate, key) {
   return points
 }
 
-function overtones(plot, axis, stretch) {
-  const shift = plot.trace('comb-shift')
-  const ticks = plot.trace('comb-teeth')
-  let teeth = []
-  function paint(points, root) {
-    teeth = []
-    let marks = '',
-      travel = ''
-    for (const { order, cutoff } of points) {
-      if (!order || cutoff < axis.min) continue
-      const x = axis.fraction(cutoff)
-      const start = axis.fraction(order * root)
-      const u = (360 * x).toFixed(2)
-      marks += 'M' + u + ' 91V99'
-      if (x - start > 0.004) travel += 'M' + (360 * start).toFixed(2) + ' 96H' + u
-      teeth.push({ x, cutoff, across: stretch })
-    }
-    shift(travel)
-    ticks(marks)
-  }
-
-  function hit(p) {
-    if ((1 - p.y) * p.h > 10) return
-    let distance = 7,
-      closest
-    for (const tooth of teeth) {
-      const dx = Math.abs(p.x - tooth.x) * p.w
-      if (dx < distance) {
-        closest = tooth
-        distance = dx
-      }
-    }
-    return closest
-  }
-  return { paint, hit }
-}
-
 export function comb(m) {
   const plot = canvas(
-    'Dot for loop · Square adds tap · Drag ticks to stretch · M to compare',
+    '1 tunes the ring · Higher numbers stretch ↔ and damp ↕ · Square adds tap',
     'filter comb-filter'
   )
   const axis = new Parameter(defs.filter.cut)
@@ -92,9 +56,8 @@ export function comb(m) {
   }
   const loop = grip(0, beforeTap, 'tune', 'feedback', 'node')
   const tap = grip(1, wet, 'ratio', 'tap', 'node comb-tap')
-  const stretch = param(m, 'stretch')
-  const teeth = overtones(plot, axis, stretch)
   const controls = [loop, tap]
+  const teeth = loopTeeth(plot, m, axis, controls)
   const height = (control, level) => 0.91 - 0.82 * control.up.fraction(level)
   const baseHz = (control) => loop.across.value * (control === loop ? 1 : tap.across.value)
   const handles = plotHandles(plot, controls, (control) => ({
@@ -103,19 +66,27 @@ export function comb(m) {
   }))
 
   function hit(p) {
+    const tooth = teeth.hit(p)
     const point = handles.closest(loop, p)
     const { x, y } = point.grip
-    if (Math.hypot((x - p.x) * p.w, (y - p.y) * p.h) <= 12) return point
-    return teeth.hit(p)
+    const distance = Math.hypot((x - p.x) * p.w, (y - p.y) * p.h)
+    if (distance <= 12 && (!tooth || distance < 8)) return point
+    return tooth
   }
   const inspect = probe(plot, m, {
     pitches: () => [loop.across, tap.across],
     handle: {
       hit,
-      text: ({ across, up, cutoff }) =>
-        across === stretch
-          ? 'Stretch ↔ · ' + freq(cutoff)
-          : across.name + ' ↔ ' + across.format() + ' · ' + up.name + ' ↕ ' + up.format()
+      text: (point) =>
+        point.order
+          ? teeth.text(point)
+          : point.across.name +
+            ' ↔ ' +
+            point.across.format() +
+            ' · ' +
+            point.up.name +
+            ' ↕ ' +
+            point.up.format()
     }
   })
   pickupPlot(plot, m, handles, controls, (values, rate, key, heard) => {
@@ -125,9 +96,10 @@ export function comb(m) {
     const grid = frequencyGrid(axis, points, rate, 416)
     const { curve } = math.filterStage(model, grid.hz, key, rate)
     draw(grid, curve)
-    teeth.paint(points, tuning.ring)
+    teeth.paint(points, model.feedback && tuning.ring)
     inspect(grid, curve)
-    label(axis, tuning, m)
+    // The ring is an octave below the delay pitch for a reversed loop.
+    label(axis, { ...tuning, cutoff: tuning.ring || tuning.cutoff }, m)
 
     // leave each grip at its editable value while the note and modulation move.
     let trails = ''
@@ -151,14 +123,9 @@ export function comb(m) {
     (p) => {
       const target = hit(p)
       if (!target) return filterDrag({ m, cut: loop.across, q: loop.up, axis }, p)
+      inspect.hold(target)
+      if (target.order) return teeth.grab(target, p)
       const { across, up } = target
-      if (across === stretch) {
-        const move = plotAxis(stretch, p.w, Math.max(108, 0.38 * p.w))
-        return ({ dx, ev }) => {
-          move(dx, ev.shiftKey)
-          showParam(stretch)
-        }
-      }
       const span = Math.log(across.max / across.min) / Math.log(axis.max / axis.min)
       const move = plotAxis(across, p.w, span * p.w)
       const level = plotAxis(up, p.h, 0.82 * p.h)
@@ -169,6 +136,9 @@ export function comb(m) {
       }
     },
     (p, move) => move(p),
-    () => handles.position()
+    () => {
+      inspect.hold()
+      handles.position()
+    }
   )
 }

@@ -217,10 +217,13 @@
   --field-column: 106px;
   margin-bottom: var(--response-label);
 }
-.plot .comb-teeth {
-  stroke: var(--knf-gold);
-  stroke-width: 2;
-  stroke-linecap: round;
+.plot.comb-filter .comb-tooth {
+  color: var(--knf-gold);
+  border-color: var(--knf-grid);
+}
+.plot.comb-filter:not([data-active]) .comb-tooth {
+  pointer-events: auto;
+  cursor: grab;
 }
 .plot .comb-shift {
   stroke: var(--knf-gold);
