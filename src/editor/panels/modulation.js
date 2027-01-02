@@ -115,10 +115,11 @@ function lower() {
   updateStripTab()
   rememberScroll(list, v.scroll, 'sources')
   $('[aria-checked="true"]', tabs)?.addEventListener('click', () => {
-    if (editor.dockMode !== 'split' && !editor.folded) {
-      editor.folded = true
+    // Reopening a folded panel keeps the current route and its way back.
+    if (editor.folded || editor.dockMode !== 'split') {
+      editor.folded = !editor.folded
       lower()
-    } else if (editor.folded || n === 'Routes') setDock(n)
+    } else if (n === 'Routes') setDock(n)
   })
   area.dataset.panel = n
   area.classList.toggle('tall', !!v.tall)
