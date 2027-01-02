@@ -129,7 +129,7 @@ export function inspectCandidates(
           }
       }
     const gesture = bind === holdChoice ? 'Hold or M' : 'M'
-    const back = original ? 'Shift for original' : ''
+    const back = original ? 'Shift with M for original' : ''
     button.title = [button.title, tip, gesture + ' to ' + action, back].filter(Boolean).join(' · ')
   }
   if (bind === holdChoice) inspect.picker = holdSelect
@@ -138,7 +138,7 @@ export function inspectCandidates(
 
 // A tap replays one note. Holding or sliding compares alternatives
 // without changing the patch. Shift returns to the original while M is held.
-export function comparisonKeys(
+export function comparisonButtons(
   options,
   hear,
   { show, live = false, sustain = !editor.session.kit } = {}
@@ -156,7 +156,7 @@ export function comparisonKeys(
     sustain,
     live
   })
-  const buttons = options.map(({ key, label, text }, i) => {
+  return options.map(({ key, label, text }, i) => {
     const trial = audition(
       () => prepare(key),
       (error) => say(error.message),
@@ -168,5 +168,8 @@ export function comparisonKeys(
     inspect(trial.button, i, { trial, tool: trial.button })
     return trial.button
   })
-  return row('comparison-keys', buttons)
+}
+
+export function comparisonKeys(options, hear, settings) {
+  return row('comparison-keys', comparisonButtons(options, hear, settings))
 }

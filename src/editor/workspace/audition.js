@@ -2,6 +2,7 @@ import { pressed, textButton as viewButton } from '../fabric/elements.js'
 import { captureDrag, holdTime } from '../fabric/input.js'
 import { symbol } from '../fabric/symbols.js'
 import { inputPath } from '../model/receive.js'
+import { padVelocity } from '../model/velocity.js'
 import { ranges } from '../model/ranges.js'
 import { say } from './messages.js'
 import { editor, get, part, referenceKey } from './context.js'
@@ -29,7 +30,7 @@ function ownAudition(stop, draw, { tapped, live } = {}) {
 }
 
 function auditionVelocity(pad, alt) {
-  return pad ? (alt ? 62 : 112) : alt ? 52 : editor.view.rangeVel
+  return pad ? padVelocity(pad, alt) : alt ? 52 : editor.view.rangeVel
 }
 
 function previewNotes(candidate, alt) {
@@ -152,7 +153,8 @@ function audition(prepare, report, label, face) {
     face?.style ?? (label ? 'icon hear' : 'key hear'),
     face?.text ?? (label ? symbol('headphones') : [symbol('right'), 'Hear'])
   )
-  button.title = (label || 'Hold to listen') + (s.kit && !s.scope ? ' · Shift for alternate' : '')
+  button.title =
+    (label || 'Hold to listen') + (s.kit && !s.scope ? ' · Shift-click for alternate' : '')
   const trial = {
     button,
     prepare,
