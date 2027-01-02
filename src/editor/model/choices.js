@@ -244,10 +244,10 @@ function addingSource(s, part, target, title, make, path) {
   return choice(s, part, title, apply, path)
 }
 
-export function sourceChoice(s, part, kind, { target, mode = 0, depth } = {}) {
+export function sourceChoice(s, part, kind, { target, mode = 0, depth, settings } = {}) {
   if (target) return extensionChoice(s, part, target, kind, { input: true, mode, depth })
   return addingSource(s, part, null, 'Add ' + labels[kind], (p, owner) => {
-    const node = addSource(p, owner, kind)
+    const node = addSource(p, owner, kind, settings)
     return { node, sources: [node] }
   })
 }

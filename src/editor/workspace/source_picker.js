@@ -7,6 +7,7 @@ import { browse } from '../library/browser.js'
 import { afterSources } from '../model/patch.js'
 import { sourceChoice } from '../model/choices.js'
 import { inputOptions, inputTargets, wireBetween } from '../model/oscillators.js'
+import { readRecording } from '../modules/recording.js'
 import { audibleItem } from './audition.js'
 import { modes } from './wire_picker.js'
 import { inputList } from './input_list.js'
@@ -14,7 +15,7 @@ import { pasteSources } from './module_items.js'
 import { scoped } from './commands.js'
 import { editor } from './context.js'
 import { segments } from './controls.js'
-import { editInput, open } from './navigation.js'
+import { editInput, open, openDrawing } from './navigation.js'
 
 const roles = [{ name: 'Mix', text: 'Mix' }, ...modes]
 
@@ -78,6 +79,15 @@ function chooseSource(anchor, part) {
       })
     )
     const borrow = cmd('Borrow source…', () => browse('source', { part, ...(drive && input()) }))
+    if (!drive) {
+      const load = () =>
+        readRecording(
+          part,
+          (id) => sourceChoice(s, part, 'take', { settings: { asset: { id } } }),
+          openDrawing
+        )
+      options.push(cmd('Sample from file…', load, 'folder'))
+    }
     const pasted = pasteSources(part, drive ? input : null)
     inputs.show([...pasted, ...options, borrow], depth)
   }
