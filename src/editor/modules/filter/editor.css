@@ -439,18 +439,12 @@
 .module.mesh .parameters {
   width: auto;
 }
-.knf .mesh-compare {
-  gap: 2px;
+.knf .mesh-editor .comparison-keys {
   --knf-button: 18px;
 }
-.knf .mesh-compare .kf-btn {
+.knf .mesh-editor .comparison-keys .kf-btn.key {
   padding-inline: 2px;
   flex: 1;
-  font-size: var(--knf-compact);
-}
-.knf .mesh-compare .kf-btn.key:is([aria-pressed='true'], [data-heard]) {
-  background: var(--knf-segment);
-  color: var(--knf-selected);
 }
 .plot.mesh-filter:has(.mesh-reading:not([hidden])) .main-line {
   stroke-dasharray: 3 2;

@@ -1,17 +1,22 @@
 import { meshLines } from '../../../knf/patch/catalog.js'
-import { compareChoice } from '../../fabric/choice_hold.js'
-import { row, span } from '../../fabric/elements.js'
+import { span } from '../../fabric/elements.js'
 import { freq } from '../../fabric/parameter.js'
 import { plotPoint } from '../../fabric/plot.js'
 import { listenFixed, listenSettings } from '../../model/choices.js'
-import { audition } from '../../workspace/audition.js'
 import { editor } from '../../workspace/context.js'
-import { say } from '../../workspace/messages.js'
-import { inspectCandidates } from '../../workspace/model_comparison.js'
+import { comparisonKeys } from '../../workspace/model_comparison.js'
 import { gainAt, responseHeight, responseShape } from './curve.js'
 
 const all = { name: 'All' }
-const options = [all, ...meshLines]
+const pickup = (key) => (key === 'all' ? all : meshLines.find((line) => line.pickup === key))
+const options = [
+  { key: 'all', label: 'Hear the full mix', text: 'All' },
+  ...meshLines.map(({ pickup, name }) => ({
+    key: pickup,
+    label: 'Hear without pickup ' + name,
+    text: '−' + name
+  }))
+]
 
 export function meshTrial(s, m, line) {
   const trial = line.pickup ? listenFixed(s, m, { [line.pickup]: 0 }) : listenSettings(s, m, {})
@@ -25,33 +30,9 @@ export function meshTrial(s, m, line) {
 
 export function meshCompare(m, show) {
   const s = editor.session
-  let playing
-  const prepare = (line) => {
-    const candidate = meshTrial(s, m, line)
-    playing = line
-    return candidate
-  }
-  const inspect = inspectCandidates(options, prepare, (line) => show(line), {
-    original: () => all,
-    bind: compareChoice,
-    sustain: !s.kit
+  return comparisonKeys(options, (key) => meshTrial(s, m, pickup(key)), {
+    show: (key) => show(pickup(key))
   })
-  const buttons = options.map((line, i) => {
-    const label = line.pickup ? 'Hear without pickup ' + line.name : 'Hear the full mix'
-    const trial = audition(
-      () => prepare(line),
-      (error) => say(error.message),
-      label,
-      {
-        style: 'key',
-        text: line.pickup ? '−' + line.name : 'All'
-      }
-    )
-    trial.draw = (info) => show(info ? playing : undefined)
-    inspect(trial.button, i, { trial, tool: trial.button })
-    return trial.button
-  })
-  return row('mesh-compare', buttons)
 }
 
 // Rank by absolute change in amplitude. A deep null far below the

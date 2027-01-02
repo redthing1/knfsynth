@@ -1,6 +1,7 @@
 import { compareChoice, holdChoice, holdSelect, neighbour } from '../fabric/choice_hold.js'
 import { exchangeChoice, listenRoute, listenSettings } from '../model/choices.js'
-import { auditionVoice, listening, ownAudition } from './audition.js'
+import { row } from '../fabric/elements.js'
+import { audition, auditionVoice, listening, ownAudition } from './audition.js'
 import { editor } from './context.js'
 import { say } from './messages.js'
 
@@ -120,7 +121,7 @@ export function inspectCandidates(
     if (item?.trial)
       item.trial.follow = (node) => {
         const other = neighbour(button, node)
-        if (other)
+        if (other && !other.disabled)
           return {
             button: other,
             tool: other.modelChoice.tool,
@@ -133,4 +134,35 @@ export function inspectCandidates(
   }
   if (bind === holdChoice) inspect.picker = holdSelect
   return inspect
+}
+
+// A tap replays one note. Holding or sliding compares alternatives
+// without changing the patch. Shift returns to the original while M is held.
+export function comparisonKeys(options, hear, { show, live = false } = {}) {
+  const choices = options.map((item) => item.key)
+  let playing
+  const prepare = (key) => {
+    const candidate = hear(key)
+    playing = key
+    return candidate
+  }
+  const inspect = inspectCandidates(choices, prepare, show && ((key) => show(key)), {
+    original: () => choices[0],
+    bind: compareChoice,
+    sustain: !editor.session.kit,
+    live
+  })
+  const buttons = options.map(({ key, label, text }, i) => {
+    const trial = audition(
+      () => prepare(key),
+      (error) => say(error.message),
+      label,
+      { style: 'key', text }
+    )
+    trial.live = live
+    if (show) trial.draw = (info) => show(info ? playing : undefined)
+    inspect(trial.button, i, { trial, tool: trial.button })
+    return trial.button
+  })
+  return row('comparison-keys', buttons)
 }
