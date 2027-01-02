@@ -20,6 +20,32 @@ export function locateRoute(list, id) {
   return row
 }
 
+// A narrower grid can move a visible target several rows. Only follow it
+// while the player hasn't scrolled off that row to inspect other targets.
+export function restoreRouteList(list, view) {
+  list.scrollTop = view.linkScroll || 0
+  locateRoute(list, view.route)
+
+  let width = list.clientWidth
+  let away
+  list.onscroll = () => {
+    view.linkScroll = list.scrollTop
+    if (width !== list.clientWidth) return
+    const selected = $('.selected', list)
+    if (!selected) return
+    const row = selected.getBoundingClientRect()
+    const region = list.getBoundingClientRect()
+    away = row.bottom <= region.top || row.top >= region.bottom ? selected : null
+  }
+  const resize = new ResizeObserver(() => {
+    if (!list.isConnected) return resize.disconnect()
+    width = list.clientWidth
+    const selected = $('.selected', list)
+    if (selected && selected !== away) into(selected, list)
+  })
+  resize.observe(list)
+}
+
 // A deliberate part or pad choice can move the cursor. Rebuilding the
 // panel or visiting an exact destination must keep the selected cable.
 export function nearbyRoute(from, part, pad) {

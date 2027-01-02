@@ -19,7 +19,7 @@ import { repeatEditor } from './repeat.js'
 import { updateStripTab } from '../workspace/strip.js'
 import { strip } from './strip.js'
 import { routeTable } from './routes.js'
-import { locateRoute } from '../workspace/route_selection.js'
+import { restoreRouteList } from '../workspace/route_selection.js'
 
 function peek(on) {
   const v = editor.view
@@ -133,17 +133,7 @@ function lower() {
   else area.replaceChildren(s.kit ? mixer() : playingControls())
   if (!editor.folded) {
     const routes = $('.link-list', area)
-    if (routes) {
-      routes.scrollTop = v.linkScroll || 0
-      locateRoute(routes, v.route)
-      routes.addEventListener(
-        'scroll',
-        () => {
-          v.linkScroll = routes.scrollTop
-        },
-        { passive: true }
-      )
-    }
+    if (routes) restoreRouteList(routes, v)
     const scroll = $('.motions', area)
     if (scroll) rememberScroll(scroll, v.scroll, n)
     if (n === 'Routes' && v.follow.from)

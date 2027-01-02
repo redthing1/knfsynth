@@ -2,6 +2,7 @@ import { modulators } from '../../knf/patch/catalog.js'
 import { sourceEditor } from './motion.js'
 import { kitStrip } from './performance.js'
 import { cmd, span, row, div, pressed, $, $$, short } from '../fabric/elements.js'
+import { symbol } from '../fabric/symbols.js'
 import { tuningMix } from '../modules/tuning_mix.js'
 import { fullEditor } from '../modules/panel.js'
 import { filterPath } from '../model/filter_path.js'
@@ -39,7 +40,7 @@ function button(title, paths) {
   return live(
     short(
       name,
-      label,
+      [symbol('pads'), span('', label)],
       () => {
         if (same() && !editor.view.drawingId) {
           back()

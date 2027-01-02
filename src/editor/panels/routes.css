@@ -196,6 +196,18 @@
     min-width: var(--knf-button);
   }
 }
+.knf .together-button .kf-icon {
+  display: none;
+}
+@container (width < 445px) {
+  .knf .link-header:has(.depth-factor) .together-button span {
+    display: none;
+  }
+  .knf .link-header:has(.depth-factor) .together-button .kf-icon {
+    display: block;
+    width: 12px;
+  }
+}
 .knf .target-jump .kf-icon {
   width: 9px;
 }
@@ -912,6 +924,11 @@
 }
 .depth-column.muted :is(.depth-pair, .depth-response, .destination:not([data-heard])) {
   opacity: 0.53;
+}
+@container (width < 390px) {
+  .knf .route-focus .link-header .kf-btn {
+    padding-inline: 4px;
+  }
 }
 @container (width < 510px) {
   .knf .link-header .depth-factor .source {
