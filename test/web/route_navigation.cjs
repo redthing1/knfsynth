@@ -119,6 +119,22 @@ test('part and Amp menus find nested detectors and ignore parked ones', () => {
   }
 })
 
+test('a cross-pad visit returns only while the selected route still reaches that pad', () => {
+  const s = new Session(library.get('metro').open().patch)
+  const kick = s.padData
+  const air = s.p.mods.find((m) => m.name === 'Air')
+  const link = s.p.links.find((l) => l.from === air.id)
+  editor.current = { s, v: { focus: s.editorFor() } }
+  s.select(kick.id, 'A')
+  const visit = beginVisit(kick, s.byId.get(link.to))
+  visit.destination = link.id
+  s.select(s.padFor(link).id)
+  assert.equal(visitOrigin(), kick)
+  assert.equal(visit.scope, 'A')
+  s.edit('Remove destination', (p) => remove(p, link))
+  assert.equal(visitOrigin(), undefined)
+})
+
 test('a return follows the same detector through undo and expires on removal', () => {
   const { s, b, comp } = sidechain()
   editor.view.visit = { from: comp.id, to: b.id, side: s.active }

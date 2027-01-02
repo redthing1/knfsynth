@@ -290,7 +290,9 @@ function visitOrigin() {
   const from = get(back.from)
   const to = get(back.to)
   if (back.side === s.active && from && to) {
-    if (back.send) {
+    if (back.destination) {
+      if (get(back.destination)?.to === to.id && targetPad(to.id) === s.pad) return from
+    } else if (back.send) {
       const send = get(back.send)
       const lane = from.kind === 'lane' ? from : to
       const owner = from.kind === 'part' ? from : to
@@ -324,6 +326,28 @@ export function beginVisit(from, to, send) {
   return back
 }
 
+function saveEditors(back) {
+  const { focus, together, drawingId } = editor.view
+  back.editors = { focus, together, drawingId }
+  back.scroll = $('#editors').scrollTop
+}
+
+// A macro can lead through several pads. Keep one way back to the original stroke.
+export function visitDestination(link) {
+  const { session: s, view: v } = editor
+  const pad = targetPad(link.to)
+  if (!pad || pad === s.pad || v.together?.ids.includes(s.panelId(link.to))) return
+  const previous = v.visit?.destination && visitOrigin()
+  if (previous?.id === pad) return returnFromVisit()
+  if (!previous) {
+    const back = beginVisit(s.padData, get(link.to))
+    back.dock = dockPosition()
+    saveEditors(back)
+  }
+  v.visit.destination = link.id
+  v.visit.to = link.to
+}
+
 function traceListener(from, to) {
   const { view: v, session: s } = editor
   if (visitOrigin() === to && v.visit.to === from.id) return returnFromVisit()
@@ -331,10 +355,8 @@ function traceListener(from, to) {
   // A follower can sit beside the control that led here. Keep that view,
   // including any grouped editors, while visiting the part it hears.
   if (from.kind === 'follower' || v.together || v.drawingId) {
-    const { focus, together, drawingId } = v
-    back.editors = { focus, together, drawingId }
-    back.scroll = $('#editors').scrollTop
-    if (together || drawingId) setView(editor.layout, true)
+    saveEditors(back)
+    if (v.together || v.drawingId) setView(editor.layout, true)
   } else if (from.kind === 'part' && part(v.focus) !== from) {
     back.focus = s.editorFor(from)
     if (back.dock) openPart(from)

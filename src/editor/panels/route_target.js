@@ -5,7 +5,7 @@ import { dockedTargets, title, spec } from '../model/patch.js'
 import { editor, get, part } from '../workspace/context.js'
 import { linkName } from '../workspace/driver.js'
 import { live } from '../workspace/live.js'
-import { follow, openField, openGroup } from '../workspace/navigation.js'
+import { follow, openField, openGroup, visitDestination } from '../workspace/navigation.js'
 import { into } from '../workspace/scroll.js'
 
 export function targetPath(m) {
@@ -34,6 +34,7 @@ export function destination(l, { caption, header, close } = {}) {
       const keepRoutes = !close && dockedTargets.has(target.kind)
       if (keepRoutes && !editor.view.together?.ids.includes(l.to))
         openGroup(name, [l.to + '.' + l.key])
+      visitDestination(l)
       openField(l.to, l.key)
       const box = $('#editors [data-knob="' + l.to + '.' + l.key + '"]')
       if (box) {
