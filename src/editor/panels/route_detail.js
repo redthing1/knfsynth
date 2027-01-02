@@ -390,7 +390,9 @@ function redraw() {
 }
 
 function escape() {
+  const { together, follow } = editor.view
   if (active) close(true)
+  else if (together?.from && together.from === follow.from) return false
   else if (editor.view.aux === 'Routes' && editor.view.routeBack && !editor.folded)
     editor.view.routeBack.restore()
   else return false

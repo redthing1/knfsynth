@@ -899,6 +899,7 @@ test('a shared kit view can span pads and return to the original sound', () => {
   v.follow = { from: 'velocity', mode: 'Curves' }
   v.together = {
     title: 'Touch',
+    from: v.follow.from,
     paths: [one.id + '.d', two.id + '.d'],
     previous: { focus: one.id, pad: first.id }
   }
@@ -907,6 +908,7 @@ test('a shared kit view can span pads and return to the original sound', () => {
   a.equal(q.pad, second.id)
   a.equal(w.focus, two.id)
   a.deepEqual(w.follow, v.follow)
+  a.equal(w.together.from, w.follow.from)
   a.equal(w.together.previous.pad, first.id)
   a.equal(w.together.previous.focus, one.id)
   a.deepEqual(w.together.paths, v.together.paths)

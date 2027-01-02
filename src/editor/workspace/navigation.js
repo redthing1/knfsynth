@@ -123,7 +123,7 @@ export function editInput(receiver) {
   else if (get(receiver).kind === 'route') reveal(editor.view.focus)
 }
 
-function openGroup(title, paths, { response = false, receiver } = {}) {
+function openGroup(title, paths, { response = false, receiver, route } = {}) {
   const { ids, fields, multi } = groupTargets(paths)
   if (!ids.length) return
   showWorkspace()
@@ -141,10 +141,18 @@ function openGroup(title, paths, { response = false, receiver } = {}) {
   v.together = { title, previous, paths: [...paths], ids, fields, multi, response, receiver }
   v.drawingId = null
   v.scroll.Together = 0
-  if (!ids.includes(editor.session.panelId(v.focus))) v.focus = ids[0]
+  if (route) {
+    v.together.from = v.follow.from
+    v.route = route.id
+    v.focus = route.to
+  } else if (!ids.includes(editor.session.panelId(v.focus))) v.focus = ids[0]
   toggleMap(false)
   followGroupMember(v.focus)
   editor.redraw.editors()
+  if (route) {
+    openField(route.to, route.key)
+    locateRoute($('#lower .link-list'), route.id)
+  }
 }
 
 export function drawingEntry(m, caption, detail) {

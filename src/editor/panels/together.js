@@ -1,4 +1,6 @@
 import { modulators } from '../../knf/patch/catalog.js'
+import { editorGroups } from '../model/route_groups.js'
+import { editorPicker } from './route_editors.js'
 import { sourceEditor } from './motion.js'
 import { kitStrip } from './performance.js'
 import { cmd, span, row, div, pressed, $, $$, short } from '../fabric/elements.js'
@@ -16,15 +18,19 @@ import { modPath, modTargets, targetName } from '../workspace/driver.js'
 import { connectionRoutes } from '../modules/operators.js'
 import { linkAmount, linkComparison } from './link_comparison.js'
 import { deskColumns, deskSpace, setColumns } from '../workspace/desk/grid.js'
-import { compactName, part, get, editor, val } from '../workspace/context.js'
+import { compactName, part, partName, get, editor, val } from '../workspace/context.js'
 import { reveal, revealPart } from '../workspace/focus.js'
 import { live } from '../workspace/live.js'
 import { browseChain } from '../workspace/scroll.js'
 import { groupTargets, openGroup, open, inputPair, editInput } from '../workspace/navigation.js'
 
-function button(title, paths) {
+function button(title, paths, groups) {
   const { ids, fields } = groupTargets(paths)
   if (!ids.length) return null
+  if (groups?.length > 1) {
+    const choices = editorGroups(editor.session, groups, fields)
+    if (choices.length > 1) return editorPicker(title, choices)
+  }
   const label =
     ids.length +
     (ids.length === 1 ? ' editor' : ' editors') +
@@ -96,6 +102,7 @@ function refreshGroup() {
 function back() {
   const { view: v } = editor
   if (!v.together) return
+  const fromRoutes = v.together.from && v.together.from === v.follow.from && v.aux === 'Routes'
   const { focus, part, drawingId, width, height, pad } = v.together.previous
   v.together = null
   v.drawingId = drawingId ?? null
@@ -110,6 +117,13 @@ function back() {
   const editors = $('#editors')
   if (editors.clientWidth !== width || editors.clientHeight !== height) reveal(v.focus)
   revealPart()
+  if (fromRoutes) {
+    if (editor.dockMode === 'single' && editor.folded) {
+      editor.folded = false
+      editor.redraw.dock()
+    }
+    $('.link-header .together-button')?.focus({ preventScroll: true })
+  }
 }
 
 function inputStrip(plug, { source, target, mode }) {
@@ -155,17 +169,17 @@ function header(region) {
   const joins = input?.links && controlJoins(editor.session, input, group.ids)
   for (const [i, id] of group.ids.entries()) {
     const m = get(id)
-    const pad = group.multi && editor.session.padFor(m)
+    const b = part(id)
     const motion = modulators.includes(m.kind)
-    const owner =
-      m.kind === 'pad' ? 'Kit' : motion ? 'Motion' : pad?.name || part(id)?.name || 'Shared'
-    const name = owner + ' · ' + m.name
+    const home = b && group.multi ? partName(b) : b?.name
+    const owner = m.kind === 'pad' ? 'Kit' : motion ? 'Motion' : home || 'Shared'
+    const name = owner === m.name ? owner : owner + ' · ' + m.name
     const join = joins?.[i - 1]
     if (join) strip.append(span('connector', join === '→' ? '›' : join))
     const label = motion || (input?.links && !group.multi) ? compactName(m) : name
-    const b = short('Show ' + name, label, () => open(id), 'node-button')
-    b.dataset.jump = id
-    strip.append(b)
+    const jump = short('Show ' + name, label, () => open(id), 'node-button')
+    jump.dataset.jump = id
+    strip.append(jump)
   }
   region.append(backButton, span('desk-owner', group.title), browseChain(strip))
 }

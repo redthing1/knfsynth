@@ -34,7 +34,7 @@ import { clamp } from '../model/patch.js'
 import { scoped } from '../workspace/commands.js'
 import { moduleActions } from '../workspace/actions.js'
 import { moduleMenu, exchangeItems } from '../workspace/module_items.js'
-import { part, val, editor, partialSelection } from '../workspace/context.js'
+import { part, partName, val, editor, partialSelection } from '../workspace/context.js'
 import { knob, number, choice, power, pair, toggle } from '../workspace/controls.js'
 import { tap } from '../workspace/listening.js'
 import { hasWetTrim } from '../model/levels.js'
@@ -144,9 +144,10 @@ function moduleParent(m, b, driver, homePath) {
   }
   if (b && (editor.view.together || b.id !== editor.view.desk.owner)) {
     const pad = editor.view.together?.multi && editor.session.padFor(m)
+    const owner = pad ? partName(b) : b.name
     const home = short(
-      'See ' + (pad ? pad.name + ' · ' : '') + b.name + ' on Desk',
-      span('header-name', pad ? pad.name : b.name),
+      'See ' + owner + ' on Desk',
+      span('header-name', owner),
       () => {
         setView('Desk')
         openPart(b, m.id)

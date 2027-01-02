@@ -133,6 +133,10 @@ export function partName(b) {
   return partLabels(b).join(' · ')
 }
 
+export function routeGroupName({ part, pad }) {
+  return part ? partName(part) : (pad?.name ?? 'Shared')
+}
+
 export function sendName(send, brief = false) {
   const owner = part(send.id)
   const source = sourceName(send, brief && owner.sources.length === 1)

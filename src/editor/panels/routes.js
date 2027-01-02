@@ -6,7 +6,15 @@ import { voiceLinks } from '../model/variation.js'
 import { hasMotion } from '../model/route_motion.js'
 import { requires } from '../model/assignment.js'
 import { title as patchTitle, spec, paths, incoming } from '../model/patch.js'
-import { get, getSource, val, tint, editor, clipboard } from '../workspace/context.js'
+import {
+  get,
+  getSource,
+  val,
+  tint,
+  editor,
+  clipboard,
+  routeGroupName
+} from '../workspace/context.js'
 import { power, segments } from '../workspace/controls.js'
 import { destination, targetPath } from './route_target.js'
 import { live } from '../workspace/live.js'
@@ -14,7 +22,7 @@ import { compareAlias } from '../fabric/choice_hold.js'
 import { listenRoute } from '../model/choices.js'
 import { comparisonButtons, inspectRoutes } from '../workspace/model_comparison.js'
 import { follow, allRoutes, returnDock } from '../workspace/navigation.js'
-import { groupRoute, routeGroups } from '../model/route_groups.js'
+import { groupRoute, routeGroups, routePath } from '../model/route_groups.js'
 import { markRoute, locateRoute } from '../workspace/route_selection.js'
 import {
   routeControls,
@@ -42,9 +50,9 @@ function assignments({ from, to, key }) {
 function targetJump(groups, count, list, besideSource) {
   const choices = () =>
     groups.map((group) => {
-      const { part, pad, links } = group
+      const { links } = group
       const current = get(editor.view.route)
-      const name = [...new Set([pad?.name, part?.name].filter(Boolean))].join(' · ') || 'Shared'
+      const name = routeGroupName(group)
       const jump = () => {
         editor.view.route = groupRoute(editor.session, group, current).id
         const row = locateRoute(list, editor.view.route)
@@ -286,10 +294,7 @@ function routeTable() {
   list.addEventListener('pointerdown', select)
   list.addEventListener('focusin', select)
   if (f.from) {
-    const editors = together.button(
-      title,
-      links.map((l) => l.to + '.' + l.key)
-    )
+    const editors = together.button(title, links.map(routePath), groups)
     if (editors) top.insertBefore(editors, top.lastChild)
   }
   if (columns) list.classList.add('depths')

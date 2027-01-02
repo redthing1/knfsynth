@@ -40,6 +40,7 @@ function capture(s, v, layout) {
   const strips = Array.from(v.strips || [], ([scope, { paths }]) => ({ scope, paths }))
   const group = together && {
     title: together.title,
+    ...(together.from ? { from: together.from } : {}),
     ...(together.receiver ? { receiver: together.receiver } : {}),
     ...(together.response ? { response: true } : {}),
     paths: together.paths,
@@ -239,6 +240,7 @@ function apply(s, v, r) {
       v.focus = r.focus
     v.together = {
       title: r.group.title.slice(0, 100),
+      ...(isSource(s.byId.get(r.group.from)) ? { from: r.group.from } : {}),
       ...(s.byId.has(r.group.receiver) ? { receiver: r.group.receiver } : {}),
       ...(r.group.response === true ? { response: true } : {}),
       ...(r.group.pages || r.group.stacks ? { pages: pages(r.group) } : {}),
