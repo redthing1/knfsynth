@@ -138,7 +138,11 @@ export function inspectCandidates(
 
 // A tap replays one note. Holding or sliding compares alternatives
 // without changing the patch. Shift returns to the original while M is held.
-export function comparisonKeys(options, hear, { show, live = false } = {}) {
+export function comparisonKeys(
+  options,
+  hear,
+  { show, live = false, sustain = !editor.session.kit } = {}
+) {
   const choices = options.map((item) => item.key)
   let playing
   const prepare = (key) => {
@@ -149,7 +153,7 @@ export function comparisonKeys(options, hear, { show, live = false } = {}) {
   const inspect = inspectCandidates(choices, prepare, show && ((key) => show(key)), {
     original: () => choices[0],
     bind: compareChoice,
-    sustain: !editor.session.kit,
+    sustain,
     live
   })
   const buttons = options.map(({ key, label, text }, i) => {

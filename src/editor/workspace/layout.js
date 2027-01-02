@@ -2,6 +2,7 @@ import { menu } from '../fabric/controls.js'
 import { span, gap, $, $$, short } from '../fabric/elements.js'
 import { contactEditor } from '../modules/contact/editor.js'
 import { bankEditor } from '../modules/partials/editor.js'
+import { sampleEditor } from '../modules/sample/editor.js'
 import { tableEditor } from '../modules/table/editor.js'
 import { drawingLink } from '../modules/panel.js'
 import { lower } from '../panels/modulation.js'
@@ -22,7 +23,12 @@ import { refresh } from './live.js'
 import { closeDrawing, visitOrigin, returnFromVisit } from './navigation.js'
 import { read } from './readout.js'
 
-const drawingEditors = { bank: bankEditor, table: tableEditor, contact: contactEditor }
+const drawingEditors = {
+  bank: bankEditor,
+  table: tableEditor,
+  contact: contactEditor,
+  take: sampleEditor
+}
 
 function context() {
   const { session: s, view: v, layout } = editor

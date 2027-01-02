@@ -12,7 +12,8 @@ import { moduleItem, moduleMenu } from '../workspace/module_items.js'
 const { frames, rows } = media
 const current = (m) => val(m, 'asset').id
 export const recordingFor = (m) => frames.get(current(m))
-export const dropRecording = (node, m) => audioDrop(node, (file) => read(m, replace(m), null, file))
+export const dropRecording = (node, m) =>
+  audioDrop(node, (file) => readRecording(m, replace(m), null, file))
 
 function replace(m) {
   return (id) => {
@@ -21,7 +22,7 @@ function replace(m) {
   }
 }
 
-function read(m, choose, accepted, file) {
+export function readRecording(m, choose, accepted, file) {
   return openAudio(m, file, ({ data, title }) =>
     acceptChoice(() => choose(media.fromBuffer(data, title)), accepted)
   )
@@ -38,7 +39,7 @@ export function outline(frame) {
 export function recordingItems(m, choose, accepted, selected) {
   const counts = new Map()
   for (const { name } of rows.values()) counts.set(name, (counts.get(name) ?? 0) + 1)
-  const items = [cmd('Open audio…', () => read(m, choose, accepted), 'folder')]
+  const items = [cmd('Open audio…', () => readRecording(m, choose, accepted), 'folder')]
   for (const { id, name } of rows.values()) {
     const label = counts.get(name) > 1 ? name + ' · ' + id : name
     const item = moduleItem(label, choose(id), accepted)
@@ -46,6 +47,10 @@ export function recordingItems(m, choose, accepted, selected) {
     items.push(item)
   }
   return items
+}
+
+export function replaceRecording(m) {
+  return readRecording(m, replace(m))
 }
 
 export function recordingMenu(m) {
@@ -58,7 +63,7 @@ export function recordingMenu(m) {
   live(select, (n) => {
     const { name } = rows.get(current(m))
     n.replaceChildren(span('', name), symbol('down'))
-    n.title = name + ' · Replace recording'
+    n.title = name + ' · Open audio or choose a recording'
     n.classList.toggle('own', editor.session.has(m, 'asset'))
   })
   return select

@@ -1990,7 +1990,7 @@ const shapes = {
   wave: { key: 'frames', name: 'Harmonic frames' },
   table: { key: 'cycles', name: 'Wavetable', editor: 'Edit frames' },
   bank: { key: 'partials', name: 'Partial bank', editor: 'Edit partials' },
-  take: recordingShape,
+  take: { ...recordingShape, editor: 'Edit sample' },
   convolve: recordingShape,
   field: { key: 'points', name: 'Noise field' },
   contact: { key: 'contacts', name: 'Contact', editor: 'Edit contacts' },
