@@ -42,7 +42,7 @@ export function auditionList(name, describe, key) {
   const active = () => loop.current && items.find((o) => o.trial === loop.current)
 
   function update() {
-    const playing = active()
+    const playing = loop.heard && items.find((o) => o.tool === loop.heard)
     describe(playing || pointed, !!playing)
   }
   function visit(item) {
@@ -79,12 +79,12 @@ export function effectList(name, describe) {
   }
 }
 
-export function showPicker(anchor, name, header, list) {
+export function showPicker(anchor, name, header, list, avoid) {
   const picker = div('module-picker', header, list)
   picker.fitMenu = (dialog) => list.fitMenu?.(dialog)
   const initial =
     list.querySelector('.menu-item[tabindex="0"]') || list.querySelector('[tabindex="0"]')
-  const dialog = popup(anchor, name, picker)
+  const dialog = popup(anchor, name, picker, undefined, avoid)
   initial.focus()
   return dialog
 }

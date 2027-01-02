@@ -131,6 +131,11 @@ export function auditionVoice(audio) {
 
 export function listening(select) {
   return {
+    // The original button keeps pointer capture throughout a slide.
+    get heard() {
+      return this.playing?.target || this.current?.button
+    },
+    moved: select,
     // A tapped note can still respond to an edit. Only a loop stays latched.
     select(trial, note) {
       this.playing = trial
@@ -163,7 +168,10 @@ function audition(prepare, report, label, face) {
     refresh,
     play: () => start(),
     leave,
-    held: () => key
+    held: () => key,
+    get target() {
+      return pointed?.tool
+    }
   }
   let release,
     dialog,
@@ -318,6 +326,7 @@ function audition(prepare, report, label, face) {
       pointed = next
       pressed(next.tool, true)
       next.button.dataset.heard = ''
+      trial.loop?.moved?.()
     } catch (error) {
       stop()
       report(error)
