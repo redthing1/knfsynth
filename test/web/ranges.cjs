@@ -61,6 +61,26 @@ test('Shared audition follows each reachable stroke, explicit strokes can use an
   a.deepEqual(cuts(), [18, 50, 84, 96])
 })
 
+test('a test velocity reads the played stroke without changing the shared curve', () => {
+  const s = new Session(library.get('offcut').open().patch)
+  const snare = s.p.pads.find((pad) => pad.name === 'Snare')
+  s.select(snare.id, 'B')
+  const skin = s.group[0]
+  const split = snare.altMax
+  s.update(skin, 'velLow', 18)
+  a.equal(ranges.settings(s, skin, 127).velLow, 18)
+  a.ok(ranges.accepts(s, { pad: snare.id, alt: true, velocity: 127 }))
+  a.ok(!ranges.accepts(s, { pad: snare.id, alt: false, velocity: 127 }))
+  a.ok(!ranges.accepts(s, { key: snare.key, velocity: split + 1 }))
+
+  s.select(snare.id)
+  a.equal(ranges.settings(s, skin), skin)
+  a.equal(ranges.settings(s, skin, split).velLow, 18)
+  a.equal(ranges.settings(s, skin, split + 1).velLow, skin.velLow)
+  a.ok(ranges.accepts(s, { key: snare.key, velocity: split }))
+  a.ok(!ranges.accepts(s, { key: snare.key + 1, velocity: split }))
+})
+
 test('Joined drag has one history entry, undo and cancel cover both edges', () => {
   const s = new Session(library.get('hold').open().patch),
     original = copy(s.p)
@@ -343,6 +363,26 @@ function keyboardSplit() {
   addPart(p, 'osc', 'Open').keyLow = 45
   return p
 }
+
+test('range entry and the keyboard agree on note names and inclusive edges', () => {
+  const s = new Session(keyboardSplit())
+  const [low, high] = s.group
+  const start = s.param(high, 'keyLow')
+  start.set(start.parse('F3'))
+  a.equal(start.value, 53)
+  a.equal(start.parse('53'), 53)
+  a.equal(s.param(low, 'keyHigh').format(), 'E3')
+  a.equal(ranges.missed(low, 53), 'Key ≤ E3')
+  a.equal(ranges.missed(high, 52), 'Key ≥ F3')
+  a.equal(ranges.missed(high, 53), '')
+
+  s.update(high, 'velLow', 66)
+  s.update(high, 'fade', 30)
+  a.equal(ranges.missed(high, null, 65), 'Velocity ≥ 66')
+  a.equal(ranges.missed(high, 53, 66), '')
+  const gain = math.zone(ranges.settings(s, high, 75), 53, 75)
+  a.ok(gain > 0 && gain < 1)
+})
 
 test('Join keeps the width and centre of a keyboard fade editable in one gesture', () => {
   const s = new Session(keyboardSplit())

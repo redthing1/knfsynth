@@ -638,7 +638,7 @@ class Session {
     if (!def) throw new Error('No control ' + address(m, k))
     if (def === defs.event.pitch && m.pad)
       return { ...def, parse: notes.entry(() => this.byId.get(m.pad).note) }
-    if (def === defs.pad.note || def === defs.soundboard.root)
+    if ([defs.pad.note, defs.soundboard.root, defs.part.keyLow, defs.part.keyHigh].includes(def))
       return { ...def, parse: notes.entry(), format: notes.formatKey }
     if (def === defs.event.key) return { ...def, parse: notes.entry() }
     if (m.kind === 'lane' && k === 'input') {

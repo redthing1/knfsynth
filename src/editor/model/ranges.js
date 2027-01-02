@@ -1,4 +1,5 @@
 import { defs } from '../../knf/patch/catalog.js'
+import { midi } from '../fabric/parameter.js'
 import { read, clamp, address, partEnabled } from './patch.js'
 
 function zone(patch, b, alt, key) {
@@ -10,6 +11,35 @@ function zone(patch, b, alt, key) {
     bottom: read(patch, b, 'velLow', scope),
     top: read(patch, b, 'velHigh', scope)
   }
+}
+
+// Shared edits the base curve, but a test note still plays a specific stroke.
+function settings(s, b, velocity) {
+  if (!b.pad) return b
+  const scope =
+    s.local || (velocity == null ? '' : b.pad + (velocity <= s.padData.altMax ? 'B' : 'A'))
+  if (!s.p.local[scope]) return b
+  return Object.fromEntries(Object.keys(defs.part).map((k) => [k, read(s.p, b, k, scope)]))
+}
+
+function missed(b, key, velocity) {
+  if (key != null) {
+    if (key < b.keyLow) return 'Key ≥ ' + midi(b.keyLow)
+    if (key > b.keyHigh) return 'Key ≤ ' + midi(b.keyHigh)
+  }
+  if (velocity != null) {
+    if (velocity < b.velLow) return 'Velocity ≥ ' + b.velLow
+    if (velocity > b.velHigh) return 'Velocity ≤ ' + b.velHigh
+  }
+  return ''
+}
+
+function accepts(s, { pad, key, alt, velocity }) {
+  if (!s.kit) return true
+  const target = s.padData
+  if (pad ? pad !== target.id : key !== target.key) return false
+  const alternate = pad ? alt : velocity <= target.altMax
+  return !s.local || alternate === (s.scope === 'B')
 }
 
 function overlap(a, b) {
@@ -216,4 +246,18 @@ function restore(p, b, k, scope) {
   if (k.endsWith('High') ? v > b[k] : v < b[k]) delete map[address(b, other)]
 }
 
-export const ranges = { bind, edges, axis, limits, restore, thresholds, pitched, nearest, along, preview }
+export const ranges = {
+  bind,
+  edges,
+  axis,
+  limits,
+  restore,
+  thresholds,
+  pitched,
+  nearest,
+  along,
+  preview,
+  settings,
+  missed,
+  accepts
+}
