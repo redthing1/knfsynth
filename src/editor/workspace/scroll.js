@@ -71,7 +71,7 @@ function showEditor(node, region) {
   into(row || node, region)
   const header = node.parentNode?.firstElementChild
   if (
-    header?.classList.contains('combined-response') &&
+    (header?.classList.contains('combined-response') || header?.classList.contains('axis')) &&
     getComputedStyle(node).position !== 'sticky' &&
     getComputedStyle(header).position === 'sticky'
   ) {
