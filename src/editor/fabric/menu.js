@@ -25,6 +25,7 @@ export function positionPopup(dialog, x, y) {
 
 // native top-layer dialogs escape panel clipping and inherit the window theme.
 function popup(anchor, title, child, point, avoid) {
+  const origin = document.activeElement
   const dialog = document.createElement('dialog')
   dialog.className = 'kf-popup'
   dialog.anchor = anchor
@@ -64,7 +65,12 @@ function popup(anchor, title, child, point, avoid) {
     if (active?.anchor === anchor) return
     if (anchor.hasAttribute('aria-expanded')) anchor.setAttribute('aria-expanded', 'false')
     if (active && !active.contains(anchor)) return
-    if (anchor.isConnected) anchor.focus({ preventScroll: true })
+    // A command can place the keyboard directly on what it revealed.
+    if (
+      anchor.isConnected &&
+      (document.activeElement === origin || document.activeElement === document.body)
+    )
+      anchor.focus({ preventScroll: true })
   })
   dialog.addEventListener('pointerdown', (e) => {
     if (e.target === dialog) dialog.close()
