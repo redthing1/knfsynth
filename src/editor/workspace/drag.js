@@ -27,7 +27,7 @@ function modulationDrop(source, target, point) {
     element,
     side: element.dropSide?.(key),
     label: source.name + ' → ' + title(s.p, m, key),
-    commit: () => editor.redraw.routes(element, source.id, path)
+    commit: () => editor.redraw.routes(element, { add: source.id, path })
   }
 }
 

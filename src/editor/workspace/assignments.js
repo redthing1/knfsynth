@@ -65,7 +65,7 @@ export function assignmentMark(m, key, node, control) {
   const button = short(
     'Modulate ' + node.getAttribute('aria-label'),
     '',
-    (e) => editor.redraw.routes(e.currentTarget),
+    (e) => editor.redraw.routes(e.currentTarget, { quick: e.shiftKey }),
     'mod-mark'
   )
   button.setAttribute('aria-haspopup', 'dialog')
@@ -86,7 +86,16 @@ export function assignmentMark(m, key, node, control) {
     const via = getSource(link.via)
     labels.push(via ? from.name + ' × ' + via.name : from.name)
   }
-  button.title = labels.join(' · ') + ' → ' + control
+  const description = labels.join(' · ') + ' → ' + control
+  button.title = description
+  live(button, (n) => {
+    const { aux, follow } = editor.view
+    const here = aux === 'Routes' && !editor.folded && follow.to === m.id && follow.key === key
+    n.classList.toggle('docked', here)
+    const dock = editor.dockMode === 'split' && n.closest('#editors')
+    const tip = dock ? description + ' · Shift-click for pop-up' : description
+    if (n.title !== tip) n.title = tip
+  })
   movement(m, key, node, links)
   return button
 }

@@ -324,7 +324,7 @@ function mount(origin, reveal = false) {
   render()
 }
 
-function open(node, add, path) {
+function open(node, { add, path, quick } = {}) {
   const setting = node.closest('[data-target]') || node
   const region = setting.closest('#editors,#map,#context,#play,#lower,#instrument')
   path ??= setting.dataset.target
@@ -340,6 +340,27 @@ function open(node, add, path) {
     target: { to, key },
     expand: '',
     scroll: 0
+  }
+  // In a split workspace an assigned desk control can borrow the dock.
+  // Keep quick insertion local and leave a compact host's keyboard in reach.
+  if (
+    !quick &&
+    !add &&
+    region.id === 'editors' &&
+    editor.dockMode === 'split' &&
+    editor.session.targets.get(path)?.length
+  ) {
+    close()
+    const { view } = editor
+    const same = view.aux === 'Routes' && view.follow.to === to && view.follow.key === key
+    if (same && !editor.folded) {
+      if (view.routeBack) return view.routeBack.restore()
+      return follow()
+    }
+    follow(origin.target)
+    if (node.hasAttribute('data-keyboard'))
+      $('#lower .control-trace')?.focus({ preventScroll: true })
+    return
   }
   if (add) {
     let link
