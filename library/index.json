@@ -34,6 +34,7 @@
     "relay": { "category": "Bass", "style": "Bass arp", "first": 24, "dock": "Strip", "zoom": 2000, "hold": 2130 },
     "undertow": { "category": "Bass", "style": "Reed bass", "first": 24 },
     "updraft": { "category": "Bass", "style": "Vowel bass", "first": 36 },
+    "slag": { "category": "Bass", "style": "Industrial bass", "first": 24, "dock": "Strip", "zoom": 1000, "hold": 620 },
     "rosin": { "category": "Leads", "style": "Bowed string", "first": 36, "dock": "Motion", "hold": 1270 },
     "stave": { "category": "Leads", "style": "Reed stack", "first": 48, "dock": "Strip", "hold": 1150 },
     "kite": { "category": "Leads", "style": "Reed lead", "first": 48, "dock": "Strip", "hold": 1280 },
@@ -55,6 +56,7 @@
     "flume": { "category": "Leads", "style": "Flute", "first": 60, "dock": "Motion", "hold": 890 },
     "turn": { "category": "Leads", "style": "Split keyboard", "first": 36, "dock": "Strip", "hold": 748 },
     "breath": { "category": "Leads", "style": "Airy lead", "first": 36 },
+    "weld": { "category": "Leads", "style": "Darksynth lead", "first": 48, "dock": "Strip", "zoom": 1500, "hold": 1100 },
     "halation": {
       "category": "Keys & chords",
       "style": "Shoegaze",
@@ -72,6 +74,10 @@
     "lacewing": { "category": "Keys & chords", "style": "Shoegaze chimes", "first": 48, "dock": "Strip", "hold": 1680 },
     "mothChoir": { "category": "Keys & chords", "style": "Shoegaze choir", "first": 48, "dock": "Strip", "hold": 2730 },
     "floodgate": { "category": "Keys & chords", "style": "Shoegaze tremolo", "first": 36, "dock": "Strip", "hold": 2170 },
+    "sunblind": { "category": "Keys & chords", "style": "Shoegaze fuzz", "first": 36, "dock": "Strip", "zoom": 2000, "hold": 1650 },
+    "filigree": { "category": "Keys & chords", "style": "Shoegaze 12-string", "first": 36, "dock": "Strip", "zoom": 2000, "hold": 1800 },
+    "backmask": { "category": "Keys & chords", "style": "Shoegaze tape", "first": 36, "dock": "Strip", "zoom": 3000, "hold": 2200 },
+    "oxide": { "category": "Keys & chords", "style": "Shoegaze organ", "first": 36, "dock": "Strip", "zoom": 3000, "hold": 2700 },
     "opaline": {
       "category": "Keys & chords",
       "style": "Bell pad",
@@ -116,6 +122,9 @@
       "zoom": 4000,
       "hold": 2550
     },
+    "stairwell": { "category": "Keys & chords", "style": "Industrial piano", "first": 36, "dock": "Strip", "zoom": 2500, "hold": 1800 },
+    "sodium": { "category": "Keys & chords", "style": "Darksynth brass", "first": 36, "dock": "Strip", "zoom": 2500, "hold": 2100 },
+    "flue": { "category": "Keys & chords", "style": "Industrial organ", "first": 36, "dock": "Strip", "zoom": 3000, "hold": 2500 },
     "bronze": {
       "category": "Plucks & bells",
       "style": "Mallets",
@@ -154,6 +163,8 @@
     "ridgeline": { "category": "Plucks & bells", "style": "Raked strings", "first": 36, "dock": "Strip", "hold": 3000 },
     "rungs": { "category": "Plucks & bells", "style": "Wooden bars", "first": 48, "dock": "Strip", "hold": 1900 },
     "beryl": { "category": "Plucks & bells", "style": "Glass pipes", "first": 48, "hold": 1650 },
+    "cobalt": { "category": "Plucks & bells", "style": "Shoegaze bell", "first": 36, "dock": "Strip", "zoom": 2000, "hold": 1500 },
+    "ratchet": { "category": "Plucks & bells", "style": "Industrial pluck", "first": 36, "dock": "Strip", "zoom": 1000, "hold": 420 },
     "rime": { "category": "Textures", "style": "Glass choir", "first": 36, "hold": 2200 },
     "frost": { "category": "Textures", "style": "Noise shimmer", "first": 36, "hold": 900 },
     "rain": {
@@ -183,6 +194,7 @@
       "hold": 2170
     },
     "crosswind": { "title": "Crosswind", "category": "Textures", "style": "Noise sweep", "first": 36, "hold": 330 },
+    "brine": { "category": "Textures", "style": "Shoegaze bow", "first": 36, "dock": "Strip", "zoom": 4000, "hold": 3000 },
     "metro": { "category": "Kits", "style": "Electronic" },
     "cruise": { "category": "Kits", "style": "Synthwave" },
     "pocket": { "category": "Kits", "style": "Funk kit" },
@@ -277,6 +289,7 @@
     "backdraft": { "category": "Breakbeats", "style": "Big Beat", "pad": "n11", "dock": "Pattern", "velocity": 112 },
     "corkscrew": { "category": "Breakbeats", "style": "Dub Funk", "pad": "n11", "dock": "Pattern", "velocity": 112 },
     "lift": { "category": "Breakbeats", "style": "Electro", "velocity": 112 },
+    "velvetCrush": { "category": "Breakbeats", "style": "Shoegaze", "pad": "n9", "dock": "Pattern", "velocity": 112 },
     "tailfin": { "category": "Electronic", "style": "Synthwave", "pad": "n10", "dock": "Pattern", "velocity": 112 },
     "redline": { "category": "Electronic", "style": "Synthwave", "pad": "n10", "dock": "Pattern", "velocity": 112 },
     "afterglow": { "category": "Electronic", "style": "Synthwave", "pad": "n12", "dock": "Pattern", "velocity": 112 },
@@ -296,6 +309,7 @@
     "nightshift": { "category": "Electronic", "style": "Darksynth", "pad": "n11", "dock": "Pattern", "velocity": 112 },
     "widow": { "category": "Electronic", "style": "Darksynth", "pad": "n10", "dock": "Pattern", "velocity": 112 },
     "bloodMoon": { "category": "Electronic", "style": "Darksynth", "pad": "n10", "dock": "Pattern", "velocity": 112 },
+    "nightSwim": { "category": "Electronic", "style": "Shoegaze dub", "pad": "n11", "dock": "Pattern", "velocity": 112 },
     "dropForge": { "category": "Industrial", "style": "Power Noise", "pad": "n12", "dock": "Pattern", "velocity": 114 },
     "spindle": { "category": "Industrial", "style": "Techno", "pad": "n8", "dock": "Pattern", "velocity": 112 },
     "deadbolt": { "category": "Industrial", "style": "Industrial Metal", "pad": "n9", "dock": "Pattern", "velocity": 114 },
@@ -306,6 +320,8 @@
     "nihilo": { "category": "Industrial", "style": "EBM", "pad": "n11", "dock": "Pattern", "velocity": 112 },
     "switchyard": { "category": "Industrial", "style": "Machine Funk", "pad": "n11", "dock": "Pattern", "velocity": 113 },
     "blackIce": { "category": "Industrial", "style": "Hardcore", "pad": "n10", "dock": "Pattern", "velocity": 112 },
+    "ironFloor": { "category": "Industrial", "style": "Darksynth", "pad": "n9", "dock": "Pattern", "velocity": 114 },
+    "tapeWreck": { "category": "Industrial", "style": "Broken tape", "pad": "n9", "dock": "Pattern", "velocity": 113 },
     "blueHour": { "category": "Jazz & Pop", "style": "Jazz", "pad": "n8", "dock": "Pattern", "velocity": 112 },
     "smallHours": {
       "category": "Jazz & Pop",
