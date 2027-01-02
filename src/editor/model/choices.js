@@ -27,16 +27,7 @@ import { driverId, filterInputs, setDriver, setTap } from './mod_path.js'
 import { upstream } from './movements.js'
 import { forStroke } from './selection.js'
 import { replace, exchangePlan } from './exchange.js'
-import {
-  address,
-  copy,
-  incoming,
-  lookup,
-  paths,
-  read,
-  unique,
-  write
-} from './patch.js'
+import { address, copy, incoming, lookup, paths, read, unique, write } from './patch.js'
 import {
   acceptsDriver,
   addWire,
@@ -49,6 +40,7 @@ import {
   wireBetween,
   wiresFrom
 } from './oscillators.js'
+import { inputPath } from './receive.js'
 import { choice, destination, preview, previewAt } from './preview.js'
 import { variationRows } from './variation.js'
 import { addTone, copyInsert, pasteSource } from './transfer.js'
@@ -599,13 +591,31 @@ export function listenSettings(s, target, settings) {
 }
 
 // hold the chosen settings still while the rest of the patch keeps moving.
-export function listenFixed(s, target, values) {
+export function listenFixed(s, target, values, { enable = true } = {}) {
   return settingTrial(s, target, values, (p, m) => {
-    pin(p, m, 'on', 1)
+    if (enable) pin(p, m, 'on', 1)
     for (const [key, value] of Object.entries(values)) pin(p, m, key, value)
-    for (const link of incoming(p, m.id))
+    for (const link of incoming(p, m.id)) {
       if (Object.hasOwn(values, link.key)) pin(p, link, 'on', 0)
+    }
   })
+}
+
+// Direct level is downstream of every modulation tap. Switching off just
+// the wire leaves the other receivers and the sender's own mix intact.
+export function listenConnection(s, source, plug, choice) {
+  let trial
+  if (choice === 'direct') trial = listenFixed(s, source, { level: 0 }, { enable: false })
+  else if (choice === 'link') {
+    const setting = plug.kind === 'wire' ? 'on' : 'fm'
+    trial = listenFixed(s, plug, { [setting]: 0 }, { enable: false })
+  } else trial = listenSettings(s, source, {})
+
+  trial.path = inputPath(s, source)
+  trial.monitor = choice === 'source' ? source.id : ''
+  trial.band = ''
+  trial.index = 0
+  return trial
 }
 
 // pin the sound of a position without changing the player's rotation.

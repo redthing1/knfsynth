@@ -2,7 +2,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { replace } = require('../../src/editor/model/exchange.js')
-const { engine, math, renderNote } = require('./setup.cjs')
+const { engine, library, math, renderNote } = require('./setup.cjs')
 const { audioLinks, fields, grainRead, hitLaunch } = require('../../src/knf/patch/catalog.js')
 const { build } = require('../../src/editor/model/create.js')
 const { contact } = require('../../src/editor/model/contact.js')
@@ -16,7 +16,11 @@ const {
   remove,
   route
 } = require('../../src/editor/model/compose.js')
-const { extensionChoice, feedChoice } = require('../../src/editor/model/choices.js')
+const {
+  extensionChoice,
+  feedChoice,
+  listenConnection
+} = require('../../src/editor/model/choices.js')
 const {
   addWire,
   canFeed,
@@ -28,6 +32,73 @@ const { media, validate } = require('../../src/editor/model/material.js')
 const { available } = require('../../src/editor/model/assignment.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { rate, size, spectrum } = require('./support/overlap.cjs')
+
+test('hearing the driver, its direct level and its effect leaves the played patch intact', () => {
+  const s = new Session(library.get('luma').open().patch)
+  const [wire] = s.group[0].wires
+  const hammer = s.byId.get(wire.from)
+  const trial = (key) => listenConnection(s, hammer, wire, key)
+  const hear = (p) => renderNote(p, { keys: [60], frames: 4096 })
+  const original = copy(s.p)
+
+  assert.equal(trial('source').monitor, hammer.id)
+  assert.equal(trial('all').monitor, '')
+  const mix = hear(s.p)
+  assert.deepEqual(hear(trial('all').patch), mix)
+  assert.deepEqual(hear(trial('direct').patch), mix)
+  assert.notDeepEqual(hear(trial('link').patch), mix)
+  assert.deepEqual(s.p, original)
+
+  hammer.level = 25
+  const muted = trial('direct').patch
+  assert.ok(incoming(muted, hammer.id, 'level').every((l) => !l.on))
+  assert.deepEqual(hear(muted), mix)
+  assert.notDeepEqual(hear(s.p), mix)
+})
+
+test('removing sync for one listen preserves the direct sound and a second receiver', () => {
+  const p = build('Pair')
+  const part = addPart(p)
+  const [source] = part.sources
+  const a = addSource(p, part, 'osc', { ratio: 1.5 })
+  const b = addSource(p, part, 'osc', { ratio: 2 })
+  const sync = addWire(p, part, source, a, { link: 2, depth: 100 })
+  addWire(p, part, source, b, { depth: 15 })
+  const s = new Session(p)
+  const expected = copy(p)
+  expected.parts[0].wires[0].on = 0
+  const trial = listenConnection(s, source, sync, 'link')
+  assert.deepEqual(trial.patch, expected)
+  assert.equal(sync.on, 1)
+})
+
+test('a stroke override cannot restore a muted connection during a comparison', () => {
+  const s = new Session(library.get('squeeze').open().patch)
+  const part = s.group[0]
+  const [wire] = part.wires
+  const source = s.byId.get(wire.from)
+  const scope = part.pad + 'B'
+  const direct = source.id + '.level'
+  const link = wire.id + '.on'
+  Object.assign(s.p.local[scope], { [direct]: 30, [link]: 1 })
+  const trial = (key) => listenConnection(s, source, wire, key).patch.local[scope]
+  assert.equal(trial('direct')[direct], undefined)
+  assert.equal(trial('direct')[link], 1)
+  assert.equal(trial('link')[link], undefined)
+  assert.equal(trial('link')[direct], 30)
+  assert.equal(s.val(source, 'level', scope), 30)
+})
+
+test('removing filter FM leaves the filter active and holds its modulated amount at zero', () => {
+  const s = new Session(library.get('spar').open().patch)
+  const filter = [...s.byId.values()].find((m) => m.driver)
+  const source = s.byId.get(filter.driver)
+  const { patch } = listenConnection(s, source, filter, 'link')
+  const inputs = incoming(patch, filter.id, 'fm')
+  assert.ok(inputs.length && inputs.every((m) => !m.on))
+  assert.equal(new Session(patch).byId.get(filter.id).on, 1)
+  assert.ok(incoming(s.p, filter.id, 'fm').some((m) => m.on))
+})
 
 test('one oscillator drives two pitches and only the left input responds to pressure', () => {
   const p = build('Split')
