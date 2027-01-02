@@ -12,7 +12,7 @@ import { pickerButton } from './module_picker.js'
 import { listen, listenOnHold, soloAction } from './listening.js'
 import { openPort } from './ports.js'
 import { live } from './live.js'
-import { beginVisit, open, returnFromVisit, visitOrigin } from './navigation.js'
+import { beginVisit, open, returnFromVisit, saveEditors, visitOrigin } from './navigation.js'
 
 function visitSend(send, back) {
   const { view } = editor
@@ -21,7 +21,7 @@ function visitSend(send, back) {
   const to = back ? owner : lane
   if (view.visit?.send === send.id && visitOrigin() === to) return returnFromVisit()
 
-  beginVisit(back ? lane : owner, to, send)
+  saveEditors(beginVisit(back ? lane : owner, to, send))
   if (back) openPort(groups.origin(owner, send), send.outlet === 'band')
   else open(send.id)
 }

@@ -16,7 +16,7 @@ import { toggleMap, revealPart, reveal, selected } from './focus.js'
 import { linkMode, modPath, receiving } from './driver.js'
 import { listen } from './listening.js'
 import { refresh } from './live.js'
-import { into } from './scroll.js'
+import { into, rememberViewport } from './scroll.js'
 
 export function showWorkspace() {
   if (editor.dockMode !== 'single' || editor.folded) return
@@ -336,10 +336,10 @@ export function beginVisit(from, to, send) {
   return back
 }
 
-function saveEditors(back) {
+export function saveEditors(back) {
   const { focus, together, drawingId } = editor.view
   back.editors = { focus, together, drawingId }
-  back.scroll = $('#editors').scrollTop
+  back.restoreViewport = rememberViewport()
 }
 
 // A macro can lead through several pads. Keep one way back to the original stroke.
@@ -389,14 +389,8 @@ function returnFromVisit() {
   if (back.editors) {
     Object.assign(v, back.editors)
     editor.redraw.editors()
-    $('#editors').scrollTop = back.scroll
+    back.restoreViewport()
     return
-  }
-  if (back.send) {
-    if (editor.layout !== 'Desk') editor.redraw.context()
-    return open(
-      get(back.focus)?.id || (from.kind === 'part' ? editor.session.editorFor(from) : from.id)
-    )
   }
   showEndpoint(from, back.focus)
 }

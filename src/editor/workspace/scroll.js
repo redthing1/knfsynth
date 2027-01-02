@@ -1,4 +1,39 @@
-import { $, row, icon } from '../fabric/elements.js'
+import { $, $$, row, icon } from '../fabric/elements.js'
+
+// editors can be rebuilt while working on a path beyond the first page.
+export function rememberPaths() {
+  const positions = $$('#editors [data-paths]').map((n) => [n.dataset.paths, n.scrollTop])
+  return () => {
+    for (const [id, offset] of positions) {
+      const list = $('#editors [data-paths="' + id + '"]')
+      if (list) list.scrollTop = offset
+    }
+  }
+}
+
+function sendFocus() {
+  const active = document.activeElement
+  if (!active?.matches('.send-link:focus-visible, .feed-from:focus-visible')) return
+  const id = active.closest('[data-feed]').dataset.feed
+  const feed = '[data-feed="' + id + '"]'
+  return active.matches('.send-link') ? '.send-link' + feed : '.feed-strip' + feed + ' .feed-from'
+}
+
+// Keep offsets and ids only. A visit can replace the Desk and sidebar twice.
+export function rememberViewport() {
+  const focus = sendFocus()
+  const restorePaths = rememberPaths()
+  const top = $('#editors').scrollTop
+  const owner = $('.signal-path')?.dataset.owner
+  const path = $('.path-scroll')?.scrollTop
+  return () => {
+    $('#editors').scrollTop = top
+    if (path != null && $('.signal-path')?.dataset.owner === owner)
+      $('.path-scroll').scrollTop = path
+    restorePaths()
+    if (focus) $(focus)?.focus({ preventScroll: true })
+  }
+}
 
 // Restore both axes when a panel is rebuilt. A new pin starts at the end.
 export function rememberScroll(region, state, key) {

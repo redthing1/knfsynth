@@ -1,5 +1,5 @@
 import { menu } from '../fabric/controls.js'
-import { span, gap, $, $$, short } from '../fabric/elements.js'
+import { span, gap, $, short } from '../fabric/elements.js'
 import { contactEditor } from '../modules/contact/editor.js'
 import { bankEditor } from '../modules/partials/editor.js'
 import { sampleEditor } from '../modules/sample/editor.js'
@@ -22,6 +22,7 @@ import { tap as viewTap } from './listening.js'
 import { refresh } from './live.js'
 import { closeDrawing, visitOrigin, returnFromVisit } from './navigation.js'
 import { read } from './readout.js'
+import { rememberPaths } from './scroll.js'
 
 const drawingEditors = {
   bank: bankEditor,
@@ -74,19 +75,6 @@ function context() {
   if (layout === 'Ranges') region.append(gap(), rangeToolbar())
   if (layout === 'Time') region.append(gap(), timeToolbar())
   region.hidden = !region.childElementCount
-}
-
-// editors can be rebuilt while working on a path beyond the first page.
-function rememberPaths() {
-  const positions = $$('#editors [data-paths]')
-    .filter((n) => n.scrollTop)
-    .map((n) => [n.dataset.paths, n.scrollTop])
-  return () => {
-    for (const [id, offset] of positions) {
-      const list = $('#editors [data-paths="' + id + '"]')
-      if (list) list.scrollTop = offset
-    }
-  }
 }
 
 function swapEditor(id) {
