@@ -50,7 +50,14 @@ import {
   cancelListen
 } from './listening.js'
 import { levels } from './level_match.js'
-import { refresh, animate, advanceCursors, controllersChanged, focusMeters } from './live.js'
+import {
+  paintControls,
+  refresh,
+  animate,
+  advanceCursors,
+  controllersChanged,
+  focusMeters
+} from './live.js'
 import { say } from './messages.js'
 import { closeDrawing, open, highlight, returnFromVisit, setView } from './navigation.js'
 import { interruptTakes, dismissPreview as resetPreview } from './preview.js'
@@ -436,7 +443,10 @@ export const start = (host) => {
     all: draw,
     editors: showEditors,
     path: syncPath,
-    context,
+    context() {
+      context()
+      paintControls($('#context'))
+    },
     toolbar: renderTop,
     monitor: monitorLabel,
     dock: lower,

@@ -20,20 +20,24 @@ export class StrokeFocus {
 
   select(s, node, key) {
     if (!s.kit || !this.accepts(s, node, key)) return false
-    const current = this.fields.get(s.active + s.pad)
+    const slot = s.active + s.partFor(node).id
+    const current = this.fields.get(slot)
     if (current?.id === node.id && current.key === key) return false
-    this.fields.set(s.active + s.pad, { id: node.id, key })
+    this.fields.set(slot, { id: node.id, key })
     return true
   }
 
   // Start with the first difference, then stay on a control even after rejoining.
   current(s) {
-    const saved = this.fields.get(s.active + s.pad)
+    const part = s.recentPart
+    if (!part) return
+    const saved = this.fields.get(s.active + part.id)
     if (saved) {
       const node = s.byId.get(saved.id)
-      if (this.accepts(s, node, saved.key)) return { node, key: saved.key }
+      if (this.accepts(s, node, saved.key) && s.partFor(node) === part)
+        return { node, key: saved.key }
     }
-    const first = strokeGroups(s, s.padData)[0]
+    const first = strokeGroups(s, s.padData, [part])[0]
     if (!first) return
     const { node, fields } = first
     this.select(s, node, fields[0].key)
@@ -42,7 +46,7 @@ export class StrokeFocus {
 }
 
 // Keep signal order. A route belongs with its receiver, even for a shared source.
-export function strokeGroups(s, pad) {
+export function strokeGroups(s, pad, parts = s.p.parts) {
   const edits = new Map()
   for (const side of ['A', 'B']) {
     for (const path of Object.keys(s.p.local[pad.id + side] || {})) {
@@ -54,7 +58,7 @@ export function strokeGroups(s, pad) {
 
   if (!edits.size) return []
   const groups = []
-  for (const part of s.p.parts) {
+  for (const part of parts) {
     if (part.pad !== pad.id) continue
     const routes = s.p.links.filter((l) => s.owners.get(l.to) === part)
     for (const node of [part, ...constituents(part), ...routes]) {

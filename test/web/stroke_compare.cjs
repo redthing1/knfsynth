@@ -47,6 +47,24 @@ test('each pad keeps its last control through playback, restoring shared values 
   assert.ok(s.eventFor(hit.id).alt)
 })
 
+test('the comparison remembers the last field of each layer on the same pad', () => {
+  const s = new Session(patch('bloodMoon'))
+  const pad = s.p.pads.find((d) => d.name === 'Snare')
+  s.select(pad.id, 'B')
+  const [head, , wires] = s.group
+  const focus = new StrokeFocus()
+  s.rememberEditor(head.amp.id)
+  focus.select(s, head.amp, 'pitch')
+  s.rememberEditor(wires.sources[0].id)
+  assert.deepEqual(focus.current(s), { node: wires.amp, key: 'd' })
+  focus.select(s, wires.amp, 'length')
+  s.rememberEditor(head.amp.id)
+  assert.deepEqual(focus.current(s), { node: head.amp, key: 'pitch' })
+  s.select(pad.id, 'A')
+  s.rememberEditor(wires.fx[0].id)
+  assert.deepEqual(focus.current(s), { node: wires.amp, key: 'length' })
+})
+
 test('the comparison follows parts and restores just one setting from Shared', () => {
   const s = new Session(patch('bloodMoon'))
   const pad = s.p.pads.find((d) => d.name === 'Snare')

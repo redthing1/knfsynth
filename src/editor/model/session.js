@@ -407,9 +407,11 @@ class Session {
     this.pad = pad
     this.scope = scope
   }
+  partFor(m) {
+    return this.owners.get(m.kind === 'route' ? m.to : m.id)
+  }
   padFor(m) {
-    const id = m.kind === 'route' ? m.to : m.id
-    return this.byId.get(this.owners.get(id)?.pad)
+    return this.byId.get(this.partFor(m)?.pad)
   }
   applies(m) {
     const pad = this.padFor(m)
@@ -620,7 +622,8 @@ class Session {
     if (!def) throw new Error('No control ' + address(m, k))
     if (def === defs.event.pitch && m.pad)
       return { ...def, parse: notes.entry(() => this.byId.get(m.pad).note) }
-    if (def === defs.pad.note || def === defs.soundboard.root) return { ...def, parse: notes.entry(), format: notes.formatKey }
+    if (def === defs.pad.note || def === defs.soundboard.root)
+      return { ...def, parse: notes.entry(), format: notes.formatKey }
     if (def === defs.event.key) return { ...def, parse: notes.entry() }
     if (m.kind === 'lane' && k === 'input') {
       const { stage } = chain.locate(this.p, m)
@@ -638,7 +641,9 @@ class Session {
       ...(def.unit === 'st' && !def.step ? intervalEntry : {}),
       alternate: this.alternateUnits(m, k, def),
       notes:
-        (def.logPitch && def.unit === 'Hz') || def.ratioBase || (m.kind === 'formant' && k === 'centre')
+        (def.logPitch && def.unit === 'Hz') ||
+        def.ratioBase ||
+        (m.kind === 'formant' && k === 'centre')
           ? notes
           : undefined
     }
