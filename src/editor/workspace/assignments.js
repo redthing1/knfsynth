@@ -2,9 +2,9 @@ import { fields, modulators } from '../../knf/patch/catalog.js'
 import { $, $$, marker, short, span } from '../fabric/elements.js'
 import { indicator } from '../fabric/indicator.js'
 import { adjustable } from '../fabric/input.js'
-import { incoming } from '../model/patch.js'
+import { address, controlTitle, incoming, paths } from '../model/patch.js'
 import { reach } from '../model/assignment.js'
-import { editor, get, getSource, tint, val, color } from './context.js'
+import { editor, get, getSource, part, tint, val, color } from './context.js'
 import { live, motion } from './live.js'
 import { showPath } from './readout.js'
 
@@ -122,10 +122,27 @@ export function assignmentMark(m, key, node, control) {
   return button
 }
 
+function describeOutputs(id, links) {
+  const owners = new Set(links.map((link) => part(link.to)))
+  const targets = links.slice(0, 3).map((link) => {
+    const title = controlTitle(editor.session.p, get(link.to), link.key)
+    return owners.size > 1 ? title.name : title.field
+  })
+  if (links.length > targets.length) targets.push('+' + (links.length - targets.length))
+  return showPath(
+    span(
+      'input-path',
+      span('input-target', getSource(id).name),
+      span('input-count', '→ ' + links.length),
+      span('input-names', targets.join(' / '))
+    )
+  )
+}
+
 // trace a source or destination in the current layout without selecting
 // anything, opening a panel or interrupting the note being played.
 export function traceAssignments(root) {
-  let last
+  let last, restore
   const marked = new Set()
   function mark(node) {
     node.classList.add('related')
@@ -133,37 +150,46 @@ export function traceAssignments(root) {
   }
 
   function trace(target) {
-    const spot = target?.closest('[data-source],[data-target],[data-control]')
+    const spot =
+      target?.closest('[data-source],[data-target],[data-control],[data-route]') ??
+      target?.closest('.motion-panel .plot,.motion-panel .use-count')
     if (spot === last) return
     last = spot
+    restore?.()
+    restore = null
     for (const node of marked) node.classList.remove('related')
     marked.clear()
     if (!spot) return
 
-    const { source, control, target: path } = spot.dataset
-    const address = path || control || ''
-    const [id, key] = address.split('.')
-    if (address) {
-      const signals = $$('button[data-target="' + address + '"]', root)
-      const controls = $$('[data-knob="' + address + '"]', root)
+    const { source, control, target: path, route } = spot.dataset
+    const field = path || control
+    const [id, key] = field ? field.split('.') : [route]
+    if (field) {
+      const signals = $$('button[data-target="' + field + '"]', root)
+      const controls = $$('[data-knob="' + field + '"]', root)
       if (signals.length || controls.length > 1) {
         for (const button of signals) mark(button)
         for (const control of controls) mark(control)
       }
     }
+
+    // The drawing and its parameter controls shape the whole source.
+    // Its modulation mark still leads upstream to the inputs of that field.
     const m = get(id)
+    const panel = !field && !route && spot.closest('.motion-panel')?.dataset.module
     const from =
-      source || (!spot.closest('[data-target]') && m && modulators.includes(m.kind) && id)
-    const related = editor.session.p.links.filter((link) =>
-      from
-        ? link.from === from || link.via === from
-        : link.id === id || (link.to === id && link.key === key)
-    )
+      source || panel || (modulators.includes(m?.kind) && !target.closest('.mod-mark') && id)
+    const related = from
+      ? paths(editor.session.p, from)
+      : editor.session.p.links.filter((l) => l.id === id || (l.to === id && l.key === key))
     if (!related.length) return
+    if (from && !field && !editor.session.pending) restore = describeOutputs(from, related)
     const links = new Set(related.map((r) => r.id))
-    const inputs = new Set(related.flatMap((r) => [r.from, r.via]))
-    for (const n of $$('[data-assignment]', root)) {
-      if (links.has(n.dataset.assignment)) mark(n)
+    const inputs = new Set(from ? [from] : related.flatMap((r) => [r.from, r.via]))
+    const targets = new Set(related.map((l) => address(get(l.to), l.key)))
+    for (const n of $$('[data-assignment],[data-route],[data-knob]', root)) {
+      const { assignment, route, knob } = n.dataset
+      if (links.has(assignment || route) || targets.has(knob)) mark(n)
     }
     for (const n of $$('[data-source]', root)) {
       if (inputs.has(n.dataset.source)) mark(n)

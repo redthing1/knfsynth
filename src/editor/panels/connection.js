@@ -14,7 +14,8 @@ import {
   followsChord,
   paths,
   signals,
-  read
+  read,
+  spec
 } from '../model/patch.js'
 import { scoped } from '../workspace/commands.js'
 import { acceptChoice, audibleItem } from '../workspace/audition.js'
@@ -53,16 +54,30 @@ function pasteResponse(f, select) {
   }
 }
 
-export function separateSource(l) {
-  const name = getSource(l.from).name
-  return cmd('Give this route its own ' + name, () => {
-    editor.session.edit('Separate ' + name, (p) => {
-      const m = separate(p, get(l.from))
-      const { from, mode } = editor.view.follow
-      if (from === l.from && mode !== 'Voices' && mode !== 'Hits')
-        editor.view.follow = { from: m.id }
-      l.from = m.id
-    })
+export function separateSource(link, end = 'from', visit) {
+  const { session, view } = editor
+  const source = get(link[end])
+  const field = spec(session.p, get(link.to), link.key).name
+  return cmd('Give ' + field + ' its own ' + source.name, () => {
+    const { from, mode } = view.follow
+    const here = from === source.id && mode !== 'Voices' && mode !== 'Hits'
+    const copy = session.edit(
+      'Separate ' + source.name,
+      (p) => {
+        const node = separate(p, source)
+        link[end] = node.id
+        return node
+      },
+      {
+        select(node) {
+          if (here) {
+            view.follow = { from: node.id }
+            view.route = link.id
+          }
+        }
+      }
+    )
+    if (!here && view.follow.to === link.to) visit?.(copy.id)
   })
 }
 
@@ -92,6 +107,11 @@ function routeActions(l, visit) {
   const path = inputPair(l.id)
   const nodes = path && groupTargets(path.paths).ids
   const actions = []
+  for (const end of ['from', 'via']) {
+    const source = getSource(l[end])
+    if (source && source.kind !== 'input' && paths(editor.session.p, source.id).length > 1)
+      actions.push(...scoped([separateSource(l, end, visit)], false))
+  }
   if (nodes?.length > 1) {
     const edit = cmd('Edit together', () => editInput(l.id))
     const joins = controlJoins(editor.session, path, nodes)
@@ -114,8 +134,6 @@ function routeActions(l, visit) {
       }),
     ...motionProcessors.map((kind) => responseAction(l, visit, kind))
   ].filter(Boolean)
-  if (from.kind !== 'input' && paths(editor.session.p, l.from).length > 1)
-    list.push(separateSource(l))
   list.push(
     cmd('Remove assignment', () => editor.session.edit('Remove assignment', (p) => remove(p, l)))
   )

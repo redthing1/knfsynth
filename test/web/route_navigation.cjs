@@ -3,6 +3,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { library } = require('./setup.cjs')
 const { Session } = require('../../src/editor/model/session.js')
+const { separateSource } = require('../../src/editor/panels/connection.js')
 const { throughSend } = require('../../src/editor/workspace/listen_path.js')
 const { editor } = require('../../src/editor/workspace/context.js')
 const { partActions, moduleActions } = require('../../src/editor/workspace/actions.js')
@@ -202,4 +203,26 @@ test('a return comparison keeps the pad that sent the note until the path change
   assert.equal(throughSend(s, bell, s.p.main), undefined)
   assert.equal(throughSend(s, undefined, lane), undefined)
   assert.equal(s.pad, s.owners.get(reply.id).pad)
+})
+
+test('a private envelope or multiplier keeps the other destinations on the original source', () => {
+  for (const end of ['from', 'via']) {
+    const s = new Session(library.get('sunroom').open().patch)
+    const cutoff = s.p.links.find((l) => l.key === 'cut' && l.via)
+    const original = s.byId.get(cutoff[end])
+    const peer = s.p.links.find((l) => l !== cutoff && l.from === original.id)
+    const v = { follow: { from: original.id } }
+    editor.current = { s, v }
+    const before = structuredClone(s.p)
+    separateSource(cutoff, end).action()
+    const own = s.byId.get(cutoff[end])
+    assert.notEqual(own.id, original.id)
+    assert.equal(own.kind, original.kind)
+    assert.equal(v.follow.from, own.id)
+    assert.equal(v.route, cutoff.id)
+    assert.equal(peer.from, original.id)
+    assert.deepEqual(cutoff, { ...before.links.find((l) => l.id === cutoff.id), [end]: own.id })
+    s.undo()
+    assert.deepEqual(s.p, before)
+  }
 })

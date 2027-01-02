@@ -33,6 +33,10 @@
 :is(.link-row, .input-lane, .depth-column).selected {
   background: color-mix(in srgb, var(--ink) 12%, var(--knf-panel));
 }
+.knf [data-route].related :is(.destination, .link-title .source, .output-link) {
+  color: var(--knf-focus);
+  background: var(--knf-current);
+}
 #lower.tall .link-row {
   height: 44px;
 }
