@@ -86,6 +86,6 @@ export function wavePath(a, fit = false) {
   return 'M0 50' + hi + lo + 'Z'
 }
 
-const fill = (d) => d + ' L360 102 L0 102Z'
+const fill = (d) => d + ' V102 H0Z'
 
 export { svg, canvas, curve, fill }

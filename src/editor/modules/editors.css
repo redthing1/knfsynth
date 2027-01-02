@@ -1201,7 +1201,16 @@
   stroke-width: 1.5;
   stroke-linecap: butt;
 }
-.plot.envelope .played-envelope {
+.plot .envelope-guide {
+  stroke: var(--knf-lit);
+  stroke-width: 1.3;
+  stroke-dasharray: 2 3;
+  opacity: 0.76;
+}
+.plot .envelope-guide[d^='M'] ~ .main-line {
+  opacity: 0.62;
+}
+.plot .played-envelope {
   stroke: var(--knf-lit);
   stroke-width: 2.1;
 }

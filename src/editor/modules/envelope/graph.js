@@ -12,18 +12,8 @@ import { param, signal } from '../../workspace/context.js'
 import { fader } from '../../workspace/controls.js'
 import { live } from '../../workspace/live.js'
 import { track } from './track.js'
+import { envelopeTrail, sameShape } from './trail.js'
 import { editShape } from './gestures.js'
-
-const matches = (x, y) =>
-  x === y ||
-  (x.a === y.a &&
-    x.d === y.d &&
-    x.s === y.s &&
-    x.r === y.r &&
-    x.attackBend === y.attackBend &&
-    x.ease === y.ease &&
-    x.curve === y.curve &&
-    x.releaseBend === y.releaseBend)
 
 function trace(settings, gate) {
   let path = ''
@@ -31,29 +21,13 @@ function trace(settings, gate) {
   return path
 }
 
-function follower(plot, shape) {
-  const path = plot.trace('played-envelope')
+function follower(plot, base) {
   const head = plot.handle('Level', 'sounding')
-  let previous, from
-  return (point) => {
-    if (!point || point === -1) {
-      if (previous) {
-        path('')
-        previous = undefined
-      }
-      return head(-1, 0)
-    }
-    const current = shape()
-    const gate = point.gate ?? release(current)
-    if (previous !== current || gate !== from) {
-      path(trace(current, gate))
-      previous = current
-      from = gate
-    }
-    // reveal only the time actually played. the rest stays editable.
-    path.element.style.clipPath = 'inset(0 ' + 100 * (1 - point.x) + '% 0 0)'
-    envelopeLevel(current, gate, (level) => head(point.x, y(level(point.sample ?? point.x))))
-  }
+  return envelopeTrail(plot, base, trace, (x, point) => {
+    if (!point) return head(-1, 0)
+    const { shape, gate, sample } = point
+    envelopeLevel(shape, gate, (level) => head(x, y(level(sample ?? x))))
+  })
 }
 
 export function contour(m, select) {
@@ -78,7 +52,7 @@ export function contour(m, select) {
   const highlight = editShape(g, m, () => saved, select, stages)
   live(g, () => {
     const next = shape()
-    if (saved && matches(next, saved)) return
+    if (saved && sameShape(next, saved)) return
     saved = current = next
     const outline = trace(saved)
     line(outline)
@@ -91,8 +65,7 @@ export function contour(m, select) {
   })
   function play(controls) {
     if (!saved) return
-    const next = controls?.[m.id] ? shape(controls) : saved
-    if (!matches(next, current)) current = next
+    current = controls?.[m.id] ? shape(controls) : saved
   }
 
   track(
@@ -113,7 +86,7 @@ export function contour(m, select) {
       return envelopePosition(local.age, local.gate, times, current)
     },
     play,
-    () => follower(g, () => current)
+    () => follower(g, line)
   )
   return { plot: g, fields: stages.map((stage) => stage.field) }
 }

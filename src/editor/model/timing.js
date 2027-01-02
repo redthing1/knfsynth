@@ -14,12 +14,11 @@ import { pathFor } from './scans.js'
 import { math } from '../../host/wasm/module.js'
 
 // hold and the envelope run in part time. onset and an external key-up stay on the ruler.
-export function envelopeTimes(m, value, held) {
+export function envelopeStages(m, value) {
   const amp = m.kind === 'amp'
   const wait = value('wait')
   const duration = amp ? value('duration') : 100
   const factor = duration / 100
-  const gate = amp ? math.gate(value('length'), value('gate'), held, wait, duration) : held
   return {
     wait,
     a: value('a') * factor,
@@ -27,9 +26,17 @@ export function envelopeTimes(m, value, held) {
     s: value('s'),
     r: value('r') * factor,
     ...envelopeBends(value),
-    gate,
     factor
   }
+}
+
+export function envelopeTimes(m, value, held) {
+  const stages = envelopeStages(m, value)
+  const gate =
+    m.kind === 'amp'
+      ? math.gate(value('length'), value('gate'), held, stages.wait, stages.factor * 100)
+      : held
+  return { ...stages, gate }
 }
 
 export function partClock(age, gate, onset, duration) {

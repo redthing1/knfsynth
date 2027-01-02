@@ -73,6 +73,42 @@ test('repeated meter frames leave an unchanged path and legend untouched', (t) =
   paint('M0 2', '880 Hz')
 })
 
+test('the envelope previews only a divergent path and clears it after release', () => {
+  const { envelopeTrail } = require('../../src/editor/modules/envelope/trail.js')
+  const lines = {}
+  const plot = {
+    svg: { insertBefore() {} },
+    trace(name) {
+      const draw = (path) => (lines[name] = path)
+      draw.element = { style: {}, getAttribute: () => lines[name] }
+      return draw
+    }
+  }
+
+  const base = plot.trace('main-line')
+  base('M0 0L360 20')
+  let samples = 0
+  const outline = (shape, gate) => {
+    samples++
+    return 'M0 0L' + gate * 360 + ' ' + shape.s
+  }
+  const show = envelopeTrail(plot, base, outline, () => {})
+  const play = (x, s, gate) => show({ x, shape: { s }, gate })
+  play(0.1, 20, 1)
+  assert.equal(lines['envelope-guide'], '')
+  play(0.2, 40, 1)
+  play(0.3, 40, 1)
+  assert.equal(samples, 2)
+  assert.equal(lines['envelope-guide'], 'M0 0L360 40')
+  play(0.4, 40, 0.3)
+  assert.equal(lines['played-envelope'], 'M0 0L108 40')
+  assert.equal(lines['envelope-guide'], lines['played-envelope'])
+  show(null)
+  assert.equal(lines['envelope-guide'], '')
+  assert.equal(lines['played-envelope'], '')
+  assert.equal(lines['main-line'], 'M0 0L360 20')
+})
+
 test('the step display, a held LFO and the first rendered frame agree under swing', () => {
   const rate = 48000
   const patch = library.get('init').open().patch

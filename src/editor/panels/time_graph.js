@@ -2,10 +2,11 @@ import { math } from '../../host/wasm/module.js'
 import { ms } from '../fabric/parameter.js'
 import { canvas, curve, fill } from '../fabric/plot.js'
 import { read } from '../model/patch.js'
-import { envelopeTimes } from '../model/timing.js'
+import { envelopeStages, envelopeTimes } from '../model/timing.js'
 import { timeChange, timeHandles, timeTarget } from '../model/time_handles.js'
 import { envelope } from '../modules/envelope.js'
-import { editor, param, val } from '../workspace/context.js'
+import { envelopeTrail } from '../modules/envelope/trail.js'
+import { editor, param, signal, val } from '../workspace/context.js'
 import { drag, plotField } from '../workspace/controls.js'
 import { live } from '../workspace/live.js'
 import { read as viewRead } from '../workspace/readout.js'
@@ -20,9 +21,10 @@ function outline(points, axis, tail = false) {
   const { wait, a, d, gate, r } = points
   const peak = wait + a
   const end = peak + d
+  const stop = Math.min(axis, gate + r)
   const times = tail
     ? [gate, Math.min(axis, Math.max(peak, gate)), Math.min(axis, end)]
-    : [0, wait, peak, end, gate, gate + r, axis].filter((t) => t <= axis).sort((a, b) => a - b)
+    : [0, wait, peak, end, gate, stop].filter((t) => t <= stop).sort((a, b) => a - b)
   const release = tail ? axis : gate
 
   return math.traceEnvelope(points, (sample) => {
@@ -37,6 +39,33 @@ function outline(points, axis, tail = false) {
     }
     return path
   })
+}
+
+function followTime(plot, m, base, axis) {
+  let shape
+  // until key-up the note sustains to the edge of the ruler.
+  const draw = (stages, gate) => outline({ ...stages, gate }, axis)
+  envelope.track(
+    plot,
+    m,
+    (age, gate) => {
+      if (
+        !shape ||
+        shape.wait > axis ||
+        age < shape.wait ||
+        (gate != null && age >= gate + shape.r)
+      )
+        return null
+      return { x: age / axis, shape, gate: gate ?? axis }
+    },
+    (controls) => {
+      shape = controls && envelopeStages(m, (key) => signal(m, key, controls))
+    },
+    () => {
+      const locator = plot.handle('Time', 'locator')
+      return envelopeTrail(plot, base, draw, (x) => locator(x, 0))
+    }
+  )
 }
 
 export function timeGraph(m, part) {
@@ -73,7 +102,7 @@ export function timeGraph(m, part) {
       n.classList.toggle('spent', settings.s === 0 && !interrupted)
     }
   })
-  envelope.track(n, m, (age) => age / v.zoom)
+  followTime(n, m, line, v.zoom)
 
   plotField(n, m, (q) => points && (timeTarget(points, q) ?? 'wait'))
   n.addEventListener('pointermove', (e) => {
