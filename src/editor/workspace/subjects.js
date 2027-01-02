@@ -18,13 +18,20 @@ export function subjectAt(target) {
 export const pathNames = '.path-module, .path-lane, button.path-join, .output-link, .send-link'
 
 // Keyboard navigation and listening walk the same visible rows.
-export function pathStep(label, delta) {
+export function pathStep(label, delta, horizontal = false) {
   const strip = label.closest('.path-scroll')
   if (!strip) return
-  const steps = $$(pathNames, strip).filter((key) => key.offsetWidth)
   const row = label.closest('.path-step, .inline-send')
+  const steps = $$(pathNames, strip).filter((key) => key.offsetWidth)
   const index = label.matches(pathNames)
     ? steps.indexOf(label)
     : steps.findIndex((key) => row?.contains(key))
+
+  // Vertical steps keep one stop per send. Horizontal steps compare its two ends.
+  if (horizontal && row?.matches('.inline-send')) {
+    const origin = row.querySelector('.send-origin')
+    if (origin && label !== origin && delta < 0) return { strip, target: origin }
+    if (origin && label === origin && delta > 0) return { strip, target: steps[index] }
+  }
   if (index >= 0) return { strip, target: steps[index + delta] }
 }

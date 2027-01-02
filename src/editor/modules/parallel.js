@@ -27,12 +27,20 @@ function gain(node) {
 
 function sendRow(m, lane) {
   const name = sendName(m)
+  const from = short(
+    'Open ' + name,
+    sendName(m, true),
+    () => openSender(m),
+    'node-button feed-from'
+  )
+  from.title += ' · Hold to hear · M ↑↓ sends'
+  listenOnHold(from)
   const line = row(
     'feed-strip',
     power(m),
     solo(m),
     editSendButton(m),
-    short('Open ' + name, sendName(m, true), () => openSender(m), 'node-button feed-from'),
+    from,
     tap(m),
     gain(m),
     menu(name + ' → ' + lane.name + ' options', () => sendActions(m), '', 'plain')

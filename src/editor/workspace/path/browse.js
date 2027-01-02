@@ -4,7 +4,7 @@ import { showPath } from '../readout.js'
 import { pathNames, pathStep } from '../subjects.js'
 import { into } from '../scroll.js'
 import { destination, highlightGap, highlightInputs } from './gaps.js'
-import { neighbours, positionOf, signalLine } from './preview.js'
+import { neighbours, positionOf, sendLine, signalLine } from './preview.js'
 
 function focus(tree, key) {
   if (!key) return
@@ -14,7 +14,7 @@ function focus(tree, key) {
 
 function navigate(event, tree) {
   if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return
-  const key = event.target.closest(pathNames)
+  const key = event.target.closest(pathNames + ', .send-origin')
   if (!key) return
   const row = key.closest('.path-step')
   if (event.key === 'Insert' || event.key === '+') {
@@ -37,7 +37,7 @@ function navigate(event, tree) {
       if (heading) return focus(tree, $(pathNames, heading))
     }
   }
-  focus(tree, pathStep(key, delta)?.target)
+  focus(tree, pathStep(key, delta, across)?.target)
 }
 
 function relatedControls(branch, subject, jump) {
@@ -56,7 +56,18 @@ function relatedControls(branch, subject, jump) {
   return marked
 }
 
-function hint(key) {
+function traceSend(send) {
+  const marked = relatedControls(send.to, send)
+  const selector = '[data-feed="' + send.id + '"]'
+  marked.push(...$$('.feed-strip' + selector + ', .send-link' + selector))
+  if (send.from) {
+    const sources = $$('.path-module[data-jump="' + send.from + '"]')
+    marked.push(...sources.filter((n) => !send.outlet || n.dataset.outlet === send.outlet))
+  }
+  return { marked, restore: showPath(sendLine(send)) }
+}
+
+function tracePath(key) {
   const { jump, join, gap, tap } = key.dataset
   const strip = key.closest('.return-strip')
   const branch = strip?.dataset.lane || key.closest('[data-branch]')?.dataset.branch
@@ -78,6 +89,14 @@ function hint(key) {
   const processors = subject?.kind === 'lane' ? subject.fx : undefined
   const restore = ends && showPath(signalLine(ends, span('control-value', name), processors))
   const marked = relatedControls(branch, subject, jump)
+  return { marked, restore, clear }
+}
+
+function hint(key) {
+  const feed = key.closest('[data-feed]')?.dataset.feed
+  const trace = feed ? traceSend(get(feed)) : tracePath(key)
+  if (!trace) return
+  const { marked, restore, clear } = trace
   for (const node of marked) node.dataset.preview = ''
   return () => {
     clear?.()
@@ -91,6 +110,9 @@ export function pathHints(root) {
     pathNames,
     '[data-gap]',
     '.path-name',
+    '.send-origin',
+    '.feed-from',
+    '.feed-strip .monitor',
     '.path-branch-head .monitor',
     '.lane-controls .monitor'
   ].join(',')

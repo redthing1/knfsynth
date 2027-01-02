@@ -9,7 +9,7 @@ import { inputButton } from './assignments.js'
 import { number } from './controls.js'
 import { chooseSend, editSend } from './send_picker.js'
 import { pickerButton } from './module_picker.js'
-import { listen, soloAction } from './listening.js'
+import { listen, listenOnHold, soloAction } from './listening.js'
 import { openPort } from './ports.js'
 import { live } from './live.js'
 import { beginVisit, open, returnFromVisit, visitOrigin } from './navigation.js'
@@ -56,7 +56,8 @@ export function editSendButton(m, name = 'Send') {
     'key send-origin'
   )
   button.dataset.feed = m.id
-  button.title += ' · M to hear the send'
+  button.title += ' · Hold or M to hear the send · → return'
+  listenOnHold(button)
   return button
 }
 
@@ -89,14 +90,17 @@ export function sendLink(m, back = false) {
   const source = sourceName(m, owner.sources.length === 1)
   const link = short(
     back ? 'Open ' + name : name + ' · Send to ' + lane.name,
-    span('send-name', back ? sendName(m, true) : lane.name),
+    back
+      ? span('send-name', sendName(m, true))
+      : [span('send-arrow', '↗'), span('send-name', lane.name)],
     () => visitSend(m, back),
     'node-button send-link'
   )
   link.dataset.feed = m.id
   // Keep the send as the edit target. The two names listen on opposite sides of the FX.
   if (!back) link.dataset.listen = lane.id
-  link.title += back ? ' · M to hear the send' : ' · M to hear the return'
+  link.title += back ? ' · Hold or M to hear the send' : ' · Hold or M to hear the shared return'
+  listenOnHold(link)
   const label = !back && editSendButton(m, source || 'Send')
   if (back) link.append(pathMeter(m))
   else {

@@ -1,8 +1,9 @@
 import { feedbackPaths } from '../../../knf/patch/catalog.js'
 import { button, row, span } from '../../fabric/elements.js'
+import { fmt } from '../../fabric/parameter.js'
 import { chain } from '../../model/chain.js'
 import { outlets } from '../../model/outlets.js'
-import { editor, routeNames, sendName, val } from '../context.js'
+import { editor, get, routeNames, sendName, val } from '../context.js'
 import { modOutput } from '../driver.js'
 import { groupSources } from '../groups.js'
 import { inputPorts, portName } from '../ports.js'
@@ -112,6 +113,18 @@ function signalLine([from, to], middle, processors = []) {
     ? [neighbour(processors.map((m) => m.name).join(' › ')), edge()]
     : []
   return row('fx-route', neighbour(from), edge(), middle, edge(), steps, neighbour(to))
+}
+
+export function sendLine(send) {
+  const lane = get(send.to)
+  const gain = val(send, 'on') ? fmt(val(send, 'level')) + '%' : 'Off'
+  const path = [lane, ...lane.fx].map((m) => m.name).join(' › ')
+  return row(
+    'fx-route',
+    neighbour(sendName(send)),
+    span('control-value', '↗ ' + gain),
+    neighbour(path)
+  )
 }
 
 function stepControls(index, first, last, move, label) {

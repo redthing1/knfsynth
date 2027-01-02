@@ -184,7 +184,7 @@ function compare({ press, cancel, shift, strike = false }) {
   // strike again at the next stage or picked drum component. a continuous
   // sweep through a spectrum keeps the same key under the cursor.
   let key
-  function visit({ id, band, detail, strike: input, path }) {
+  function visit({ id, band, detail, strike: input, path, audition }) {
     if (editor.session !== s) return
     const picked =
       input !== s.monitorStrike || detail?.hand || (key?.pad && detail && !cursors.includes(band))
@@ -192,7 +192,7 @@ function compare({ press, cancel, shift, strike = false }) {
     hear(id, band, detail, input)
     if (attack) {
       key?.release(true)
-      key = detail?.play ? detail.play() : auditionKey(get(id) || s.p.main, { path })
+      key = detail?.play ? detail.play() : auditionKey(audition || get(id) || s.p.main, { path })
     }
   }
   const stop = followPath(press, visit, endTap, shift)

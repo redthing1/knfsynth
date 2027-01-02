@@ -1,6 +1,6 @@
-import { $$ } from '../fabric/elements.js'
+import { $, $$ } from '../fabric/elements.js'
 import { chain } from '../model/chain.js'
-import { audioTypes, clamp } from '../model/patch.js'
+import { audioTypes, chainNodes, clamp } from '../model/patch.js'
 import { liveInput, receivePaths } from '../model/receive.js'
 import { editor, get, hasBand, part } from './context.js'
 import { names, pathStep, subjectAt } from './subjects.js'
@@ -94,11 +94,38 @@ function pointAt(target, position) {
   }
 }
 
+// Keep the instrument that triggered the send while listening downstream.
+// The shared return itself still includes every input and any ringing tails.
+export function throughSend(s, send, node) {
+  if (node?.kind === 'feed') return node
+  if (!send) return
+  const lane = s.byId.get(send.to)
+  if (lane && (lane === node || chainNodes(lane.fx).includes(node))) return send
+}
+
+function sendStep(current, sender, direction) {
+  if (!sender) return
+  const { label, id } = current
+  const { send, from } = sender
+  if (direction < 0 && id === send.to) return from
+  if (direction < 0 || id !== send.id) return
+  const mixer = label.closest('.branch-row')
+  if (mixer) return $('.return-strip .path-name', mixer)
+  const branch = label.closest('.path-branch')
+  if (branch) return $('.path-lane', branch)
+}
+
 // the visible rows include nested branches and their joins. a folded
 // split is one step, just as it is on screen.
 function acrossBranches({ label }, direction) {
   const card = label.closest('.module:is(.parallel, .groups)')
   if (!card) return
+  const feed = label.closest('.feed-strip')
+  if (feed) {
+    const inputs = $$('.feed-from', feed.closest('.branch-row'))
+    const index = inputs.findIndex((name) => feed.contains(name))
+    return { next: pointAt(inputs[index + direction]) }
+  }
   const row = label.closest('.return-strip[data-lane],.split-in,.return-mix')
   if (!row) return
   const steps = $$(
@@ -134,12 +161,20 @@ function adjacent({ label, id }, direction) {
   if (start >= 0) return { strip, next: [...steps.values()][start + direction] }
 }
 
+function nextStep(current, sender, direction, across) {
+  const paired = !across && sendStep(current, sender, direction)
+  if (paired) return { next: pointAt(paired) }
+  const row = pathStep(current.label, direction, !across)
+  if (row) return { next: pointAt(row.target) }
+  return (across ? acrossBranches : adjacent)(current, direction)
+}
+
 // pointer capture stays with the original headphones. gaps between
 // labels keep the last signal so crossing a long path doesn't chatter.
 export function followPath(press, hear, cancel, shift = press?.shiftKey) {
   const controller = new AbortController()
   const options = { capture: true, signal: controller.signal }
-  let current, focus, source
+  let current, focus, source, sender
   let moved = false
 
   function clearSource() {
@@ -188,7 +223,13 @@ export function followPath(press, hear, cancel, shift = press?.shiftKey) {
       current.label.removeAttribute('data-heard')
       moved = true
     }
-    current = point
+    const node = get(point.id)
+    const feed = get(point.label.dataset.feed)
+    const send = throughSend(editor.session, feed || sender?.send, node)
+    if (!send) sender = undefined
+    else if (send === node) sender = { send, from: point.label }
+    else if (sender?.send !== send) sender = undefined
+    current = { ...point, audition: send }
     current.label.dataset.heard = point.band
     if (current.strike) source.label.dataset.heard = 'strike'
     else source?.label.removeAttribute('data-heard')
@@ -214,7 +255,7 @@ export function followPath(press, hear, cancel, shift = press?.shiftKey) {
     if (e.key === 'Enter') {
       const target = focus?.label
       const opens = target?.matches(
-        'button:is(.path-name,[data-jump],[data-join],[data-lane],.send-link)'
+        'button:is(.path-name,[data-jump],[data-join],[data-lane],.send-link,.feed-from,.send-origin)'
       )
       if (!opens && !detail?.accept) return
       e.preventDefault()
@@ -257,18 +298,8 @@ export function followPath(press, hear, cancel, shift = press?.shiftKey) {
       return
     }
 
-    const row = current && pathStep(current.label, direction)
-    if (row) {
-      e.preventDefault()
-      e.stopPropagation()
-      if (row.target) {
-        visit(pointAt(row.target))
-        into(row.target, row.strip)
-        row.target.focus({ preventScroll: true })
-      }
-      return
-    }
-    const path = current && (across ? acrossBranches : adjacent)(current, direction)
+    if (!current) return
+    const path = nextStep(current, sender, direction, across)
     if (!path) return
     e.preventDefault()
     e.stopPropagation()
@@ -276,6 +307,12 @@ export function followPath(press, hear, cancel, shift = press?.shiftKey) {
     if (!next) return
     visit(next)
     const { label } = next
+    const sidebar = label.closest('.path-scroll')
+    if (sidebar) {
+      into(label, sidebar)
+      label.focus({ preventScroll: true })
+      return
+    }
     const paths = label.closest('[data-paths]')
     if (paths) {
       const row = label.closest('.return-strip')

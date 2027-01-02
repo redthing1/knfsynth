@@ -3,6 +3,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { library } = require('./setup.cjs')
 const { Session } = require('../../src/editor/model/session.js')
+const { throughSend } = require('../../src/editor/workspace/listen_path.js')
 const { editor } = require('../../src/editor/workspace/context.js')
 const { partActions, moduleActions } = require('../../src/editor/workspace/actions.js')
 const {
@@ -186,4 +187,19 @@ test('a send visit keeps the selected branch through edits and expires when the 
   assert.equal(visitOrigin(), undefined)
   s.undo()
   assert.equal(visitOrigin(), undefined)
+})
+
+test('a return comparison keeps the pad that sent the note until the path changes', () => {
+  const s = new Session(library.get('canopee').open().patch)
+  const sendFrom = (name) => s.p.parts.find((b) => b.name === name).sends[0]
+  const reply = sendFrom('Vowel')
+  const bell = sendFrom('Bowl')
+  s.select(s.owners.get(reply.id).pad)
+  const lane = s.laneFor(bell.id)
+  assert.equal(throughSend(s, reply, bell), bell)
+  assert.equal(throughSend(s, bell, lane), bell)
+  for (const effect of lane.fx) assert.equal(throughSend(s, bell, effect), bell)
+  assert.equal(throughSend(s, bell, s.p.main), undefined)
+  assert.equal(throughSend(s, undefined, lane), undefined)
+  assert.equal(s.pad, s.owners.get(reply.id).pad)
 })
