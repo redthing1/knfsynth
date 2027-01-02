@@ -38,7 +38,7 @@ export function responseHeight(level) {
   return y < 0.2 ? 0.04 + 0.16 / (1 + (0.2 - y) / 0.16) : Math.min(0.94, y)
 }
 
-const gainAt = (values, i) => Math.hypot(values[2 * i], values[2 * i + 1])
+export const gainAt = (values, i) => Math.hypot(values[2 * i], values[2 * i + 1])
 
 // keep the edited value still. mark the sounding corner on the curve itself.
 export function playedCorner(grid, values, axis, field, tuning) {

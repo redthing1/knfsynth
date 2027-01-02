@@ -14,7 +14,6 @@ import { diffuser } from './diffuser.js'
 import { convolve } from './convolve.js'
 import { shifter } from './shifter.js'
 import { comb } from './filter/comb.js'
-import { mesh } from './filter/mesh.js'
 import { phaser } from './phaser.js'
 import { transpose } from './transpose.js'
 import { bow } from './bow.js'
@@ -102,7 +101,6 @@ function chart(m) {
     wave: harmonics,
     body: resonator,
     comb,
-    mesh,
     string: stringBody,
     snare,
     bow,

@@ -439,6 +439,40 @@
 .module.mesh .parameters {
   width: auto;
 }
+.knf .mesh-compare {
+  gap: 2px;
+  --knf-button: 18px;
+}
+.knf .mesh-compare .kf-btn {
+  padding-inline: 2px;
+  flex: 1;
+  font-size: var(--knf-compact);
+}
+.knf .mesh-compare .kf-btn.key:is([aria-pressed='true'], [data-heard]) {
+  background: var(--knf-segment);
+  color: var(--knf-selected);
+}
+.plot.mesh-filter:has(.mesh-reading:not([hidden])) .main-line {
+  stroke-dasharray: 3 2;
+  opacity: 0.64;
+}
+.plot.mesh-filter .mesh-alternative {
+  stroke: var(--knf-gold);
+  stroke-width: 1.35;
+}
+.plot.mesh-filter .mesh-change {
+  stroke: var(--knf-gold);
+  stroke-width: 1;
+}
+.plot.mesh-filter .mesh-reading {
+  color: var(--knf-gold);
+  z-index: 2;
+}
+.plot.mesh-filter .node.filter-point.omitted {
+  border-color: var(--knf-gold);
+  color: var(--knf-gold);
+  text-decoration: line-through;
+}
 .knf .mesh-line {
   gap: 3px;
   --knf-button: 18px;

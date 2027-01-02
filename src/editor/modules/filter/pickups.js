@@ -17,13 +17,13 @@ export function pickupPlot(plot, m, handles, points, draw, labelWidth) {
     const model = band ? { ...values, mix: band === 'input' ? 0 : 100 } : values
     const heard = selected(band)
     for (const p of points) p.handle.element.classList.toggle('selected', p === heard)
-    draw(model, rate, key, heard)
+    draw(model, rate, key, heard, comparison)
   })
 
-  let playing, view
+  let playing, view, comparison
   function update(info) {
     const key = soundingPitch(owner, info)
-    const band = editor.view.spectrum === m.id ? '' : hearing()
+    const band = comparison || editor.view.spectrum === m.id ? '' : hearing()
     if (!view || view.key !== key || view.band !== band) view = { key, band }
     paint(info, view)
   }
@@ -35,4 +35,10 @@ export function pickupPlot(plot, m, handles, points, draw, labelWidth) {
     playing = info
     update(info)
   })
+  return (choice) => {
+    if (comparison === choice) return
+    comparison = choice
+    view = null
+    update(playing)
+  }
 }

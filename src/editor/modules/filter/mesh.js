@@ -1,7 +1,7 @@
 import { math } from '../../../host/wasm/module.js'
 import { defs, meshLines } from '../../../knf/patch/catalog.js'
 import { plotAxis } from '../../fabric/adjustment.js'
-import { row } from '../../fabric/elements.js'
+import { div, row } from '../../fabric/elements.js'
 import { resetGesture } from '../../fabric/input.js'
 import { freq, Parameter } from '../../fabric/parameter.js'
 import { canvas, plotPoint } from '../../fabric/plot.js'
@@ -12,6 +12,7 @@ import { tap } from '../../workspace/listening.js'
 import { showParam } from '../../workspace/readout.js'
 import { plotHandles } from '../handles.js'
 import { frequencyGrid, probe, responsePlot } from './curve.js'
+import { meshCompare, pickupDifference } from './mesh_compare.js'
 import { pickupPlot } from './pickups.js'
 
 // near a narrow peak the complex response is close to a pole plus
@@ -55,7 +56,7 @@ export function meshPoints({ lines }, model, rate, key) {
   return points
 }
 
-export function meshFields(m) {
+function meshFields(m) {
   return meshLines.map(({ name, pitch, pickup, tap: outlet }) => {
     const hear = tap(m, outlet, name)
     hear.title = 'Listen to ' + name + ' before its pickup level'
@@ -79,13 +80,14 @@ function isolated(model, heard) {
 
 const height = (line, value) => 0.86 - 0.72 * line.level.fraction(value)
 
-export function mesh(m) {
+export function meshBody(m) {
   const plot = canvas(
     'Pitch ↔ · Pickup ↕ · A transposes all four · Hold M to listen',
     'filter mesh-filter'
   )
   const axis = new Parameter(defs.filter.cut)
   const draw = responsePlot(plot)
+  const difference = pickupDifference(plot)
   const guides = plot.trace('gate-line')
   const trails = plot.trace('control-travel')
   const lines = meshLines.map(({ name, pitch, pickup, tap: outlet }, index) => {
@@ -132,16 +134,22 @@ export function mesh(m) {
     }
   })
 
-  pickupPlot(
+  const compare = pickupPlot(
     plot,
     m,
     handles,
     lines,
-    (values, rate, key, heard) => {
+    (values, rate, key, heard, choice) => {
+      const omit = choice?.pickup && choice
       const model = isolated(values, heard)
       const tuning = math.filterPitches(model, key, rate)
-      const grid = frequencyGrid(axis, meshPoints(tuning, model, rate, key), rate, 416)
+      const points = meshPoints(tuning, model, rate, key)
+      const other = omit && { ...model, [omit.pickup]: 0 }
+      // A cancelled mode can appear when a pickup is removed.
+      if (other) points.push(...meshPoints(tuning, other, rate, key))
+      const grid = frequencyGrid(axis, points, rate, 416)
       const { curve } = math.filterStage(model, grid.hz, key, rate)
+      difference(grid, curve, omit, other && math.filterStage(other, grid.hz, key, rate).curve)
       let marks = '',
         travel = ''
       for (const [i, line] of lines.entries()) {
@@ -151,6 +159,7 @@ export function mesh(m) {
         const up = height(line, values[line.pickup])
         const point = line.handle.element
         point.classList.toggle('off', !values[line.pickup] && heard !== line)
+        point.classList.toggle('omitted', omit?.pickup === line.pickup)
         marks += plotPoint(at, 1, true) + plotPoint(at, up, false)
         line.played(at, up)
         line.played.element.hidden = Math.abs(at - x) < 0.009 && Math.abs(up - y) < 0.04
@@ -165,11 +174,13 @@ export function mesh(m) {
   )
   plotField(plot, m, (p) => closest(p).control.key)
   resetGesture(plot, (e) => plot.fieldAt({ x: e.clientX, y: e.clientY }))
-  return drag(
+  drag(
     plot,
     'Shape mesh',
     (p) => {
-      const { control, level } = closest(p)
+      const line = closest(p)
+      inspect.hold(line)
+      const { control, level } = line
       const span = Math.log(control.max / control.min) / Math.log(axis.max / axis.min)
       const move = plotAxis(control, p.w, span * p.w)
       const pickup = plotAxis(level, p.h, 0.72 * p.h)
@@ -180,6 +191,11 @@ export function mesh(m) {
       }
     },
     (p, move) => move(p),
-    () => handles.position(18)
+    () => {
+      inspect.hold()
+      handles.position(18)
+    }
   )
+  const fields = div('parameters', meshCompare(m, compare), ...meshFields(m))
+  return row('module-content mesh-editor', div('display', plot), fields)
 }

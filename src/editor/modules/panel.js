@@ -66,7 +66,7 @@ import { imprint } from './imprint.js'
 import { mountEQ } from './eq.js'
 import { filterBody } from './filter/editor.js'
 import { loopMeter } from './filter/stages.js'
-import { meshFields } from './filter/mesh.js'
+import { meshBody } from './filter/mesh.js'
 import { spectrumButton } from './filter/spectrum.js'
 import { responseButton } from './filter/path.js'
 import { sourceStrip } from './source_strip.js'
@@ -242,8 +242,6 @@ function lines(m) {
       return [pair(m, 'pitch', 'Tune', true), pair(m, 'ratio'), fineTuning(m)]
     case 'noise':
       return [choice(m, 'color', { arrows: false }), pair(m, 'seed', 'Seed', true)]
-    case 'mesh':
-      return meshFields(m)
     case 'comb':
       return [
         pair(m, 'tap'),
@@ -372,6 +370,7 @@ function dials(m) {
 }
 
 function moduleBody(m) {
+  if (m.kind === 'mesh') return meshBody(m)
   if (m.kind === 'soundboard') return soundboardBody(m)
   if (m.kind === 'receive') return receiveBody(m)
   if (m.kind === 'compressor') return compressor(m)

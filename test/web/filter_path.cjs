@@ -15,6 +15,7 @@ const {
 const { plotHandles } = require('../../src/editor/modules/handles.js')
 const { moveRing } = require('../../src/editor/modules/filter/teeth.js')
 const { combPoints } = require('../../src/editor/modules/filter/comb.js')
+const { meshTrial, pickupChange } = require('../../src/editor/modules/filter/mesh_compare.js')
 const { meshPoints } = require('../../src/editor/modules/filter/mesh.js')
 const { editor } = require('../../src/editor/workspace/context.js')
 const { filterDrag, response, responseHeight } = require('../../src/editor/modules/filter/curve.js')
@@ -459,6 +460,39 @@ test('Mesh tracks all four pitches together and returns the coupled phase to a s
   assert.equal(cutoff, lines[0])
   assert.deepEqual(lines.map(Math.round), [440, 660, 880, 1320])
   verify(path.stages, [122, 220, 334.2, 441, 680, 2915])
+})
+
+test('comparing a pickup silences only its output, even from a soloed stroke', () => {
+  const p = library.get('rivet').open().patch
+  const {
+    fx: [m],
+    pad
+  } = p.parts[0]
+  const session = new Session(p)
+  session.select(pad, 'B')
+  const line = meshLines[1]
+  session.monitor = m.id
+  session.band = line.tap
+  p.local[pad + 'B'][m.id + '.' + line.pickup] = 144
+  const original = structuredClone(p)
+  const trial = meshTrial(session, m, line)
+  const muted = trial.patch.parts[0].fx[0]
+  assert.equal(trial.band, '')
+  assert.equal(trial.scope, 'B')
+  assert.deepEqual(muted, { ...m, pickupB: 0 })
+  assert.equal(trial.patch.local[pad + 'B'][m.id + '.pickupB'], undefined)
+  assert.deepEqual(p, original)
+  assert.equal(session.band, line.tap)
+  assert.deepEqual(meshTrial(session, m, {}).patch.parts[0].fx[0], m)
+})
+
+test('pickup comparison can reveal a cancellation and ignores tiny changes near silence', () => {
+  const grid = { hz: [400, 800, 1200], x: [0.1, 0.35, 0.5] }
+  const a = [0.00001, 0, 0, 1, 3, 4]
+  const b = [0.01, 0, 3, 4, 2, 2]
+  assert.equal(pickupChange(grid, a, a), undefined)
+  assert.deepEqual(pickupChange(grid, a, b), { x: 0.35, hz: 800, a: 1, b: 5 })
+  assert.deepEqual(pickupChange(grid, b, a), { x: 0.35, hz: 800, a: 5, b: 1 })
 })
 
 test('a muted Mesh line can still be heard on either side of the voice sum', () => {
