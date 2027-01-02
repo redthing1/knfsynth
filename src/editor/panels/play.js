@@ -240,7 +240,15 @@ export function strokeTabs(pad, selected, choose, shared = false) {
     shared ? 'Edit stroke' : 'Stroke',
     options.map((key) => ({ name: labels[key], text: span('stroke-name', labels[key]) })),
     labels[selected],
-    (_, i) => choose(options[i])
+    (_, i) => {
+      // Changing either the edit scope or the hit rebuilds its tabs.
+      const focused = tabs.contains(document.activeElement)
+      choose(options[i])
+      if (focused && !tabs.isConnected) {
+        const area = shared ? '#context .scopes' : '.note-edit'
+        $(area + ' [role="radio"][aria-checked="true"]')?.focus({ preventScroll: true })
+      }
+    }
   )
   options.forEach((key, i) => {
     const button = tabs.children[i]

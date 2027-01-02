@@ -13,6 +13,7 @@ import {
   icon
 } from '../fabric/elements.js'
 import { onContext, openCommands } from '../fabric/menu.js'
+import { symbol } from '../fabric/symbols.js'
 import { midi } from '../fabric/parameter.js'
 import { addEvent } from '../model/compose.js'
 import { accents } from '../model/meter.js'
@@ -102,11 +103,6 @@ function pick(e) {
   else showPattern()
 }
 
-function alternate(pad, e) {
-  const s = editor.session
-  return e.shiftKey || (s.pad === pad?.id && s.scope === 'B')
-}
-
 function cells(seq, marks, key, pad) {
   const steps = div('steps')
   const events = new Map()
@@ -119,7 +115,7 @@ function cells(seq, marks, key, pad) {
       name + ' · ' + (i + 1) + stroke,
       '',
       (e) => {
-        if (!ev) add(i, { pad, key, alt: alternate(pad, e) })
+        if (!ev) add(i, { pad, key, alt: e.shiftKey })
         else if (pad && e.shiftKey) changeHit('Alternate stroke', ev, (hit) => (hit.alt = !hit.alt))
         else if (e.shiftKey || editor.view.event === ev.id) remove(ev)
         else pick(ev)
@@ -130,6 +126,7 @@ function cells(seq, marks, key, pad) {
     if (pad) b.dataset.slot = pad.id
     else b.dataset.pitch = key
     if (ev) styleHit(b, ev)
+    else if (pad) b.title = 'Add ' + pad.main + ' · Shift for ' + pad.alt
     else b.removeAttribute('title')
     steps.append(pressed(b, !!ev))
   }
@@ -139,11 +136,8 @@ function cells(seq, marks, key, pad) {
 function drums(seq, table, marks) {
   const s = editor.session
   for (const pad of s.p.pads) {
-    const hear = (e) => {
-      if (s.pad !== pad.id) selectPad(pad.id)
-      strike(pad, alternate(pad, e))
-    }
-    const name = short('Play ' + pad.name, pad.name, hear, 'lane-name')
+    const hear = (e) => strike(pad, e.shiftKey)
+    const name = short('Play ' + pad.main + ' · Shift for ' + pad.alt, pad.name, hear, 'lane-name')
     const label = pressed(padTarget(name, pad), s.pad === pad.id)
     table.append(row('beat-lane', label, cells(seq, marks, pad.key, pad)))
   }
@@ -211,7 +205,11 @@ function inspect(e, control) {
       move,
       icon('Move later', 'next', () => step(1)),
       gap(),
-      short('Audition strike', pad?.name || midi(e.key), () => auditionStrike(e)),
+      short(
+        'Audition strike',
+        pad ? [symbol('right'), span('short-name', pad.name)] : midi(e.key),
+        () => auditionStrike(e)
+      ),
       gap(),
       tie,
       icon(deleteName(e), 'trash', () => remove(e))
@@ -222,6 +220,7 @@ function inspect(e, control) {
         changeHit('Articulation', e, (hit) => (hit.alt = stroke === 'B'))
       )
     : pair(e, 'key', 'MIDI', true)
+  if (pad) note.setAttribute('aria-label', pad.name + ' · Stroke on step ' + (e.step + 1))
   group.append(row('setting-line', note, pair(e, 'hold')))
   group.append(row('setting-line', pair(e, 'v', 'Vel'), pair(e, 'offset', 'Shift')))
   if (control) group.append(control)
