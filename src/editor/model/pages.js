@@ -142,6 +142,15 @@ const amp = {
   ],
   shared: ['pitch', 'pan', 'level', 'gate']
 }
+export const transistorDials = ['cut', 'q', 'feedback', 'bias', 'bass', 'key', 'mix']
+const transistor = {
+  toggle: true,
+  pages: [
+    { id: 'response', label: 'Response' },
+    { id: 'circuit', label: 'Circuit', dials: [], also: ['push', 'cells', 'trim'] }
+  ],
+  shared: [...transistorDials, 'fm']
+}
 const delay = {
   toggle: true,
   pages: [
@@ -158,6 +167,7 @@ export function scopeMode(source, view) {
 
 export function pagesFor(m) {
   if (m?.kind === 'amp') return amp
+  if (m?.kind === 'transistor') return transistor
   if (m?.kind === 'echo') return delay
   if (m?.kind === 'room') return room
   if (m?.kind === 'body') return body

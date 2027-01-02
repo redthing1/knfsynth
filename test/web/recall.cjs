@@ -714,6 +714,12 @@ test('following a destination keeps visible controls and opens hidden ones', () 
   a.equal(pageForField(amp, 0, 'stackDetune'), 1)
   a.equal(pageForField(amp, 1, 'pan'), 1)
   a.equal(pageForField(amp, 1, 'attackBend'), 0)
+  const transistor = pagesFor({ kind: 'transistor' })
+  a.equal(transistor.pages[1].id, 'circuit')
+  for (const key of ['push', 'cells', 'trim', 'cut', 'bias', 'fm']) {
+    a.equal(pageForField(transistor, 1, key), 1)
+  }
+  a.equal(pageForField(transistor, 1, 'poles'), 0)
   a.equal(pagesFor({ kind: 'filter' }), undefined)
 })
 

@@ -14,21 +14,38 @@ export function cellCurrent(m) {
   const plot = transferCurve(g, 'base-line')
   const span = 2.5
   const hold = holdPeak()
-  let cells = m
-  const draw = plotChanges(m, ['cells', 'bias'], (model) => {
-    cells = model
+  let cells = m,
+    selected,
+    livePeak = 0
+  function curve(model) {
     // both calls share the waveform buffer. keep the centred trace for comparison.
     const neutral = model.bias ? math.transistorCurve({ ...model, bias: 0 }, span).slice() : null
     plot.draw(span, math.transistorCurve(model, span), neutral)
+  }
+  function extent(model, loss) {
+    const volts = loss > 0 ? math.transistorPeak(model, loss) : 0
+    return Math.min(volts / span, 1)
+  }
+  function show(peak) {
+    plot.show(peak ? { low: -peak, high: peak } : null, 1)
+  }
+  const draw = plotChanges(m, ['cells', 'bias'], (model) => {
+    cells = model
+    if (!selected) curve(model)
   })
   live(g, () => draw())
   motion(g, (info) => {
     draw(info)
-    const loss = info.cells?.[m.id]
-    const volts = loss > 0 ? math.transistorPeak(cells, loss) : 0
-    const peak = hold(info, Math.min(volts / span, 1))
-    plot.show(peak ? { low: -peak, high: peak } : null, 1)
+    livePeak = hold(info, extent(cells, info.cells?.[m.id]))
+    if (!selected) show(livePeak)
   })
+  // Use the cell settings heard then, even if a later edit moved the knee.
+  g.inspectCell = (frame) => {
+    if (selected === frame) return
+    selected = frame
+    curve(frame?.model ?? cells)
+    show(frame ? extent(frame.model, frame.cells) : livePeak)
+  }
   dragAxis(g, m, 'Cell current', 'bias', 'cells')
 
   const s = editor.session

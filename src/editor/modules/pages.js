@@ -23,8 +23,10 @@ import { taps } from './taps.js'
 import { absorption } from './room.js'
 import { place } from './room_place.js'
 import { walls } from './room_walls.js'
+import { circuit } from './filter/circuit.js'
 
 const views = {
+  circuit,
   partStack,
   unison,
   pulse,

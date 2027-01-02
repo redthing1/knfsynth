@@ -73,7 +73,7 @@ import { sourceStrip } from './source_strip.js'
 import { beatMenu } from './beats.js'
 import { groupInput, bandRoute } from '../workspace/groups.js'
 import { tuning, fineTuning, companion, phaseSetting } from './tuning.js'
-import { toneDials } from '../model/pages.js'
+import { toneDials, transistorDials } from '../model/pages.js'
 import { modulePages } from './pages.js'
 import { frameSwitch } from './harmonics.js'
 import { phaseStart } from './unison/editor.js'
@@ -325,7 +325,7 @@ function dials(m) {
     case 'edge':
       return ['cut', 'q', 'load', 'bias', 'clip', 'key', 'mix']
     case 'transistor':
-      return ['cut', 'q', 'feedback', 'bias', 'bass', 'key', 'mix']
+      return [...transistorDials]
     case 'ladder':
     case 'cascade':
     case 'diode':

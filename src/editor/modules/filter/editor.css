@@ -506,3 +506,115 @@
   stroke: var(--knf-subtle);
   stroke-width: 1;
 }
+
+.module[data-page='circuit'] :is(.spectrum-button, .spectrum-history) {
+  display: none;
+}
+.knf .circuit-editor {
+  --knf-button: 18px;
+  --circuit-rows: minmax(0, 1fr) minmax(0, 1fr) var(--knf-button);
+  gap: 10px;
+}
+.circuit-transfer,
+.circuit-history,
+.knf .circuit-editor .parameters {
+  display: grid;
+  grid-template-rows: var(--circuit-rows);
+  align-items: center;
+  height: 100%;
+  gap: 4px;
+  min-width: 0;
+}
+.circuit-transfer {
+  flex: 1 1 75px;
+}
+.circuit-transfer .cell-current {
+  grid-row: span 2;
+  align-self: stretch;
+  --grid-x: 25%;
+}
+.circuit-history {
+  flex: 1.6 1 184px;
+  position: relative;
+}
+.knf .module.large .circuit-editor .parameters {
+  width: 102px;
+  grid-template-columns: 1fr;
+  max-height: none;
+}
+@container (width < 455px) {
+  .knf .module.large .kf-row.circuit-editor {
+    padding-inline: 9px;
+    gap: 7px;
+  }
+  .knf .module.large .circuit-editor .parameters {
+    width: 89px;
+  }
+  .knf .module.large .circuit-editor .parameters .kf-number {
+    --knf-number-width: 48px;
+  }
+}
+.knf .circuit-editor .kf-row:not(.pair) {
+  gap: 4px;
+}
+.knf .circuit-keys .kf-btn {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 2px;
+  font-size: var(--knf-compact);
+}
+.circuit-history .circuit-keys {
+  flex: 1;
+}
+.knf .circuit-stage {
+  height: 100%;
+  min-width: 0;
+}
+.plot.circuit-loss {
+  --grid-x: 33.333%;
+  --grid-y: 50%;
+  height: 100%;
+  min-width: 0;
+  cursor: ew-resize;
+}
+.circuit-loss .main-line {
+  stroke: var(--knf-gold);
+}
+.circuit-loss .base-line {
+  stroke: var(--knf-curve);
+}
+.knf .circuit-values {
+  display: grid;
+  grid-template-columns: 1fr 1fr 17px;
+  width: 78px;
+  text-align: center;
+  font-size: var(--knf-compact);
+  font-variant-numeric: tabular-nums;
+  color: var(--knf-muted);
+}
+.circuit-values .now {
+  color: var(--knf-gold);
+}
+
+.circuit-history[data-age] .circuit-loss::after {
+  content: '';
+  position: absolute;
+  left: var(--cursor);
+  inset-block: 0;
+  border-left: 1px solid var(--knf-curve);
+}
+.circuit-history[data-age] .circuit-keys {
+  visibility: hidden;
+}
+.circuit-history[data-age]::after {
+  content: attr(data-age);
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: calc(100% - 82px);
+  color: var(--knf-label);
+  text-align: center;
+  line-height: var(--knf-button);
+  font-size: var(--knf-compact);
+  pointer-events: none;
+}
