@@ -113,19 +113,34 @@ const matches = (x, y) =>
 
 const y = (level) => bottom - (bottom - top) * level
 
-function trace(settings) {
+function trace(settings, gate) {
   let path = ''
-  envelopeTrace(settings, (x, level) => (path += plotPoint(x, y(level))))
+  envelopeTrace(settings, (x, level) => (path += plotPoint(x, y(level))), gate)
   return path
 }
 
 function follower(plot, shape) {
+  const path = plot.trace('played-envelope')
   const head = plot.handle('Level', 'sounding')
+  let previous, from
   return (point) => {
-    if (!point || point === -1) return head(-1, 0)
-    envelopeLevel(shape(), point.gate ?? 2, (level) =>
-      head(point.x, y(level(point.sample ?? point.x)))
-    )
+    if (!point || point === -1) {
+      if (previous) {
+        path('')
+        previous = undefined
+      }
+      return head(-1, 0)
+    }
+    const current = shape()
+    const gate = point.gate ?? release(current)
+    if (previous !== current || gate !== from) {
+      path(trace(current, gate))
+      previous = current
+      from = gate
+    }
+    // reveal only the time actually played. the rest stays editable.
+    path.element.style.clipPath = 'inset(0 ' + 100 * (1 - point.x) + '% 0 0)'
+    envelopeLevel(current, gate, (level) => head(point.x, y(level(point.sample ?? point.x))))
   }
 }
 
@@ -197,8 +212,7 @@ function editShape(g, m, shape, select) {
 function contour(m, select) {
   const g = canvas('Drag a point · Bend a segment ↕ · Time ↔', 'envelope')
 
-  const base = g.trace('base-line'),
-    area = g.trace('shade'),
+  const area = g.trace('shade'),
     line = g.trace(),
     ha = g.handle('A'),
     hd = g.handle('D'),
@@ -208,21 +222,15 @@ function contour(m, select) {
     return envelopeShape(point, (k) => signal(m, k, controls))
   }
 
-  // the handles stay on the editable shape. only the solid curve follows
-  // the sounding note, including the time scale used by its playhead.
-  let saved, current, original
-  function draw(path) {
-    line(path)
-    area(fill(path))
-  }
+  let saved, current
   const highlight = editShape(g, m, () => saved, select)
   live(g, () => {
     const next = shape()
     if (saved && matches(next, saved)) return
     saved = current = next
-    original = trace(saved)
-    base('')
-    draw(original)
+    const outline = trace(saved)
+    line(outline)
+    area(fill(outline))
     ha(saved.a, top)
     hd(saved.a + saved.d, saved.s)
     hr(release(saved) + saved.r, bottom)
@@ -231,11 +239,7 @@ function contour(m, select) {
   function play(controls) {
     if (!saved) return
     const next = controls?.[m.id] ? shape(controls) : saved
-    if (matches(next, current)) return
-    current = next
-    const shifted = !matches(next, saved)
-    base(shifted ? original : '')
-    draw(shifted ? trace(next) : original)
+    if (!matches(next, current)) current = next
   }
 
   track(

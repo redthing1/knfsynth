@@ -38,9 +38,9 @@ export function envelopeLevel(shape, gate, draw) {
   return math.traceEnvelope(env, (sample) => draw((x) => sample(x, gate)))
 }
 
-export function envelopeTrace(shape, visit) {
+export function envelopeTrace(shape, visit, gate = releasePosition(shape)) {
   const { a, d, r } = shape
-  const gate = releasePosition(shape)
+  const end = releasePosition(shape) + r
   envelopeLevel(shape, gate, (sample) => {
     const segment = (start, length, count) => {
       for (let i = 1; i <= count; i++) {
@@ -49,10 +49,16 @@ export function envelopeTrace(shape, visit) {
       }
     }
     visit(0, 0)
-    segment(0, a, shape.attackBend || shape.ease ? 64 : 1)
-    segment(a, d, 64)
-    visit(gate, sample(gate))
-    segment(gate, r, 48)
+    segment(0, Math.min(gate, a), shape.attackBend || shape.ease ? 64 : 1)
+    if (gate > a) segment(a, Math.min(gate - a, d), 64)
+    if (gate > a + d) visit(gate, sample(gate))
+
+    // an early key-up changes the starting level. keep the release endpoint
+    // fixed and map the elapsed part of the tail back to the engine clock.
+    for (let i = 1; i <= 48; i++) {
+      const phase = i / 48
+      visit(gate + (end - gate) * phase, sample(gate + r * phase))
+    }
     visit(1, 0)
   })
   return gate

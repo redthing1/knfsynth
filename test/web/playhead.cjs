@@ -12,6 +12,7 @@ const {
   top,
   bottom,
   envelopeShape,
+  envelopeTrace,
   envelopeDrag
 } = require('../../src/editor/model/envelope_shape.js')
 
@@ -31,6 +32,39 @@ test('The envelope leaves the held curve at the played level, including early ke
     assert.ok(Math.abs(point(gate + 509.9999, gate).x - end) < 1e-6)
     if (gate >= times.a + times.d + 180) assert.ok(Math.abs(half.sample - half.x) < 1e-12)
     assert.equal(point(gate + 510, gate), null)
+  }
+})
+
+test('the played outline and its head meet through an interrupted attack, decay or sustain', () => {
+  const { math } = require('./setup.cjs')
+  const times = {
+    a: 120,
+    d: 300,
+    s: 37,
+    r: 240,
+    attackBend: 20,
+    ease: 50,
+    curve: -28,
+    releaseBend: -60
+  }
+  const shape = envelopeShape(
+    (k) => (k === 's' ? times.s / 100 : 0.6),
+    (k) => times[k]
+  )
+  for (const gate of [24, 120, 230, 480, 900]) {
+    const from = envelopePosition(gate, null, times, shape).x
+    const outline = []
+    envelopeTrace(shape, (x, level) => outline.push({ x, level }), from)
+    const tail = outline.slice(-50, -1)
+    assert.equal(tail[0].x, from)
+    math.traceEnvelope(times, (sample) => {
+      for (const [i, { x, level }] of tail.entries()) {
+        const age = gate + (times.r * i) / (tail.length - 1)
+        assert.ok(Math.abs(level - sample(age, gate)) < 1e-6)
+        if (i < tail.length - 1)
+          assert.ok(Math.abs(x - envelopePosition(age, gate, times, shape).x) < 1e-6)
+      }
+    })
   }
 })
 
@@ -76,7 +110,10 @@ test('a short attack never forecasts a peak past a key-up between packets', () =
 test('flat stages stay bendable on a narrow graph with sub-millisecond times', () => {
   const w = 144,
     h = 77
-  const shape = envelopeShape(() => 0, () => 0)
+  const shape = envelopeShape(
+    () => 0,
+    () => 0
+  )
   const gate = releasePosition(shape)
   const hit = (x, y) => stageAt(shape, { x, y, w, h })
   assert.equal(hit(gate - 1 / w, bottom), 's')
