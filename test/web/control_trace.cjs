@@ -6,7 +6,12 @@ const { fields } = require('../../src/knf/patch/catalog.js')
 const { build } = require('../../src/editor/model/create.js')
 const { addPart, insert, addPad, route } = require('../../src/editor/model/compose.js')
 const { Session } = require('../../src/editor/model/session.js')
-const { controlTrace, traceView } = require('../../src/editor/model/control_trace.js')
+const {
+  controlTrace,
+  traceView,
+  circuitReading,
+  circuitTrace
+} = require('../../src/editor/model/control_trace.js')
 
 test('a held cursor reads the played stroke even while new readings replace the live trace', () => {
   const p = build('Rim', 'Drum')
@@ -104,4 +109,36 @@ test('an onset remains inspectable after sustain, source navigation and another 
   assert.deepEqual(view.frames.at(-1).amounts, [0, 4])
   assert.equal(view.frames.at(-1).separated, true)
   assert.equal(visit([pressure, depth]).frames.length, 0)
+})
+
+test('circuit losses stay aligned to the last two strikes, even when the older key rings on', () => {
+  const trace = circuitTrace('f', (info) => ({ bias: info.seconds }))
+  const hear = (time, age, velocity, loss, cells, preview = false) =>
+    trace(
+      { seconds: time, loss: { f: loss }, cells: { f: cells }, preview },
+      { key: 60, velocity, age }
+    )
+
+  hear(1.01, 10, 44, 3, 1)
+  hear(1.08, 80, 44, 1, 0.5)
+  assert.equal(hear(1.08, 80, 44, 10, 10), undefined)
+  hear(1.11, 10, 116, 5, 1)
+  assert.equal(hear(1.13, 130, 44, 6, 3), undefined)
+  const { previous, current } = hear(1.17, 70, 116, 2, 1.5)
+
+  assert.equal(previous.velocity, 44)
+  assert.equal(current.velocity, 116)
+  assert.equal(current.frames.length, 2)
+  assert.equal(current.loss, 5)
+  assert.equal(current.cells, 1.5)
+  assert.equal(circuitReading(previous, 50).loss, 1)
+  assert.equal(circuitReading(current, 50).loss, 2)
+  assert.equal(circuitReading(current, 50).model.bias, 1.17)
+  assert.equal(circuitReading(current, 90), undefined)
+  assert.equal(circuitReading(current).loss, 5)
+  assert.equal(hear(1.41, 310, 116, 8, 3), undefined)
+  assert.equal(hear(1.46, 30, 90, 8, 2, true), undefined)
+  assert.equal(hear(1.49, 60, 90, 8, 2), undefined)
+  assert.equal(hear(1.6, 30, 116, 2, 1).previous, current)
+  assert.equal(hear(0.1, 30, 44, 2, 1).previous, undefined)
 })

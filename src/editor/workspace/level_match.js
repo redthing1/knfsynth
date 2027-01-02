@@ -14,7 +14,7 @@ export const levels = new WetLevels()
 
 const name = 'Match wet level'
 
-function reference(m) {
+export function levelReference(m) {
   const s = editor.session
   if (s.val(m, 'on') && s.val(m, 'mix')) return levels.trim(s, m)
 }
@@ -31,9 +31,21 @@ function proposal(m, target) {
   }
 }
 
+function monitor(m, match, kind) {
+  const trial = match.hear()
+  trial.monitor = m.id
+  trial.band = kind === 'input' ? 'input' : ''
+  return trial
+}
+
+export function listenMatched(m, kind) {
+  const target = levelReference(m)
+  if (target != null) return monitor(m, proposal(m, target), kind)
+}
+
 export function matchLevel(m) {
   if (!hasWetTrim(m)) return
-  const target = reference(m)
+  const target = levelReference(m)
   if (target == null) return
   const match = proposal(m, target)
   const trial = audition(match.hear, (error) => say(error.message), 'Hear matched level')
@@ -55,7 +67,7 @@ export function matchButton(m) {
   }
 
   function update() {
-    const target = reference(m)
+    const target = levelReference(m)
     if (target !== previous || last === undefined) {
       previous = target
       match = target == null ? null : proposal(m, target)
@@ -80,10 +92,7 @@ export function matchButton(m) {
   })
   // listen directly across the insert. both taps keep the circuit running.
   function hear(kind) {
-    const trial = match.hear()
-    trial.monitor = m.id
-    trial.band = kind === 'input' ? 'input' : ''
-    return trial
+    return monitor(m, match, kind)
   }
   function preview(kind, patch, frame) {
     if (frame) return

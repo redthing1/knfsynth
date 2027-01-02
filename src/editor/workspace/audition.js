@@ -34,7 +34,7 @@ function auditionVelocity(pad, alt) {
 
 function previewNotes(candidate, alt) {
   const { pad, key = pad?.key ?? editor.view.note } = candidate
-  const velocity = auditionVelocity(pad, alt)
+  const velocity = candidate.strikeVelocity ?? auditionVelocity(pad, alt)
   const notes = ranges.preview(candidate, key, velocity, alt)
   return notes.map((note) => ({ ...note, alt, whenIdle: true }))
 }
@@ -72,13 +72,20 @@ export function auditionHit(chord) {
   return testNotes(notes)
 }
 
-export function auditionKey(m, { key = editor.view.note, path } = {}) {
+export function auditionKey(m, { key = editor.view.note, path, strikeVelocity } = {}) {
   const s = editor.session
   const owner = part(m.id)
   const pad = m.kind === 'pad' ? m : get(owner?.pad || s.pad)
   const alt = s.scope === 'B'
   path ??= inputPath(s, m)
-  const target = { patch: s.p, pad, path, key: pad?.key ?? key, parts: owner ? [owner] : [] }
+  const target = {
+    patch: s.p,
+    pad,
+    path,
+    strikeVelocity,
+    key: pad?.key ?? key,
+    parts: owner ? [owner] : []
+  }
   return testNotes(previewNotes(target, alt))
 }
 

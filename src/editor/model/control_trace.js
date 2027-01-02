@@ -8,6 +8,51 @@ export const attackMs = 300
 const onset = (frame) => frame.time - frame.age * 0.001
 const tolerance = 0.001
 
+// Keep the last two attacks on a common time axis. The part identifies
+// the newest note, while the peak measurements cover the entire filter.
+export function circuitTrace(id, cellModel) {
+  let last, current, previous, preview
+  return (info, timing) => {
+    const time = info.seconds
+    if (time < last) {
+      current = undefined
+      previous = undefined
+      preview = undefined
+    }
+    if (time === last) return
+    last = time
+    if (info.preview) {
+      preview = time
+      return
+    }
+    if (!timing) return
+
+    const { age, velocity, key } = timing
+    if (age < 0 || age > attackMs) return
+    const start = onset({ time, age })
+    // Don't keep the release of a level comparison as a new performance.
+    if (preview != null && start <= preview) return
+    if (current && start < current.start - tolerance) return
+    if (!current || start > current.start + tolerance) {
+      previous = current
+      current = { start, velocity, key, frames: [], loss: 0, cells: 0 }
+    }
+
+    const loss = info.loss?.[id] ?? 0
+    const cells = info.cells?.[id] ?? 0
+    current.frames.push({ age, loss, cells, model: cellModel(info) })
+    current.loss = Math.max(loss, current.loss)
+    current.cells = Math.max(cells, current.cells)
+    return { previous, current }
+  }
+}
+
+// A meter packet describes the interval ending at its timestamp.
+export function circuitReading(hit, age) {
+  if (age == null) return hit
+  return hit?.frames.find((frame) => frame.age >= age)
+}
+
 function rememberAttack(attack, frame) {
   // Releasing one chord member can expose an older, still sounding note.
   const elapsed = attack.length ? onset(frame) - onset(attack[0]) : 0
