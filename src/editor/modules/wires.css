@@ -252,3 +252,42 @@
   stroke-width: 1;
   opacity: 0.64;
 }
+
+#context :is(.link-amount, .link-direct, .link-comparison) {
+  gap: 5px;
+  font-size: var(--knf-compact);
+  flex: none;
+}
+#context .link-comparison {
+  gap: 8px;
+}
+#context .link-amount {
+  padding-inline-start: 4px;
+}
+#context :is(.link-amount, .link-direct) .kf-number {
+  --knf-number-width: 53px;
+}
+#context:has(.link-comparison) {
+  gap: 4px;
+}
+#context:has(.link-comparison) .desk-owner {
+  padding-inline: 2px;
+}
+#context:has(.link-comparison) .desk-nav {
+  flex-basis: min(306px, 100%);
+}
+#context .link-comparison .kf-btn.key {
+  padding-inline: 4px;
+}
+#context .link-comparison [data-model-choice='source'] {
+  gap: 3px;
+}
+#context .link-comparison .short-name {
+  max-width: 72px;
+}
+#context .link-comparison .kf-icon {
+  width: 12px;
+}
+#context .link-amount.bypassed .link-mode {
+  text-decoration: line-through;
+}

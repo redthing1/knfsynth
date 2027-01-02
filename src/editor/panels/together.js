@@ -12,8 +12,8 @@ import { shortcut } from '../workspace/path/links.js'
 import { insertGap, modInsert } from '../workspace/insert_actions.js'
 import { hasTaps, tapLabel, tapPicker } from '../workspace/mod_tap.js'
 import { modPath, modTargets, targetName } from '../workspace/driver.js'
-import { edge } from '../modules/operators.js'
-import { filterLink } from '../modules/filter/input.js'
+import { connectionRoutes } from '../modules/operators.js'
+import { linkAmount, linkComparison } from './link_comparison.js'
 import { deskColumns, deskSpace, setColumns } from '../workspace/desk/grid.js'
 import { compactName, part, get, editor, val } from '../workspace/context.js'
 import { reveal, revealPart } from '../workspace/focus.js'
@@ -120,8 +120,8 @@ function inputStrip(plug, { source, target, mode }) {
     strip.append(modInsert(source, { plug }))
     if (hasTaps(source, plug)) strip.append(tapPicker(source, plug, true))
   }
-  const link = plug.kind === 'wire' ? edge(source, target) : filterLink(source, target)
-  strip.append(link, shortcut(target, b))
+  const key = plug.kind === 'wire' ? 'depth' : 'fm'
+  strip.append(linkAmount(plug, key), shortcut(target, b), connectionRoutes(plug, key))
 
   const others = !mode.clock && modTargets(source).filter((m) => m !== plug)
   if (others.length) {
@@ -141,10 +141,12 @@ function header(region) {
   const backButton = short('Back to ' + editor.layout, '‹ ' + editor.layout, back)
   const input = group.receiver && inputPair(group.receiver)
   if (input?.mode) {
+    const plug = get(group.receiver)
     region.append(
       backButton,
       span('desk-owner', part(input.source.id).name),
-      inputStrip(get(group.receiver), input)
+      inputStrip(plug, input),
+      linkComparison(plug, input)
     )
     return
   }

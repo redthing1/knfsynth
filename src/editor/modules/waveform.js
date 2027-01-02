@@ -141,7 +141,8 @@ export function drawSource(g, m, { axes, wire, cycles = 2, sync, divide, strike 
   const trace = g.trace()
   const motion = animated ? g.trace('motion-line') : null
   const scope = axes && m.kind !== 'noise' ? sourceScope(g, m, trace, before, clock, axes) : null
-  if (driven && !wire) g.title += ' · Dashed before inputs'
+  if (selected && !wire) g.title += ' · Dashed without this input'
+  else if (driven && !wire) g.title += ' · Dashed before inputs'
   else if (scope && m.kind === 'fmo') g.title += ' · Dashed without feedback'
 
   function frame(info, edited) {
@@ -155,8 +156,8 @@ export function drawSource(g, m, { axes, wire, cycles = 2, sync, divide, strike 
     }
     // compare a layer at the same gain, with all other inputs still playing.
     if (g.compare) f.dry = { tone: { ...f.tone, ...g.compare } }
-    else if (wire || clock) {
-      const skip = (wire || clock).id
+    else if (selected || clock) {
+      const skip = (selected || clock).id
       const inputs = f.inputs.map((node) => (node.id === skip ? { ...node, on: 0 } : node))
       f.dry = { inputs }
     } else if (driven) f.dry = { inputs: view.before(info) }

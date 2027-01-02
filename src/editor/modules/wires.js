@@ -3,7 +3,6 @@ import { menu } from '../fabric/controls.js'
 import { cmd, div, gap, row, short, span } from '../fabric/elements.js'
 import { onContext, openCommands } from '../fabric/menu.js'
 import { symbol } from '../fabric/symbols.js'
-import { incoming } from '../model/patch.js'
 import { feedChoice } from '../model/choices.js'
 import { remove } from '../model/compose.js'
 import { acceptsDriver, connected, inputUnits, wiresAt } from '../model/oscillators.js'
@@ -18,9 +17,9 @@ import { live } from '../workspace/live.js'
 import { modInsert } from '../workspace/insert_actions.js'
 import { moduleMenu } from '../workspace/module_items.js'
 import { pickerButton } from '../workspace/module_picker.js'
-import { editInput, follow, open } from '../workspace/navigation.js'
+import { editInput, open } from '../workspace/navigation.js'
 import { addTarget, modesFor, wirePicker } from '../workspace/wire_picker.js'
-import { pair } from './operators.js'
+import { connectionRoutes, pair } from './operators.js'
 import { wireDisplay } from './waveform.js'
 
 function type(wire, from, to) {
@@ -54,7 +53,6 @@ function commands(wire, from, to) {
   const s = editor.session
   const list = []
   if (connected(wire, from, to)) {
-    list.push(cmd('Edit together', () => pair(wire)))
     const tap = tapAction(wire)
     if (tap) list.push(tap)
     for (const fx of from.modFx || []) list.push(cmd('Edit ' + fx.name, () => open(fx.id)))
@@ -104,17 +102,6 @@ function addLink(m) {
   )
 }
 
-function assignments(wire) {
-  const count = incoming(editor.session.p, wire.id, 'depth').length
-  const text = count ? count + (count === 1 ? ' route' : ' routes') : '+ Mod'
-  return short(
-    'Modulate ' + compactName(wire),
-    text,
-    () => follow({ to: wire.id, key: 'depth' }),
-    'key wire-routes'
-  )
-}
-
 function resume(wire, from, to) {
   const s = editor.session
   if (!isOscillator(to) || !acceptsDriver(s.p, from, wire)) return span('wire-self', 'Parked')
@@ -140,6 +127,15 @@ function connection(m, wire, multiple, add) {
   const name = 'Edit ' + linkName(wire)
   const options = () => commands(wire, from, to)
   const more = menu(name, options)
+  const edit =
+    ready &&
+    editor.view.together?.receiver !== wire.id &&
+    short(
+      'Edit ' + from.name + ' and ' + to.name + ' together',
+      'Edit pair',
+      () => pair(wire),
+      'key edit-pair'
+    )
   const path = row(
     'wire-path',
     power(wire),
@@ -151,6 +147,7 @@ function connection(m, wire, multiple, add) {
     symbol('right'),
     endpoint(m, wire, to, false),
     gap(),
+    edit,
     add,
     more
   )
@@ -160,7 +157,7 @@ function connection(m, wire, multiple, add) {
     'wire-amount',
     level(wire, 'depth', 'wire-depth'),
     preview?.strike,
-    assignments(wire)
+    connectionRoutes(wire)
   )
   const strip = div('audio-wire', path, preview?.plot, amount, preview?.controls)
   strip.dataset.wire = wire.id
