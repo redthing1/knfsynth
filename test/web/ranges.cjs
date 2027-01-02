@@ -39,26 +39,28 @@ test('Shared audition follows each reachable stroke, explicit strokes can use an
   const s = new Session(library.get('offcut').open().patch)
   const snare = s.p.pads.find((pad) => pad.name === 'Snare')
   s.select(snare.id)
-  const cuts = () => ranges.thresholds(s, ranges.axis('vel'))
-  a.deepEqual(cuts(), [63, 84, 96])
+  const cuts = () => ranges.comparisons(s, ranges.axis('vel'))
+  const fades = [56, 76, 83, 84, 95, 96, 98, 113]
+  const split = [62, 63, 79, 83, 84, 95, 96, 98, 113]
+  a.deepEqual(cuts(), [split])
 
   const skin = s.group[0]
   s.select(snare.id, 'B')
   s.update(skin, 'velLow', 18)
   s.update(skin, 'velHigh', 49)
-  a.deepEqual(cuts(), [18, 50, 84, 96])
+  a.deepEqual(cuts(), [[17, 18], [49, 50], fades])
   s.select(snare.id, 'A')
   s.update(skin, 'velLow', 26)
-  a.deepEqual(cuts(), [26, 84, 96])
+  a.deepEqual(cuts(), [[25, 26], fades])
 
   s.select(snare.id)
-  a.deepEqual(cuts(), [18, 50, 63, 84, 96])
+  a.deepEqual(cuts(), [[17, 18], [49, 50], split])
   s.update(snare, 'altMax', 49)
-  a.deepEqual(cuts(), [18, 50, 84, 96])
+  a.deepEqual(cuts(), [[17, 18], [49, 50], fades])
   s.update(snare, 'altMax', 0)
-  a.deepEqual(cuts(), [26, 84, 96])
+  a.deepEqual(cuts(), [[25, 26], fades])
   s.update(snare, 'altMax', 127)
-  a.deepEqual(cuts(), [18, 50, 84, 96])
+  a.deepEqual(cuts(), [[17, 18], [49, 50], fades])
 })
 
 test('a test velocity reads the played stroke without changing the shared curve', () => {
@@ -385,10 +387,26 @@ test('range entry and the keyboard agree on note names and inclusive edges', () 
   a.ok(gain > 0 && gain < 1)
 })
 
+test('adjoining fades share one set of playable comparisons', () => {
+  const s = new Session(keyboardSplit())
+  const [low, high] = s.group
+  const keys = () => ranges.comparisons(s, ranges.axis('key'))
+  s.update(low, 'keyFade', 15)
+  a.deepEqual(keys(), [[37, 38, 45, 52, 53]])
+  s.update(high, 'keyFade', 0)
+  a.deepEqual(keys(), [[44, 45]])
+
+  s.update(high, 'velLow', 66)
+  s.update(high, 'fade', 30)
+  a.deepEqual(ranges.comparisons(s, ranges.axis('vel')), [[65, 66, 80, 96]])
+  s.update(high, 'velHigh', 69)
+  a.deepEqual(ranges.comparisons(s, ranges.axis('vel')), [[65, 66, 67, 68, 69, 70]])
+})
+
 test('Join keeps the width and centre of a keyboard fade editable in one gesture', () => {
   const s = new Session(keyboardSplit())
   const [low, high] = s.group
-  a.deepEqual(ranges.thresholds(s, ranges.axis('key')), [45])
+  a.deepEqual(ranges.comparisons(s, ranges.axis('key')), [[44, 45]])
   const fade = s.param(high, 'keyFade')
   const before = copy(s.p)
   fade.begin()

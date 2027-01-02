@@ -114,6 +114,7 @@ function plot(b, d, test) {
     } else path += 'V17H' + 360 * z
     return { a, z, path: path + 'L' + 360 * z + ' 86' }
   }
+
   function markNote({ key, velocity }) {
     const settings = ranges.settings(editor.session, b, velocity)
     const gain = math.zone(settings, b.pad ? null : key, velocity)
@@ -123,9 +124,12 @@ function plot(b, d, test) {
     // An open curve can still be unreachable along the other axis.
     const miss = b.pad
       ? ''
-      : ranges.missed(settings, d.key ? null : key, d.key ? velocity : undefined)
+      : d.key
+        ? ranges.missed(settings, null, velocity)
+        : ranges.missed(settings, key)
     if (hint.textContent !== miss) hint.textContent = miss
   }
+
   test.follow(markNote)
   live(n, () => {
     const { a, z, path } = bounds(ranges.settings(editor.session, b))

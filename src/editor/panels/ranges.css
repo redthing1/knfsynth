@@ -217,6 +217,9 @@
   }
 }
 @container editors (width < 530px) {
+  .zone-list {
+    max-height: clamp(165px, min(42%, 100% - 254px), 480px);
+  }
   .knf .range-view .zone-row {
     grid-template-columns: 108px minmax(0, 1fr);
     grid-template-rows: 38px 25px;

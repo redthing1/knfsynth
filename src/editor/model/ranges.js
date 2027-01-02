@@ -131,28 +131,51 @@ function axis(key) {
   }
 }
 
-// a comparison plays the values on either side of a change. in Shared,
-// a stroke's own ranges only apply on its side of the MIDI split.
-function thresholds(s, d) {
-  const cuts = new Set()
+// A hard split needs two strikes. A fade also needs its centre and
+// the first full-strength strike. Matching fades share the same run.
+function comparisons(s, d) {
+  const runs = []
   const group = s.group
+
+  function edge(outside, inside, fade) {
+    const step = Math.sign(inside - outside)
+    const first = outside + step
+    if (!fade) {
+      runs.push(step > 0 ? [outside, first] : [first, outside])
+      return
+    }
+
+    const full = outside + step * Math.min(fade + 1, Math.abs(inside - outside))
+    const middle = Math.floor((outside + full) / 2)
+    runs.push([outside, first, middle, full].sort((a, b) => a - b))
+  }
+
+  // In Shared only offer values that can reach the stroke over MIDI.
   function include(scope, first, last) {
     for (const part of group) {
       const low = read(s.p, part, d.low, scope)
-      const end = read(s.p, part, d.high, scope) + 1
-      if (low > first && low <= last) cuts.add(low)
-      if (end > first && end <= last) cuts.add(end)
+      const high = read(s.p, part, d.high, scope)
+      const fade = read(s.p, part, d.fade, scope)
+      if (low > first && low <= last) edge(low - 1, Math.min(high, last), fade)
+      if (high >= first && high < last) edge(high + 1, Math.max(low, first), fade)
     }
   }
 
   const pad = s.padData
   if (pad && !s.local) {
     const split = pad.altMax
-    if (split > 0 && split < 127) cuts.add(split + 1)
+    if (split > 0 && split < 127) runs.push([split, split + 1])
     include(pad.id + 'B', 1, split)
     include(pad.id + 'A', split + 1, 127)
   } else include(s.local, d.first, 127)
-  return [...cuts].sort((a, b) => a - b)
+
+  const result = []
+  for (const run of runs.sort((a, b) => a[0] - b[0])) {
+    const previous = result.at(-1)
+    const joined = previous && previous.at(-1) >= run[0] ? result.pop() : []
+    result.push([...new Set([...joined, ...run])].sort((a, b) => a - b))
+  }
+  return result
 }
 
 // two adjoining ranges can share a boundary. a fade changes both edges,
@@ -253,7 +276,7 @@ export const ranges = {
   axis,
   limits,
   restore,
-  thresholds,
+  comparisons,
   pitched,
   nearest,
   along,

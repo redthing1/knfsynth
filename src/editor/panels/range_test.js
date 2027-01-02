@@ -67,8 +67,8 @@ export function testBar(d, test) {
   test.follow(select)
   let last = ''
   live(group, () => {
-    const values = ranges.thresholds(editor.session, d)
-    const signature = values.join(',')
+    const runs = ranges.comparisons(editor.session, d)
+    const signature = runs.join('|')
     if (signature !== last) {
       last = signature
       const button = (v) =>
@@ -78,12 +78,6 @@ export function testBar(d, test) {
           () => test.play(v),
           'key'
         )
-      const runs = []
-      for (const v of values) {
-        const previous = runs.at(-1)
-        if (previous?.at(-1) === v - 1) previous.push(v)
-        else runs.push([v - 1, v])
-      }
       group.replaceChildren(...runs.map((run) => row('zone-run', run.map(button))))
     }
     select(test.note())
