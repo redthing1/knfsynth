@@ -5,12 +5,12 @@ import { drawingButton } from '../../library/browser.js'
 import { contact } from '../../model/contact.js'
 import { hitOutput } from '../hit_input.js'
 import { rakeStrip } from './rake.js'
-import { div, row, short, gap } from '../../fabric/elements.js'
+import { div, row, gap } from '../../fabric/elements.js'
 import { ms } from '../../fabric/parameter.js'
 import { canvas } from '../../fabric/plot.js'
 import { clamp } from '../../model/patch.js'
 import { dragAxis, pair, plotField, choice } from '../../workspace/controls.js'
-import { openDrawing } from '../../workspace/navigation.js'
+import { drawingEntry } from '../../workspace/navigation.js'
 import { activePlot, live } from '../../workspace/live.js'
 import { editContact, points, performedContacts, name, index, listenContacts } from './state.js'
 import { contactTrace } from './trace.js'
@@ -123,9 +123,7 @@ function strokes(m) {
 export function contactBody(m) {
   const rake = val(m, 'clock') === 1
   const n = points(m).length
-  const button = short('Edit contacts', n === 1 ? 'Edit contact' : 'Edit ' + n + ' contacts', () =>
-    openDrawing(m)
-  )
+  const button = drawingEntry(m, n === 1 ? 'Edit contact' : 'Edit ' + n + ' contacts')
   const bar = row(
     'contact-link',
     drawingButton(m),

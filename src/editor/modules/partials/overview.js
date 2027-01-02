@@ -1,12 +1,12 @@
 import { math } from '../../../host/wasm/module.js'
-import { row, short } from '../../fabric/elements.js'
+import { row } from '../../fabric/elements.js'
 import { canvas, curve } from '../../fabric/plot.js'
 import { clamp } from '../../model/patch.js'
 import { val } from '../../workspace/context.js'
 import { bandRoute } from '../../workspace/groups.js'
 import { tap } from '../../workspace/listening.js'
 import { live } from '../../workspace/live.js'
-import { openDrawing } from '../../workspace/navigation.js'
+import { drawingEntry, openDrawing } from '../../workspace/navigation.js'
 import { airBand } from '../air.js'
 import { partialCurve } from './curve.js'
 import { listening, spectrumMeter } from './spectrum.js'
@@ -85,8 +85,7 @@ function preview(m) {
 const levelCurve = (m) => partialCurve(m, 'Level', index, values.Level)
 function bankLink(m) {
   const n = data(m).group.length
-  const button = short('Edit partials', 'Edit ' + n + ' partials', () => openDrawing(m))
-  button.dataset.drawingLink = ''
+  const button = drawingEntry(m, 'Edit ' + n + ' partials')
   if (data(m).points.length > 1) {
     live(button, (el) => {
       const label = 'Partial ' + number(index(m)) + ' / ' + n

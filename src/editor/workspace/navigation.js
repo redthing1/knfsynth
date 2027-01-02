@@ -7,7 +7,7 @@ import {
   shapes,
   syncControls
 } from '../../knf/patch/catalog.js'
-import { $ } from '../fabric/elements.js'
+import { $, short } from '../fabric/elements.js'
 import { selectEditor } from './desk/selection.js'
 import { controlPath, hitTiming } from '../model/control_path.js'
 import { address, paths, targetTypes } from '../model/patch.js'
@@ -142,6 +142,14 @@ function openGroup(title, paths, { response = false, receiver } = {}) {
   toggleMap(false)
   followGroupMember(v.focus)
   editor.redraw.editors()
+}
+
+export function drawingEntry(m, caption, detail) {
+  const label = shapes[m.kind].editor
+  const button = short(label, caption, () => openDrawing(m))
+  button.dataset.drawingLink = ''
+  if (detail) button.title = label + ' · ' + detail
+  return button
 }
 
 function openDrawing(m) {

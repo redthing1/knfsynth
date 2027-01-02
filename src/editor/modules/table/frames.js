@@ -24,7 +24,7 @@ import { drag, plotField } from '../../workspace/controls.js'
 import { activePlot, live } from '../../workspace/live.js'
 import { into } from '../../workspace/scroll.js'
 import { listenAcross } from '../../workspace/listen_path.js'
-import { openDrawing } from '../../workspace/navigation.js'
+import { drawingEntry, openDrawing } from '../../workspace/navigation.js'
 
 import { groupLink } from './group.js'
 import { cycleTrace } from './spectrum.js'
@@ -91,9 +91,7 @@ export function tableLink(m) {
   const { rows } = grid(m)
   const multi = rows.length > 1
   const label = multi ? rows.length + ' rows' : frameData(m).length + ' frames'
-  const edit = short('Edit frames', 'Frames', () => openDrawing(m))
-  edit.title = 'Edit frames · ' + label
-  edit.dataset.drawingLink = ''
+  const edit = drawingEntry(m, 'Frames', label)
   return row(
     'table-link',
     drawingButton(m),

@@ -1,6 +1,6 @@
 import { math } from '../../host/wasm/module.js'
 import { hitLaunch, grainRead, orbitRead } from '../../knf/patch/catalog.js'
-import { row, icon, short } from '../fabric/elements.js'
+import { row, icon } from '../fabric/elements.js'
 import { ms } from '../fabric/parameter.js'
 import { canvas } from '../fabric/plot.js'
 import { available } from '../model/assignment.js'
@@ -11,7 +11,7 @@ import { choice, drag, number, pair, plotField } from '../workspace/controls.js'
 import { inspectSettings } from '../workspace/model_comparison.js'
 import { cutAt, cutDisplay, moveCut } from '../workspace/cut.js'
 import { activePlot, live, motion, plotChanges, triggerAge } from '../workspace/live.js'
-import { openDrawing } from '../workspace/navigation.js'
+import { drawingEntry } from '../workspace/navigation.js'
 import { grainWindow } from './grain.js'
 import { orbitDisplay } from './orbit.js'
 import { recordingFor, dropRecording, outline, recordingMenu } from './recording.js'
@@ -200,8 +200,7 @@ export function flipCut(m) {
 
 function takeChooser(m) {
   const select = recordingMenu(m)
-  const edit = short('Edit sample', 'Edit', () => openDrawing(m))
-  edit.dataset.drawingLink = ''
+  const edit = drawingEntry(m, 'Edit')
   const edges = granular(m) ? ['start', 'end', 'fade'].map((k) => pair(m, k)) : []
   return row('take-picker', select, ...edges, flipCut(m), edit)
 }
