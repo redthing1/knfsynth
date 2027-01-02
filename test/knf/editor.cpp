@@ -964,6 +964,43 @@ void audition() {
   project.deactivate();
 }
 
+void solo_parts() {
+  using editor::result;
+  const auto render = [](std::string_view command) {
+    session project(device::voice);
+    auto window = std::make_unique<editor::connection>(project);
+    CHECK(project.load(preset_file("crowded")));
+    CHECK(project.activate(48000, window->listener()));
+    CHECK(window->receive("ready") == result::ready);
+    window->display(48000);
+    auto& output = project.begin_block();
+    if (command.empty()) {
+      output.player().solo(knf::player::solo_selection{{89, 98, 107}});
+    } else {
+      CHECK(window->receive(command) == result::sent);
+    }
+    CHECK(
+        window->receive(R"({"type":"on","handle":1500000001,"key":57,"v":112})") == result::sent
+    );
+
+    gestures host;
+    std::array<float, 3072> left{}, right{};
+    in_audio_callback = true;
+    window->consume(output, host);
+    // the last layer waits 216 ms before sounding.
+    for (unsigned block = 0; block < 5; ++block) {
+      output.player().render(left, right);
+    }
+    in_audio_callback = false;
+    return left;
+  };
+
+  const auto right = render(R"({"type":"solo","id":[89,98,107]})");
+  CHECK(right == render({}));
+  CHECK(right != render(R"({"type":"solo","id":89})"));
+  CHECK(right != render(R"({"type":"solo","id":0})"));
+}
+
 void listen_to_a_strike() {
   using editor::result;
   const auto render = [](std::string_view command) {
@@ -1414,6 +1451,7 @@ void switch_instrument() {
 } // namespace
 
 int main() {
+  solo_parts();
   listen_to_a_strike();
   observed_insert();
   record_output();

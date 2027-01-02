@@ -4,6 +4,7 @@ const assert = require('node:assert/strict')
 const strike = require('./support/render.cjs')
 const { play, aligned, difference } = require('./support/stereo.cjs')
 const { host } = require('./support/host.cjs')
+const { library } = require('./setup.cjs')
 const { groups } = require('../../src/editor/model/groups.js')
 const { chain } = require('../../src/editor/model/chain.js')
 const { build } = require('../../src/editor/model/create.js')
@@ -448,6 +449,25 @@ test('part selections share returns and release into the uninterrupted full mix'
   const after = mix(frames)
   const through = full(frames)
   for (const ch of ['samples', 'right']) assert.deepEqual(after[ch], through[ch])
+})
+
+test('soloing both layers of a pad matches the pad solo through either stroke', () => {
+  const p = library.get('ghosts').open().patch
+  const drag = p.pads.find((d) => d.name === 'Drag')
+  const snare = p.pads.find((d) => d.name === 'Snare')
+  const ids = p.parts.filter((b) => b.pad === drag.id).map((b) => b.id)
+  const hear = (solo, alt) => {
+    const player = host(p)
+    player.post({ type: 'program', patch: p, solo, restart: true })
+    for (const pad of [snare, drag]) player.on(pad.key, pad.id, 110, { pad: pad.id, alt })
+    return player.render(9600)
+  }
+  for (const alt of [false, true]) {
+    const selection = hear(ids, alt)
+    assert.deepEqual(selection, hear(drag.id, alt))
+    assert.ok(difference(selection[0], hear('', alt)[0]) > 1e-4)
+    assert.ok(selection[0].some((sample) => sample !== 0))
+  }
 })
 
 test('a source and its part can solo independently into the same return', () => {
