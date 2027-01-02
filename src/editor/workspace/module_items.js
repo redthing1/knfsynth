@@ -1,28 +1,19 @@
-import { canDrive, feedbackPaths, labels, splitInputs } from '../../knf/patch/catalog.js'
+import { canDrive, labels, splitInputs } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { cmd, row, span } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
-import {
-  drawingChoices,
-  exchangeChoice,
-  insertChoice,
-  pasteChoice,
-  pasteSourceChoice
-} from '../model/choices.js'
+import { drawingChoices, insertChoice, pasteChoice, pasteSourceChoice } from '../model/choices.js'
 import { chain } from '../model/chain.js'
 import { effectName } from '../model/effect_recipes.js'
 import { freeOutput, inputTree, sourceReferences } from '../model/oscillators.js'
 import { forStroke } from '../model/selection.js'
 import { copyInsert, copySource } from '../model/transfer.js'
-import { spec, title } from '../model/patch.js'
-import { compareItems, inspectModels } from './model_comparison.js'
+import { compareItems } from './model_comparison.js'
 import { acceptChoice, audibleItem } from './audition.js'
-import { clipboard, editor, getSource, strokeLabel, val } from './context.js'
-import { linkMode } from './driver.js'
+import { clipboard, editor, strokeLabel, val } from './context.js'
 import { wireAmount } from './input_list.js'
 import { say } from './messages.js'
 import { open, openField } from './navigation.js'
-import { portName } from './ports.js'
 
 export function moduleMenu(name, build, ...style) {
   const items = () => {
@@ -148,89 +139,4 @@ export function pasteSources(part, input) {
     }
     return { ...audibleItem(name, make, (node) => open(node.id, true)), depth }
   })
-}
-
-function connections(m, routes, { wires, hits, followers, band, driver }, follows) {
-  const { p, byId } = editor.session
-  const lines = routes.map((r) => getSource(r.from).name + ' → ' + spec(p, m, r.key).name)
-  for (const { from, to, wire } of wires)
-    lines.push(from.name + ' · ' + linkMode(wire).short + ' → ' + to.name)
-  for (const { from, to } of hits) lines.push(from.name + ' · Hits → ' + to.name)
-  if (follows) lines.push(m.name + ' follows ' + byId.get(follows).name)
-  for (const node of followers) lines.push(node.name + ' follows ' + m.name)
-  if (driver) lines.push(driver.name + ' · FM → ' + m.name)
-  if (band) lines.push(portName(m, true) + ' → ' + (byId.get(m.bandOutput)?.name || 'Direct'))
-  return lines
-}
-
-const linkCount = (count) => count + (count === 1 ? ' link' : ' links')
-
-function changes(m, choice) {
-  const { parked, restored, released } = choice
-  const held = connections(m, parked, choice, choice.disconnect && m.follows)
-  const back = connections(restored.node, restored.routes, restored, restored.node.follows)
-  const details = []
-  if (held.length) details.push('Saved with ' + labels[m.kind], ...held)
-  if (back.length) details.push('Restores', ...back)
-  for (const { slot, node, key } of released)
-    details.push('Clears host slot ' + slot + ' · ' + title(editor.session.p, node, key))
-
-  const destination = restored.band && editor.session.byId.get(restored.node.bandOutput)?.name
-  const slots = released.map((r) => r.slot)
-  const clears =
-    slots.length > 3
-      ? 'Clears ' + slots.length + ' host slots'
-      : slots.length
-        ? 'Clears host ' + slots.join(', ')
-        : ''
-  return { held, back, clears, destination, help: details.join('\n') }
-}
-
-function hint({ held, back, clears, destination }, common) {
-  if (clears) return clears
-  if (!common && held.length) {
-    if (back.length) return 'Parks ' + held.length + ' · restores ' + back.length
-    return 'Parks ' + linkCount(held.length)
-  }
-  if (back.length === 1 && destination) return '→ ' + destination
-  return back.length ? 'Restores ' + linkCount(back.length) : ''
-}
-
-export function exchangeItems(m, types) {
-  const inspect = inspectModels(m, types)
-  const options = types.map((kind) => {
-    const choice = exchangeChoice(editor.session, m, kind)
-    const item = moduleItem(labels[kind], choice)
-    const change = changes(m, choice)
-    const icon = m.variants?.[kind] ? 'clock' : item.icon
-    return { ...item, inspect, icon, current: kind === m.kind, change, help: change.help }
-  })
-
-  // when every alternative parks the same links, label their owner once.
-  const others = options.filter((o) => !o.current)
-  const held = others[0]?.change.held
-  const owner = held?.join('\n')
-  const common = owner && others.every((o) => o.change.held.join('\n') === owner)
-  for (const o of options) {
-    if (!o.current) o.hint = hint(o.change, common)
-    else if (common) {
-      o.hint = linkCount(held.length) + ' saved here'
-      o.help = owner
-    }
-  }
-  if (feedbackPaths[m.kind] && m.fx.length)
-    options[0].heading = row('module-listen', span('', 'Outside a loop, FX move into series'))
-  return options
-}
-
-export function exchangeNotice(m, choice) {
-  return hint(changes(m, choice))
-}
-
-export function switchType(m, kind) {
-  if (m.kind === kind) return
-  const choice = exchangeChoice(editor.session, m, kind)
-  const notice = exchangeNotice(m, choice)
-  choice.commit()
-  if (notice) say(notice)
 }

@@ -355,16 +355,16 @@ body {
 .time-toolbar {
   gap: 4px;
 }
-:is(#context, .combined-response) .desk-nav {
+:is(#context, .combined-response, .exchange-header) .desk-nav {
   flex: 1;
   gap: 2px;
 }
-:is(#context, .combined-response) .desk-nav > .kf-btn {
+:is(#context, .combined-response, .exchange-header) .desk-nav > .kf-btn {
   flex: none;
   padding-inline: 1px;
   width: 18px;
 }
-:is(#context, .combined-response) .desk-items {
+:is(#context, .combined-response, .exchange-header) .desk-items {
   flex: none;
   width: max-content;
   gap: 3px;
@@ -586,12 +586,12 @@ body {
 #top #monitor .kf-btn:hover {
   color: var(--knf-focus);
 }
-:is(#context, .combined-response) .desk-chain {
+:is(#context, .combined-response, .exchange-header) .desk-chain {
   flex: 1;
   overflow: auto;
   scrollbar-width: none;
 }
-:is(#context, .combined-response) .desk-chain .kf-btn {
+:is(#context, .combined-response, .exchange-header) .desk-chain .kf-btn {
   flex: none;
 }
 

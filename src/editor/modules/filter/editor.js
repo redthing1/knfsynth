@@ -27,7 +27,7 @@ import { choice, pair, drag } from '../../workspace/controls.js'
 import { live, activePlot } from '../../workspace/live.js'
 import { namedStops } from '../../workspace/stops.js'
 import { inspectModels, inspectSettings } from '../../workspace/model_comparison.js'
-import { switchType } from '../../workspace/module_items.js'
+import { inlineComparison, openExchange, switchType } from '../../workspace/exchange.js'
 
 const outputs = defs.ladder.poles.labels.map((name) => {
   if (name === 'Band') return { name, icon: 'bandpass' }
@@ -86,8 +86,10 @@ function models(m, preview) {
     initial: current,
     change: (p) => switchType(m, filterEngines[p.value])
   })
-  const inspect = inspectModels(m, filterEngines, preview)
-  return [group(engine, { inspect }), select(engine, { inspect })]
+  const inspect = inspectModels(m, filterEngines, inlineComparison(m, preview))
+  const openList = (anchor, entries, choose) =>
+    openExchange(anchor, m, filterEngines, { entries, choose, preview })
+  return [group(engine, { inspect }), select(engine, { inspect, openList })]
 }
 
 export function filterBody(m) {

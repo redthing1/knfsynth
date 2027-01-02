@@ -81,7 +81,7 @@ function describeInputs(button, control, labels) {
   button.onpointerleave = button.onblur = () => restore?.()
 }
 
-function inputName(link) {
+export function inputName(link) {
   const source = getSource(link.from)
   const via = getSource(link.via)
   return via ? source.name + ' × ' + via.name : source.name

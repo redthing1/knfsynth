@@ -371,7 +371,8 @@
 .knf .stripe.related {
   box-shadow: 0 0 0 1px var(--ink);
 }
-.mod-mark .stripe {
+.mod-mark .stripe,
+.exchange-inputs .stripe {
   width: 10px;
   height: 3px;
   border-radius: 1px;

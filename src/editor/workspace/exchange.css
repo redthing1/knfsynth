@@ -1,0 +1,69 @@
+.module-picker:has(.exchange-header) {
+  min-width: min(345px, 85vw);
+}
+.exchange-header {
+  position: sticky;
+  top: -3px;
+  z-index: 1;
+  background: var(--knf-well);
+  border-bottom: 1px solid var(--knf-grid);
+  padding: 2px 8px 5px;
+  font-size: var(--knf-compact);
+  contain: inline-size;
+  min-height: calc(31px + 22px * var(--exchange-rows));
+}
+.exchange-inline {
+  font-size: var(--knf-compact);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.exchange-title {
+  height: 23px;
+  font-weight: 650;
+  gap: 6px;
+}
+.exchange-title > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.exchange-scope {
+  color: var(--knf-gold);
+}
+.exchange-count {
+  margin-left: auto;
+  color: var(--knf-muted);
+  font-variant-numeric: tabular-nums;
+}
+.exchange-line {
+  height: 22px;
+  gap: 5px;
+}
+.exchange-label {
+  flex: 0 0 52px;
+  color: var(--knf-muted);
+  font-weight: 560;
+}
+.exchange-fields {
+  flex: none;
+  width: max-content;
+  gap: 10px;
+}
+.exchange-field {
+  position: relative;
+  padding: 2px 0 5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.exchange-inputs {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 1px;
+  display: flex;
+  gap: 2px;
+}
+.module-picker:has(.exchange-header) .menu-item {
+  scroll-margin-top: 100px;
+}

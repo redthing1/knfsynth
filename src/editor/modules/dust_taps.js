@@ -7,7 +7,7 @@ import { audibleItem } from '../workspace/audition.js'
 import { editor, tempo, waveSettings } from '../workspace/context.js'
 import { drag } from '../workspace/controls.js'
 import { compareItems } from '../workspace/model_comparison.js'
-import { exchangeNotice } from '../workspace/module_items.js'
+import { exchangeNotice } from '../workspace/exchange.js'
 import { entries, showPicker } from '../workspace/module_picker.js'
 import { openDrawing } from '../workspace/navigation.js'
 

@@ -29,7 +29,10 @@ function bind(param, cls, paint, ...children) {
 // A column shares a drawing gesture with its neighbours, but keeps
 // the normal keyboard and numeric entry for its own parameter.
 export function plotColumn(param) {
-  return editable(bind(param, 'plot-column', () => {}), { pointer: false })
+  return editable(
+    bind(param, 'plot-column', () => {}),
+    { pointer: false }
+  )
 }
 
 function knob(
@@ -108,7 +111,7 @@ function number(
   return arrows ? row('', view, steps(param, { stacked: true, disabled })) : view
 }
 
-function select(param, { arrows = true, icon, disabled = false, inspect, pick } = {}) {
+function select(param, { arrows = true, icon, disabled = false, inspect, pick, openList } = {}) {
   const value = span('kf-selection')
   const b = button(param.name, { text: ' ', style: 'select', disabled })
   b.replaceChildren(...(icon ? [glyph(icon)] : []), value)
@@ -117,6 +120,7 @@ function select(param, { arrows = true, icon, disabled = false, inspect, pick } 
   const choose = (value) => (pick ? pick(value, b) : param.set(value))
   function open() {
     const entries = param.order.map((i) => param.options[i])
+    if (openList) return openList(b, entries, (i) => choose(param.order[i]))
     const dialog = openMenu(b, param.name, entries, param.order.indexOf(param.value), (i) =>
       choose(param.order[i])
     )

@@ -31,9 +31,8 @@ import { available } from '../model/assignment.js'
 import { chain } from '../model/chain.js'
 import { isFilter } from '../model/filter_path.js'
 import { clamp } from '../model/patch.js'
-import { scoped } from '../workspace/commands.js'
 import { moduleActions } from '../workspace/actions.js'
-import { moduleMenu, exchangeItems } from '../workspace/module_items.js'
+import { exchangeButton } from '../workspace/exchange.js'
 import { part, partName, val, editor, partialSelection } from '../workspace/context.js'
 import { knob, number, choice, power, pair, toggle } from '../workspace/controls.js'
 import { tap } from '../workspace/listening.js'
@@ -165,15 +164,9 @@ function moduleIdentity(m, homePath) {
   const driver = chain.modSource(b, m)
   const effects = driver ? modEffects : effectsFor(b)
   const type = synths.includes(m.kind) ? synths : effects.includes(m.kind) ? effects : null
-  const options = () => exchangeItems(m, type)
   const caption = span('header-name', title)
   const label = type
-    ? moduleMenu(
-        'Exchange ' + title,
-        () => (b ? scoped(options(), false) : options()),
-        caption,
-        'flat node-title'
-      )
+    ? exchangeButton(m, type, caption)
     : button(title, () => highlight(m.id), 'flat node-title', caption)
   if (type) label.append(symbol('down'))
   if (title !== patchLabels[m.kind]) label.title = patchLabels[m.kind]
