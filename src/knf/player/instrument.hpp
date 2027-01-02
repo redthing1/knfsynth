@@ -167,7 +167,12 @@ public:
   void loop(bool play) noexcept;
   void panic() noexcept;
   void reset() noexcept;
-  void solo(node_id) noexcept;
+  void solo(const solo_selection&) noexcept;
+
+  void solo(node_id id) noexcept {
+    solo(solo_selection{{id}});
+  }
+
   void compare_power(node_id, stroke = stroke::shared) noexcept;
   void freeze(node_id, bool down) noexcept;
   void listen(

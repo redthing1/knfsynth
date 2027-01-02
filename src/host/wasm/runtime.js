@@ -71,6 +71,12 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
     numbers.set(data, offset)
   }
 
+  function solo(selection) {
+    if (!Array.isArray(selection)) return api.solo(selection, 0)
+    writeNumbers(selection)
+    api.solo(0, selection.length)
+  }
+
   function stageBanks(data, panel) {
     writeNumbers(data)
     if (!api.stage_banks(panel)) throw Error('Invalid partial bank')
@@ -176,8 +182,9 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
     }
     building = null
     writeNumbers(m.phases)
-    const error = api.install(m.restart, m.solo)
+    const error = api.install(m.restart)
     if (error) throw problem(error)
+    solo(m.solo)
     revision = m.revision
     return true
   }
@@ -228,7 +235,7 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
         api.listen(m.id, m.outlet, m.frequency ?? 0, m.hand ?? 0, m.mask ?? 0)
         break
       case 'solo':
-        api.solo(m.id)
+        solo(m.id)
         break
       case 'comparePower':
         api.compare_power(m.id, m.local)

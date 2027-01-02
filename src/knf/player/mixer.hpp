@@ -6,6 +6,17 @@
 
 namespace knf::player {
 
+// A single node can be a send, part or pad. A group contains part IDs,
+// terminated by zero unless every slot is used.
+struct solo_selection {
+  std::array<node_id, limits::parts> ids{};
+  bool operator==(const solo_selection&) const = default;
+
+  explicit operator bool() const noexcept {
+    return ids.front() != 0;
+  }
+};
+
 struct stereo_mix {
   voice_sum dry;
   std::array<voice_sum, limits::bus> inputs;
@@ -33,7 +44,7 @@ class mixer {
   unsigned input_count{};
   insert_renderer<2> inserts;
 
-  node_id selected{};
+  solo_selection selected;
   double solo_gain{}, probe_gain{}, volume{};
   bool pressed{}, direct_is_dry{};
   static constexpr unsigned history = limits::max_rate * limits::recent_seconds;
@@ -56,7 +67,8 @@ public:
 
   void reset(std::span<insert>) noexcept;
   void move_inputs(std::span<const unsigned> destinations) noexcept;
-  void solo(node_id, std::span<insert>) noexcept;
+  void solo(const solo_selection&, std::span<path>, std::span<insert>) noexcept;
+  void bind_solo(std::span<path>) noexcept;
   void listen(
       const module_spec*,
       unsigned outlet,

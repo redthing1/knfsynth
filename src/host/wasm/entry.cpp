@@ -136,7 +136,7 @@ const char* prepare_program() KNF_EXPORT(prepare_program) {
   return error;
 }
 
-const char* install(bool restart, node_id solo) KNF_EXPORT(install) {
+const char* install(bool restart) KNF_EXPORT(install) {
   auto ready = std::move(audio->ready);
   if (input.size() % 2) {
     return "Invalid phase mapping";
@@ -147,7 +147,6 @@ const char* install(bool restart, node_id solo) KNF_EXPORT(install) {
     phases.push_back({node_id(input[i]), node_id(input[i + 1])});
   }
   audio->synth.install(std::move(ready), restart, phases);
-  audio->synth.solo(solo);
   return nullptr;
 }
 
@@ -260,8 +259,21 @@ void bend(double value) KNF_EXPORT(bend) {
   audio->synth.pitch_bend(value);
 }
 
-void solo(node_id id) KNF_EXPORT(solo) {
-  audio->synth.solo(id);
+void solo(node_id id, unsigned count) KNF_EXPORT(solo) {
+  if (!count) {
+    return audio->synth.solo(id);
+  }
+  player::solo_selection group;
+  if (count > group.ids.size() || count != input.size()) {
+    return;
+  }
+  for (unsigned i = 0; i < count; ++i) {
+    if (!(input[i] >= 1 && input[i] <= UINT32_MAX)) {
+      return;
+    }
+    group.ids[i] = node_id(input[i]);
+  }
+  audio->synth.solo(group);
 }
 
 void compare_power(node_id id, unsigned scope) KNF_EXPORT(compare_power) {

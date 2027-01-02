@@ -82,7 +82,9 @@ void mixer::reset(std::span<insert> bus) noexcept {
     }
   }
 
-  selected = audition.solo;
+  if (!audition.solo) {
+    selected = {};
+  }
   solo_gain = selected ? 1 : 0;
   probe_gain = pressed ? 1 : 0;
   tap_change = {};
@@ -111,27 +113,62 @@ void mixer::move_inputs(std::span<const unsigned> destinations) noexcept {
   }
 }
 
-void mixer::solo(node_id id, std::span<insert> bus) noexcept {
-  if (id == audition.solo) {
+// Resolve stable IDs on a selection or program change, outside the voice loop.
+// Keep the old routing alive until the fade back to the full mix has finished.
+void mixer::bind_solo(std::span<path> paths) noexcept {
+  if (!selected) {
     return;
   }
-  audition.solo = id;
+  bool valid = false;
+  for (auto& layer : paths) {
+    layer.in_solo = false;
+    for (auto id : selected.ids) {
+      if (!id) {
+        break;
+      }
+      if (layer.data.in_mix(id)) {
+        layer.in_solo = true;
+        valid = true;
+        break;
+      }
+    }
+  }
+  if (!valid) {
+    for (const auto& layer : paths) {
+      for (const auto& send : layer.data.sends) {
+        if (send.settings.id == selected.ids.front()) {
+          return;
+        }
+      }
+    }
+    audition.solo = false;
+  }
+}
+
+void mixer::solo(
+    const solo_selection& next, std::span<path> paths, std::span<insert> bus
+) noexcept {
+  if (audition.solo == bool(next) && (!next || next == selected)) {
+    return;
+  }
+  audition.solo = bool(next);
   heard = 0;
 
-  if (id && id != selected) {
+  if (next && next != selected) {
     isolated = {};
     if (solo_gain > 0) {
       solo_change.start();
     }
-    selected = id;
+    selected = next;
+    bind_solo(paths);
     for (auto& effect : bus) {
       effect.reset(1);
     }
   }
 
   if (!volume) {
-    selected = id;
-    solo_gain = id ? 1 : 0;
+    selected = next;
+    solo_gain = audition.solo ? 1 : 0;
   }
 }
 
@@ -251,13 +288,13 @@ double mixer::sum(
 
   const auto outputs = prepare_outputs(audio, time.frames);
   std::array<dsp::sample_pair, dsp::quantum> post;
-  const bool include_part = layer.data.in_mix(selected);
+  const bool include_part = selected && layer.in_solo;
 
   // Solo, headphones and the meter all follow the same signal, after
   // the note fades and this connection's gain. The main output has no wire.
   const auto route = [&](const group_level& send, double& meter, auto sample) {
     auto& destination = full.inputs[send.slot];
-    const bool solo = include_part || (send.wire && selected == send.wire);
+    const bool solo = include_part || (send.wire && selected.ids.front() == send.wire);
     const bool listen = send.wire && audition.probe == send.wire;
     double peak = 0;
     for (unsigned i = 0; i < time.frames; ++i) {
@@ -464,7 +501,7 @@ void mixer::finish(
     cursor = {};
   }
   if (!audition.solo && !solo_gain) {
-    selected = 0;
+    selected = {};
   }
 }
 } // namespace knf::player

@@ -49,7 +49,7 @@ struct listen {
 };
 
 struct solo {
-  node_id id;
+  player::solo_selection selection;
 };
 
 struct compare_power {

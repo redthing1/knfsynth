@@ -136,7 +136,7 @@ void commands::apply(
       synth.listen_cycle(probe->id, probe->cycle, probe->strike);
     }
   } else if (auto* part = std::get_if<solo>(&command)) {
-    synth.solo(part->id);
+    synth.solo(part->selection);
   } else if (auto* power = std::get_if<compare_power>(&command)) {
     synth.compare_power(power->id, power->scope);
   } else if (auto* hold = std::get_if<freeze>(&command)) {

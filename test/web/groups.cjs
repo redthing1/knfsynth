@@ -422,6 +422,34 @@ test('multiple sends meet before the insert and follow a part solo', () => {
   for (const ch of ['samples', 'right']) assert.ok(difference(moved[ch], expected[ch]) < 1e-7)
 })
 
+test('part selections share returns and release into the uninterrupted full mix', () => {
+  const { p, a, b, low } = chord()
+  const lane = groups.add(p, [], 'Edge')
+  for (const part of [a, b, low]) groups.send(p, part, lane, { level: 60 })
+  insert(p, lane, 'drive', { drive: 20, type: 1, mix: 100 })
+  const pair = copy(p)
+  pair.parts = pair.parts.filter((part) => part.id !== b.id)
+  const reference = play(pair)
+  const full = play(p)
+  const mix = play(p)
+  const { post } = mix(0)
+  post({ type: 'solo', id: [a.id, low.id] })
+  const isolated = mix(frames)
+  const expected = reference(frames)
+  const original = full(frames)
+  for (const ch of ['samples', 'right']) {
+    assert.ok(difference(isolated[ch], expected[ch]) < 1e-7)
+    assert.ok(difference(isolated[ch], original[ch]) > 1e-4)
+  }
+
+  post({ type: 'solo', id: '' })
+  full(512)
+  mix(512)
+  const after = mix(frames)
+  const through = full(frames)
+  for (const ch of ['samples', 'right']) assert.deepEqual(after[ch], through[ch])
+})
+
 test('a source and its part can solo independently into the same return', () => {
   const { p, a, b } = chord()
   const room = groups.add(p, [], 'Room')

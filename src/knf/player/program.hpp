@@ -222,7 +222,7 @@ struct path {
   std::vector<source_link> tuning;
   input_layout inputs;
   unsigned taps{}, mix_index{}, amp_index{};
-  bool stereo_inserts{};
+  bool stereo_inserts{}, in_solo{};
   std::vector<const target*> branch_positions;
   std::vector<insert> inserts;
 

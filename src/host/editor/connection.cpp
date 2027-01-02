@@ -11,6 +11,26 @@ unsigned number(value data, const char* field) noexcept {
                                                                : 0;
 }
 
+solo read_solo(value data, const char* field) noexcept {
+  auto list = get(data, field);
+  if (!yyjson_is_arr(list)) {
+    return solo{{{number(data, field)}}};
+  }
+  solo command{};
+  auto& ids = command.selection.ids;
+  if (yyjson_arr_size(list) > ids.size()) {
+    return {};
+  }
+  for (size_t i = 0; i < yyjson_arr_size(list); ++i) {
+    auto item = yyjson_arr_get(list, i);
+    if (!yyjson_is_uint(item) || !yyjson_get_uint(item) || yyjson_get_uint(item) > UINT32_MAX) {
+      return {};
+    }
+    ids[i] = node_id(yyjson_get_uint(item));
+  }
+  return command;
+}
+
 bool flag(value data, const char* field) noexcept {
   return yyjson_get_bool(get(data, field));
 }
@@ -262,7 +282,7 @@ result connection::receive(std::string_view packet) {
     opened = project.current().identity().preset;
     revision = number(data, "revision");
     if (preview_enabled) {
-      send(solo{number(data, "solo")});
+      send(read_solo(data, "solo"));
     }
     return result::loaded;
   }
@@ -337,7 +357,7 @@ result connection::receive(std::string_view packet) {
   } else if (type == "loop") {
     message = preview{flag(data, "play")};
   } else if (type == "solo") {
-    message = solo{number(data, "id")};
+    message = read_solo(data, "id");
   } else if (type == "comparePower") {
     message = compare_power{number(data, "id"), stroke(number(data, "local"))};
   } else if (type == "freeze") {

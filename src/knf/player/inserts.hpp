@@ -23,7 +23,7 @@ struct monitor {
   node_id probe{};
   // zero monitors the main signal. further outlets belong to the module.
   unsigned outlet{};
-  node_id solo{};
+  bool solo{};
   bool measure = true;
   insert_history* observed{};
 

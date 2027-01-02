@@ -329,9 +329,9 @@ unsigned instrument::held_audio(node_id id, std::span<float> samples) const noex
   return link == links.end() ? 0 : link->tape.extract(samples);
 }
 
-void instrument::solo(node_id id) noexcept {
+void instrument::solo(const solo_selection& selection) noexcept {
   if (loaded) {
-    mix.solo(id, loaded->bus);
+    mix.solo(selection, loaded->paths, loaded->bus);
   }
 }
 

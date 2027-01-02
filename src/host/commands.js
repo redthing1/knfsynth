@@ -13,6 +13,8 @@ const shape = Object.fromEntries(Object.entries(shapes).map(([kind, info]) => [k
 
 const id = (key) => (!key ? 0 : (nodeIds[key] ?? Number(key.slice(1))))
 
+const solo = (selection) => (Array.isArray(selection) ? selection.map(id) : id(selection))
+
 function commands() {
   const types = new Map()
 
@@ -86,7 +88,7 @@ function commands() {
           patch: m.patch,
           phases,
           restart: !!m.restart,
-          solo: id(m.solo),
+          solo: solo(m.solo),
           revision: m.revision ?? 0
         }
       }
@@ -102,7 +104,7 @@ function commands() {
       case 'listen':
         return listen(m)
       case 'solo':
-        return { type: m.type, id: id(m.id) }
+        return { type: m.type, id: solo(m.id) }
       case 'comparePower':
         return { type: m.type, id: id(m.id), local: scope(m.scope) }
       case 'freeze':

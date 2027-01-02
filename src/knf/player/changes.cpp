@@ -560,7 +560,7 @@ std::unique_ptr<program> instrument::install(
     for (auto& layer : next->paths) {
       layer.reset();
     }
-    mix.solo(0, next->bus);
+    mix.solo({}, next->paths, next->bus);
     mix.listen(nullptr, 0, true);
     loop(running);
   } else {
@@ -573,9 +573,7 @@ std::unique_ptr<program> instrument::install(
     if (!next->find(listen.probe)) {
       mix.listen(nullptr, 0, true);
     }
-    if (!next->find(listen.solo)) {
-      mix.solo(0, next->bus);
-    }
+    mix.bind_solo(next->paths);
   }
 
   auto previous = std::exchange(loaded, std::move(next));
