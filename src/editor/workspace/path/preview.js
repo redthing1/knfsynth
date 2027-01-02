@@ -106,9 +106,12 @@ function neighbour(name) {
   return text
 }
 
-function signalLine([from, to], middle) {
+function signalLine([from, to], middle, processors = []) {
   const edge = () => span('connector', '›')
-  return row('fx-route', neighbour(from), edge(), middle, edge(), neighbour(to))
+  const steps = processors.length
+    ? [neighbour(processors.map((m) => m.name).join(' › ')), edge()]
+    : []
+  return row('fx-route', neighbour(from), edge(), middle, edge(), steps, neighbour(to))
 }
 
 function stepControls(index, first, last, move, label) {

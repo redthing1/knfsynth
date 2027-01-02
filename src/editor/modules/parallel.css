@@ -50,7 +50,7 @@
 .split-control .harmonic-curve {
   --grid-x: calc(100% / var(--teeth));
   --key-height: 17px;
-  flex: 1 0 min(100%, 280px);
+  flex: 1 0 min(100%, 242px);
   height: 51px;
   cursor: crosshair;
   min-width: 0;
@@ -63,7 +63,7 @@
     --knf-number-width: 47px;
   }
 }
-@container split (width < 382px) {
+@container split (width < 348px) {
   .knf .module .harmonic-curve + .parameters {
     width: 100%;
     flex-direction: row;
@@ -199,10 +199,10 @@
   min-width: 0;
   gap: 3px;
 }
-.knf .lane-controls .split-choice,
-.knf .lane-controls .input-link {
-  flex: 0 2 auto;
-  max-width: 43%;
+.knf .lane-flow .split-choice,
+.knf .lane-flow .input-link {
+  flex: 0 1 auto;
+  max-width: 100%;
   min-width: 22px;
 }
 .knf .lane-controls .selection,
@@ -219,8 +219,53 @@
   font-weight: var(--knf-weight);
 }
 .knf .return-strip .path-name {
-  flex: 0 1 auto;
   padding-inline: 0;
+  flex-shrink: 0;
+  max-width: 100%;
+}
+.knf .lane-flow {
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 0 2px;
+  padding-block: 2px;
+}
+.knf .lane-step {
+  flex: none;
+  max-width: 100%;
+  gap: 0;
+}
+.knf .lane-step .path-module {
+  padding: 0 3px;
+  display: block;
+  font-size: var(--knf-compact);
+  flex: 0 1 auto;
+}
+.knf .lane-step .path-gap {
+  width: 13px;
+  min-width: 13px;
+}
+.knf .lane-flow .add-insert:not(.path-gap) {
+  padding: 0;
+  width: 18px;
+  min-width: 18px;
+  margin-left: 2px;
+}
+/* short mixers keep two returns visible. the sidebar still has every insert. */
+.knf .returns.compact .lane-flow {
+  flex-wrap: nowrap;
+}
+.knf .returns.compact .lane-flow .add-insert {
+  margin-left: 0;
+}
+.knf .returns.compact .path-name {
+  max-width: 40%;
+}
+.knf .returns.compact .lane-step:not(:last-child),
+.knf .returns.compact .lane-step :is(.path-gap, .path-module) {
+  display: none;
+}
+.knf .returns.compact .return-strip {
+  min-height: 27px;
 }
 .knf .return-strip > .setting {
   min-width: 0;
@@ -299,6 +344,12 @@
   }
   .knf .return-level {
     gap: 4px;
+  }
+  .knf .lane-flow .split-choice {
+    padding-inline: 2px;
+  }
+  .knf .lane-flow .split-choice .kf-icon {
+    display: none;
   }
   .knf .return-strip .kf-number {
     font-size: 10.5px;

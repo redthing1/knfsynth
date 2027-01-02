@@ -5,12 +5,14 @@ import { groups } from '../model/groups.js'
 import { editor, part, val, sendName } from '../workspace/context.js'
 import { level, number, power, toggle } from '../workspace/controls.js'
 import { groupInput } from '../workspace/groups.js'
-import { addPathButton, insertButton, laneActions } from '../workspace/insert_actions.js'
+import { addPathButton, laneActions } from '../workspace/insert_actions.js'
 import { listenOnHold, solo, tap } from '../workspace/listening.js'
-import { live } from '../workspace/live.js'
+import { live, liveSize } from '../workspace/live.js'
 import { open } from '../workspace/navigation.js'
+import { pathHints } from '../workspace/path/browse.js'
 import { pathMeter } from '../workspace/path/meters.js'
 import { positionOf } from '../workspace/path/preview.js'
+import { branchSteps } from '../workspace/path/series.js'
 import { sendActions, openSender, editSendButton } from '../workspace/sends.js'
 import { branchInput, divisionPlot } from './division.js'
 
@@ -50,10 +52,12 @@ function branch(stage, lane) {
   const controls = row(
     'lane-controls',
     power(lane),
-    label,
-    grouped ? groupInput(lane) : branchInput(lane, stage),
-    !lane.fx.length && insertButton(lane, { text: '+' }),
-    gap(),
+    row(
+      'lane-flow',
+      label,
+      grouped ? groupInput(lane) : branchInput(lane, stage),
+      branchSteps(lane, part(lane.id))
+    ),
     toggle(lane, 'invert', { style: 'icon polarity', icon: 'polarity' }),
     tap(lane)
   )
@@ -91,6 +95,8 @@ export function mountParallel(card, stage) {
     stage.lanes.map((lane) => branch(stage, lane))
   )
   lanes.dataset.paths = stage.id
+  pathHints(lanes)
+  liveSize(lanes, ({ height }) => lanes.classList.toggle('compact', height < 90))
   const mix = row(
     'return-mix',
     addPathButton(stage),

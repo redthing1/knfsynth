@@ -9,7 +9,7 @@ import { number } from '../controls.js'
 import { neighbours } from './preview.js'
 import { pathMeter } from './meters.js'
 import { shortcut } from './links.js'
-import { insertButton, addPathButton } from '../insert_actions.js'
+import { insertButton, insertGap, addPathButton } from '../insert_actions.js'
 import { listenOnHold, tap } from '../listening.js'
 import { live } from '../live.js'
 import { open } from '../navigation.js'
@@ -48,6 +48,16 @@ export function moduleLink(m, part, band) {
   button.dataset.listen = m.id
   if (band) button.dataset.band = 'band'
   return button
+}
+
+// keep the append button beside the last effect when a mixer row wraps.
+export function branchSteps(lane, part) {
+  const path = sequence(lane)
+  const end = path.at(path.order.length)
+  if (!path.order.length) return end
+  return path.order.map((m, i) =>
+    row('lane-step', insertGap(lane, i, m), moduleLink(m, part), i === path.order.length - 1 && end)
+  )
 }
 
 function disclosure(m, content) {

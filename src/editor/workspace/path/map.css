@@ -123,6 +123,28 @@
   padding-left: 0;
   color: var(--knf-label);
 }
+.knf .path-branch-head {
+  gap: 2px;
+}
+.knf .path-branch-head .split-choice {
+  flex-shrink: 1;
+  min-width: 32px;
+  padding-inline: 3px;
+}
+.knf .path-branch-head .split-choice .kf-icon {
+  display: none;
+}
+.knf .path-branch-head .path-lane {
+  flex-basis: auto;
+}
+.path-branch-head .split-choice .selection {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.knf .path-branch-head:has(.split-choice:not([hidden])) .kf-number {
+  --knf-number-width: 37px;
+}
 .path-step .setting,
 .path-scroll .inline-send .setting {
   flex: none;
@@ -278,6 +300,15 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.path-branch[data-preview] {
+  --guide: var(--knf-focus);
+}
+.knf .path-branch[data-preview] > .path-branch-head .path-lane,
+.knf .return-strip[data-preview] .path-name,
+.knf .path-module[data-preview] {
+  color: var(--knf-focus);
+}
+.knf .return-strip[data-preview],
 .knf .desk .module > .module-title[data-preview] {
   background: color-mix(in srgb, var(--knf-pressed) 60%, var(--knf-panel));
 }
