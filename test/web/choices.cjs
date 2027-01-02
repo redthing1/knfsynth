@@ -4,6 +4,7 @@ const test = require('node:test')
 const { engine, library, renderNote } = require('./setup.cjs')
 const { audioLinks, hitClocks, oscillators } = require('../../src/knf/patch/catalog.js')
 const { build } = require('../../src/editor/model/create.js')
+const { exchangeFields } = require('../../src/editor/model/exchange.js')
 const { ranges } = require('../../src/editor/model/ranges.js')
 const {
   addPart,
@@ -615,6 +616,42 @@ test('Comparing models follows the solo and monitor through a held note', async 
   }
   audio.off('held', true)
   assert.deepEqual(s.p, s.initial[0])
+})
+
+test('a model comparison accounts for the routes and settings that survive the edit', () => {
+  const s = sound('turn')
+  const part = s.group[0]
+  const source = part.sources[0]
+  const filter = part.fx[0]
+  const before = copy(s.p)
+  const away = exchangeChoice(s, source, 'table')
+  const fields = exchangeFields(s.p, source, away)
+  assert.deepEqual(
+    away.kept.map((l) => l.key),
+    ['pitch', 'cents']
+  )
+  assert.equal(away.parked.length, 6)
+  assert.ok(fields.save.includes('density') && fields.save.includes('bite'))
+  assert.ok(fields.keep.includes('level'))
+  assert.equal(fields.save.filter((k) => k === 'density').length, 1)
+
+  const other = exchangeChoice(s, filter, 'ladder')
+  assert.equal(other.kept.filter((l) => l.key === 'cut').length, 4)
+  assert.deepEqual(exchangeFields(s.p, filter, other).save, ['type'])
+  const trial = away.hear()
+  assert.deepEqual(s.p, before)
+  away.commit()
+  assert.deepEqual(s.p, trial.patch)
+
+  const back = exchangeChoice(s, source, 'pulse')
+  assert.deepEqual(exchangeFields(s.p, source, back).restore, fields.save)
+  back.commit()
+  for (const key of fields.save) assert.equal(source[key], before.parts[0].sources[0][key])
+  for (const route of away.parked) assert.deepEqual(s.byId.get(route.id), route)
+  s.undo()
+  assert.deepEqual(s.p, trial.patch)
+  s.undo()
+  assert.deepEqual(s.p, before)
 })
 
 test('one exchange reports only the connections that it would park', () => {

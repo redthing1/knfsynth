@@ -9,7 +9,7 @@ import {
   modEffects,
   synths
 } from '../../knf/patch/catalog.js'
-import { releasedLanes } from './automation.js'
+import { hostField, releasedLanes } from './automation.js'
 import { audioGraph, canFollow, connected, hitSource } from './oscillators.js'
 import { separated } from './outlets.js'
 import { clean } from './cleanup.js'
@@ -79,7 +79,12 @@ function triggers(p, part, source, other) {
 
 export function exchangePlan(p, part, m, kind) {
   const carriesKey = (key) => carries(m.kind, kind, key)
-  const parked = incoming(p, m.id).filter((link) => !carriesKey(link.key))
+  const kept = [],
+    parked = []
+  for (const link of incoming(p, m.id)) {
+    if (carriesKey(link.key)) kept.push(link)
+    else parked.push(link)
+  }
   const next = { kind, id: m.id, name: labels[kind], ...m.variants?.[kind], follows: undefined }
   const disconnect = isOscillator(m) && !isOscillator(next)
   const followers = disconnect ? part.sources.filter((o) => o.follows === m.id) : []
@@ -92,6 +97,7 @@ export function exchangePlan(p, part, m, kind) {
   return {
     carriesKey,
     disconnect,
+    kept,
     parked,
     wires: wires.leaving,
     followers,
@@ -101,6 +107,41 @@ export function exchangePlan(p, part, m, kind) {
     restored,
     released
   }
+}
+
+// Show the musician's edits, including assignments at the default value.
+// Reading a choice must not build an audio preview or mutate a saved model.
+export function exchangeFields(p, m, plan) {
+  const { kept, parked, carriesKey, restored } = plan
+  const keep = new Set(kept.map((l) => l.key))
+  const save = new Set(parked.map((l) => l.key))
+  const restore = new Set(restored.routes.map((l) => l.key))
+
+  function edits(node, locals, add) {
+    for (const [key, field] of Object.entries(defs[node.kind])) {
+      if (node[key] != null && node[key] !== field.initial) add(key)
+    }
+    for (const values of Object.values(locals))
+      for (const path of Object.keys(values)) {
+        const [id, key] = path.split('.')
+        if (id === m.id && defs[node.kind][key]) add(key)
+      }
+  }
+
+  const active = (key) => (carriesKey(key) ? keep : save).add(key)
+  edits(m, p.local, active)
+  for (const slot of p.automation || []) {
+    if (!slot) continue
+    const { id, key } = hostField(slot)
+    if (id === m.id) active(key)
+  }
+
+  for (const saved of Object.values(m.variants || {})) {
+    edits(saved, saved.locals, (key) => {
+      if (!carriesKey(key) && carries(saved.kind, restored.node.kind, key)) restore.add(key)
+    })
+  }
+  return { keep: [...keep], save: [...save], restore: [...restore] }
 }
 
 function moveLocals(from, to, slot, controls, routes) {
