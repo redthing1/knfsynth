@@ -35,7 +35,7 @@
   overflow: auto;
   overscroll-behavior: contain;
   flex: none;
-  max-height: clamp(125px, min(42%, 100% - 270px), 480px);
+  max-height: clamp(145px, min(42%, 100% - 254px), 480px);
   background: var(--knf-well);
 }
 .range-view .zone-desk {
@@ -52,7 +52,7 @@
   align-items: center;
   gap: 15px;
   padding: 0 9px;
-  height: 48px;
+  height: 38px;
   margin: 0 0 2px;
 }
 @container editors (width >= 530px) {
@@ -107,7 +107,7 @@
   min-width: 0;
 }
 .zone-plot.plot {
-  height: 35px;
+  height: 30px;
   --grid-y: 100%;
   background-color: var(--knf-canvas);
   cursor: ew-resize;
@@ -130,8 +130,39 @@
 .zone-plot.z-playing .main-line {
   stroke: var(--knf-green);
 }
-.zone-plot .locator {
+.zone-plot .locator,
+.zone-plot .locator::before {
+  background: var(--knf-playing);
+}
+.zone-dot {
+  position: absolute;
+  pointer-events: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
   background: var(--knf-gold);
+  box-shadow: 0 0 0 1px var(--knf-canvas);
+}
+.zone-dot.outside {
+  background: var(--knf-canvas);
+  border: 1px solid var(--knf-quiet);
+}
+.zone-hint {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 580;
+  color: var(--knf-ink);
+  pointer-events: none;
+}
+.zone-input {
+  gap: 4px;
+}
+.zone-input .kf-number {
+  --knf-number-width: 40px;
 }
 .zone-plot.z-off {
   opacity: 0.4;

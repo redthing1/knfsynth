@@ -79,6 +79,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+#map .part-name.playing {
+  box-shadow: inset 0 -2px var(--knf-playing);
+}
 #map .part-top .setting {
   flex: none;
   --knf-number-width: 47px;

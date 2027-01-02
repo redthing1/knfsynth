@@ -1,32 +1,20 @@
 import { math } from '../../host/wasm/module.js'
 import { defs } from '../../knf/patch/catalog.js'
-import { menu, number as controlNumber } from '../fabric/controls.js'
-import {
-  div,
-  span,
-  row,
-  panel,
-  gap,
-  pressed,
-  mark,
-  $,
-  $$,
-  short,
-  icon as iconButton
-} from '../fabric/elements.js'
-import { Parameter, midi } from '../fabric/parameter.js'
+import { menu } from '../fabric/controls.js'
+import { div, span, row, panel, gap, pressed, mark, $, short } from '../fabric/elements.js'
+import { midi } from '../fabric/parameter.js'
 import { canvas } from '../fabric/plot.js'
 import { symbol } from '../fabric/symbols.js'
-import { clamp, read } from '../model/patch.js'
+import { clamp } from '../model/patch.js'
 import { ranges } from '../model/ranges.js'
 import { partMenu } from '../workspace/actions.js'
 import { val, editor } from '../workspace/context.js'
 import { choice, number, power, segments, drag } from '../workspace/controls.js'
 import { showZone } from '../workspace/focus.js'
 import { solo } from '../workspace/listening.js'
-import { live, motion, refresh } from '../workspace/live.js'
+import { live, motion } from '../workspace/live.js'
 import { openPart } from '../workspace/navigation.js'
-import { poke } from './play.js'
+import { rangeTest, testBar } from './range_test.js'
 
 const keyMode = () => !editor.session.kit && editor.view.rangeKey
 function domain() {
@@ -42,19 +30,6 @@ function domain() {
     at: (x) => clamp(min + Math.floor(x * n), min, 127),
     where: (v) => (v - min + 0.5) / n
   }
-}
-
-function play(value) {
-  const { session: s, view: v } = editor,
-    pad = s.padData
-  if (keyMode()) v.rangeNote = value
-  else v.rangeVel = value
-  poke(pad ? pad.key : (v.rangeNote ?? v.note), {
-    v: v.rangeVel,
-    alt: s.scope === 'B',
-    pad: s.local ? s.pad : ''
-  })
-  refresh()
 }
 
 function rangeToolbar() {
@@ -87,7 +62,7 @@ function rangeToolbar() {
   return row('range-tools', mode, link, alt, menu('Add parallel part', partMenu, '+ Part'))
 }
 
-function ruler(d) {
+function ruler(d, test) {
   const bar = mark(div('zone-scale ruler'), 'Play at this ' + (d.key ? 'key' : 'velocity'))
   for (const i of d.key
     ? [0, 12, 24, 36, 48, 60, 72, 84, 96, 108, 120]
@@ -98,7 +73,7 @@ function ruler(d) {
   }
   bar.onpointerdown = (e) => {
     const rect = bar.getBoundingClientRect()
-    if (e.button === 0) play(d.at((e.clientX - rect.x) / rect.width))
+    if (e.button === 0) test.play(d.at((e.clientX - rect.x) / rect.width))
   }
   const a = span('zone-unit', d.key ? 'Key' : 'Velocity')
   return row(
@@ -110,7 +85,7 @@ function ruler(d) {
   )
 }
 
-function plot(b, d) {
+function plot(b, d, test) {
   const label = d.key ? 'key' : 'velocity'
   const n = canvas(
     b.name + ' · Drag either ' + label + ' boundary. Click inside to hear the mix.',
@@ -122,9 +97,11 @@ function plot(b, d) {
   const left = n.handle('Low'),
     right = n.handle('High'),
     pos = n.handle('Play', 'locator')
+  const dot = n.handle('Test note', 'zone-dot')
   pos(-1, 0)
-  const model = (scope) =>
-    Object.fromEntries(Object.keys(defs.part).map((k) => [k, read(editor.session.p, b, k, scope)]))
+  const hint = span('zone-hint')
+  n.append(hint)
+
   function bounds(m) {
     const a = (m[d.low] - d.first) / d.n,
       z = (m[d.high] - d.first + 1) / d.n
@@ -137,8 +114,22 @@ function plot(b, d) {
     } else path += 'V17H' + 360 * z
     return { a, z, path: path + 'L' + 360 * z + ' 86' }
   }
+  function markNote({ key, velocity }) {
+    const settings = ranges.settings(editor.session, b, velocity)
+    const gain = math.zone(settings, b.pad ? null : key, velocity)
+    dot(d.where(d.key ? key : velocity), 0.86 - 0.69 * gain)
+    dot.element.classList.toggle('outside', !gain)
+
+    // An open curve can still be unreachable along the other axis.
+    const miss = b.pad
+      ? ''
+      : ranges.missed(settings, d.key ? null : key, d.key ? velocity : undefined)
+    if (hint.textContent !== miss) hint.textContent = miss
+  }
+  test.follow(markNote)
   live(n, () => {
-    const { a, z, path } = bounds(model(editor.session.local))
+    const { a, z, path } = bounds(ranges.settings(editor.session, b))
+    markNote(test.note())
     other(editor.session.local ? bounds(b).path : '')
     line(path)
     fill(path + 'Z')
@@ -148,9 +139,9 @@ function plot(b, d) {
   })
   motion(n, (msg) => {
     const local = editor.session.local
-    const sounding = (!local || local === msg.scope) && msg.timing?.[b.id]
-    const hit = sounding || msg
-    const value = d.key ? hit.key : hit.velocity
+    const sounding =
+      (!local || local === msg.scope) && editor.session.inSolo(b) && msg.timing?.[b.id]
+    const value = d.key ? sounding?.key : sounding?.velocity
     pos(value != null && msg.count ? d.where(value) : -1, 0)
     n.classList.toggle('z-playing', !!sounding)
   })
@@ -163,7 +154,7 @@ function plot(b, d) {
       const a = Math.abs(q.x - (lo - d.first) / d.n),
         z = Math.abs(q.x - (hi - d.first + 1) / d.n)
       if (Math.min(a, z) * q.w > 12) {
-        play(d.at(q.x))
+        test.play(d.at(q.x))
         return false
       }
       const key = a < z ? d.low : d.high
@@ -177,67 +168,28 @@ function plot(b, d) {
   return n
 }
 
-function zoneRow(b, d) {
+function zoneRow(b, d, test) {
   const btn = short('Show ' + b.name + ' below', b.name, () => openPart(b), 'flat zone-name')
   const labels = row('zone-label', power(b), btn, gap(), solo(b))
   const role = d.key && span('zone-role', choice(b, 'keyRole', { arrows: false }))
   const fields = row('zone-values', number(b, d.low), number(b, d.high), number(b, d.fade))
-  const line = panel('zone-row', labels, role, plot(b, d), fields)
+  const line = panel('zone-row', labels, role, plot(b, d, test), fields)
   line.dataset.zone = b.id
   return line
-}
-
-function tests(d) {
-  const group = div('zone-comparisons')
-  const field = new Parameter({
-    name: d.key ? 'Key' : 'Velocity',
-    min: d.first,
-    max: 127,
-    step: 1,
-    initial: d.key ? (editor.view.rangeNote ?? editor.view.note) : editor.view.rangeVel,
-    change: (p) => play(p.value)
-  })
-  const check = iconButton(
-    'Hear current ' + field.name.toLowerCase(),
-    'right',
-    () => play(field.value),
-    'key'
-  )
-  const pick = controlNumber(field, { arrows: true })
-  const label = span('zone-audition', d.key ? 'Play key' : 'Play velocity')
-  let last = ''
-  live(group, () => {
-    const values = ranges.thresholds(editor.session, d)
-    const signature = values.join(',')
-    if (signature !== last) {
-      last = signature
-      const button = (v) =>
-        short('Play ' + field.name.toLowerCase() + ' ' + v, d.label(v), () => play(v), 'key')
-      const runs = []
-      for (const v of values) {
-        const previous = runs.at(-1)
-        if (previous?.at(-1) === v - 1) previous.push(v)
-        else runs.push([v - 1, v])
-      }
-      group.replaceChildren(...runs.map((run) => row('zone-run', run.map(button))))
-    }
-    const v = d.key ? (editor.view.rangeNote ?? editor.view.note) : editor.view.rangeVel
-    if (!field.editing) field.set(v, true)
-    for (const btn of $$('button', group)) pressed(btn, btn.textContent === d.label(v))
-  })
-  return row('zone-tests', label, check, pick, group)
 }
 
 function rangeView(board) {
   const { view: v, session: s } = editor,
     d = domain()
+  const test = rangeTest(d)
   const old = $('.zone-list')?.scrollTop || 0
   const content = div(
     'zone-list',
-    ruler(d),
-    s.group.map((b) => zoneRow(b, d))
+    ruler(d, test),
+    s.group.map((b) => zoneRow(b, d, test))
   )
-  const view = div('range-view', content, tests(d), div('zone-desk', board))
+  const view = div('range-view', content, testBar(d, test), div('zone-desk', board))
+  view.strike = test.strike
   requestAnimationFrame(() => {
     if (content.isConnected) {
       content.scrollTop = old

@@ -74,6 +74,7 @@ test('a test velocity reads the played stroke without changing the shared curve'
   a.ok(!ranges.accepts(s, { key: snare.key, velocity: split + 1 }))
 
   s.select(snare.id)
+  a.ok(!ranges.accepts(s, { pad: snare.id, alt: true, velocity: 127 }))
   a.equal(ranges.settings(s, skin), skin)
   a.equal(ranges.settings(s, skin, split).velLow, 18)
   a.equal(ranges.settings(s, skin, split + 1).velLow, skin.velLow)

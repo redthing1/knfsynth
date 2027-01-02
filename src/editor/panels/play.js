@@ -18,9 +18,10 @@ import { fmt, midi } from '../fabric/parameter.js'
 import { keyboard } from '../fabric/keyboard.js'
 import { symbol } from '../fabric/symbols.js'
 import { keyVelocity, padVelocity } from '../model/velocity.js'
+import { ranges } from '../model/ranges.js'
 import { choke } from '../model/choke.js'
 import { clamp } from '../model/patch.js'
-import { editor, pressure, wheel } from '../workspace/context.js'
+import { editor, get, pressure, wheel } from '../workspace/context.js'
 import { endTappedAudition } from '../workspace/audition.js'
 import { number, knob, segments } from '../workspace/controls.js'
 import { motion } from '../workspace/live.js'
@@ -89,6 +90,7 @@ function down(id, key, v, { pad, alt = false, channel = 0 } = {}) {
   pressedKeys.set(id, '')
   editor.audio.hit({ key, v, id, pad: pad?.id || '', alt, channel })
   if (!editor.session.kit) firing({ id, key, v })
+  $('.range-view')?.strike({ key, velocity: v, pad: pad?.id, alt })
 }
 
 function up(id, cut) {
@@ -181,7 +183,9 @@ function playable(node, pad, alt = false) {
     const key = pad ? pad.key : +target.dataset.trigger
     const label = pad ? pad.name + ' · ' + target.textContent : midi(key)
     if (play) pressFinger(e, target, key, velocity, pad && { pad, alt })
-    read(label + ' · Velocity', velocity)
+    const part = !pad && get(editor.view.part)
+    const miss = part && ranges.missed(part, key, velocity)
+    read(label + ' · Velocity', velocity, miss && part.name + ' · ' + miss)
   }
 
   function press(e, previous) {

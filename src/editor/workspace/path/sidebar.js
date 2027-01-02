@@ -9,7 +9,7 @@ import { rename } from '../commands.js'
 import { editor, get, val } from '../context.js'
 import { number, power } from '../controls.js'
 import { solo } from '../listening.js'
-import { live } from '../live.js'
+import { live, motion } from '../live.js'
 import { openField, openPart, selectPad } from '../navigation.js'
 import { resizeRail } from '../resize.js'
 import { into } from '../scroll.js'
@@ -18,6 +18,10 @@ import { pathView, rememberPath } from './map.js'
 function partRow(b) {
   const name = short('Edit ' + b.name, b.name, () => openPart(b), 'flat part-name')
   name.addEventListener('dblclick', () => rename(b))
+  motion(name, (info) => {
+    const active = !!info.timing?.[b.id] && editor.session.inSolo(b)
+    name.classList.toggle('playing', active)
+  })
   const stack = short(
     'Edit ' + b.name + ' voice stack',
     '',

@@ -38,8 +38,9 @@ function accepts(s, { pad, key, alt, velocity }) {
   if (!s.kit) return true
   const target = s.padData
   if (pad ? pad !== target.id : key !== target.key) return false
-  const alternate = pad ? alt : velocity <= target.altMax
-  return !s.local || alternate === (s.scope === 'B')
+  // A forced stroke outside its MIDI range cannot be replayed in Shared.
+  const mapped = velocity <= target.altMax
+  return (pad ? alt : mapped) === (s.local ? s.scope === 'B' : mapped)
 }
 
 function overlap(a, b) {
