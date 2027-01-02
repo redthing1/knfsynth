@@ -451,6 +451,29 @@ test('part selections share returns and release into the uninterrupted full mix'
   for (const ch of ['samples', 'right']) assert.deepEqual(after[ch], through[ch])
 })
 
+test('a temporary group keeps its pad visible and restores the previous solo', () => {
+  const s = new Session(library.get('ghosts').open().patch)
+  const drag = s.p.pads.find((d) => d.name === 'Drag')
+  const snare = s.p.pads.find((d) => d.name === 'Snare')
+  const layers = s.p.parts.filter((b) => b.pad === drag.id)
+  const ids = layers.map((b) => b.id)
+
+  s.solo = snare.id
+  s.soloParts = ids
+  assert.ok(s.inSolo(drag))
+  assert.ok(layers.every((b) => s.inSolo(b)))
+  assert.ok(!s.inSolo(snare))
+
+  s.soloParts = null
+  assert.equal(s.solo, snare.id)
+  assert.ok(!s.inSolo(drag))
+
+  s.soloParts = ids
+  s.solo = ids[0]
+  assert.equal(s.solo, ids[0])
+  assert.ok(!s.inSolo(layers[1]))
+})
+
 test('soloing both layers of a pad matches the pad solo through either stroke', () => {
   const p = library.get('ghosts').open().patch
   const drag = p.pads.find((d) => d.name === 'Drag')

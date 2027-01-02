@@ -257,10 +257,24 @@ class Session {
   update(m, k, v) {
     this.param(m, k).set(v)
   }
+  // A temporary group sits over the existing part, pad or send solo.
+  // An explicit solo elsewhere replaces both.
+  get solo() {
+    return this.soloParts ?? this.soloId
+  }
+  set solo(id) {
+    this.soloId = id
+    this.soloParts = null
+  }
+
   // a send solo keeps its part and pad reachable while the other inputs dim.
   inSolo(m) {
-    if (!this.solo || this.solo === m.id || this.solo === m.pad) return true
-    const owner = this.owners.get(this.solo)
+    if (this.soloParts) {
+      if (m.kind === 'pad') return this.soloParts.some((id) => this.owners.get(id)?.pad === m.id)
+      return this.soloParts.includes(m.id)
+    }
+    if (!this.soloId || this.soloId === m.id || this.soloId === m.pad) return true
+    const owner = this.owners.get(this.soloId)
     return owner === m || owner?.pad === m.id
   }
   refresh(options = {}) {
@@ -275,7 +289,8 @@ class Session {
     } else this.params.clear()
     this.resetControl()
     if (!this.padData) this.pad = this.p.pads[0]?.id || ''
-    if (this.solo && !this.p.parts.some((b) => this.inSolo(b))) this.solo = ''
+    if (this.soloId && !this.byId.has(this.soloId)) this.soloId = ''
+    if (this.soloParts?.some((id) => !this.owners.has(id))) this.soloParts = null
     this.notify('structure', options)
   }
   swapModule(m, kind) {
@@ -337,7 +352,7 @@ class Session {
   // finished MIDI takes and bindings with their own side through undo.
   exchange({ selection, ...sound }) {
     const { past, future, ...previous } = this.state
-    previous.selection = { pad: this.pad, scope: this.scope, solo: this.solo }
+    previous.selection = { pad: this.pad, scope: this.scope, solo: this.soloId }
     for (const take of previous.takes.values()) take.interrupt()
     this.bank[this.active] = { ...sound, past, future }
     this.select(selection?.pad || sound.p.pads[0]?.id || '', selection?.scope)
@@ -390,6 +405,7 @@ class Session {
     if (this.active === n) return
     const before = this.p
     for (const take of this.state.takes.values()) take.interrupt()
+    this.soloParts = null
     this.active = n
     this.refresh({ edits: changes(before, this.p), rewind: !samePhrase(before, this.p) })
   }

@@ -21,6 +21,7 @@ import { deskColumns, deskSpace, setColumns } from '../workspace/desk/grid.js'
 import { compactName, part, partName, get, editor, val } from '../workspace/context.js'
 import { reveal, revealPart } from '../workspace/focus.js'
 import { live } from '../workspace/live.js'
+import { groupSolo } from '../workspace/listening.js'
 import { browseChain } from '../workspace/scroll.js'
 import { groupTargets, openGroup, open, inputPair, editInput } from '../workspace/navigation.js'
 
@@ -181,7 +182,10 @@ function header(region) {
     jump.dataset.jump = id
     strip.append(jump)
   }
-  region.append(backButton, span('desk-owner', group.title), browseChain(strip))
+  region.append(backButton, span('desk-owner', group.title))
+  const solo = groupSolo()
+  if (solo) region.append(solo)
+  region.append(browseChain(strip))
 }
 
 function groupEditor(m) {

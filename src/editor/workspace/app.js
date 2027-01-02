@@ -44,6 +44,7 @@ import { sidebar } from './path/sidebar.js'
 import {
   listen as viewListen,
   setSolo,
+  syncGroupSolo,
   validateMonitor,
   updateDrawingListen,
   listenAlong,
@@ -142,6 +143,7 @@ function notify(type, object) {
 
 function prepareView() {
   together.refreshGroup()
+  syncGroupSolo()
   prepareSelection()
   updateDrawingListen()
 }
@@ -427,6 +429,7 @@ function dismissPreview() {
   resetPreview(editor, { say, endAudition, peek, clearKeys, setLoop, setSolo, pressure, wheel })
 }
 function leaveSound() {
+  editor.session.soloParts = null
   cancelCapture()
   editor.view.visit = null
   routeDetail.close()

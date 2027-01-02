@@ -30,10 +30,64 @@ import { refresh, live } from './live.js'
 
 function setSolo(id) {
   const s = editor.session
-  s.solo = s.solo === id ? '' : id
+  if (s.soloParts && id === s.soloParts) s.soloParts = null
+  else s.solo = s.solo === id ? '' : id
   editor.audio.solo(s.solo)
   listen('')
 }
+
+function groupParts() {
+  const { session: s, view } = editor
+  const group = view.together
+  if (!group || group.receiver || group.response) return []
+  const parts = new Set()
+  for (const id of group.ids) {
+    const owner = part(id)
+    if (owner) parts.add(owner.id)
+    else if (get(id)?.kind === 'pad') {
+      for (const b of s.p.parts) if (b.pad === id) parts.add(b.id)
+    }
+  }
+  return parts.size > 1 && parts.size < s.p.parts.length ? [...parts] : []
+}
+
+export function syncGroupSolo() {
+  const s = editor.session
+  if (!s.soloParts) return
+  const ids = groupParts()
+  if (ids.length === s.soloParts.length && ids.every((id) => s.soloParts.includes(id))) return
+  s.soloParts = null
+  editor.audio.solo(s.solo)
+  editor.redraw.monitor()
+}
+
+export function groupSolo() {
+  const s = editor.session
+  const ids = groupParts()
+  if (!ids.length) return null
+  const toggle = () => {
+    s.soloParts = s.soloParts ? null : ids
+    editor.audio.solo(s.solo)
+    listen('')
+  }
+  const names = ids.map((id) => get(id).name).join(', ')
+  const key = short('Solo ' + names, 'Solo ' + ids.length, toggle, 'key group-solo')
+  key.title += ' · Hold to compare'
+  onHold(key, () => {
+    const group = editor.view.together
+    toggle()
+    const during = s.soloParts
+    const owner = ids.includes(editor.view.part) ? editor.view.part : ids[0]
+    const note = idle() ? auditionKey(get(owner)) : null
+    return () => {
+      note?.release(true)
+      if (editor.session !== s || editor.view.together !== group || s.soloParts !== during) return
+      toggle()
+    }
+  })
+  return live(key, (n) => pressed(n, !!s.soloParts))
+}
+
 // The headphones override the monitor, never the solo underneath it.
 let endTap
 
@@ -290,7 +344,7 @@ function tap(m, band = menuTaps[m.kind]?.[0] ?? '', text) {
 export function monitorName() {
   const { session: s } = editor
   const m = get(s.monitor)
-  if (!m) return soloName(get(s.solo))
+  if (!m) return soloLabel()
   const labelFor = (m) => {
     if (s.band === 'step') return m.name + ' · Step ' + (s.monitorIndex + 1)
     if (s.band === 'frame') {
@@ -337,6 +391,11 @@ export function monitorName() {
   }
   const owner = m.kind !== 'part' && m.id !== editor.view.drawingId && part(m.id)
   return [owner?.name, labelFor(m)].filter(Boolean).join(' · ')
+}
+
+export function soloLabel() {
+  const s = editor.session
+  return s.soloParts ? s.soloParts.length + ' parts' : soloName(get(s.solo))
 }
 
 export function soloName(m) {

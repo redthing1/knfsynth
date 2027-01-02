@@ -9,7 +9,7 @@ import { segments } from './controls.js'
 import { openFile, save, playAs } from './files.js'
 import { toggleMap } from './focus.js'
 import { settings } from './settings.js'
-import { listen, monitorName, setSolo, soloName } from './listening.js'
+import { listen, monitorName, setSolo, soloLabel } from './listening.js'
 import { captureActions, captureButton, catchButton, showCapture } from './capture.js'
 import { ask, say } from './messages.js'
 import { setView, showWorkspace, open, openField, openPart, selectPad } from './navigation.js'
@@ -136,6 +136,7 @@ function renderTop() {
 
 function showSignal() {
   const s = editor.session
+  if (!s.monitor && s.soloParts) return open(editor.view.focus)
   const m = get(s.monitor) || get(s.solo)
   if (!m) return
   if (m.kind === 'pad') {
@@ -153,19 +154,15 @@ function monitorLabel() {
   if (!slot) return
   const { session: s } = editor
   const m = get(s.monitor),
-    solo = get(s.solo)
+    solo = soloLabel()
   slot.hidden = !m && !solo
   if (slot.hidden) {
     slot.replaceChildren()
     return
   }
-  const name = m ? monitorName() : 'Solo · ' + soloName(solo)
+  const name = m ? monitorName() : 'Solo · ' + solo
   const label =
-    m && solo
-      ? 'Return to solo · ' + soloName(solo)
-      : solo
-        ? 'Clear solo · ' + soloName(solo)
-        : 'Return to mix'
+    m && solo ? 'Return to solo · ' + solo : solo ? 'Clear solo · ' + solo : 'Return to mix'
   const show = short(
     'Show ' + name,
     [m && symbol('headphones'), span('', name)],
